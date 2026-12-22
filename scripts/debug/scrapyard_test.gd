@@ -20,6 +20,7 @@ func _run() -> void:
 	await _test_tire_break()
 	await _test_shop_and_reward()
 	await _test_boss_drop_pickup()
+	await _test_oil_and_factory()
 	await _test_lighting()
 	await _test_music()
 	await _test_death_sound()
@@ -136,6 +137,15 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 	if floor_layer == null or floor_layer.get_child_count() < 1:
 		_bad("%s %s missing floor" % [kind, shape])
 		return
+	if str(room.get_meta("floor_atlas_path", "")) != "res://assets/sprites/scrapyard/floor_atlas.png":
+		_bad("%s %s floor texture was replaced" % [kind, shape])
+		return
+	if int(floor_layer.get_meta("floor_slot_count", 0)) < 1:
+		_bad("%s %s has no slot-in floor tiles" % [kind, shape])
+		return
+	if not _walls_inside_room(room):
+		_bad("%s %s wall sticks off the room edge" % [kind, shape])
+		return
 	var lights: Node = room.get_node_or_null("Lights")
 	if lights == null or lights.get_child_count() < 2:
 		_bad("%s %s missing lights" % [kind, shape])
@@ -212,10 +222,10 @@ func _test_shop_and_reward() -> void:
 	else:
 		_ok("shop has camper van and dealer")
 	var shop_prompt: Label = _room_prompt(shop)
-	if shop_prompt == null or shop_prompt.visible or shop_prompt.text.contains("WALK UP"):
-		_bad("shop still shows passive text")
+	if shop_prompt != null and shop_prompt.visible:
+		_bad("shop still shows text above the van")
 	else:
-		_ok("shop hides passive text")
+		_ok("shop has no text above the van")
 	var offer: Node2D = shop.get_node_or_null("Offer1") as Node2D
 	if offer == null:
 		_bad("shop missing first offer")
@@ -227,7 +237,7 @@ func _test_shop_and_reward() -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		shop_prompt = _room_prompt(shop)
-		if shop_prompt != null and shop_prompt.visible and shop_prompt.text.contains("BUY") and _choice_text_visible(offer):
+		if (shop_prompt == null or not shop_prompt.visible) and _choice_text_visible(offer):
 			_ok("shop shows buy text when close")
 		else:
 			_bad("shop did not show buy text when close")
@@ -403,6 +413,105 @@ func _test_boss_drop_pickup() -> void:
 		_bad("boss scrap was not taken with E")
 	holder.queue_free()
 	await get_tree().process_frame
+
+
+func _test_oil_and_factory() -> void:
+	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+	var room: Room = load("res://scenes/rooms/scrapyard_room.tscn").instantiate() as Room
+	room.call("build_scrapyard", "combat", 321, "wide", open, false)
+	room.configure(open)
+	holder.add_child(room)
+	await get_tree().process_frame
+	var oil: Breakable = null
+	for child: Node in room.get_node("Breakables").get_children():
+		if str(child.name).begins_with("OilBarrel"):
+			oil = child as Breakable
+			break
+	if oil == null:
+		_bad("combat room has no oil barrel")
+	else:
+		_ok("combat room has an oil barrel")
+		oil.take_damage(99.0, Vector2.RIGHT)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var slick_found: bool = false
+		for child: Node in room.get_node("Dressing").get_children():
+			if child.is_in_group("oil_slick") or str(child.name).begins_with("OilSlick"):
+				slick_found = true
+				break
+		if slick_found:
+			_ok("broken oil barrel leaves a slick")
+		else:
+			_bad("broken oil barrel did not leave a slick")
+	var factory_found: bool = false
+	for child: Node in room.get_node("Obstacles").get_children():
+		if str(child.name).begins_with("Factory"):
+			factory_found = true
+			break
+	if factory_found:
+		_ok("combat room has factory equipment")
+	else:
+		_bad("combat room has no factory equipment")
+	var fallen: bool = room.get_node("Dressing").get_node_or_null("FallenBarrel") != null
+	var natural_slick: bool = false
+	for child: Node in room.get_node("Dressing").get_children():
+		if str(child.name).begins_with("OilSlick"):
+			natural_slick = true
+			break
+	if fallen and natural_slick:
+		_ok("a slick spawned with a knocked-over barrel")
+	else:
+		# Seed 321 may skip the natural slick. Check a few more rooms.
+		var found_pair: bool = fallen and natural_slick
+		for seed_value: int in range(322, 332):
+			var extra: Room = load("res://scenes/rooms/scrapyard_room.tscn").instantiate() as Room
+			extra.call("build_scrapyard", "combat", seed_value, "wide", open, false)
+			extra.configure(open)
+			holder.add_child(extra)
+			await get_tree().process_frame
+			var has_fallen: bool = extra.get_node("Dressing").get_node_or_null("FallenBarrel") != null
+			var has_slick: bool = false
+			for child: Node in extra.get_node("Dressing").get_children():
+				if str(child.name).begins_with("OilSlick"):
+					has_slick = true
+					break
+			holder.remove_child(extra)
+			extra.free()
+			if has_fallen and has_slick:
+				found_pair = true
+				break
+		if found_pair:
+			_ok("a slick spawned with a knocked-over barrel")
+		else:
+			_bad("no slick spawned with a knocked-over barrel")
+	var player: Player = load("res://scenes/player/player.tscn").instantiate() as Player
+	holder.add_child(player)
+	player.add_oil()
+	if player.oil_slowed():
+		_ok("oil slows the player")
+	else:
+		_bad("oil did not slow the player")
+	holder.queue_free()
+	await get_tree().process_frame
+
+
+func _walls_inside_room(room: Room) -> bool:
+	var walls: Node = room.get_node_or_null("WallVisuals")
+	if walls == null:
+		return false
+	for child: Node in walls.get_children():
+		var sprite: Sprite2D = child as Sprite2D
+		if sprite == null or sprite.texture == null:
+			continue
+		var size: Vector2 = Vector2(sprite.texture.get_width(), sprite.texture.get_height()) * sprite.scale
+		var rect: Rect2 = Rect2(sprite.position, size)
+		if rect.position.x < -0.5 or rect.position.y < -0.5:
+			return false
+		if rect.end.x > room.size.x + 0.5 or rect.end.y > room.size.y + 0.5:
+			return false
+	return true
 
 
 func _test_death_sound() -> void:

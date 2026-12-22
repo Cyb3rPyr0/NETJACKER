@@ -97,6 +97,19 @@ func set_name_visible(shown: bool) -> void:
 		_price_label.visible = shown
 
 
+## Short buy result, shown on this stand instead of a banner over the van.
+func set_result(text: String) -> void:
+	if _price_label == null:
+		return
+	if text == "":
+		_refresh()
+		return
+	_price_label.text = text
+	_price_label.visible = true
+	if _name_label != null:
+		_name_label.visible = true
+
+
 func _refresh() -> void:
 	if item == null:
 		return

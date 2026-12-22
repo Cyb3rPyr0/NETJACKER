@@ -11,19 +11,19 @@ const DOOR_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_door.tscn"
 const PROP_SCENE: PackedScene = preload("res://scenes/world/scrap_prop.tscn")
 const TIRE_SCENE: PackedScene = preload("res://scenes/world/tire_stack.tscn")
 const CRATE_SCENE: PackedScene = preload("res://scenes/world/scrap_crate.tscn")
+const OIL_BARREL_SCENE: PackedScene = preload("res://scenes/world/oil_barrel.tscn")
+const OIL_SLICK_SCENE: PackedScene = preload("res://scenes/world/oil_slick.tscn")
 const SPIDER: PackedScene = preload("res://scenes/enemies/basic_enemy.tscn")
 const DRONE: PackedScene = preload("res://scenes/enemies/shooter_enemy.tscn")
 const CHARGER: PackedScene = preload("res://scenes/enemies/charger_enemy.tscn")
 const BOSS: PackedScene = preload("res://scenes/enemies/boss_enemy.tscn")
 
 const FLOOR_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/floor_atlas.png")
-const FLOOR_ATLASES: Array[Texture2D] = [
-	preload("res://assets/sprites/scrapyard/floor_atlas.png"),
-	preload("res://assets/sprites/scrapyard/floor_atlas_alt.png"),
-	preload("res://assets/sprites/scrapyard/floor_atlas_grate.png"),
-	preload("res://assets/sprites/scrapyard/floor_atlas_cracked.png"),
-	preload("res://assets/sprites/scrapyard/floor_atlas_stained.png"),
-	preload("res://assets/sprites/scrapyard/floor_atlas_rivets.png"),
+const FLOOR_SLOTS: Array[Texture2D] = [
+	preload("res://assets/sprites/scrapyard/floor_slot_grate.png"),
+	preload("res://assets/sprites/scrapyard/floor_slot_crack.png"),
+	preload("res://assets/sprites/scrapyard/floor_slot_stain.png"),
+	preload("res://assets/sprites/scrapyard/floor_slot_rivet.png"),
 ]
 const OUTER_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/outer_atlas.png")
 const BACKDROP: Texture2D = preload("res://assets/sprites/scrapyard/backdrop_scrap.png")
@@ -31,14 +31,6 @@ const WALL_NORTH: Texture2D = preload("res://assets/sprites/scrapyard/wall_north
 const WALL_SOUTH: Texture2D = preload("res://assets/sprites/scrapyard/wall_south.png")
 const WALL_EAST: Texture2D = preload("res://assets/sprites/scrapyard/wall_east.png")
 const WALL_WEST: Texture2D = preload("res://assets/sprites/scrapyard/wall_west.png")
-const CORNER_NW: Texture2D = preload("res://assets/sprites/scrapyard/corner_northwest.png")
-const CORNER_NE: Texture2D = preload("res://assets/sprites/scrapyard/corner_northeast.png")
-const CORNER_SW: Texture2D = preload("res://assets/sprites/scrapyard/corner_southwest.png")
-const CORNER_SE: Texture2D = preload("res://assets/sprites/scrapyard/corner_southeast.png")
-const INNER_NW: Texture2D = preload("res://assets/sprites/scrapyard/inner_northwest.png")
-const INNER_NE: Texture2D = preload("res://assets/sprites/scrapyard/inner_northeast.png")
-const INNER_SW: Texture2D = preload("res://assets/sprites/scrapyard/inner_southwest.png")
-const INNER_SE: Texture2D = preload("res://assets/sprites/scrapyard/inner_southeast.png")
 const CAR_SEDAN: Texture2D = preload("res://assets/sprites/scrapyard/car_sedan.png")
 const CAR_VAN: Texture2D = preload("res://assets/sprites/scrapyard/car_van.png")
 const CAR_PICKUP: Texture2D = preload("res://assets/sprites/scrapyard/car_pickup.png")
@@ -56,6 +48,13 @@ const CRATE_OPEN: Texture2D = preload("res://assets/sprites/scrapyard/scrap_crat
 const GEAR: Texture2D = preload("res://assets/sprites/scrapyard/gear.png")
 const PIPES: Texture2D = preload("res://assets/sprites/scrapyard/pipes.png")
 const SCRAP_PILE: Texture2D = preload("res://assets/sprites/scrapyard/scrap_pile.png")
+const FALLEN_BARREL: Texture2D = preload("res://assets/sprites/scrapyard/barrel_fallen.png")
+const FACTORY_PRESS: Texture2D = preload("res://assets/sprites/scrapyard/factory_press.png")
+const FACTORY_FURNACE: Texture2D = preload("res://assets/sprites/scrapyard/factory_furnace.png")
+const FACTORY_TANK: Texture2D = preload("res://assets/sprites/scrapyard/factory_tank.png")
+const FACTORY_CONVEYOR: Texture2D = preload("res://assets/sprites/scrapyard/factory_conveyor.png")
+const FACTORY_CABINET: Texture2D = preload("res://assets/sprites/scrapyard/factory_cabinet.png")
+const FACTORY_GENERATOR: Texture2D = preload("res://assets/sprites/scrapyard/factory_generator.png")
 
 static var _light_tex: Texture2D
 
@@ -342,8 +341,7 @@ static func _draw_backdrop(room: Room) -> void:
 
 static func _draw_floor(room: Room, mask: Array, rng: RandomNumberGenerator) -> void:
 	var layer: Node2D = room.get_node("FloorLayer")
-	var atlas: Texture2D = FLOOR_ATLASES[rng.randi_range(0, FLOOR_ATLASES.size() - 1)]
-	room.set_meta("floor_atlas_path", atlas.resource_path)
+	room.set_meta("floor_atlas_path", FLOOR_ATLAS.resource_path)
 	# Fill the whole room first so cut-away corners are worn scrapyard ground,
 	# not empty black space.
 	for y: int in ROWS:
@@ -352,113 +350,87 @@ static func _draw_floor(room: Room, mask: Array, rng: RandomNumberGenerator) -> 
 	for y: int in ROWS:
 		for x: int in COLS:
 			if mask[y][x]:
-				_stamp_region(layer, atlas, x, y)
-	_stamp_floor_details(layer, mask, rng)
+				_stamp_region(layer, FLOOR_ATLAS, x, y)
+	_stamp_floor_slots(layer, mask, rng)
 
 
-static func _stamp_floor_details(layer: Node2D, mask: Array, rng: RandomNumberGenerator) -> void:
-	var details: Array[Texture2D] = [
-		preload("res://assets/sprites/scrapyard/floor_grate.png"),
-		preload("res://assets/sprites/scrapyard/floor_cracked.png"),
-		preload("res://assets/sprites/scrapyard/floor_plate.png"),
-	]
-	var count: int = rng.randi_range(3, 7)
-	for _i: int in count:
+## Extra 64px tiles sit in the restored floor so rooms differ without swapping the whole texture.
+static func _stamp_floor_slots(layer: Node2D, mask: Array, rng: RandomNumberGenerator) -> void:
+	var placed: int = 0
+	var target: int = rng.randi_range(6, 12)
+	for _attempt: int in 40:
+		if placed >= target:
+			break
 		var x: int = rng.randi_range(2, COLS - 3)
 		var y: int = rng.randi_range(2, ROWS - 3)
 		if not mask[y][x]:
 			continue
-		var texture: Texture2D = details[rng.randi_range(0, details.size() - 1)]
-		var patch: Sprite2D = Sprite2D.new()
-		patch.texture = texture
-		patch.centered = true
-		patch.position = Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
-		patch.scale = Vector2(0.22, 0.22)
-		patch.modulate = Color(1, 1, 1, 0.55)
-		patch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		layer.add_child(patch)
+		var texture: Texture2D = FLOOR_SLOTS[rng.randi_range(0, FLOOR_SLOTS.size() - 1)]
+		var tile: Sprite2D = Sprite2D.new()
+		tile.name = "FloorSlot"
+		tile.texture = texture
+		tile.centered = false
+		tile.position = Vector2(x * TILE, y * TILE)
+		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		layer.add_child(tile)
+		placed += 1
+	layer.set_meta("floor_slot_count", placed)
 
 
 static func _draw_walls(room: Room, mask: Array, open: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 	var layer: Node2D = room.get_node("WallVisuals")
-	_draw_horizontal_runs(layer, mask, open, true)
-	_draw_horizontal_runs(layer, mask, open, false)
-	_draw_vertical_runs(layer, mask, open, true)
-	_draw_vertical_runs(layer, mask, open, false)
+	for y: int in ROWS:
+		for x: int in COLS:
+			if not mask[y][x]:
+				continue
+			var north: bool = _solid_side(mask, open, x, y - 1)
+			var south: bool = _solid_side(mask, open, x, y + 1)
+			var west: bool = _solid_side(mask, open, x - 1, y)
+			var east: bool = _solid_side(mask, open, x + 1, y)
+			# Every exposed edge is a straight tile-aligned run, including corners.
+			if north:
+				_stamp_straight_wall(layer, WALL_NORTH, x, y, "north")
+			if south:
+				_stamp_straight_wall(layer, WALL_SOUTH, x, y, "south")
+			if west:
+				_stamp_straight_wall(layer, WALL_WEST, x, y, "west")
+			if east:
+				_stamp_straight_wall(layer, WALL_EAST, x, y, "east")
 	_stamp_wall_details(layer, mask, open, rng)
 
 
-static func _draw_horizontal_runs(layer: Node2D, mask: Array, open: Array[Vector2i], north: bool) -> void:
-	var texture: Texture2D = WALL_NORTH if north else WALL_SOUTH
-	var facing: String = "north" if north else "south"
-	for y: int in ROWS:
-		var x: int = 0
-		while x < COLS:
-			var edge: bool = mask[y][x] and _solid_side(mask, open, x, y - 1 if north else y + 1)
-			if not edge:
-				x += 1
-				continue
-			var x0: int = x
-			while x < COLS and mask[y][x] and _solid_side(mask, open, x, y - 1 if north else y + 1):
-				x += 1
-			_stamp_horizontal_run(layer, texture, x0, x, y, north, facing)
+static func _stamp_straight_wall(layer: Node2D, texture: Texture2D, x: int, y: int, facing: String) -> void:
+	var scale: Vector2 = Vector2.ONE
+	var size: Vector2 = Vector2(texture.get_width(), texture.get_height())
+	var pos: Vector2 = Vector2(x * TILE, y * TILE)
+	if facing == "north" or facing == "south":
+		scale.x = float(TILE) / float(texture.get_width())
+		size = Vector2(TILE, texture.get_height())
+		pos.x = float(x * TILE)
+		# Sit the strip on the wall tile, flush with the floor edge.
+		pos.y = float(y * TILE) - size.y if facing == "north" else float(y * TILE + TILE)
+	else:
+		scale.y = float(TILE) / float(texture.get_height())
+		size = Vector2(texture.get_width(), TILE)
+		pos.y = float(y * TILE)
+		pos.x = float(x * TILE) - size.x if facing == "west" else float(x * TILE + TILE)
+	_stamp_wall_sprite(layer, texture, pos, size, scale, facing)
 
 
-static func _draw_vertical_runs(layer: Node2D, mask: Array, open: Array[Vector2i], west: bool) -> void:
-	var texture: Texture2D = WALL_WEST if west else WALL_EAST
-	var facing: String = "west" if west else "east"
-	for x: int in COLS:
-		var y: int = 0
-		while y < ROWS:
-			var edge: bool = mask[y][x] and _solid_side(mask, open, x - 1 if west else x + 1, y)
-			if not edge:
-				y += 1
-				continue
-			var y0: int = y
-			while y < ROWS and mask[y][x] and _solid_side(mask, open, x - 1 if west else x + 1, y):
-				y += 1
-			_stamp_vertical_run(layer, texture, y0, y, x, west, facing)
-
-
-static func _stamp_horizontal_run(layer: Node2D, texture: Texture2D, x0: int, x1: int, y: int, north: bool, facing: String) -> void:
-	var left: float = float(x0 * TILE)
-	var right: float = float(x1 * TILE)
-	var top: float = float(y * TILE) - float(texture.get_height()) + 22.0 if north else float(y * TILE + TILE) - 16.0
-	_stamp_wall_backing(layer, Rect2(left, top + 8.0, right - left, float(texture.get_height()) - 10.0), north)
-	var cursor: float = left
-	var step: float = float(texture.get_width()) - 8.0
-	while cursor < right - 1.0:
-		_stamp_sprite(layer, texture, Vector2(cursor, top), facing)
-		cursor += step
-	# Cap the run so the last piece ends on the straight edge.
-	if right - left > float(texture.get_width()):
-		_stamp_sprite(layer, texture, Vector2(right - float(texture.get_width()), top), facing)
-
-
-static func _stamp_vertical_run(layer: Node2D, texture: Texture2D, y0: int, y1: int, x: int, west: bool, facing: String) -> void:
-	var top: float = float(y0 * TILE)
-	var bottom: float = float(y1 * TILE)
-	var left: float = float(x * TILE) - float(texture.get_width()) + 18.0 if west else float(x * TILE + TILE) - 18.0
-	_stamp_wall_backing(layer, Rect2(left + 6.0, top, float(texture.get_width()) - 8.0, bottom - top), false)
-	var cursor: float = top
-	var step: float = float(texture.get_height()) - 10.0
-	while cursor < bottom - 1.0:
-		_stamp_sprite(layer, texture, Vector2(left, cursor), facing)
-		cursor += step
-	if bottom - top > float(texture.get_height()):
-		_stamp_sprite(layer, texture, Vector2(left, bottom - float(texture.get_height())), facing)
-
-
-static func _stamp_wall_backing(layer: Node2D, rect: Rect2, lit: bool) -> void:
-	var fill: Polygon2D = Polygon2D.new()
-	fill.color = Color(0.16, 0.14, 0.12, 1) if lit else Color(0.10, 0.09, 0.08, 1)
-	fill.polygon = PackedVector2Array([
-		rect.position,
-		rect.position + Vector2(rect.size.x, 0),
-		rect.position + rect.size,
-		rect.position + Vector2(0, rect.size.y),
-	])
-	layer.add_child(fill)
+static func _stamp_wall_sprite(layer: Node2D, texture: Texture2D, pos: Vector2, size: Vector2, scale: Vector2, facing: String) -> void:
+	pos.x = clampf(pos.x, 0.0, ROOM_SIZE.x - size.x)
+	pos.y = clampf(pos.y, 0.0, ROOM_SIZE.y - size.y)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.texture = texture
+	sprite.centered = false
+	sprite.position = pos
+	sprite.scale = scale
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.modulate = ScrapyardLight.wall_modulate(facing if facing in ["north", "south", "east", "west"] else "north")
+	layer.add_child(sprite)
+	var occluder: LightOccluder2D = ScrapyardLight.make_occluder(size)
+	occluder.position = pos + size * 0.5
+	layer.add_child(occluder)
 
 
 static func _stamp_wall_details(layer: Node2D, mask: Array, open: Array[Vector2i], rng: RandomNumberGenerator) -> void:
@@ -500,27 +472,6 @@ static func _stamp_region(layer: Node2D, atlas: Texture2D, x: int, y: int) -> vo
 	tile.position = Vector2(x * TILE, y * TILE)
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	layer.add_child(tile)
-
-
-static func _stamp_sprite(layer: Node2D, texture: Texture2D, pos: Vector2, facing: String = "") -> void:
-	var room: Node = layer.get_parent()
-	var floor_layer: Node2D = room.get_node_or_null("FloorLayer") as Node2D if room != null else null
-	if floor_layer != null and texture != null:
-		var shadow: Polygon2D = ScrapyardLight.make_shadow(float(texture.get_width()) * 0.72, float(texture.get_height()) * 0.28)
-		shadow.position = pos + Vector2(float(texture.get_width()) * 0.5, float(texture.get_height()) * 0.62) + ScrapyardLight.SHADOW_OFFSET
-		floor_layer.add_child(shadow)
-	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = texture
-	sprite.centered = false
-	sprite.position = pos
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	if facing != "":
-		sprite.modulate = ScrapyardLight.wall_modulate(facing)
-	layer.add_child(sprite)
-	if texture != null:
-		var occluder: LightOccluder2D = ScrapyardLight.make_occluder(Vector2(texture.get_width(), texture.get_height()))
-		occluder.position = pos + Vector2(float(texture.get_width()) * 0.5, float(texture.get_height()) * 0.5)
-		layer.add_child(occluder)
 
 
 static func _is_door_opening(open: Array[Vector2i], x: int, y: int) -> bool:
@@ -598,11 +549,13 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 		var slots: Array[Vector2] = _pick_row(mask, blocked, 3, 400.0)
 		room.set_meta("offer_slots", slots)
 		_place_shop_set(room, mask, blocked, slots)
+		_place_factory(room, mask, blocked, rng, 1)
 		_place_special_dressing(room, mask, blocked, rng)
 		return
 	if kind == "item":
 		var choices: Array[Vector2] = _pick_row(mask, blocked, 2, 240.0)
 		room.set_meta("choice_slots", choices)
+		_place_factory(room, mask, blocked, rng, 1)
 		_place_special_dressing(room, mask, blocked, rng)
 		return
 
@@ -622,6 +575,9 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 	for _i: int in crate_count:
 		_try_place_breakable(room, mask, blocked, CRATE_SCENE, Vector2(54, 56), rng)
 
+	_place_oil(room, mask, blocked, rng)
+	_place_factory(room, mask, blocked, rng, 1 if kind == "boss" else rng.randi_range(1, 3))
+
 	var prop_count: int = rng.randi_range(4, 7)
 	for _i: int in prop_count:
 		_try_place_solid_scrap(room, mask, blocked, rng)
@@ -638,6 +594,15 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 	if room.get_node("Obstacles").get_child_count() == 0 or not _has_car(room):
 		_force_car(room, mask, reserved, blocked)
 	blocked = _solid_rects(room, reserved)
+	if not _has_named_child(room.get_node("Breakables"), "OilBarrel"):
+		_try_place_breakable(room, mask, blocked, OIL_BARREL_SCENE, Vector2(36, 48), rng)
+	if not _has_named_child(room.get_node("Breakables"), "OilBarrel"):
+		_force_breakable(room, mask, reserved, OIL_BARREL_SCENE, Vector2(36, 48))
+		var last_break: Node = room.get_node("Breakables").get_child(room.get_node("Breakables").get_child_count() - 1)
+		if last_break != null:
+			last_break.name = "OilBarrel"
+	if not _has_factory(room):
+		_place_factory(room, mask, blocked, rng, 1)
 
 	_place_enemies(room, mask, blocked, kind, rng)
 
@@ -655,10 +620,15 @@ static func _place_shop_set(room: Room, mask: Array, blocked: Array[Rect2], slot
 		for slot: Vector2 in slots:
 			mid += slot
 		mid /= float(slots.size())
-	var van_size: Vector2 = Vector2(250, 112)
+	var van_size: Vector2 = Vector2(270, 108)
 	var dealer_size: Vector2 = Vector2(52, 40)
-	var van_spot: Vector2 = _shop_spot(mask, blocked, van_size, mid + Vector2(-48, -150))
+	var van_spot: Vector2 = _shop_spot(mask, blocked, van_size, mid + Vector2(-36, -156))
 	_spawn_named_prop(room, "CamperVan", CAMPER_VAN, van_spot, van_size)
+	var van: Node = room.get_node_or_null("Obstacles/CamperVan")
+	if van != null:
+		var van_sprite: Sprite2D = van.get_node_or_null("Sprite") as Sprite2D
+		if van_sprite != null and CAMPER_VAN.get_width() > 0:
+			van_sprite.scale = Vector2(van_size.x / float(CAMPER_VAN.get_width()), van_size.y / float(CAMPER_VAN.get_height()))
 	blocked.append(Rect2(van_spot - van_size * 0.5, van_size).grow(16.0))
 	var dealer_spot: Vector2 = _shop_spot(mask, blocked, dealer_size, van_spot + Vector2(200, 24))
 	if dealer_spot.distance_to(van_spot) < 80.0:
@@ -712,6 +682,17 @@ static func _try_place_car(room: Room, mask: Array, blocked: Array[Rect2], rng: 
 	return false
 
 
+static func _has_named_child(parent: Node, prefix: String) -> bool:
+	for child: Node in parent.get_children():
+		if str(child.name).begins_with(prefix):
+			return true
+	return false
+
+
+static func _has_factory(room: Room) -> bool:
+	return _has_named_child(room.get_node("Obstacles"), "Factory")
+
+
 static func _has_car(room: Room) -> bool:
 	for child: Node in room.get_node("Obstacles").get_children():
 		var prop: ScrapProp = child as ScrapProp
@@ -742,6 +723,64 @@ static func _force_car(room: Room, mask: Array, reserved: Array[Rect2], blocked:
 				_spawn_car(room, fallback, spot, false)
 				blocked.append(Rect2(spot - fallback_size * 0.5, fallback_size).grow(12.0))
 				return
+
+
+static func _place_oil(room: Room, mask: Array, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
+	var barrel_count: int = rng.randi_range(1, 2)
+	for _i: int in barrel_count:
+		_try_place_breakable(room, mask, blocked, OIL_BARREL_SCENE, Vector2(36, 48), rng)
+	if rng.randf() < 0.7:
+		_place_fallen_slick(room, mask, blocked, rng)
+
+
+static func _place_fallen_slick(room: Room, mask: Array, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
+	var size: Vector2 = Vector2(72, 48)
+	var spot: Vector2 = _find_spot(mask, blocked, size, 24.0, rng)
+	if spot == Vector2.INF:
+		return
+	var slick: Node2D = OIL_SLICK_SCENE.instantiate() as Node2D
+	slick.name = "OilSlick"
+	slick.position = spot
+	slick.add_child(ScrapyardLight.make_shadow(72.0, 36.0))
+	room.get_node("Dressing").add_child(slick)
+	var fallen_holder: Node2D = Node2D.new()
+	fallen_holder.name = "FallenBarrel"
+	fallen_holder.position = spot + Vector2(rng.randf_range(-18, 18), rng.randf_range(-10, 10))
+	fallen_holder.add_child(ScrapyardLight.make_shadow(48.0, 22.0))
+	var fallen: Sprite2D = Sprite2D.new()
+	fallen.texture = FALLEN_BARREL
+	fallen.rotation = rng.randf_range(-0.4, 0.4)
+	fallen_holder.add_child(fallen)
+	room.get_node("Dressing").add_child(fallen_holder)
+	blocked.append(Rect2(spot - size * 0.5, size).grow(8.0))
+
+
+static func _place_factory(room: Room, mask: Array, blocked: Array[Rect2], rng: RandomNumberGenerator, count: int) -> void:
+	var variants: Array[Dictionary] = [
+		{"name": "FactoryPress", "tex": FACTORY_PRESS, "size": Vector2(62, 96)},
+		{"name": "FactoryFurnace", "tex": FACTORY_FURNACE, "size": Vector2(86, 96)},
+		{"name": "FactoryTank", "tex": FACTORY_TANK, "size": Vector2(70, 96)},
+		{"name": "FactoryConveyor", "tex": FACTORY_CONVEYOR, "size": Vector2(124, 46)},
+		{"name": "FactoryCabinet", "tex": FACTORY_CABINET, "size": Vector2(42, 88)},
+		{"name": "FactoryGenerator", "tex": FACTORY_GENERATOR, "size": Vector2(78, 88)},
+	]
+	var start: int = rng.randi_range(0, variants.size() - 1)
+	var placed: int = 0
+	for offset: int in variants.size():
+		if placed >= count:
+			return
+		var variant: Dictionary = variants[(start + offset) % variants.size()]
+		var size: Vector2 = variant["size"]
+		var spot: Vector2 = _find_spot(mask, blocked, size, 26.0, rng)
+		if spot == Vector2.INF:
+			continue
+		var prop: ScrapProp = PROP_SCENE.instantiate() as ScrapProp
+		prop.name = str(variant["name"])
+		prop.position = spot
+		room.get_node("Obstacles").add_child(prop)
+		prop.setup(variant["tex"], size)
+		blocked.append(Rect2(spot - size * 0.5, size).grow(14.0))
+		placed += 1
 
 
 static func _try_place_solid_scrap(room: Room, mask: Array, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
@@ -787,6 +826,8 @@ static func _try_place_breakable(room: Room, mask: Array, blocked: Array[Rect2],
 	if spot == Vector2.INF:
 		return
 	var node: Node2D = scene.instantiate() as Node2D
+	if scene == OIL_BARREL_SCENE:
+		node.name = "OilBarrel"
 	node.position = spot
 	room.get_node("Breakables").add_child(node)
 	blocked.append(Rect2(spot - size * 0.5, size).grow(14.0))
@@ -966,14 +1007,37 @@ static func _strip_blockers(room: Room, mask: Array, reserved: Array[Rect2], ope
 			blocked.append(_node_block_rect(child, Vector2(80, 80)))
 		if _paths_clear(mask, blocked, open):
 			return
-		if obstacles.get_child_count() > 0:
+		var removed: bool = _strip_last_unless(obstacles, ["car_", "Factory", "CamperVan", "ShopDealer"])
+		if not removed:
+			removed = _strip_last_unless(breakables, ["OilBarrel"])
+		if not removed and obstacles.get_child_count() > 0:
 			var last: Node = obstacles.get_child(obstacles.get_child_count() - 1)
 			obstacles.remove_child(last)
 			last.free()
-		elif breakables.get_child_count() > 0:
+		elif not removed and breakables.get_child_count() > 0:
 			var last_break: Node = breakables.get_child(breakables.get_child_count() - 1)
 			breakables.remove_child(last_break)
 			last_break.free()
+
+
+static func _strip_last_unless(parent: Node, keep_tokens: Array[String]) -> bool:
+	for i: int in range(parent.get_child_count() - 1, -1, -1):
+		var child: Node = parent.get_child(i)
+		var label: String = str(child.name)
+		var prop: ScrapProp = child as ScrapProp
+		if prop != null and prop.texture != null:
+			label += " " + prop.texture.resource_path
+		var keep: bool = false
+		for token: String in keep_tokens:
+			if label.contains(token):
+				keep = true
+				break
+		if keep:
+			continue
+		parent.remove_child(child)
+		child.free()
+		return true
+	return false
 
 
 static func _open_points(mask: Array, blocked: Array[Rect2], _clearance: float) -> Array[Vector2]:

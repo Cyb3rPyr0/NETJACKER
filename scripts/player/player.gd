@@ -14,6 +14,7 @@ signal died
 signal ability_changed(progress: float, ready: bool, display_name: String)
 
 const BASE_SPEED: float = 240.0
+const OIL_SLOW: float = 0.5
 const ACCELERATION: float = 2200.0
 const FRICTION: float = 2600.0
 const DODGE_DURATION: float = 0.2
@@ -43,6 +44,7 @@ var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
 var dodge_charges: int = 0
+var _oil_count: int = 0
 
 var _move_velocity: Vector2 = Vector2.ZERO
 var _knockback: Vector2 = Vector2.ZERO
@@ -117,7 +119,7 @@ func _physics_process(delta: float) -> void:
 			if _dodge_time_left <= 0.0:
 				invulnerable = false
 		else:
-			var target: Vector2 = input_dir * BASE_SPEED * stats.speed_multiplier
+			var target: Vector2 = input_dir * BASE_SPEED * stats.speed_multiplier * _oil_multiplier()
 			var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
 			_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
@@ -155,6 +157,7 @@ func revive() -> void:
 	_move_velocity = Vector2.ZERO
 	_dodge_time_left = 0.0
 	_refresh_progress = 0.0
+	_oil_count = 0
 	dodge_charges = stats.dodge_count
 	equipped_cybernetics.clear()
 	modulate = Color.WHITE
@@ -169,6 +172,22 @@ func revive() -> void:
 			weapons.call("set_weapon", current_weapon)
 	dodge_charges_changed.emit(dodge_charges)
 	emit_state()
+
+
+func add_oil() -> void:
+	_oil_count += 1
+
+
+func remove_oil() -> void:
+	_oil_count = maxi(_oil_count - 1, 0)
+
+
+func oil_slowed() -> bool:
+	return _oil_count > 0
+
+
+func _oil_multiplier() -> float:
+	return OIL_SLOW if _oil_count > 0 else 1.0
 
 
 func _die() -> void:
