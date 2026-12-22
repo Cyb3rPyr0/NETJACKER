@@ -1,7 +1,9 @@
 class_name FloorManager
-extends Node
+extends Node2D
 ## Builds a floor from a FloorLayout. Every room is instantiated once and kept alive so its
 ## state (dead enemies, open doors) persists. Only the current room is in the tree.
+## This node is a Node2D so rooms share the same 2D canvas as the player. A plain Node
+## parent makes Godot draw the room on top of the player and other world objects.
 
 signal room_changed(cell: Vector2i, room: Room)
 
