@@ -1,0 +1,218 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/room.gd" id="1_room"]
+[ext_resource type="Shader" path="res://scenes/rooms/floor_grid.gdshader" id="2_shader"]
+[ext_resource type="PackedScene" path="res://scenes/rooms/door.tscn" id="3_door"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_floor"]
+shader = ExtResource("2_shader")
+shader_parameter/room_size = Vector2(1152, 704)
+
+[node name="Room" type="Node2D"]
+script = ExtResource("1_room")
+
+[node name="Backdrop" type="Polygon2D" parent="."]
+color = Color(0.01, 0.02, 0.04, 1)
+polygon = PackedVector2Array(0, 0, 1152, 0, 1152, 704, 0, 704)
+
+[node name="WallBand" type="Polygon2D" parent="."]
+color = Color(0.07, 0.09, 0.12, 1)
+polygon = PackedVector2Array(0, 133.49, 133.49, 0, 1018.51, 0, 1152, 133.49, 1152, 570.51, 1018.51, 704, 133.49, 704, 0, 570.51)
+
+[node name="OuterEdge" type="Line2D" parent="WallBand"]
+points = PackedVector2Array(0, 133.49, 133.49, 0, 1018.51, 0, 1152, 133.49, 1152, 570.51, 1018.51, 704, 133.49, 704, 0, 570.51)
+closed = true
+width = 4.0
+default_color = Color(0.02, 0.03, 0.05, 1)
+joint_mode = 2
+
+[node name="WallDetails" type="Node2D" parent="."]
+
+[node name="Seam" type="Line2D" parent="WallDetails"]
+points = PackedVector2Array(32, 146.75, 146.75, 32, 1005.25, 32, 1120, 146.75, 1120, 557.25, 1005.25, 672, 146.75, 672, 32, 557.25)
+closed = true
+width = 2.0
+default_color = Color(0.16, 0.2, 0.3, 0.8)
+joint_mode = 2
+
+[node name="PlateTL" type="Polygon2D" parent="WallDetails"]
+color = Color(0.12, 0.14, 0.21, 1)
+polygon = PackedVector2Array(57.56, 105.64, 105.64, 57.56, 121.19, 73.11, 73.11, 121.19)
+
+[node name="PlateEdgeTL" type="Line2D" parent="WallDetails/PlateTL"]
+points = PackedVector2Array(57.56, 105.64, 105.64, 57.56, 121.19, 73.11, 73.11, 121.19)
+closed = true
+width = 1.5
+default_color = Color(0.05, 0.06, 0.09, 1)
+
+[node name="PlateGlowTL" type="Line2D" parent="WallDetails/PlateTL"]
+points = PackedVector2Array(70.99, 107.76, 107.76, 70.99)
+width = 3.0
+default_color = Color(1, 0.2, 0.7, 0.85)
+
+[node name="PlateTR" type="Polygon2D" parent="WallDetails"]
+color = Color(0.12, 0.14, 0.21, 1)
+polygon = PackedVector2Array(1094.44, 105.64, 1046.36, 57.56, 1030.81, 73.11, 1078.89, 121.19)
+
+[node name="PlateEdgeTR" type="Line2D" parent="WallDetails/PlateTR"]
+points = PackedVector2Array(1094.44, 105.64, 1046.36, 57.56, 1030.81, 73.11, 1078.89, 121.19)
+closed = true
+width = 1.5
+default_color = Color(0.05, 0.06, 0.09, 1)
+
+[node name="PlateGlowTR" type="Line2D" parent="WallDetails/PlateTR"]
+points = PackedVector2Array(1081.01, 107.76, 1044.24, 70.99)
+width = 3.0
+default_color = Color(1, 0.2, 0.7, 0.85)
+
+[node name="PlateBR" type="Polygon2D" parent="WallDetails"]
+color = Color(0.12, 0.14, 0.21, 1)
+polygon = PackedVector2Array(1094.44, 598.36, 1046.36, 646.44, 1030.81, 630.89, 1078.89, 582.81)
+
+[node name="PlateEdgeBR" type="Line2D" parent="WallDetails/PlateBR"]
+points = PackedVector2Array(1094.44, 598.36, 1046.36, 646.44, 1030.81, 630.89, 1078.89, 582.81)
+closed = true
+width = 1.5
+default_color = Color(0.05, 0.06, 0.09, 1)
+
+[node name="PlateGlowBR" type="Line2D" parent="WallDetails/PlateBR"]
+points = PackedVector2Array(1081.01, 596.24, 1044.24, 633.01)
+width = 3.0
+default_color = Color(1, 0.2, 0.7, 0.85)
+
+[node name="PlateBL" type="Polygon2D" parent="WallDetails"]
+color = Color(0.12, 0.14, 0.21, 1)
+polygon = PackedVector2Array(57.56, 598.36, 105.64, 646.44, 121.19, 630.89, 73.11, 582.81)
+
+[node name="PlateEdgeBL" type="Line2D" parent="WallDetails/PlateBL"]
+points = PackedVector2Array(57.56, 598.36, 105.64, 646.44, 121.19, 630.89, 73.11, 582.81)
+closed = true
+width = 1.5
+default_color = Color(0.05, 0.06, 0.09, 1)
+
+[node name="PlateGlowBL" type="Line2D" parent="WallDetails/PlateBL"]
+points = PackedVector2Array(70.99, 596.24, 107.76, 633.01)
+width = 3.0
+default_color = Color(1, 0.2, 0.7, 0.85)
+
+[node name="Floor" type="Polygon2D" parent="."]
+material = SubResource("ShaderMaterial_floor")
+color = Color(0.04, 0.05, 0.09, 1)
+polygon = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+
+[node name="InnerShadow" type="Node2D" parent="."]
+
+[node name="Shade1" type="Line2D" parent="InnerShadow"]
+points = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+closed = true
+width = 60
+default_color = Color(0, 0, 0.02, 0.1)
+joint_mode = 2
+
+[node name="Shade2" type="Line2D" parent="InnerShadow"]
+points = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+closed = true
+width = 38
+default_color = Color(0, 0, 0.02, 0.13)
+joint_mode = 2
+
+[node name="Shade3" type="Line2D" parent="InnerShadow"]
+points = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+closed = true
+width = 20
+default_color = Color(0, 0, 0.02, 0.18)
+joint_mode = 2
+
+[node name="Neon" type="Node2D" parent="."]
+
+[node name="GlowWide" type="Line2D" parent="Neon"]
+points = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+closed = true
+width = 20.0
+default_color = Color(0.1, 0.9, 1, 0.06)
+joint_mode = 2
+
+[node name="Glow" type="Line2D" parent="Neon"]
+points = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+closed = true
+width = 9.0
+default_color = Color(0.1, 0.9, 1, 0.16)
+joint_mode = 2
+
+[node name="Edge" type="Line2D" parent="Neon"]
+points = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)
+closed = true
+width = 3.0
+default_color = Color(0.1, 0.9, 1, 1)
+joint_mode = 2
+
+[node name="Walls" type="StaticBody2D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="WallCornerTL" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(0, 0, 160, 0, 160, 64, 64, 160, 0, 160)
+
+[node name="WallCornerTR" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(1152, 0, 992, 0, 992, 64, 1088, 160, 1152, 160)
+
+[node name="WallCornerBR" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(1152, 704, 992, 704, 992, 640, 1088, 544, 1152, 544)
+
+[node name="WallCornerBL" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(0, 704, 160, 704, 160, 640, 64, 544, 0, 544)
+
+[node name="WallTopL" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(160, 0, 512, 0, 512, 64, 160, 64)
+
+[node name="WallTopR" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(640, 0, 992, 0, 992, 64, 640, 64)
+
+[node name="WallBottomL" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(160, 640, 512, 640, 512, 704, 160, 704)
+
+[node name="WallBottomR" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(640, 640, 992, 640, 992, 704, 640, 704)
+
+[node name="WallLeftT" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(0, 160, 64, 160, 64, 288, 0, 288)
+
+[node name="WallLeftB" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(0, 416, 64, 416, 64, 544, 0, 544)
+
+[node name="WallRightT" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(1088, 160, 1152, 160, 1152, 288, 1088, 288)
+
+[node name="WallRightB" type="CollisionPolygon2D" parent="Walls"]
+polygon = PackedVector2Array(1088, 416, 1152, 416, 1152, 544, 1088, 544)
+
+[node name="Doors" type="Node2D" parent="."]
+
+[node name="DoorNorth" parent="Doors" instance=ExtResource("3_door")]
+position = Vector2(576, 32)
+direction = Vector2i(0, -1)
+
+[node name="DoorSouth" parent="Doors" instance=ExtResource("3_door")]
+position = Vector2(576, 672)
+rotation = 3.141593
+direction = Vector2i(0, 1)
+
+[node name="DoorWest" parent="Doors" instance=ExtResource("3_door")]
+position = Vector2(32, 352)
+rotation = -1.570796
+direction = Vector2i(-1, 0)
+
+[node name="DoorEast" parent="Doors" instance=ExtResource("3_door")]
+position = Vector2(1120, 352)
+rotation = 1.570796
+direction = Vector2i(1, 0)
+
+[node name="Obstacles" type="Node2D" parent="."]
+
+[node name="Breakables" type="Node2D" parent="."]
+
+[node name="Enemies" type="Node2D" parent="."]
+process_mode = 4
+
+[node name="PlayerSpawn" type="Marker2D" parent="."]
+position = Vector2(576, 352)

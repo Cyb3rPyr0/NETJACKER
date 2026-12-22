@@ -12,7 +12,7 @@ signal reload_finished
 const PROJECTILE_SCENE: PackedScene = preload("res://scenes/combat/projectile.tscn")
 const DEFAULT_WEAPON: WeaponData = preload("res://data/weapons/pistol.tres")
 const AIM_STICK_THRESHOLD: float = 0.2
-const MUZZLE_OFFSET: float = 14.0
+const MUZZLE_OFFSET: float = 26.0
 
 @export var weapon: WeaponData = DEFAULT_WEAPON
 

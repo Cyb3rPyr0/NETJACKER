@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/combat/weapon_controller.tscn" id="3"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
-radius = 10.0
+radius = 18.0
 
 [node name="Player" type="CharacterBody2D"]
 collision_layer = 2
@@ -16,19 +16,47 @@ stats = ExtResource("2")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_1")
 
+[node name="Shadow" type="Polygon2D" parent="."]
+color = Color(0, 0, 0, 0.35)
+polygon = PackedVector2Array(20, 15, 19.319, 17.329, 17.321, 19.5, 14.142, 21.364, 10, 22.794, 5.176, 23.693, 0, 24, -5.176, 23.693, -10, 22.794, -14.142, 21.364, -17.321, 19.5, -19.319, 17.329, -20, 15, -19.319, 12.671, -17.321, 10.5, -14.142, 8.636, -10, 7.206, -5.176, 6.307, 0, 6, 5.176, 6.307, 10, 7.206, 14.142, 8.636, 17.321, 10.5, 19.319, 12.671)
+
 [node name="Body" type="Polygon2D" parent="."]
-color = Color(0.1, 0.9, 1, 1)
-polygon = PackedVector2Array(-10, -10, 10, -10, 10, 10, -10, 10)
+color = Color(0.04, 0.16, 0.24, 1)
+polygon = PackedVector2Array(17, 0, 16.421, 4.4, 14.722, 8.5, 12.021, 12.021, 8.5, 14.722, 4.4, 16.421, 0, 17, -4.4, 16.421, -8.5, 14.722, -12.021, 12.021, -14.722, 8.5, -16.421, 4.4, -17, 0, -16.421, -4.4, -14.722, -8.5, -12.021, -12.021, -8.5, -14.722, -4.4, -16.421, 0, -17, 4.4, -16.421, 8.5, -14.722, 12.021, -12.021, 14.722, -8.5, 16.421, -4.4)
+
+[node name="Outline" type="Line2D" parent="Body"]
+points = PackedVector2Array(17, 0, 16.421, 4.4, 14.722, 8.5, 12.021, 12.021, 8.5, 14.722, 4.4, 16.421, 0, 17, -4.4, 16.421, -8.5, 14.722, -12.021, 12.021, -14.722, 8.5, -16.421, 4.4, -17, 0, -16.421, -4.4, -14.722, -8.5, -12.021, -12.021, -8.5, -14.722, -4.4, -16.421, 0, -17, 4.4, -16.421, 8.5, -14.722, 12.021, -12.021, 14.722, -8.5, 16.421, -4.4)
+closed = true
+width = 3.0
+default_color = Color(0.1, 0.95, 1, 1)
+joint_mode = 2
+
+[node name="Visor" type="Polygon2D" parent="Body"]
+position = Vector2(-4, 0)
+color = Color(0.1, 0.95, 1, 0.35)
+polygon = PackedVector2Array(-7, -6, 7, -6, 7, 6, -7, 6)
+
+[node name="Core" type="Polygon2D" parent="Body"]
+position = Vector2(-4, 0)
+color = Color(0.85, 1, 1, 1)
+polygon = PackedVector2Array(4.5, 0, 3.897, 2.25, 2.25, 3.897, 0, 4.5, -2.25, 3.897, -3.897, 2.25, -4.5, 0, -3.897, -2.25, -2.25, -3.897, 0, -4.5, 2.25, -3.897, 3.897, -2.25)
 
 [node name="AimIndicator" type="Node2D" parent="."]
 
-[node name="Pointer" type="Polygon2D" parent="AimIndicator"]
-color = Color(1, 0.2, 0.7, 1)
-polygon = PackedVector2Array(12, -5, 24, 0, 12, 5)
+[node name="Gun" type="Polygon2D" parent="AimIndicator"]
+color = Color(0.16, 0.2, 0.28, 1)
+polygon = PackedVector2Array(8, -4, 19, -4, 19, -2.5, 26, -2.5, 26, 2.5, 19, 2.5, 19, 4, 8, 4)
+
+[node name="GunOutline" type="Line2D" parent="AimIndicator/Gun"]
+points = PackedVector2Array(8, -4, 19, -4, 19, -2.5, 26, -2.5, 26, 2.5, 19, 2.5, 19, 4, 8, 4)
+closed = true
+width = 1.5
+default_color = Color(1, 0.2, 0.7, 1)
 
 [node name="WeaponController" parent="." instance=ExtResource("3")]
 
 [node name="Camera2D" type="Camera2D" parent="."]
 enabled = true
+zoom = Vector2(1.5, 1.5)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0

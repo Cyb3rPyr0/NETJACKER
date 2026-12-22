@@ -1,0 +1,27 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/shooter_enemy.gd" id="1_enemy"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 16.0
+
+[node name="ShooterEnemy" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("1_enemy")
+max_health = 2.0
+outline_color = Color(1, 0.35, 0.95, 1)
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.4, 0.08, 0.6, 1)
+polygon = PackedVector2Array(18, 0, 9, 15.6, -9, 15.6, -18, 0, -9, -15.6, 9, -15.6)
+
+[node name="Core" type="Polygon2D" parent="Visual"]
+color = Color(1, 0.2, 0.85, 1)
+polygon = PackedVector2Array(7, 0, 4.9, 4.9, 0, 7, -4.9, 4.9, -7, 0, -4.9, -4.9, 0, -7, 4.9, -4.9)

@@ -16,6 +16,7 @@ var _hit: bool = false
 
 
 func _ready() -> void:
+	add_to_group("projectiles")
 	rotation = direction.angle()
 	body_entered.connect(_on_body_entered)
 

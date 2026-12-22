@@ -8,12 +8,20 @@ signal dodge_charges_changed(charges: int)
 signal health_changed(health: int, max_health: int)
 ## `progress` is 0.0 to 1.0 for the charge currently refreshing (1.0 when all charges are ready).
 signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
+## Emitted once when health reaches 0.
+signal died
 
-const BASE_SPEED: float = 220.0
+const BASE_SPEED: float = 240.0
 const ACCELERATION: float = 2200.0
 const FRICTION: float = 2600.0
 const DODGE_DURATION: float = 0.2
-const DODGE_SPEED: float = 560.0
+const DODGE_SPEED: float = 620.0
+const HIT_INVULNERABLE_TIME: float = 1.0
+const HIT_FLASH_TIME: float = 0.18
+const BLINK_INTERVAL: float = 0.08
+const KNOCKBACK_SPEED: float = 280.0
+const KNOCKBACK_DECAY: float = 1400.0
+const HIT_COLOR: Color = Color(1.0, 0.2, 0.2, 1.0)
 const DEFAULT_STATS: CharacterStats = preload("res://data/characters/basic.tres")
 
 @export var stats: CharacterStats = DEFAULT_STATS
@@ -21,8 +29,17 @@ const DEFAULT_STATS: CharacterStats = preload("res://data/characters/basic.tres"
 ## Current health in half-hearts.
 var health: int = 0
 var aim_direction: Vector2 = Vector2.RIGHT
+## True only during the dodge dash.
 var invulnerable: bool = false
+## True for a short time after being hit (separate from the dodge flag).
+var hit_invulnerable: bool = false
+var dead: bool = false
 var dodge_charges: int = 0
+
+var _move_velocity: Vector2 = Vector2.ZERO
+var _knockback: Vector2 = Vector2.ZERO
+var _hit_invuln_left: float = 0.0
+var _hit_flash_left: float = 0.0
 
 var _dodge_time_left: float = 0.0
 var _dodge_direction: Vector2 = Vector2.ZERO
@@ -46,25 +63,101 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_update_aim()
 	_update_dodge_refresh(delta)
+	_update_hit_state(delta)
+	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 
-	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-
-	if Input.is_action_just_pressed("dodge"):
-		_try_dodge(input_dir)
-
-	if invulnerable:
-		_dodge_time_left -= delta
-		velocity = _dodge_direction * DODGE_SPEED
-		if _dodge_time_left <= 0.0:
-			invulnerable = false
+	if dead:
+		_move_velocity = _move_velocity.move_toward(Vector2.ZERO, FRICTION * delta)
 	else:
-		var target: Vector2 = input_dir * BASE_SPEED * stats.speed_multiplier
-		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
-		velocity = velocity.move_toward(target, rate * delta)
+		_update_aim()
+		var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if Input.is_action_just_pressed("dodge"):
+			_try_dodge(input_dir)
 
+		if invulnerable:
+			_dodge_time_left -= delta
+			_move_velocity = _dodge_direction * DODGE_SPEED
+			if _dodge_time_left <= 0.0:
+				invulnerable = false
+		else:
+			var target: Vector2 = input_dir * BASE_SPEED * stats.speed_multiplier
+			var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
+			_move_velocity = _move_velocity.move_toward(target, rate * delta)
+
+	velocity = _move_velocity + _knockback
 	move_and_slide()
+	# Keep walls from building up hidden speed in either component.
+	_move_velocity = velocity - _knockback
+
+
+## Damage in half-hearts (standard hit = 1, big hit = 2). `from_direction` points from the
+## attacker towards the player, so knockback pushes along it.
+func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO) -> void:
+	if dead or invulnerable or hit_invulnerable or amount <= 0:
+		return
+	health = maxi(health - amount, 0)
+	health_changed.emit(health, stats.max_health)
+	_knockback = from_direction.normalized() * KNOCKBACK_SPEED
+	hit_invulnerable = true
+	_hit_invuln_left = HIT_INVULNERABLE_TIME
+	_hit_flash_left = HIT_FLASH_TIME
+	if health <= 0:
+		_die()
+
+
+## Brings the player back at full health with everything reset.
+func revive() -> void:
+	health = stats.max_health
+	dead = false
+	invulnerable = false
+	hit_invulnerable = false
+	_hit_invuln_left = 0.0
+	_hit_flash_left = 0.0
+	_knockback = Vector2.ZERO
+	_move_velocity = Vector2.ZERO
+	_dodge_time_left = 0.0
+	_refresh_progress = 0.0
+	dodge_charges = stats.dodge_count
+	modulate = Color.WHITE
+	var weapons: Node = get_node_or_null("WeaponController")
+	if weapons != null:
+		weapons.process_mode = Node.PROCESS_MODE_INHERIT
+		var current_weapon: Variant = weapons.get("weapon")
+		if current_weapon != null:
+			weapons.call("set_weapon", current_weapon)
+	dodge_charges_changed.emit(dodge_charges)
+	emit_state()
+
+
+func _die() -> void:
+	dead = true
+	invulnerable = false
+	hit_invulnerable = false
+	_hit_invuln_left = 0.0
+	_dodge_time_left = 0.0
+	var weapons: Node = get_node_or_null("WeaponController")
+	if weapons != null:
+		weapons.process_mode = Node.PROCESS_MODE_DISABLED
+	modulate = Color(1.0, 1.0, 1.0, 0.45)
+	died.emit()
+
+
+## Runs the post-hit timer plus the red flash and blink.
+func _update_hit_state(delta: float) -> void:
+	if dead or not hit_invulnerable:
+		return
+	_hit_invuln_left -= delta
+	if _hit_invuln_left <= 0.0:
+		hit_invulnerable = false
+		modulate = Color.WHITE
+		return
+	if _hit_flash_left > 0.0:
+		_hit_flash_left -= delta
+		modulate = HIT_COLOR
+	else:
+		var visible_phase: bool = int(_hit_invuln_left / BLINK_INTERVAL) % 2 == 0
+		modulate = Color(1.0, 1.0, 1.0, 1.0 if visible_phase else 0.3)
 
 
 ## Moves the player instantly and snaps the camera to the new position.

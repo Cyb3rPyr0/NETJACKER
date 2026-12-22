@@ -1,9 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/breakable.gd" id="1_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_crate"]
-size = Vector2(40, 40)
+size = Vector2(48, 48)
 
 [node name="Crate" type="StaticBody2D" groups=["breakable"]]
 collision_layer = 1
@@ -15,21 +15,32 @@ shape = SubResource("RectangleShape2D_crate")
 
 [node name="Visual" type="Node2D" parent="."]
 
+[node name="Shadow" type="Polygon2D" parent="Visual"]
+position = Vector2(3, 6)
+color = Color(0, 0, 0, 0.3)
+polygon = PackedVector2Array(-18, -25, 18, -25, 25, -18, 25, 18, 18, 25, -18, 25, -25, 18, -25, -18)
+
 [node name="Body" type="Polygon2D" parent="Visual"]
 color = Color(0.14, 0.17, 0.22, 1)
-polygon = PackedVector2Array(-20, -20, 20, -20, 20, 20, -20, 20)
+polygon = PackedVector2Array(-18, -24, 18, -24, 24, -18, 24, 18, 18, 24, -18, 24, -24, 18, -24, -18)
 
 [node name="Panel" type="Polygon2D" parent="Visual"]
 color = Color(0.2, 0.24, 0.3, 1)
-polygon = PackedVector2Array(-14, -14, 14, -14, 14, 14, -14, 14)
+polygon = PackedVector2Array(-14, -18, 14, -18, 18, -14, 18, 14, 14, 18, -14, 18, -18, 14, -18, -14)
 
 [node name="NeonEdge" type="Line2D" parent="Visual"]
-points = PackedVector2Array(-19, -19, 19, -19, 19, 19, -19, 19)
+points = PackedVector2Array(-18, -23, 18, -23, 23, -18, 23, 18, 18, 23, -18, 23, -23, 18, -23, -18)
 closed = true
 width = 2.0
 default_color = Color(0.1, 0.9, 1, 1)
+joint_mode = 2
 
 [node name="Brace" type="Line2D" parent="Visual"]
-points = PackedVector2Array(-14, -14, 14, 14)
+points = PackedVector2Array(-13, -13, 13, 13)
 width = 2.0
 default_color = Color(0.1, 0.9, 1, 0.45)
+
+[node name="Brace2" type="Line2D" parent="Visual"]
+points = PackedVector2Array(13, -13, -13, 13)
+width = 2.0
+default_color = Color(0.1, 0.9, 1, 0.25)

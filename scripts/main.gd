@@ -1,38 +1,35 @@
 extends Node2D
-## Temporary entry point. Loads a hand-built room, places the player and binds the HUD.
-## Debug builds: press F2 to cycle rooms until real room transitions exist.
+## Entry point. Starts floor 1, binds the HUD and handles the temporary death restart.
 
-const ROOMS: Array[PackedScene] = [
-	preload("res://scenes/rooms/start_room.tscn"),
-	preload("res://scenes/rooms/combat_room_1.tscn"),
-]
+const FloorManagerScript = preload("res://scripts/floor/floor_manager.gd")
+const FLOOR_1: Resource = preload("res://data/floors/floor_1.tres")
+const DEATH_DELAY: float = 1.5
 
-var _room: Room
-var _room_index: int = 0
+var _restarting: bool = false
 
 @onready var _player: Player = $Player
 # Untyped on purpose: avoids depending on the HUD's global class cache.
 @onready var _hud = $Hud
+@onready var _floor: FloorManagerScript = $FloorManager
 
 
 func _ready() -> void:
 	_hud.bind(_player.get_node("WeaponController"))
 	_hud.bind_player(_player)
-	_load_room(0)
+	_player.died.connect(_on_player_died)
+	_floor.start(FLOOR_1, _player)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var key: InputEventKey = event as InputEventKey
-	if OS.is_debug_build() and key != null and key.pressed and not key.echo and key.keycode == KEY_F2:
-		_load_room((_room_index + 1) % ROOMS.size())
-
-
-func _load_room(index: int) -> void:
-	if _room != null:
-		_room.queue_free()
-	_room_index = index
-	_room = ROOMS[index].instantiate() as Room
-	add_child(_room)
-	move_child(_room, 0)
-	_player.teleport_to(_room.get_player_spawn())
-	_player.set_camera_limits(_room.get_bounds())
+## TEMPORARY stand-in for the lounge (not built yet): after dying, fade out and restart
+## floor 1 with a fresh run. Replace this with the trip back to the lounge later.
+func _on_player_died() -> void:
+	if _restarting:
+		return
+	_restarting = true
+	await get_tree().create_timer(DEATH_DELAY).timeout
+	await _floor.fade_out()
+	Run.reset()
+	_player.revive()
+	_floor.start(FLOOR_1, _player)
+	await _floor.fade_in()
+	_restarting = false
