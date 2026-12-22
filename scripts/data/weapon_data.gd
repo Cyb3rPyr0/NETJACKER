@@ -1,0 +1,18 @@
+class_name WeaponData
+extends Resource
+## Data for one weapon. Create new weapons as .tres files in data/weapons/.
+
+@export var display_name: String = "Pistol"
+@export var damage: float = 1.0
+## Rounds in a full magazine.
+@export var magazine_size: int = 7
+## Extra round that can be held in the chamber after a manual top-up reload.
+@export var chamber_bonus: int = 1
+## Seconds between shots.
+@export var fire_interval: float = 0.25
+@export var reload_time: float = 1.2
+@export var bullet_speed: float = 700.0
+## Distance in pixels before the bullet disappears.
+@export var bullet_range: float = 700.0
+## Push applied to a hit enemy, as a starting speed in px/s. 120 is a very small shove.
+@export var knockback: float = 120.0

@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/effects/one_shot_effect.gd" id="1_fx"]
+
+[sub_resource type="Gradient" id="Gradient_blood"]
+colors = PackedColorArray(0.6, 0.02, 0.02, 1, 0.25, 0, 0, 0)
+
+[node name="BloodImpact" type="CPUParticles2D"]
+emitting = false
+amount = 18
+lifetime = 0.5
+one_shot = true
+explosiveness = 1.0
+local_coords = false
+direction = Vector2(1, 0)
+spread = 30.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 120.0
+initial_velocity_max = 260.0
+damping_min = 120.0
+damping_max = 200.0
+scale_amount_min = 2.0
+scale_amount_max = 4.0
+color_ramp = SubResource("Gradient_blood")
+script = ExtResource("1_fx")

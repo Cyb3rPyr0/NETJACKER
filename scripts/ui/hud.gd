@@ -1,0 +1,239 @@
+class_name Hud
+extends CanvasLayer
+## In-game HUD. Listens to a WeaponController's signals only; never touches the player.
+## Usage: `hud.bind(player_weapon_controller)`.
+
+const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
+const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
+const CYAN: Color = Color(0.0, 0.9, 1.0)
+const CYAN_TIP: Color = Color(0.7, 1.0, 1.0)
+const PINK: Color = Color(1.0, 0.15, 0.6)
+const PINK_TIP: Color = Color(1.0, 0.7, 0.88)
+const LIT: Color = Color(1, 1, 1, 1)
+const SPENT: Color = Color(1, 1, 1, 0.18)
+const RELOADING: Color = Color(1, 1, 1, 0.3)
+const ICON_SIZE: Vector2 = Vector2(10, 24)
+const TIP_HEIGHT: float = 8.0
+
+var _controller: WeaponController
+var _player: Player
+var _hearts: Array[Control] = []
+var _pips: Array[Control] = []
+var _slots: Array[Control] = []
+var _magazine_size: int = 0
+var _ammo: int = 0
+var _reloading: bool = false
+var _reload_duration: float = 0.0
+var _reload_elapsed: float = 0.0
+
+@onready var _weapon_label: Label = %WeaponLabel
+@onready var _ammo_label: Label = %AmmoLabel
+@onready var _reload_bar: ProgressBar = %ReloadBar
+@onready var _icons: HBoxContainer = %Icons
+@onready var _hearts_box: HBoxContainer = %Hearts
+@onready var _pips_box: HBoxContainer = %DodgePips
+@onready var _scrap_label: Label = %ScrapLabel
+
+var _scrap: int = 0
+var _scrap_tween: Tween
+
+
+func _ready() -> void:
+	_reload_bar.modulate.a = 0.0
+	set_process(false)
+	_scrap = Run.scrap
+	_scrap_label.text = str(_scrap)
+	if not Run.scrap_changed.is_connected(_on_scrap_changed):
+		Run.scrap_changed.connect(_on_scrap_changed)
+
+
+func _exit_tree() -> void:
+	if Run.scrap_changed.is_connected(_on_scrap_changed):
+		Run.scrap_changed.disconnect(_on_scrap_changed)
+
+
+func _on_scrap_changed(scrap: int) -> void:
+	var gained: bool = scrap > _scrap
+	_scrap = scrap
+	_scrap_label.text = str(scrap)
+	if gained:
+		_pulse_scrap()
+
+
+## Brief grow-and-settle on the number when scrap goes up.
+func _pulse_scrap() -> void:
+	if _scrap_tween != null:
+		_scrap_tween.kill()
+	_scrap_label.pivot_offset = Vector2(0.0, _scrap_label.size.y * 0.5)
+	_scrap_label.scale = Vector2(1.3, 1.3)
+	_scrap_tween = create_tween()
+	_scrap_tween.tween_property(_scrap_label, "scale", Vector2.ONE, 0.15)
+
+
+func _process(delta: float) -> void:
+	_reload_elapsed += delta
+	_reload_bar.value = clampf(_reload_elapsed / _reload_duration, 0.0, 1.0)
+
+
+func bind(weapon_controller: WeaponController) -> void:
+	if _controller != null:
+		_controller.weapon_changed.disconnect(_on_weapon_changed)
+		_controller.ammo_changed.disconnect(_on_ammo_changed)
+		_controller.reload_started.disconnect(_on_reload_started)
+		_controller.reload_finished.disconnect(_on_reload_finished)
+	_controller = weapon_controller
+	if _controller == null:
+		return
+	_controller.weapon_changed.connect(_on_weapon_changed)
+	_controller.ammo_changed.connect(_on_ammo_changed)
+	_controller.reload_started.connect(_on_reload_started)
+	_controller.reload_finished.connect(_on_reload_finished)
+	_controller.emit_state()
+
+
+## Connects the player's health and dodge signals. Safe to call again with another player.
+func bind_player(player: Player) -> void:
+	if _player != null:
+		if _player.health_changed.is_connected(_on_health_changed):
+			_player.health_changed.disconnect(_on_health_changed)
+		if _player.dodge_refresh_changed.is_connected(_on_dodge_refresh_changed):
+			_player.dodge_refresh_changed.disconnect(_on_dodge_refresh_changed)
+	_player = player
+	if _player == null:
+		return
+	if not _player.health_changed.is_connected(_on_health_changed):
+		_player.health_changed.connect(_on_health_changed)
+	if not _player.dodge_refresh_changed.is_connected(_on_dodge_refresh_changed):
+		_player.dodge_refresh_changed.connect(_on_dodge_refresh_changed)
+	_player.emit_state()
+
+
+func _on_health_changed(health: int, max_health: int) -> void:
+	var heart_count: int = ceili(max_health / 2.0)
+	if _hearts.size() != heart_count:
+		for child: Node in _hearts_box.get_children():
+			_hearts_box.remove_child(child)
+			child.queue_free()
+		_hearts.clear()
+		for i: int in heart_count:
+			var heart: Control = HeartIcon.new()
+			_hearts_box.add_child(heart)
+			_hearts.append(heart)
+	for i: int in heart_count:
+		var half_hearts: int = clampi(health - i * 2, 0, 2)
+		_hearts[i].set("state", half_hearts)
+
+
+func _on_dodge_refresh_changed(progress: float, charges: int, max_charges: int) -> void:
+	if _pips.size() != max_charges:
+		for child: Node in _pips_box.get_children():
+			_pips_box.remove_child(child)
+			child.queue_free()
+		_pips.clear()
+		for i: int in max_charges:
+			var pip: Control = DodgePip.new()
+			_pips_box.add_child(pip)
+			_pips.append(pip)
+	for i: int in max_charges:
+		var pip: Control = _pips[i]
+		if i < charges:
+			pip.set("state", DodgePip.State.READY)
+		elif i == charges:
+			pip.set("state", DodgePip.State.REFRESHING)
+			pip.set("progress", progress)
+		else:
+			pip.set("state", DodgePip.State.EMPTY)
+
+
+## Takes a plain Resource (a WeaponData) on purpose: naming WeaponData here made Godot load
+## weapon_data.gd too early in some load orders, leaving pistol.tres without its properties.
+func _on_weapon_changed(weapon: Resource) -> void:
+	_weapon_label.text = weapon.get("display_name") as String
+	_magazine_size = weapon.get("magazine_size") as int
+	_build_icons((weapon.get("magazine_size") as int) + (weapon.get("chamber_bonus") as int))
+	_end_reload()
+	_refresh()
+
+
+func _on_ammo_changed(ammo: int, magazine_size: int) -> void:
+	_ammo = ammo
+	_magazine_size = magazine_size
+	_refresh()
+
+
+func _on_reload_started(duration: float) -> void:
+	_reloading = true
+	_reload_duration = maxf(duration, 0.01)
+	_reload_elapsed = 0.0
+	_reload_bar.value = 0.0
+	_reload_bar.modulate.a = 1.0
+	set_process(true)
+	_refresh()
+
+
+func _on_reload_finished() -> void:
+	_end_reload()
+	_refresh()
+
+
+func _end_reload() -> void:
+	_reloading = false
+	_reload_bar.modulate.a = 0.0
+	set_process(false)
+
+
+func _build_icons(slot_count: int) -> void:
+	for child: Node in _icons.get_children():
+		_icons.remove_child(child)
+		child.queue_free()
+	_slots.clear()
+	for i: int in slot_count:
+		var is_chamber: bool = i >= _magazine_size
+		var slot: Control = _make_bullet(PINK if is_chamber else CYAN, PINK_TIP if is_chamber else CYAN_TIP)
+		_icons.add_child(slot)
+		_slots.append(slot)
+
+
+func _make_bullet(body_color: Color, tip_color: Color) -> Control:
+	var slot: Control = Control.new()
+	slot.custom_minimum_size = ICON_SIZE
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var body: Panel = Panel.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.position = Vector2(0, TIP_HEIGHT - 2.0)
+	body.size = Vector2(ICON_SIZE.x, ICON_SIZE.y - TIP_HEIGHT + 2.0)
+	body.add_theme_stylebox_override("panel", _make_style(body_color, 1, 1))
+	slot.add_child(body)
+	var tip: Panel = Panel.new()
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip.position = Vector2(1, 0)
+	tip.size = Vector2(ICON_SIZE.x - 2.0, TIP_HEIGHT)
+	tip.add_theme_stylebox_override("panel", _make_style(tip_color, 5, 0))
+	slot.add_child(tip)
+	return slot
+
+
+func _make_style(color: Color, top_radius: int, bottom_radius: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = color
+	style.corner_radius_top_left = top_radius
+	style.corner_radius_top_right = top_radius
+	style.corner_radius_bottom_left = bottom_radius
+	style.corner_radius_bottom_right = bottom_radius
+	return style
+
+
+func _refresh() -> void:
+	if _reloading:
+		_ammo_label.text = "RELOADING"
+		_ammo_label.add_theme_color_override("font_color", PINK)
+		_ammo_label.add_theme_font_size_override("font_size", 24)
+	else:
+		if _ammo > _magazine_size:
+			_ammo_label.text = "%d+%d" % [_magazine_size, _ammo - _magazine_size]
+		else:
+			_ammo_label.text = str(_ammo)
+		_ammo_label.add_theme_color_override("font_color", PINK if _ammo <= 0 else Color.WHITE)
+		_ammo_label.add_theme_font_size_override("font_size", 34)
+	for i: int in _slots.size():
+		_slots[i].modulate = RELOADING if _reloading else (LIT if i < _ammo else SPENT)
