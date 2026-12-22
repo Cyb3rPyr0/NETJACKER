@@ -21,6 +21,7 @@ func _run() -> void:
 	await _test_shop_and_reward()
 	await _test_boss_drop_pickup()
 	await _test_oil_and_factory()
+	await _test_reload_icon()
 	await _test_lighting()
 	await _test_music()
 	await _test_death_sound()
@@ -493,6 +494,48 @@ func _test_oil_and_factory() -> void:
 		_ok("oil slows the player")
 	else:
 		_bad("oil did not slow the player")
+	holder.queue_free()
+	await get_tree().process_frame
+
+
+func _test_reload_icon() -> void:
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+	var player: Player = load("res://scenes/player/player.tscn").instantiate() as Player
+	var hud: CanvasLayer = load("res://scenes/ui/hud.tscn").instantiate() as CanvasLayer
+	holder.add_child(player)
+	holder.add_child(hud)
+	await get_tree().process_frame
+	hud.call("bind", player.get_node("WeaponController"))
+	hud.call("bind_player", player)
+	var weapon: Node = player.get_node("WeaponController")
+	weapon.call("_try_manual_reload")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var icon: Control = hud.get_node("%ReloadIcon") as Control
+	if icon == null or not icon.visible:
+		_bad("reload icon is hidden during reload")
+		holder.queue_free()
+		await get_tree().process_frame
+		return
+	if icon.size.x > 28.0 or icon.size.y > 28.0:
+		_bad("reload icon is not small")
+	else:
+		_ok("reload icon is small")
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+	var bottom_right: bool = icon.position.x > viewport_size.x - 90.0 and icon.position.y > viewport_size.y - 90.0
+	if bottom_right:
+		_bad("reload icon is still in the bottom right")
+	else:
+		_ok("reload icon left the bottom right")
+	var body: Sprite2D = player.get_node("Body") as Sprite2D
+	var head_world: Vector2 = body.global_position + Vector2(0.0, -float(body.texture.get_height()) * absf(body.global_scale.y) * 0.5)
+	var head_screen: Vector2 = player.get_viewport().get_canvas_transform() * head_world
+	var icon_center: Vector2 = icon.position + icon.size * 0.5
+	if icon_center.x > head_screen.x and icon_center.y < head_screen.y + 8.0 and icon_center.distance_to(head_screen) < 48.0:
+		_ok("reload icon sits above the player to the top right of his head")
+	else:
+		_bad("reload icon is not above the player's head")
 	holder.queue_free()
 	await get_tree().process_frame
 

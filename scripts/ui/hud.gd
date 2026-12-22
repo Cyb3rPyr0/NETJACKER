@@ -15,6 +15,11 @@ const SPENT: Color = Color(1, 1, 1, 0.18)
 const RELOADING: Color = Color(1, 1, 1, 0.3)
 const ICON_SIZE: Vector2 = Vector2(10, 24)
 const TIP_HEIGHT: float = 8.0
+const RELOAD_ICON_SIZE: Vector2 = Vector2(22, 22)
+## Offset from the player origin to the top of Jack's head, in world pixels.
+const HEAD_TOP: Vector2 = Vector2(0, -95)
+## Sit just above and to the right of the head.
+const RELOAD_HEAD_OFFSET: Vector2 = Vector2(10, -24)
 
 var _controller: WeaponController
 var _player: Player
@@ -52,6 +57,8 @@ var _ability_ready: bool = true
 
 func _ready() -> void:
 	_reload_icon.visible = false
+	_reload_icon.custom_minimum_size = RELOAD_ICON_SIZE
+	_reload_icon.size = RELOAD_ICON_SIZE
 	set_process(false)
 	_scrap = Run.scrap
 	_scrap_label.text = str(_scrap)
@@ -146,6 +153,7 @@ func _pulse_scrap() -> void:
 func _process(delta: float) -> void:
 	_reload_elapsed += delta
 	_reload_icon.set("progress", clampf(_reload_elapsed / _reload_duration, 0.0, 1.0))
+	_place_reload_icon()
 
 
 ## Shows the boss health bar. Call again to update the fill.
@@ -285,6 +293,7 @@ func _on_reload_started(duration: float) -> void:
 	_reload_elapsed = 0.0
 	_reload_icon.set("progress", 0.0)
 	_reload_icon.visible = true
+	_place_reload_icon()
 	set_process(true)
 	_refresh()
 
@@ -299,6 +308,20 @@ func _end_reload() -> void:
 	_reload_icon.visible = false
 	_reload_icon.set("progress", 0.0)
 	set_process(false)
+
+
+## Keeps the small reload badge above the player, just to the top right of his head.
+func _place_reload_icon() -> void:
+	if _reload_icon == null or _player == null or not is_instance_valid(_player):
+		return
+	var head_world: Vector2 = _player.global_position + HEAD_TOP
+	var body: Sprite2D = _player.get_node_or_null("Body") as Sprite2D
+	if body != null and body.texture != null:
+		var half_height: float = float(body.texture.get_height()) * absf(body.global_scale.y) * 0.5
+		head_world = body.global_position + Vector2(0.0, -half_height)
+	var screen: Vector2 = _player.get_viewport().get_canvas_transform() * head_world
+	_reload_icon.size = RELOAD_ICON_SIZE
+	_reload_icon.position = screen + RELOAD_HEAD_OFFSET
 
 
 func _build_icons(slot_count: int) -> void:
