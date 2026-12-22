@@ -2,7 +2,7 @@ shader_type canvas_item;
 // Dark cyberpunk floor: faint cyan grid every `cell` px, vignette toward the room edges and a slow pulse.
 
 uniform vec2 room_size = vec2(1152.0, 704.0);
-uniform vec4 line_color : source_color = vec4(0.1, 0.85, 1.0, 1.0);
+uniform vec4 line_color : source_color = vec4(0.85, 0.25, 0.75, 1.0);
 uniform float cell = 64.0;
 uniform float line_width = 1.5;
 uniform float line_strength = 0.1;

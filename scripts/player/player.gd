@@ -23,10 +23,11 @@ const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_COLOR: Color = Color(1.0, 0.2, 0.2, 1.0)
 const DEFAULT_STATS: CharacterStats = preload("res://data/characters/basic.tres")
-const IDLE_TEXTURE: Texture2D = preload("res://assets/sprites/player_idle.png")
-const WALK_TEXTURE: Texture2D = preload("res://assets/sprites/player_walk.png")
-const FRONT_TEXTURE: Texture2D = preload("res://assets/sprites/player_front.png")
-const BACK_TEXTURE: Texture2D = preload("res://assets/sprites/player_back.png")
+const JACK_DIR: String = "res://assets/sprites/jack/"
+## Eight aim sectors, starting at east and turning clockwise on screen.
+const SECTOR_NAMES: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
+const WALK_FPS: float = 10.0
+const AFTERIMAGE_GAP: float = 0.04
 
 @export var stats: CharacterStats = DEFAULT_STATS
 
@@ -50,9 +51,13 @@ var _dodge_direction: Vector2 = Vector2.ZERO
 var _refresh_progress: float = 0.0
 var _stick_aiming: bool = false
 var _last_mouse_pos: Vector2 = Vector2.ZERO
-## Body art faces right. Flip it when aiming left so the character stays upright.
 var _facing_left: bool = false
 var _anim_time: float = 0.0
+var _face_sector: int = 0
+var _afterimage_left: float = 0.0
+var _idle: Dictionary = {}
+var _walk: Dictionary = {}
+var _dodge: Dictionary = {}
 
 @onready var _aim_indicator: Node2D = $AimIndicator
 @onready var _body_sprite: Sprite2D = $Body
@@ -66,6 +71,7 @@ func _ready() -> void:
 	health = stats.max_health
 	dodge_charges = stats.dodge_count
 	_camera.enabled = true
+	_load_jack_frames()
 	dodge_charges_changed.emit(dodge_charges)
 	emit_state()
 
@@ -203,28 +209,99 @@ func _update_aim() -> void:
 	_aim_indicator.scale.y = -1.0 if _facing_left else 1.0
 
 
-## Smooth idle breath and walk bob. The held pistol stays in the sprite.
+## Eight-direction idle, walk and dodge. West-facing art is the east art mirrored.
 func _update_body_anim(delta: float) -> void:
+	_face_sector = _stable_sector(aim_direction)
 	var moving: bool = not dead and _move_velocity.length() > 24.0 and not invulnerable
-	_body_sprite.texture = _texture_for_aim(moving)
-	_body_sprite.flip_h = _facing_left and absf(aim_direction.x) >= absf(aim_direction.y)
-	_anim_time += delta * (11.0 if moving else 2.4)
-	var bob: float = sin(_anim_time) * (2.4 if moving else 1.0)
-	var lean: float = 0.0
-	if moving:
-		lean = clampf(_move_velocity.x / BASE_SPEED, -1.0, 1.0) * 0.06
-	_body_sprite.position = Vector2(0.0, -34.0 + bob)
-	_body_sprite.rotation = lean
+	_anim_time += delta * (WALK_FPS if moving else 2.2)
+	_body_sprite.texture = _texture_for_sector(_face_sector, moving, invulnerable)
+	_body_sprite.flip_h = _sector_flipped(_face_sector)
+	var bob: float = sin(_anim_time) * (2.2 if moving else 1.0)
 	if invulnerable:
-		_body_sprite.scale = Vector2(1.08, 0.9)
+		bob = 0.0
+	_body_sprite.position = Vector2(0.0, -42.0 + bob)
+	_body_sprite.rotation = 0.0
+	if invulnerable:
+		_body_sprite.scale = Vector2(1.06, 0.94)
+		_afterimage_left -= delta
+		if _afterimage_left <= 0.0:
+			_afterimage_left = AFTERIMAGE_GAP
+			_spawn_afterimage()
 	else:
 		_body_sprite.scale = Vector2.ONE
+		_afterimage_left = 0.0
 
 
-func _texture_for_aim(moving: bool) -> Texture2D:
-	if absf(aim_direction.y) > absf(aim_direction.x):
-		return FRONT_TEXTURE if aim_direction.y > 0.0 else BACK_TEXTURE
-	return WALK_TEXTURE if moving else IDLE_TEXTURE
+func _load_jack_frames() -> void:
+	for source: String in ["e", "se", "s", "ne", "n"]:
+		_idle[source] = load(JACK_DIR + "idle_%s.png" % source)
+		_dodge[source] = load(JACK_DIR + "dodge_%s.png" % source)
+		var frames: Array[Texture2D] = []
+		for i: int in 4:
+			frames.append(load(JACK_DIR + "walk_%s_%d.png" % [source, i]))
+		_walk[source] = frames
+
+
+func _texture_for_sector(sector: int, moving: bool, dodging: bool) -> Texture2D:
+	var source: String = _source_for_sector(sector)
+	if dodging:
+		return _dodge[source] as Texture2D
+	if moving:
+		var frames: Array = _walk[source]
+		var index: int = int(_anim_time) % frames.size()
+		return frames[index] as Texture2D
+	return _idle[source] as Texture2D
+
+
+func _source_for_sector(sector: int) -> String:
+	match SECTOR_NAMES[sector]:
+		"w":
+			return "e"
+		"sw":
+			return "se"
+		"nw":
+			return "ne"
+		_:
+			return SECTOR_NAMES[sector]
+
+
+func _sector_flipped(sector: int) -> bool:
+	var name: String = SECTOR_NAMES[sector]
+	return name == "w" or name == "sw" or name == "nw"
+
+
+func _sector_from_dir(dir: Vector2) -> int:
+	if dir == Vector2.ZERO:
+		return _face_sector
+	var step: float = PI / 4.0
+	var index: int = int(round(dir.angle() / step))
+	return posmod(index, 8)
+
+
+func _stable_sector(dir: Vector2) -> int:
+	var raw: int = _sector_from_dir(dir)
+	if raw == _face_sector or dir == Vector2.ZERO:
+		return _face_sector
+	var center: float = float(_face_sector) * (PI / 4.0)
+	if absf(angle_difference(dir.angle(), center)) > (PI / 4.0) + 0.16:
+		return raw
+	return _face_sector
+
+
+func _spawn_afterimage() -> void:
+	var ghost: Sprite2D = Sprite2D.new()
+	ghost.texture = _body_sprite.texture
+	ghost.flip_h = _body_sprite.flip_h
+	ghost.centered = true
+	ghost.top_level = true
+	ghost.z_index = -1
+	ghost.modulate = Color(0.35, 0.95, 1.0, 0.4)
+	add_child(ghost)
+	ghost.global_position = _body_sprite.global_position
+	ghost.global_rotation = 0.0
+	var tween: Tween = ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.16)
+	tween.tween_callback(ghost.queue_free)
 
 
 func _try_dodge(input_dir: Vector2) -> void:
