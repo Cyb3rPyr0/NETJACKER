@@ -6,6 +6,7 @@ extends CanvasLayer
 const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
 const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
+const TITLE_FONT: FontFile = preload("res://assets/fonts/netjacker_title.ttf")
 const CYAN: Color = Color(0.0, 0.9, 1.0)
 const CYAN_TIP: Color = Color(0.7, 1.0, 1.0)
 const PINK: Color = Color(1.0, 0.15, 0.6)
@@ -410,10 +411,11 @@ func _build_boss_ui() -> void:
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_name.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_boss_name.offset_bottom = 22.0
-	_boss_name.add_theme_color_override("font_color", Color(1.0, 0.35, 0.4, 1.0))
+	_boss_name.add_theme_font_override("font", TITLE_FONT)
+	_boss_name.add_theme_color_override("font_color", Color(1.0, 0.28, 0.62, 1.0))
 	_boss_name.add_theme_color_override("font_outline_color", Color.BLACK)
 	_boss_name.add_theme_constant_override("outline_size", 5)
-	_boss_name.add_theme_font_size_override("font_size", 16)
+	_boss_name.add_theme_font_size_override("font_size", 20)
 	_boss_name.text = "WARDEN"
 	_boss_panel.add_child(_boss_name)
 
@@ -443,14 +445,15 @@ func _build_boss_ui() -> void:
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
-	_banner.offset_left = -220.0
-	_banner.offset_top = -28.0
-	_banner.offset_right = 220.0
-	_banner.offset_bottom = 28.0
-	_banner.add_theme_color_override("font_color", Color(0.35, 1.0, 0.85, 1.0))
+	_banner.offset_left = -340.0
+	_banner.offset_top = -36.0
+	_banner.offset_right = 340.0
+	_banner.offset_bottom = 36.0
+	_banner.add_theme_font_override("font", TITLE_FONT)
+	_banner.add_theme_color_override("font_color", Color(1.0, 0.22, 0.62, 1.0))
 	_banner.add_theme_color_override("font_outline_color", Color.BLACK)
 	_banner.add_theme_constant_override("outline_size", 8)
-	_banner.add_theme_font_size_override("font_size", 32)
+	_banner.add_theme_font_size_override("font_size", 40)
 	root.add_child(_banner)
 
 
