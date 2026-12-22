@@ -15,7 +15,8 @@ func _ready() -> void:
 	collision_mask = 2
 	monitoring = true
 	monitorable = false
-	z_index = 1
+	z_index = 0
+	z_as_relative = true
 	if get_node_or_null("CollisionShape2D") == null:
 		var shape: CollisionShape2D = CollisionShape2D.new()
 		shape.name = "CollisionShape2D"
@@ -30,6 +31,7 @@ func _ready() -> void:
 		add_child(_sprite)
 	_sprite.texture = SLICK_TEX
 	_sprite.z_index = 0
+	_sprite.z_as_relative = true
 	_sprite.centered = true
 	_sprite.scale = Vector2(1.15, 1.15)
 	_sprite.modulate = Color(1.15, 1.08, 0.95, 1)
@@ -87,7 +89,8 @@ func _ensure_particles() -> void:
 	_particles.scale_amount_max = 2.4
 	_particles.color = Color(1, 1, 1, 1)
 	_particles.texture = _droplet_texture()
-	_particles.z_index = 8
+	_particles.z_index = 0
+	_particles.z_as_relative = true
 	_particles.light_mask = 0
 	var ramp: Gradient = Gradient.new()
 	ramp.colors = PackedColorArray([

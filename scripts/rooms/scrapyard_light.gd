@@ -2,13 +2,14 @@ class_name ScrapyardLight
 extends RefCounted
 ## Shared Floor 1 light and shadow rules. Light comes from the upper left, so every
 ## shadow falls down and to the right by the same offset, colour, and strength.
-## Creatures use this room light. Their sprites do not carry painted glow.
+## Room lights light the floor, walls, and props. Enemy glow is its own light.
 
 const SHADOW_OFFSET: Vector2 = Vector2(12, 14)
 const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.46)
-const AMBIENT: Color = Color(0.52, 0.47, 0.42, 1)
+const AMBIENT: Color = Color(0.84, 0.78, 0.70, 1)
 const LAMP_COLOR: Color = Color(1.0, 0.58, 0.22, 1)
-const SUN_COLOR: Color = Color(1.0, 0.82, 0.58, 1)
+const SUN_COLOR: Color = Color(1.0, 0.84, 0.62, 1)
+const STRIP_COLOR: Color = Color(1.0, 0.48, 0.16, 1)
 const LIT_FACE: Color = Color(1.08, 1.02, 0.94, 1)
 const SHADE_FACE: Color = Color(0.70, 0.66, 0.62, 1)
 const MID_FACE: Color = Color(0.88, 0.84, 0.78, 1)
@@ -23,8 +24,8 @@ static func apply_room_lights(room: Room, light_texture: Texture2D) -> void:
 	var sun: DirectionalLight2D = DirectionalLight2D.new()
 	sun.name = "Sun"
 	sun.color = SUN_COLOR
-	sun.energy = 0.92
-	sun.height = 0.62
+	sun.energy = 1.18
+	sun.height = 0.58
 	# Godot 2D directional lights shine along +Y at rotation 0. This aims them
 	# from the upper left toward the lower right.
 	sun.rotation = deg_to_rad(135.0)
@@ -40,11 +41,27 @@ static func apply_room_lights(room: Room, light_texture: Texture2D) -> void:
 		lamp.texture = light_texture
 		lamp.position = spot
 		lamp.color = LAMP_COLOR
-		lamp.energy = 1.15
-		lamp.texture_scale = 2.8
+		lamp.energy = 1.62
+		lamp.texture_scale = 3.5
 		lamp.shadow_enabled = true
-		lamp.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
+		lamp.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
 		lights.add_child(lamp)
+
+	# Orange wall strips, matching the approved scrapyard concept.
+	var strips: Array[Vector2] = [
+		Vector2(160, 78), Vector2(352, 78), Vector2(800, 78), Vector2(992, 78),
+		Vector2(160, 626), Vector2(352, 626), Vector2(800, 626), Vector2(992, 626),
+		Vector2(78, 180), Vector2(78, 524), Vector2(1074, 180), Vector2(1074, 524),
+	]
+	for spot: Vector2 in strips:
+		var strip: PointLight2D = PointLight2D.new()
+		strip.texture = light_texture
+		strip.position = spot
+		strip.color = STRIP_COLOR
+		strip.energy = 1.35
+		strip.texture_scale = 1.7
+		strip.shadow_enabled = false
+		lights.add_child(strip)
 
 
 static func make_shadow(width: float, height: float) -> Polygon2D:

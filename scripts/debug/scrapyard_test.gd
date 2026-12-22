@@ -22,6 +22,7 @@ func _run() -> void:
 	await _test_boss_drop_pickup()
 	await _test_oil_and_factory()
 	await _test_holes_and_solids()
+	await _test_enemy_glow()
 	await _test_reload_icon()
 	await _test_lighting()
 	await _test_music()
@@ -418,6 +419,84 @@ func _test_boss_drop_pickup() -> void:
 	await get_tree().process_frame
 
 
+func _oil_overlaps_items(room: Room) -> bool:
+	var items: Array[Rect2] = []
+	for child: Node2D in room.get_node("Obstacles").get_children():
+		items.append(_item_rect(child))
+	for child: Node in room.get_node("Breakables").get_children():
+		if not (child is CollisionObject2D):
+			continue
+		if str(child.name).contains("Pickup") or child.is_in_group("scrap_pickup"):
+			continue
+		items.append(_item_rect(child as Node2D))
+	for child: Node in room.get_node("Dressing").get_children():
+		if not (child is Node2D):
+			continue
+		if not (child.is_in_group("oil_slick") or str(child.name).begins_with("OilSlick")):
+			continue
+		var slick: Node2D = child as Node2D
+		var oil_rect: Rect2 = Rect2(slick.position - Vector2(59, 48), Vector2(118, 96))
+		for item: Rect2 in items:
+			if oil_rect.intersects(item):
+				return true
+	return false
+
+
+func _item_rect(item: Node2D) -> Rect2:
+	var size: Vector2 = Vector2(64, 64)
+	var prop: ScrapProp = item as ScrapProp
+	if prop != null:
+		size = prop.collision_size
+	return Rect2(item.position - size * 0.5, size)
+
+
+func _hole_hidden_by_wall(room: Room, hole_position: Vector2) -> bool:
+	for child: Node in room.get_node("WallVisuals").get_children():
+		var sprite: Sprite2D = child as Sprite2D
+		if sprite == null or sprite.texture == null:
+			continue
+		var size: Vector2 = Vector2(sprite.texture.get_width(), sprite.texture.get_height()) * sprite.scale
+		var origin: Vector2 = sprite.position
+		if sprite.centered:
+			origin -= size * 0.5
+		if Rect2(origin, size).has_point(hole_position):
+			return true
+	return false
+
+
+func _test_enemy_glow() -> void:
+	var enemy: Node2D = load("res://scenes/enemies/basic_enemy.tscn").instantiate() as Node2D
+	add_child(enemy)
+	await get_tree().process_frame
+	var glow: PointLight2D = enemy.get_node_or_null("GlowLight") as PointLight2D
+	var body: Sprite2D = enemy.get_node_or_null("Visual/Body") as Sprite2D
+	if glow != null and glow.energy > 1.4:
+		_ok("enemy glow is a real light")
+	else:
+		_bad("enemy glow light is missing")
+	if glow != null and body != null and glow.position.distance_to(body.position) < 28.0:
+		_ok("enemy glow light sits on the painted glow")
+	else:
+		_bad("enemy glow light is not on the glow source")
+	if body != null and body.light_mask == 0:
+		_ok("enemy ignores room lights on its back")
+	else:
+		_bad("enemy still receives room lights")
+	enemy.queue_free()
+	await get_tree().process_frame
+	var charger: Node2D = load("res://scenes/enemies/charger_enemy.tscn").instantiate() as Node2D
+	add_child(charger)
+	await get_tree().process_frame
+	var charger_glow: PointLight2D = charger.get_node_or_null("GlowLight") as PointLight2D
+	var charger_body: Sprite2D = charger.get_node_or_null("Visual/Body") as Sprite2D
+	if charger_glow != null and charger_body != null and charger_glow.position.y < charger_body.position.y - 8.0:
+		_ok("charger glow light sits on the top core")
+	else:
+		_bad("charger glow light missed the top core")
+	charger.queue_free()
+	await get_tree().process_frame
+
+
 func _test_holes_and_solids() -> void:
 	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 	var holder: Node2D = Node2D.new()
@@ -438,6 +517,10 @@ func _test_holes_and_solids() -> void:
 			_ok("hole is impassable")
 		else:
 			_bad("hole is not blocked")
+		if hole != null and _hole_hidden_by_wall(room, hole.position):
+			_bad("a wall strip covers the hole")
+		else:
+			_ok("hole stays visible as broken floor")
 	var tire_found: bool = false
 	for child: Node in room.get_node("Breakables").get_children():
 		if str(child.name).begins_with("Tire"):
@@ -511,6 +594,16 @@ func _test_oil_and_factory() -> void:
 				_ok("oil slick is visible")
 			else:
 				_bad("oil slick is not visible")
+			var player_scene: Player = load("res://scenes/player/player.tscn").instantiate() as Player
+			if slick is CanvasItem and (slick as CanvasItem).z_index < player_scene.z_index:
+				_ok("oil draws under the player")
+			else:
+				_bad("oil draws above the player")
+			player_scene.free()
+			if _oil_overlaps_items(room):
+				_bad("oil overlaps another item")
+			else:
+				_ok("oil does not overlap other items")
 			if slick != null and slick.get_node_or_null("WalkSplashes") != null:
 				_ok("oil slick has walk particles")
 			else:
@@ -546,6 +639,10 @@ func _test_oil_and_factory() -> void:
 		_ok("combat room has factory equipment")
 	else:
 		_bad("combat room has no factory equipment")
+	if room.get_node("Obstacles").get_node_or_null("FactoryFurnace") != null:
+		_ok("combat room has the furnace")
+	else:
+		_bad("combat room has no furnace")
 	var fallen: bool = room.get_node("Obstacles").get_node_or_null("FallenBarrel") != null
 	var natural_slick: bool = false
 	for child: Node in room.get_node("Dressing").get_children():
@@ -713,7 +810,7 @@ func _test_pistol_sounds() -> void:
 
 func _room_has_shared_light(room: Room) -> bool:
 	var modulate: CanvasModulate = _ambient(room)
-	if modulate == null or not modulate.color.is_equal_approx(Color(0.52, 0.47, 0.42, 1)):
+	if modulate == null or not modulate.color.is_equal_approx(Color(0.84, 0.78, 0.70, 1)):
 		return false
 	return room.get_node_or_null("Lights/Sun") is DirectionalLight2D
 
