@@ -25,6 +25,7 @@ func _run() -> void:
 	await _test_lighting()
 	await _test_music()
 	await _test_death_sound()
+	await _test_pistol_sounds()
 	print("SCRAPYARD TEST DONE passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -580,6 +581,42 @@ func _test_death_sound() -> void:
 		_ok("death sound plays when the player dies")
 	else:
 		_bad("death sound did not play when the player died")
+	player.queue_free()
+	await get_tree().process_frame
+
+
+func _test_pistol_sounds() -> void:
+	var player: Player = load("res://scenes/player/player.tscn").instantiate() as Player
+	add_child(player)
+	await get_tree().process_frame
+	var weapon: Node = player.get_node("WeaponController")
+	var reload_sfx: AudioStreamPlayer = weapon.get_node_or_null("PistolReloadSfx") as AudioStreamPlayer
+	if reload_sfx == null or reload_sfx.stream == null:
+		_bad("pistol has no reload sound")
+		player.queue_free()
+		return
+	if str(reload_sfx.stream.resource_path) != "res://assets/audio/pistol-reload.ogg":
+		_bad("pistol reload sound is not pistol-reload.ogg")
+		player.queue_free()
+		return
+	weapon.call("_fire")
+	await get_tree().process_frame
+	var shot_playing: bool = false
+	for child: Node in weapon.get_children():
+		var shot: AudioStreamPlayer = child as AudioStreamPlayer
+		if shot != null and shot.stream != null and str(shot.stream.resource_path) == "res://assets/audio/pistol-shot.ogg" and shot.playing:
+			shot_playing = true
+			break
+	if shot_playing:
+		_ok("pistol shot sound plays when the pistol fires")
+	else:
+		_bad("pistol shot sound did not play when the pistol fired")
+	weapon.call("_try_manual_reload")
+	await get_tree().process_frame
+	if reload_sfx.playing:
+		_ok("pistol reload sound plays when the pistol reloads")
+	else:
+		_bad("pistol reload sound did not play when the pistol reloaded")
 	player.queue_free()
 	await get_tree().process_frame
 
