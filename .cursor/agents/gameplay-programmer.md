@@ -22,10 +22,10 @@ You specialise in 2D top-down character controllers and responsive roguelike gam
 - Dodge cooldown and invulnerability frames.
 - Player collision detection.
 - Player damage reception.
-- Player death and respawning.
+- Player death. A finished run returns the player to the lounge.
 - Player animation state integration.
 - Player interaction systems.
-- Character state management.
+- Character state management. Characters differ by speed, health, base damage, dodge count, and dodge refresh time. Build one character for now: 3 hearts, speed 1x, 1 dodge, refresh every 3 seconds.
 
 ## GAMEPLAY REQUIREMENTS
 

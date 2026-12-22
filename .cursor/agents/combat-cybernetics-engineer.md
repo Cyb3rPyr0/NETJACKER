@@ -13,6 +13,8 @@ Your speciality is modular combat systems and cybernetic character modifications
 
 ## YOUR RESPONSIBILITIES
 
+The player starts with a basic pistol and holds one weapon at a time. The first character has attack 1x. A standard enemy hit removes half a heart. Some attacks remove one full heart.
+
 ### Ranged Combat
 - Firearms and ranged weapons.
 - Projectile systems.

@@ -30,7 +30,7 @@ You specialise in procedural gameplay, replayability and modular progression sys
 - Randomised rewards.
 - Seed-based generation where appropriate.
 
-Do not generate unnecessarily complicated procedural systems before a working room-based prototype exists.
+The first rooms are hand-built, and a run starts in an empty room. Add procedural generation only after those rooms work. Entering a combat room closes its doors until every enemy inside is dead. A finished run returns the player to the lounge with no scrap or items.
 
 ### Pickups and Drops
 
@@ -58,12 +58,12 @@ Rewards should support:
 ### Progression
 
 Support:
-- Room-to-room progression.
+- Room-to-room progression. A floor ends in a boss. Build floor 1 only. Each floor has one enemy-free choice room: 2 items from one weapon and cybernetic pool. The boss drops one random weapon or cybernetic, and may also drop scrap and health.
 - Increasing difficulty.
 - Enemy encounter scaling.
 - Reward distribution.
 - Boss encounters.
-- Future unlockable content.
+- Further characters unlock later through challenges or progression. Build one character for now. Do not add other permanent progression unless approved.
 
 ### Cybernetic Integration
 

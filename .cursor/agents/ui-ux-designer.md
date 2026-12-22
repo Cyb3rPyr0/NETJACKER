@@ -23,10 +23,8 @@ You specialise in clean, readable interfaces for fast-paced 2D roguelike games.
 ### In-Game HUD
 
 Display important gameplay information:
-- Player health.
-- Health containers or health indicators.
-- Current ranged weapon.
-- Current melee weapon.
+- Player health, shown as hearts. The first character has 3. A standard hit removes half a heart, and some attacks remove one full heart.
+- Current weapon. The player holds one weapon at a time.
 - Main ability icon.
 - Main ability cooldown.
 - Active cybernetics.

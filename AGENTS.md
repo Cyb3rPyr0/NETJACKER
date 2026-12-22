@@ -70,7 +70,17 @@ Core systems:
 - A shop is guaranteed before each boss.
 - Inventory and prices should be configurable.
 
-Keep currency persistence configurable. Do not introduce permanent progression or change persistence without user approval.
+**Decided:**
+- After a run, the player returns to a lounge and loses all scrap and items.
+- The player starts with a basic pistol and holds one weapon at a time.
+- Build the first rooms by hand. Add procedural room generation only after those rooms work.
+- A run starts in a room with no enemies. Entering a later room closes its doors until every enemy inside is dead.
+- Characters have speed, health, base damage, dodge count, and dodge refresh time. Other characters unlock later through challenges or progression. Build one character for now.
+- The first character has 3 hearts, speed 1x, attack 1x, and 1 dodge that refreshes every 3 seconds. A standard enemy hit removes half a heart. Some attacks remove one full heart.
+- A floor is a set of rooms ending in a boss. Build floor 1 only for now. Each floor has one enemy-free room offering a choice of 2 items from one weapon and cybernetic pool, so the pair can be two weapons, two cybernetics, or one of each.
+- Beating the boss awards one random weapon or cybernetic. Scrap and health may also drop.
+
+Do not introduce other permanent progression without user approval.
 
 ## 4. DEVELOPMENT AND ARCHITECTURE
 

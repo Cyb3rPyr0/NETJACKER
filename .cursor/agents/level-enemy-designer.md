@@ -22,7 +22,7 @@ NETJACKER is a 2D top-down cyberpunk roguelike built in Godot 4.
 - Design combat arenas.
 - Design secret rooms.
 - Design special reward rooms.
-- Support procedural room generation.
+- Build floor 1 by hand. It starts in a room with no enemies, ends in a boss, and includes one other enemy-free room that offers a choice of 2 items. Combat rooms close their doors on entry until all enemies are dead. Add procedural generation after these rooms work.
 
 ### Cyberpunk Environment
 
