@@ -1,2 +1,6 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+# Godot web export binaries
+*.wasm binary
+*.pck binary
+*.png binary
