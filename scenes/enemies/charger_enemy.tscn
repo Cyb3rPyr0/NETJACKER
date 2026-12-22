@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/charger_enemy.gd" id="1_enemy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/charger.png" id="2_charger"]
+[ext_resource type="Resource" path="res://data/drops/enemy_heavy.tres" id="3_drops"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 22.0
@@ -17,6 +18,7 @@ script = ExtResource("1_enemy")
 max_health = 5.0
 knockback_scale = 0.3
 outline_color = Color(1, 0.2, 0.3, 1)
+drop_table = ExtResource("3_drops")
 
 [node name="Shape" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_body")

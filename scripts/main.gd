@@ -32,6 +32,8 @@ func _on_player_died() -> void:
 	await _floor.fade_out()
 	Run.reset()
 	_player.revive()
+	var weapons: Node = _player.get_node("WeaponController")
+	weapons.call("set_weapon", load("res://data/weapons/pistol.tres"))
 	_hud.hide_banner()
 	_floor.start(FLOOR_1, _player)
 	await _floor.fade_in()

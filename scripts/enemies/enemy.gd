@@ -18,6 +18,8 @@ const BLOOD_EFFECT: PackedScene = preload("res://scenes/effects/blood_impact.tsc
 ## A full heart is 2.
 @export var contact_damage: int = 0
 @export var outline_color: Color = Color(1.0, 0.7, 0.3, 1.0)
+## Optional scrap or health drops when this enemy dies.
+@export var drop_table: DropTable
 
 var health: float
 var contact_active: bool = true
@@ -144,6 +146,9 @@ func _die(hit_direction: Vector2) -> void:
 	burst.spread = 180.0
 	burst.rotation = hit_direction.angle() if hit_direction != Vector2.ZERO else 0.0
 	_spawn_in_world(burst, global_position)
+	if drop_table != null:
+		var parent: Node = _room if _room != null else get_tree().current_scene
+		drop_table.spawn(parent, global_position)
 	died.emit()
 	queue_free()
 
