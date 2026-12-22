@@ -13,6 +13,7 @@ const ROOM: Color = Color(0.22, 0.55, 0.62, 1.0)
 const CURRENT: Color = Color(0.2, 1.0, 0.9, 1.0)
 const SHOP: Color = Color(1.0, 0.82, 0.28, 1.0)
 const BOSS: Color = Color(1.0, 0.28, 0.38, 1.0)
+const ITEM: Color = Color(0.45, 0.85, 1.0, 1.0)
 const LINK_COLOR: Color = Color(0.0, 0.75, 0.85, 0.9)
 
 var _visited: Dictionary = {}
@@ -25,7 +26,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(CELL + PAD * 2.0, CELL + PAD * 2.0)
 
 
-## Replaces the map with the rooms visited so far. `kinds` is cell -> "shop", "boss" or "room".
+## Replaces the map with the rooms visited so far. `kinds` is cell -> "shop", "boss", "item" or "room".
 func show_rooms(visited: Array, kinds: Dictionary, current: Vector2i) -> void:
 	_visited.clear()
 	_kinds = kinds
@@ -105,4 +106,6 @@ func _color_for(cell: Vector2i) -> Color:
 		return SHOP
 	if kind == "boss":
 		return BOSS
+	if kind == "item":
+		return ITEM
 	return ROOM

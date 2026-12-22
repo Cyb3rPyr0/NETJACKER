@@ -201,4 +201,6 @@ func _kind_of(room: Room) -> String:
 		return "boss"
 	if room.is_in_group("shop_room"):
 		return "shop"
+	if room.is_in_group("item_room"):
+		return "item"
 	return "room"
