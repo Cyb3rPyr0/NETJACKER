@@ -19,6 +19,7 @@ func _run() -> void:
 	await _test_rooms()
 	await _test_tire_break()
 	await _test_shop_and_reward()
+	await _test_boss_drop_pickup()
 	await _test_lighting()
 	await _test_music()
 	await _test_death_sound()
@@ -218,12 +219,15 @@ func _test_shop_and_reward() -> void:
 	var offer: Node2D = shop.get_node_or_null("Offer1") as Node2D
 	if offer == null:
 		_bad("shop missing first offer")
+	elif _choice_text_visible(offer):
+		_bad("shop prices or names show before the player walks up")
 	else:
+		_ok("shop hides prices and names until close")
 		player.global_position = offer.global_position + Vector2(0, 36)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		shop_prompt = _room_prompt(shop)
-		if shop_prompt != null and shop_prompt.visible and shop_prompt.text.contains("BUY"):
+		if shop_prompt != null and shop_prompt.visible and shop_prompt.text.contains("BUY") and _choice_text_visible(offer):
 			_ok("shop shows buy text when close")
 		else:
 			_bad("shop did not show buy text when close")
@@ -360,6 +364,44 @@ func _test_music() -> void:
 	else:
 		_ok("music stops on the main menu")
 	main.queue_free()
+	await get_tree().process_frame
+
+
+func _test_boss_drop_pickup() -> void:
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+	var player: Node2D = load("res://scenes/player/player.tscn").instantiate() as Node2D
+	holder.add_child(player)
+	var scrap: Pickup = load("res://scenes/pickups/scrap_pickup.tscn").instantiate() as Pickup
+	scrap.require_interact = true
+	scrap.amount = 3
+	scrap.position = Vector2(200, 200)
+	holder.add_child(scrap)
+	player.global_position = scrap.global_position
+	Run.scrap = 0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(scrap) and Run.scrap == 0:
+		_ok("boss scrap stays until E is pressed")
+	else:
+		_bad("boss scrap was picked up without E")
+		holder.queue_free()
+		return
+	var press: InputEventAction = InputEventAction.new()
+	press.action = "interact"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var release: InputEventAction = InputEventAction.new()
+	release.action = "interact"
+	release.pressed = false
+	Input.parse_input_event(release)
+	if Run.scrap == 3 and (not is_instance_valid(scrap) or scrap.is_queued_for_deletion()):
+		_ok("boss scrap is taken with E")
+	else:
+		_bad("boss scrap was not taken with E")
+	holder.queue_free()
 	await get_tree().process_frame
 
 

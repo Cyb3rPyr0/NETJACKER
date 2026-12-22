@@ -230,10 +230,12 @@ func _show_aim_line(length: float, t: float) -> void:
 
 
 func _drop_rewards() -> void:
-	var heart: Node2D = HEART_PICKUP.instantiate() as Node2D
+	var heart: Pickup = HEART_PICKUP.instantiate() as Pickup
+	heart.require_interact = true
 	_spawn_in_world(heart, global_position + Vector2(-28, 8))
 	var scrap: Pickup = SCRAP_PICKUP.instantiate() as Pickup
 	scrap.amount = scrap_reward
+	scrap.require_interact = true
 	_spawn_in_world(scrap, global_position + Vector2(28, 8))
 	_drop_item_reward()
 
@@ -246,5 +248,6 @@ func _drop_item_reward() -> void:
 	var pickup: ItemPickup = ITEM_PICKUP.instantiate() as ItemPickup
 	if pickup == null:
 		return
+	pickup.require_interact = true
 	pickup.setup(choices[0])
 	_spawn_in_world(pickup, global_position + Vector2(0, 42))

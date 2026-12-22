@@ -1,6 +1,7 @@
 class_name ItemPickup
 extends Pickup
-## Floor pickup for one weapon or cybernetic. Walking over it takes the item.
+## Floor pickup for one weapon or cybernetic. Walking over it takes the item,
+## unless this is a boss drop that waits for E or A.
 
 const WEAPON_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 
@@ -55,4 +56,10 @@ func _build() -> void:
 	_label.add_theme_constant_override("outline_size", 4)
 	_label.add_theme_font_size_override("font_size", 14)
 	_label.text = str(item.get("display_name", "Item"))
+	_label.visible = not require_interact
 	add_child(_label)
+
+
+func _set_name_visible(shown: bool) -> void:
+	if _label != null:
+		_label.visible = shown

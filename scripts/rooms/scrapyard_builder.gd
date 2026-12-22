@@ -655,12 +655,12 @@ static func _place_shop_set(room: Room, mask: Array, blocked: Array[Rect2], slot
 		for slot: Vector2 in slots:
 			mid += slot
 		mid /= float(slots.size())
-	var van_size: Vector2 = Vector2(230, 118)
+	var van_size: Vector2 = Vector2(250, 112)
 	var dealer_size: Vector2 = Vector2(52, 40)
-	var van_spot: Vector2 = _shop_spot(mask, blocked, van_size, mid + Vector2(-36, -150))
+	var van_spot: Vector2 = _shop_spot(mask, blocked, van_size, mid + Vector2(-48, -150))
 	_spawn_named_prop(room, "CamperVan", CAMPER_VAN, van_spot, van_size)
 	blocked.append(Rect2(van_spot - van_size * 0.5, van_size).grow(16.0))
-	var dealer_spot: Vector2 = _shop_spot(mask, blocked, dealer_size, van_spot + Vector2(168, 28))
+	var dealer_spot: Vector2 = _shop_spot(mask, blocked, dealer_size, van_spot + Vector2(200, 24))
 	if dealer_spot.distance_to(van_spot) < 80.0:
 		dealer_spot = _shop_spot(mask, blocked, dealer_size, van_spot + Vector2(-168, 28))
 	_spawn_named_prop(room, "ShopDealer", SHOP_DEALER, dealer_spot, dealer_size)
