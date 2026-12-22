@@ -21,6 +21,7 @@ func _run() -> void:
 	await _test_shop_and_reward()
 	await _test_boss_drop_pickup()
 	await _test_oil_and_factory()
+	await _test_holes_and_solids()
 	await _test_reload_icon()
 	await _test_lighting()
 	await _test_music()
@@ -417,6 +418,61 @@ func _test_boss_drop_pickup() -> void:
 	await get_tree().process_frame
 
 
+func _test_holes_and_solids() -> void:
+	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+	var room: Room = load("res://scenes/rooms/scrapyard_room.tscn").instantiate() as Room
+	room.call("build_scrapyard", "combat", 11, "wide", open, false)
+	room.configure(open)
+	holder.add_child(room)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var holes: Node = room.get_node_or_null("Holes")
+	if holes == null or holes.get_child_count() < 1:
+		_bad("combat room has no holes")
+	else:
+		_ok("combat room has holes")
+		var hole: Node2D = holes.get_child(0) as Node2D
+		if hole != null and _blocked_at(room, hole.position):
+			_ok("hole is impassable")
+		else:
+			_bad("hole is not blocked")
+	var tire_found: bool = false
+	for child: Node in room.get_node("Breakables").get_children():
+		if str(child.name).begins_with("Tire"):
+			tire_found = true
+	for child: Node in room.get_node("Dressing").get_children():
+		for nested: Node in child.get_children():
+			var sprite: Sprite2D = nested as Sprite2D
+			if sprite != null and sprite.texture != null and str(sprite.texture.resource_path).contains("tire"):
+				tire_found = true
+	if tire_found:
+		_bad("combat room still has tires")
+	else:
+		_ok("combat room has no tires")
+	var missing_collision: bool = false
+	for child: Node in room.get_node("Obstacles").get_children():
+		var body: CollisionObject2D = child as CollisionObject2D
+		if body == null:
+			missing_collision = true
+			break
+		var has_shape: bool = false
+		for nested: Node in child.get_children():
+			var shape: CollisionShape2D = nested as CollisionShape2D
+			if shape != null and not shape.disabled:
+				has_shape = true
+		if not has_shape:
+			missing_collision = true
+			break
+	if missing_collision:
+		_bad("a solid prop is missing collision")
+	else:
+		_ok("solid props have collision")
+	holder.queue_free()
+	await get_tree().process_frame
+
+
 func _test_oil_and_factory() -> void:
 	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 	var holder: Node2D = Node2D.new()
@@ -445,6 +501,40 @@ func _test_oil_and_factory() -> void:
 				break
 		if slick_found:
 			_ok("broken oil barrel leaves a slick")
+			var slick: Node = null
+			for child: Node in room.get_node("Dressing").get_children():
+				if child.is_in_group("oil_slick") or str(child.name).begins_with("OilSlick"):
+					slick = child
+					break
+			var sprite: Sprite2D = slick.get_node_or_null("Sprite") as Sprite2D if slick != null else null
+			if sprite != null and sprite.texture != null and sprite.visible and sprite.modulate.a > 0.8:
+				_ok("oil slick is visible")
+			else:
+				_bad("oil slick is not visible")
+			if slick != null and slick.get_node_or_null("WalkSplashes") != null:
+				_ok("oil slick has walk particles")
+			else:
+				_bad("oil slick has no walk particles")
+			var walk_slick: Node2D = load("res://scenes/world/oil_slick.tscn").instantiate() as Node2D
+			walk_slick.name = "WalkTestSlick"
+			room.get_node("Dressing").add_child(walk_slick)
+			walk_slick.position = Vector2(576, 352)
+			var walker: Player = load("res://scenes/player/player.tscn").instantiate() as Player
+			holder.add_child(walker)
+			walker.global_position = walk_slick.global_position
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			Input.action_press("move_right")
+			await get_tree().create_timer(0.2).timeout
+			var splashes: CPUParticles2D = walk_slick.get_node_or_null("WalkSplashes") as CPUParticles2D
+			if splashes != null and splashes.emitting and walker.velocity.length() > 18.0:
+				_ok("walking on oil kicks up splashes")
+			else:
+				_bad("walking on oil did not kick up splashes")
+			Input.action_release("move_right")
+			walker.queue_free()
+			walk_slick.queue_free()
+			await get_tree().process_frame
 		else:
 			_bad("broken oil barrel did not leave a slick")
 	var factory_found: bool = false
@@ -456,7 +546,7 @@ func _test_oil_and_factory() -> void:
 		_ok("combat room has factory equipment")
 	else:
 		_bad("combat room has no factory equipment")
-	var fallen: bool = room.get_node("Dressing").get_node_or_null("FallenBarrel") != null
+	var fallen: bool = room.get_node("Obstacles").get_node_or_null("FallenBarrel") != null
 	var natural_slick: bool = false
 	for child: Node in room.get_node("Dressing").get_children():
 		if str(child.name).begins_with("OilSlick"):
@@ -473,7 +563,7 @@ func _test_oil_and_factory() -> void:
 			extra.configure(open)
 			holder.add_child(extra)
 			await get_tree().process_frame
-			var has_fallen: bool = extra.get_node("Dressing").get_node_or_null("FallenBarrel") != null
+			var has_fallen: bool = extra.get_node("Obstacles").get_node_or_null("FallenBarrel") != null
 			var has_slick: bool = false
 			for child: Node in extra.get_node("Dressing").get_children():
 				if str(child.name).begins_with("OilSlick"):
@@ -623,7 +713,7 @@ func _test_pistol_sounds() -> void:
 
 func _room_has_shared_light(room: Room) -> bool:
 	var modulate: CanvasModulate = _ambient(room)
-	if modulate == null or not modulate.color.is_equal_approx(Color(0.90, 0.84, 0.76, 1)):
+	if modulate == null or not modulate.color.is_equal_approx(Color(0.52, 0.47, 0.42, 1)):
 		return false
 	return room.get_node_or_null("Lights/Sun") is DirectionalLight2D
 
@@ -645,7 +735,7 @@ func _props_share_shadows(room: Room) -> bool:
 			return false
 		if not shadow.position.is_equal_approx(Vector2(12, 14)):
 			return false
-		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.40)):
+		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.46)):
 			return false
 	for child: Node in room.get_node("Breakables").get_children():
 		var shadow: Polygon2D = child.get_node_or_null("Visual/Shadow") as Polygon2D
@@ -653,7 +743,7 @@ func _props_share_shadows(room: Room) -> bool:
 			return false
 		if not shadow.position.is_equal_approx(Vector2(12, 14)):
 			return false
-		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.40)):
+		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.46)):
 			return false
 	for child: Node in room.get_node("Dressing").get_children():
 		var shadow: Polygon2D = child.get_node_or_null("Shadow") as Polygon2D
@@ -673,7 +763,7 @@ func _doors_share_shadows(room: Room) -> bool:
 		var world_offset: Vector2 = shadow.position.rotated(door.rotation)
 		if not world_offset.is_equal_approx(Vector2(12, 14)):
 			return false
-		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.40)):
+		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.46)):
 			return false
 	return true
 

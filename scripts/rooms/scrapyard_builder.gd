@@ -1,7 +1,7 @@
 class_name ScrapyardBuilder
 extends RefCounted
-## Builds one scrapyard room from a tile mask: floor, backdrop, walls, lights, cars,
-## tire stacks and other scrap. Collision is made from the same mask as the art.
+## Builds one scrapyard room from a tile mask: floor, holes, backdrop, walls, lights,
+## cars and other scrap. Collision is made from the same mask as the art.
 
 const TILE: int = 64
 const COLS: int = 18
@@ -9,7 +9,6 @@ const ROWS: int = 11
 const ROOM_SIZE: Vector2 = Vector2(1152, 704)
 const DOOR_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_door.tscn")
 const PROP_SCENE: PackedScene = preload("res://scenes/world/scrap_prop.tscn")
-const TIRE_SCENE: PackedScene = preload("res://scenes/world/tire_stack.tscn")
 const CRATE_SCENE: PackedScene = preload("res://scenes/world/scrap_crate.tscn")
 const OIL_BARREL_SCENE: PackedScene = preload("res://scenes/world/oil_barrel.tscn")
 const OIL_SLICK_SCENE: PackedScene = preload("res://scenes/world/oil_slick.tscn")
@@ -38,7 +37,7 @@ const CAR_CHASSIS: Texture2D = preload("res://assets/sprites/scrapyard/car_chass
 const CAR_FLIPPED: Texture2D = preload("res://assets/sprites/scrapyard/car_flipped.png")
 const CAMPER_VAN: Texture2D = preload("res://assets/sprites/scrapyard/shop_camper_van.png")
 const SHOP_DEALER: Texture2D = preload("res://assets/sprites/scrapyard/shop_dealer.png")
-const LOOSE_TIRE: Texture2D = preload("res://assets/sprites/scrapyard/loose_tire.png")
+const FLOOR_HOLE: Texture2D = preload("res://assets/sprites/scrapyard/floor_hole.png")
 const BARREL: Texture2D = preload("res://assets/sprites/scrapyard/barrel.png")
 const BARREL_DENTED: Texture2D = preload("res://assets/sprites/scrapyard/barrel_dented.png")
 const ENGINE: Texture2D = preload("res://assets/sprites/scrapyard/engine_block.png")
@@ -69,14 +68,17 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 	var mask: Array = _make_mask(shape, open, rng)
 	if not _mask_connects_doors(mask, open):
 		mask = _make_mask("wide", open, rng)
+	var hole_origins: Array[Vector2i] = _carve_holes(mask, open, rng, shape)
 
 	room.set_meta("scrap_mask", mask)
+	room.set_meta("hole_origins", hole_origins)
 	room.set_meta("scrap_kind", kind)
 	room.set_meta("scrap_open", open)
 	room.set_meta("is_start_room", is_start)
 
 	_draw_backdrop(room)
 	_draw_floor(room, mask, rng)
+	_draw_holes(room, mask)
 	_draw_walls(room, mask, open, rng)
 	_build_collision(room, mask)
 	_place_doors(room)
@@ -106,6 +108,7 @@ static func choice_slots(room: Room) -> Array[Vector2]:
 static func _ensure_nodes(room: Room) -> void:
 	_ensure(room, "Backdrop", Node2D.new())
 	_ensure(room, "FloorLayer", Node2D.new())
+	_ensure(room, "Holes", Node2D.new())
 	_ensure(room, "WallVisuals", Node2D.new())
 	room.get_node("FloorLayer").y_sort_enabled = true
 	room.get_node("WallVisuals").y_sort_enabled = true
@@ -140,7 +143,7 @@ static func _ensure(room: Node, node_name: String, node: Node) -> void:
 
 
 static func _clear_generated(room: Room) -> void:
-	for node_name: String in ["Backdrop", "FloorLayer", "WallVisuals", "Walls", "Doors", "Obstacles", "Breakables", "Dressing", "Lights", "Enemies"]:
+	for node_name: String in ["Backdrop", "FloorLayer", "Holes", "WallVisuals", "Walls", "Doors", "Obstacles", "Breakables", "Dressing", "Lights", "Enemies"]:
 		var node: Node = room.get_node_or_null(node_name)
 		if node == null:
 			continue
@@ -251,6 +254,98 @@ static func _make_mask(shape: String, open: Array[Vector2i], rng: RandomNumberGe
 	return mask
 
 
+## Cut 2x2 pits into the floor. Collision uses the same mask, so holes cannot be walked through.
+static func _carve_holes(mask: Array, open: Array[Vector2i], rng: RandomNumberGenerator, shape: String) -> Array[Vector2i]:
+	var target: int = 1 if shape in ["small", "hall", "notch"] else rng.randi_range(2, 3)
+	var carved: int = 0
+	var origins: Array[Vector2i] = []
+	for _attempt: int in 40:
+		if carved >= target:
+			break
+		var x: int = rng.randi_range(3, COLS - 5)
+		var y: int = rng.randi_range(3, ROWS - 5)
+		if not _can_carve_hole(mask, open, x, y):
+			continue
+		var before: Array = _copy_mask(mask)
+		mask[y][x] = false
+		mask[y][x + 1] = false
+		mask[y + 1][x] = false
+		mask[y + 1][x + 1] = false
+		if _mask_connects_doors(mask, open):
+			carved += 1
+			origins.append(Vector2i(x, y))
+		else:
+			_restore_mask(mask, before)
+	# Always leave at least one hole so the room matches the approved concept.
+	if carved == 0:
+		for y: int in range(3, ROWS - 4):
+			for x: int in range(3, COLS - 4):
+				if not _can_carve_hole(mask, open, x, y):
+					continue
+				mask[y][x] = false
+				mask[y][x + 1] = false
+				mask[y + 1][x] = false
+				mask[y + 1][x + 1] = false
+				if _mask_connects_doors(mask, open):
+					origins.append(Vector2i(x, y))
+					return origins
+				mask[y][x] = true
+				mask[y][x + 1] = true
+				mask[y + 1][x] = true
+				mask[y + 1][x + 1] = true
+	return origins
+
+
+static func _can_carve_hole(mask: Array, open: Array[Vector2i], x: int, y: int) -> bool:
+	for oy: int in 2:
+		for ox: int in 2:
+			if not _walkable(mask, x + ox, y + oy):
+				return false
+			if _is_door_opening(open, x + ox, y + oy):
+				return false
+			var center: Vector2 = Vector2((x + ox) * TILE + TILE * 0.5, (y + oy) * TILE + TILE * 0.5)
+			if _near_door(center):
+				return false
+	# Keep a one-tile walkable rim so a hole is not glued to a wall or another hole.
+	for oy: int in range(-1, 3):
+		for ox: int in range(-1, 3):
+			if ox >= 0 and ox <= 1 and oy >= 0 and oy <= 1:
+				continue
+			if not _walkable(mask, x + ox, y + oy):
+				return false
+	return true
+
+
+static func _copy_mask(mask: Array) -> Array:
+	var copy: Array = []
+	for row: Array in mask:
+		copy.append(row.duplicate())
+	return copy
+
+
+static func _restore_mask(mask: Array, before: Array) -> void:
+	for y: int in mask.size():
+		for x: int in mask[y].size():
+			mask[y][x] = before[y][x]
+
+
+static func _draw_holes(room: Room, _mask: Array) -> void:
+	var layer: Node2D = room.get_node("Holes")
+	var origins: Array = room.get_meta("hole_origins", [])
+	var count: int = 0
+	for origin: Variant in origins:
+		var cell: Vector2i = origin as Vector2i
+		var hole: Sprite2D = Sprite2D.new()
+		hole.name = "Hole"
+		hole.texture = FLOOR_HOLE
+		hole.centered = true
+		hole.position = Vector2(cell.x * TILE + TILE, cell.y * TILE + TILE)
+		hole.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		layer.add_child(hole)
+		count += 1
+	room.set_meta("hole_count", count)
+
+
 static func _carve_doors(mask: Array, open: Array[Vector2i]) -> void:
 	if open.has(Vector2i.UP):
 		for y: int in range(0, 4):
@@ -347,9 +442,12 @@ static func _draw_floor(room: Room, mask: Array, rng: RandomNumberGenerator) -> 
 	for y: int in ROWS:
 		for x: int in COLS:
 			_stamp_region(layer, OUTER_ATLAS, x, y)
+	var hole_origins: Array = room.get_meta("hole_origins", [])
 	for y: int in ROWS:
 		for x: int in COLS:
-			if mask[y][x]:
+			# Keep the metal floor under a pit so the hole sits in the room,
+			# not on a dark square of outer ground.
+			if mask[y][x] or _cell_in_hole(hole_origins, x, y):
 				_stamp_region(layer, FLOOR_ATLAS, x, y)
 	_stamp_floor_slots(layer, mask, rng)
 
@@ -567,11 +665,7 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 	if cars_placed == 0:
 		_force_car(room, mask, reserved, blocked)
 
-	var tire_count: int = 1 if kind == "boss" else rng.randi_range(1, 3)
-	for _i: int in tire_count:
-		_try_place_breakable(room, mask, blocked, TIRE_SCENE, Vector2(66, 86), rng)
-
-	var crate_count: int = rng.randi_range(1, 3)
+	var crate_count: int = rng.randi_range(2, 4)
 	for _i: int in crate_count:
 		_try_place_breakable(room, mask, blocked, CRATE_SCENE, Vector2(54, 56), rng)
 
@@ -585,11 +679,11 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 	_place_flat_dressing(room, mask, rng, blocked)
 
 	if room.get_node("Breakables").get_child_count() == 0:
-		_force_breakable(room, mask, reserved, TIRE_SCENE, Vector2(66, 86))
+		_force_breakable(room, mask, reserved, CRATE_SCENE, Vector2(54, 56))
 	if not _paths_clear(mask, _solid_rects(room, reserved), open):
 		_strip_blockers(room, mask, reserved, open)
 	if room.get_node("Breakables").get_child_count() == 0:
-		_force_breakable(room, mask, reserved, TIRE_SCENE, Vector2(66, 86))
+		_force_breakable(room, mask, reserved, CRATE_SCENE, Vector2(54, 56))
 	blocked = _solid_rects(room, reserved)
 	if room.get_node("Obstacles").get_child_count() == 0 or not _has_car(room):
 		_force_car(room, mask, reserved, blocked)
@@ -603,6 +697,8 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 			last_break.name = "OilBarrel"
 	if not _has_factory(room):
 		_place_factory(room, mask, blocked, rng, 1)
+	if room.get_node("Dressing").get_node_or_null("OilSlick") == null or room.get_node("Obstacles").get_node_or_null("FallenBarrel") == null:
+		_place_fallen_slick(room, mask, blocked, rng)
 
 	_place_enemies(room, mask, blocked, kind, rng)
 
@@ -719,7 +815,7 @@ static func _force_car(room: Room, mask: Array, reserved: Array[Rect2], blocked:
 	for y: int in range(2, ROWS - 2):
 		for x: int in range(2, COLS - 2):
 			var spot: Vector2 = Vector2(x * TILE + 32, y * TILE + 32)
-			if _area_on_floor(mask, spot, fallback_size) and not _hits_blocked(spot, fallback_size, reserved):
+			if _point_on_floor(mask, spot) and not _hits_blocked(spot, fallback_size, reserved):
 				_spawn_car(room, fallback, spot, false)
 				blocked.append(Rect2(spot - fallback_size * 0.5, fallback_size).grow(12.0))
 				return
@@ -729,29 +825,32 @@ static func _place_oil(room: Room, mask: Array, blocked: Array[Rect2], rng: Rand
 	var barrel_count: int = rng.randi_range(1, 2)
 	for _i: int in barrel_count:
 		_try_place_breakable(room, mask, blocked, OIL_BARREL_SCENE, Vector2(36, 48), rng)
-	if rng.randf() < 0.7:
-		_place_fallen_slick(room, mask, blocked, rng)
+	_place_fallen_slick(room, mask, blocked, rng)
 
 
 static func _place_fallen_slick(room: Room, mask: Array, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
 	var size: Vector2 = Vector2(72, 48)
 	var spot: Vector2 = _find_spot(mask, blocked, size, 24.0, rng)
 	if spot == Vector2.INF:
-		return
+		var spots: Array[Vector2] = _open_points(mask, blocked, 16.0)
+		if spots.is_empty():
+			return
+		spot = spots[0]
 	var slick: Node2D = OIL_SLICK_SCENE.instantiate() as Node2D
 	slick.name = "OilSlick"
 	slick.position = spot
 	slick.add_child(ScrapyardLight.make_shadow(72.0, 36.0))
 	room.get_node("Dressing").add_child(slick)
-	var fallen_holder: Node2D = Node2D.new()
-	fallen_holder.name = "FallenBarrel"
-	fallen_holder.position = spot + Vector2(rng.randf_range(-18, 18), rng.randf_range(-10, 10))
-	fallen_holder.add_child(ScrapyardLight.make_shadow(48.0, 22.0))
-	var fallen: Sprite2D = Sprite2D.new()
-	fallen.texture = FALLEN_BARREL
+	var fallen_spot: Vector2 = spot + Vector2(28, 10)
+	if not _point_on_floor(mask, fallen_spot):
+		fallen_spot = spot + Vector2(-28, 10)
+	var fallen: ScrapProp = PROP_SCENE.instantiate() as ScrapProp
+	fallen.position = fallen_spot
 	fallen.rotation = rng.randf_range(-0.4, 0.4)
-	fallen_holder.add_child(fallen)
-	room.get_node("Dressing").add_child(fallen_holder)
+	room.get_node("Obstacles").add_child(fallen)
+	fallen.name = "FallenBarrel"
+	fallen.setup(FALLEN_BARREL, Vector2(48, 28))
+	blocked.append(Rect2(fallen_spot - Vector2(24, 14), Vector2(48, 28)).grow(8.0))
 	blocked.append(Rect2(spot - size * 0.5, size).grow(8.0))
 
 
@@ -791,6 +890,7 @@ static func _try_place_solid_scrap(room: Room, mask: Array, blocked: Array[Rect2
 		{"tex": ENGINE_WRECK, "size": Vector2(60, 66), "radius": 0.0},
 		{"tex": CANISTER, "size": Vector2(34, 46), "radius": 0.0},
 		{"tex": CRATE_OPEN, "size": Vector2(54, 58), "radius": 0.0},
+		{"tex": SCRAP_PILE, "size": Vector2(58, 42), "radius": 0.0},
 	]
 	var variant: Dictionary = variants[rng.randi_range(0, variants.size() - 1)]
 	var size: Vector2 = variant["size"]
@@ -835,7 +935,7 @@ static func _try_place_breakable(room: Room, mask: Array, blocked: Array[Rect2],
 
 static func _place_flat_dressing(room: Room, mask: Array, rng: RandomNumberGenerator, blocked: Array[Rect2] = []) -> void:
 	var layer: Node2D = room.get_node("Dressing")
-	var junk: Array[Texture2D] = [LOOSE_TIRE, GEAR, PIPES, SCRAP_PILE]
+	var junk: Array[Texture2D] = [GEAR, PIPES]
 	for _i: int in rng.randi_range(8, 14):
 		var spot: Vector2 = Vector2(rng.randf_range(120, 1030), rng.randf_range(120, 580))
 		if not _point_on_interior(mask, spot):
@@ -884,6 +984,8 @@ static func _place_enemies(room: Room, mask: Array, blocked: Array[Rect2], kind:
 
 static func _spawn_enemy(parent: Node2D, mask: Array, blocked: Array[Rect2], scene: PackedScene, rng: RandomNumberGenerator) -> void:
 	var spot: Vector2 = _find_spot(mask, blocked, Vector2(40, 40), 70.0, rng)
+	if spot == Vector2.INF:
+		spot = _find_spot(mask, blocked, Vector2(40, 40), 24.0, rng)
 	if spot == Vector2.INF:
 		return
 	var enemy: Node2D = scene.instantiate() as Node2D
@@ -936,7 +1038,7 @@ static func _pick_row(mask: Array, blocked: Array[Rect2], count: int, y: float) 
 
 
 static func _find_spot(mask: Array, blocked: Array[Rect2], size: Vector2, clearance: float, rng: RandomNumberGenerator) -> Vector2:
-	for _attempt: int in 40:
+	for _attempt: int in 80:
 		var spot: Vector2 = Vector2(rng.randf_range(140, 1010), rng.randf_range(140, 560))
 		if _near_door(spot):
 			continue
@@ -1007,17 +1109,11 @@ static func _strip_blockers(room: Room, mask: Array, reserved: Array[Rect2], ope
 			blocked.append(_node_block_rect(child, Vector2(80, 80)))
 		if _paths_clear(mask, blocked, open):
 			return
-		var removed: bool = _strip_last_unless(obstacles, ["car_", "Factory", "CamperVan", "ShopDealer"])
+		var removed: bool = _strip_last_unless(obstacles, ["car_", "Factory", "CamperVan", "ShopDealer", "FallenBarrel"])
 		if not removed:
 			removed = _strip_last_unless(breakables, ["OilBarrel"])
-		if not removed and obstacles.get_child_count() > 0:
-			var last: Node = obstacles.get_child(obstacles.get_child_count() - 1)
-			obstacles.remove_child(last)
-			last.free()
-		elif not removed and breakables.get_child_count() > 0:
-			var last_break: Node = breakables.get_child(breakables.get_child_count() - 1)
-			breakables.remove_child(last_break)
-			last_break.free()
+		if not removed:
+			return
 
 
 static func _strip_last_unless(parent: Node, keep_tokens: Array[String]) -> bool:
@@ -1081,6 +1177,14 @@ static func _point_on_interior(mask: Array, spot: Vector2) -> bool:
 		return false
 	# Wall art is drawn on the walkable edge tiles, so props stay one tile in.
 	return _walkable(mask, x, y - 1) and _walkable(mask, x, y + 1) and _walkable(mask, x - 1, y) and _walkable(mask, x + 1, y)
+
+
+static func _cell_in_hole(origins: Array, x: int, y: int) -> bool:
+	for origin: Variant in origins:
+		var cell: Vector2i = origin as Vector2i
+		if x >= cell.x and x <= cell.x + 1 and y >= cell.y and y <= cell.y + 1:
+			return true
+	return false
 
 
 static func _walkable(mask: Array, x: int, y: int) -> bool:

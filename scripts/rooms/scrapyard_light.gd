@@ -2,15 +2,16 @@ class_name ScrapyardLight
 extends RefCounted
 ## Shared Floor 1 light and shadow rules. Light comes from the upper left, so every
 ## shadow falls down and to the right by the same offset, colour, and strength.
+## Creatures use this room light. Their sprites do not carry painted glow.
 
 const SHADOW_OFFSET: Vector2 = Vector2(12, 14)
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.40)
-const AMBIENT: Color = Color(0.90, 0.84, 0.76, 1)
-const LAMP_COLOR: Color = Color(1.0, 0.55, 0.16, 1)
-const SUN_COLOR: Color = Color(1.0, 0.78, 0.52, 1)
-const LIT_FACE: Color = Color(1.06, 1.02, 0.96, 1)
-const SHADE_FACE: Color = Color(0.78, 0.74, 0.70, 1)
-const MID_FACE: Color = Color(0.92, 0.88, 0.84, 1)
+const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.46)
+const AMBIENT: Color = Color(0.52, 0.47, 0.42, 1)
+const LAMP_COLOR: Color = Color(1.0, 0.58, 0.22, 1)
+const SUN_COLOR: Color = Color(1.0, 0.82, 0.58, 1)
+const LIT_FACE: Color = Color(1.08, 1.02, 0.94, 1)
+const SHADE_FACE: Color = Color(0.70, 0.66, 0.62, 1)
+const MID_FACE: Color = Color(0.88, 0.84, 0.78, 1)
 
 
 static func apply_room_lights(room: Room, light_texture: Texture2D) -> void:
@@ -22,13 +23,13 @@ static func apply_room_lights(room: Room, light_texture: Texture2D) -> void:
 	var sun: DirectionalLight2D = DirectionalLight2D.new()
 	sun.name = "Sun"
 	sun.color = SUN_COLOR
-	sun.energy = 0.42
-	sun.height = 0.55
+	sun.energy = 0.92
+	sun.height = 0.62
 	# Godot 2D directional lights shine along +Y at rotation 0. This aims them
 	# from the upper left toward the lower right.
 	sun.rotation = deg_to_rad(135.0)
 	sun.shadow_enabled = true
-	sun.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	sun.shadow_color = Color(0.0, 0.0, 0.0, 0.50)
 	lights.add_child(sun)
 
 	var spots: Array[Vector2] = [
@@ -39,10 +40,10 @@ static func apply_room_lights(room: Room, light_texture: Texture2D) -> void:
 		lamp.texture = light_texture
 		lamp.position = spot
 		lamp.color = LAMP_COLOR
-		lamp.energy = 0.48
-		lamp.texture_scale = 2.2
+		lamp.energy = 1.15
+		lamp.texture_scale = 2.8
 		lamp.shadow_enabled = true
-		lamp.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+		lamp.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
 		lights.add_child(lamp)
 
 
