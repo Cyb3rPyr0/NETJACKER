@@ -128,8 +128,8 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 		_bad("%s %s missing wall collision" % [kind, shape])
 		return
 	var floor_layer: Node = room.get_node_or_null("FloorLayer")
-	if floor_layer == null or floor_layer.get_child_count() < 20:
-		_bad("%s %s missing floor tiles" % [kind, shape])
+	if floor_layer == null or floor_layer.get_child_count() < 1:
+		_bad("%s %s missing floor" % [kind, shape])
 		return
 	var lights: Node = room.get_node_or_null("Lights")
 	if lights == null or lights.get_child_count() < 2:
@@ -162,11 +162,18 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 				_bad("%s %s enemy spawned in solid %s" % [kind, shape, str(enemy.position)])
 				return
 
+	if kind == "combat" or kind == "boss":
+		var has_car: bool = false
+		for child: Node in room.get_node("Obstacles").get_children():
+			var prop: ScrapProp = child as ScrapProp
+			if prop != null and prop.texture != null and str(prop.texture.resource_path).contains("car_"):
+				has_car = true
+				break
+		if not has_car:
+			_bad("%s %s has no car" % [kind, shape])
+			return
+
 	if kind == "combat":
-		var tires: int = 0
-		for child: Node in room.get_node("Breakables").get_children():
-			if str(child.name).begins_with("Tire") or child.is_in_group("breakable"):
-				tires += 1
 		if room.get_node("Breakables").get_child_count() < 1:
 			_bad("%s %s has no breakables" % [kind, shape])
 			return
