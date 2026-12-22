@@ -1,6 +1,6 @@
 class_name ItemChoice
 extends Area2D
-## One choice stand. The player takes it with the interact action while standing close.
+## One reward plinth. The player takes its weapon or cybernetic with interact while close.
 
 signal chosen(choice: ItemChoice)
 
@@ -19,6 +19,18 @@ func setup(data: Dictionary) -> void:
 	item = data
 	_build()
 	_refresh()
+
+
+## Rises the plinth into place. `delay` staggers the second plinth.
+func play_spawn(delay: float = 0.0) -> void:
+	scale = Vector2(0.2, 0.2)
+	modulate.a = 0.0
+	var tween: Tween = create_tween()
+	if delay > 0.0:
+		tween.tween_interval(delay)
+	tween.set_parallel(true)
+	tween.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "modulate:a", 1.0, 0.18)
 
 
 func is_player_close(player: Node2D) -> bool:
@@ -81,13 +93,35 @@ func _build() -> void:
 	collision_mask = 0
 	monitoring = false
 
-	var stand: Polygon2D = Polygon2D.new()
-	stand.color = Color(0.1, 0.16, 0.2, 1.0)
-	stand.polygon = PackedVector2Array([-28, 10, 28, 10, 22, 28, -22, 28])
-	add_child(stand)
+	var shadow: Polygon2D = Polygon2D.new()
+	shadow.color = Color(0.0, 0.0, 0.0, 0.4)
+	shadow.polygon = PackedVector2Array([Vector2(-32, 30), Vector2(32, 30), Vector2(26, 44), Vector2(-26, 44)])
+	add_child(shadow)
+
+	var base: Polygon2D = Polygon2D.new()
+	base.color = Color(0.55, 0.42, 0.28, 1.0)
+	base.polygon = PackedVector2Array([Vector2(-30, 14), Vector2(30, 14), Vector2(24, 36), Vector2(-24, 36)])
+	add_child(base)
+
+	var column: Polygon2D = Polygon2D.new()
+	column.color = Color(0.78, 0.64, 0.42, 1.0)
+	column.polygon = PackedVector2Array([Vector2(-18, -10), Vector2(18, -10), Vector2(20, 16), Vector2(-20, 16)])
+	add_child(column)
+
+	var top: Polygon2D = Polygon2D.new()
+	top.color = Color(1.0, 0.86, 0.28, 1.0)
+	top.polygon = PackedVector2Array([Vector2(-26, -18), Vector2(26, -18), Vector2(20, -6), Vector2(-20, -6)])
+	add_child(top)
+
+	var rim: Line2D = Line2D.new()
+	rim.points = PackedVector2Array([Vector2(-26, -18), Vector2(26, -18), Vector2(20, -6), Vector2(-20, -6)])
+	rim.closed = true
+	rim.width = 2.0
+	rim.default_color = Color(1.0, 0.95, 0.65, 1.0)
+	add_child(rim)
 
 	_icon = Sprite2D.new()
-	_icon.position = Vector2(0, -8)
+	_icon.position = Vector2(0, -36)
 	var icon: Texture2D = item.get("icon") as Texture2D
 	if icon != null:
 		_icon.texture = icon

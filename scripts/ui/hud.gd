@@ -96,8 +96,15 @@ func _refresh_minimap() -> void:
 	var kinds: Dictionary = {}
 	for cell: Variant in visited:
 		kinds[cell] = _floor.call("get_room_kind", cell)
-	_minimap.call("show_rooms", visited, kinds, _floor.get("current_cell"))
+	var floor_cells: Array = _floor.call("get_floor_cells")
+	_minimap.call("show_rooms", visited, kinds, _floor.get("current_cell"), floor_cells)
 	_place_minimap()
+
+
+## Hides the floor map in the lounge, where there is no floor yet.
+func set_minimap_visible(shown: bool) -> void:
+	if _minimap != null:
+		_minimap.visible = shown
 
 
 func _build_minimap() -> void:

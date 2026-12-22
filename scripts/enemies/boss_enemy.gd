@@ -8,6 +8,8 @@ signal health_changed(health: float, max_health: float)
 const PROJECTILE: PackedScene = preload("res://scenes/enemies/enemy_projectile.tscn")
 const HEART_PICKUP: PackedScene = preload("res://scenes/pickups/heart_pickup.tscn")
 const SCRAP_PICKUP: PackedScene = preload("res://scenes/pickups/scrap_pickup.tscn")
+const ITEM_PICKUP: PackedScene = preload("res://scenes/pickups/item_pickup.tscn")
+const ITEM_POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 
 enum State { APPROACH, SHOT_WINDUP, CHARGE_WINDUP, CHARGE, RECOVER }
 
@@ -233,3 +235,16 @@ func _drop_rewards() -> void:
 	var scrap: Pickup = SCRAP_PICKUP.instantiate() as Pickup
 	scrap.amount = scrap_reward
 	_spawn_in_world(scrap, global_position + Vector2(28, 8))
+	_drop_item_reward()
+
+
+## One random weapon or cybernetic, on top of the heart and scrap.
+func _drop_item_reward() -> void:
+	var choices: Array[Dictionary] = ITEM_POOL.pick_choices(1, Run.rng)
+	if choices.is_empty():
+		return
+	var pickup: ItemPickup = ITEM_PICKUP.instantiate() as ItemPickup
+	if pickup == null:
+		return
+	pickup.setup(choices[0])
+	_spawn_in_world(pickup, global_position + Vector2(0, 42))
