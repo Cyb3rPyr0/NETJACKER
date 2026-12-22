@@ -1,7 +1,8 @@
 class_name ItemRoom
 extends Room
-## Enemy-free room that offers a choice of 2 items from the shared weapon/cybernetic pool.
-## Doors stay open. Picking one item removes the other.
+## Enemy-free reward room. Two plinths spawn when the player enters.
+## Each plinth offers one weapon or cybernetic. Picking one removes the other.
+## Doors stay open.
 
 const DEFAULT_POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const CHOICE_SCRIPT: Script = preload("res://scripts/rooms/item_choice.gd")
@@ -12,6 +13,7 @@ var _choices: Array[ItemChoice] = []
 var _prompt: Label
 var _message_left: float = 0.0
 var _picked: bool = false
+var _spawned: bool = false
 
 
 func _ready() -> void:
@@ -19,10 +21,9 @@ func _ready() -> void:
 	add_to_group("item_room")
 	if pool == null:
 		pool = DEFAULT_POOL
-	_spawn_choices()
 	_prompt = Label.new()
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position = Vector2(276, 118)
+	_prompt.position = Vector2(276, 188)
 	_prompt.size = Vector2(600, 28)
 	_prompt.add_theme_color_override("font_color", Color(0.85, 1.0, 0.95, 1.0))
 	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -30,6 +31,16 @@ func _ready() -> void:
 	_prompt.add_theme_font_size_override("font_size", 18)
 	_prompt.text = _idle_prompt()
 	add_child(_prompt)
+
+
+## Spawns the two plinths the first time the player walks in.
+func activate() -> void:
+	super.activate()
+	if _spawned:
+		return
+	_spawned = true
+	_spawn_choices()
+	_prompt.text = _idle_prompt()
 
 
 func _physics_process(delta: float) -> void:
@@ -47,7 +58,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _spawn_choices() -> void:
-	var slots: Array[Vector2] = [Vector2(456, 250), Vector2(696, 250)]
+	var slots: Array[Vector2] = [Vector2(456, 310), Vector2(696, 310)]
 	var rng: RandomNumberGenerator = Run.rng
 	var rolled: Array[Dictionary] = pool.pick_choices(2, rng)
 	for i: int in rolled.size():
@@ -57,6 +68,7 @@ func _spawn_choices() -> void:
 		add_child(choice)
 		choice.setup(rolled[i])
 		choice.chosen.connect(_on_choice_made)
+		choice.play_spawn(0.08 * float(i))
 		_choices.append(choice)
 
 

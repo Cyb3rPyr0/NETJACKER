@@ -97,6 +97,16 @@ func stop() -> void:
 	_kinds.clear()
 
 
+## Every cell on this floor. The minimap uses these only to place visited rooms.
+## It must not draw a cell that the player has not entered.
+func get_floor_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Variant in _rooms.keys():
+		cells.append(cell)
+	return cells
+
+
+
 ## Rooms entered so far. Unvisited rooms are left out on purpose.
 func get_visited_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
