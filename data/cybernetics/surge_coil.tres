@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "surge_coil"
+display_name = "Surge Coil"
+description = "Overclocks the ability capacitor. Pulses return sooner, but each blast hits softer."
+buff_text = "Ability recharges in 4 seconds"
+debuff_text = "Pulse damage reduced to 1.5"
+ability_cooldown_multiplier = 0.6666667
+ability_radius_multiplier = 1.0
+ability_damage_multiplier = 0.75
