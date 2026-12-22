@@ -45,8 +45,10 @@ func _ready() -> void:
 	layer.add_child(_fade)
 
 
-## Builds (or rebuilds) the floor and puts the player in the start room.
-func start(layout: Resource, player: Node2D) -> void:
+## Builds (or rebuilds) the floor and puts the player in the first room.
+## `entry_from` is the door side the player arrives through, such as Vector2i.DOWN
+## after walking north out of the lounge. Zero uses the room's PlayerSpawn.
+func start(layout: Resource, player: Node2D, entry_from: Vector2i = Vector2i.ZERO) -> void:
 	# Read through get() so this works even before Godot has refreshed its class cache.
 	var cells: Array = layout.get("cells")
 	var scenes: Array = layout.get("rooms")
@@ -76,7 +78,10 @@ func start(layout: Resource, player: Node2D) -> void:
 	current_cell = start_cell
 	current_room = _rooms[current_cell]
 	_holder.add_child(current_room)
-	_player.teleport_to(current_room.get_player_spawn())
+	if entry_from != Vector2i.ZERO:
+		_player.teleport_to(current_room.get_entry_position(entry_from))
+	else:
+		_player.teleport_to(current_room.get_player_spawn())
 	_player.call("set_camera_limits", current_room.get_bounds())
 	current_room.activate()
 	_visited[current_cell] = true

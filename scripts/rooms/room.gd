@@ -156,14 +156,14 @@ func _check_cleared() -> void:
 
 
 ## Combat rooms may drop scrap, health, or nothing the first time they are cleared.
-## Start, shop, item and boss rooms are skipped. The boss keeps its own heart and scrap drop.
+## Lounge, shop, item and boss rooms are skipped. The boss keeps its own heart and scrap drop.
 func _try_spawn_clear_reward() -> void:
 	if _clear_reward_claimed:
 		return
 	_clear_reward_claimed = true
 	if not _had_enemies:
 		return
-	if is_in_group("boss_room") or is_in_group("shop_room") or is_in_group("item_room"):
+	if is_in_group("boss_room") or is_in_group("shop_room") or is_in_group("item_room") or is_in_group("lounge"):
 		return
 	var table: RoomClearRewards = clear_rewards if clear_rewards != null else DEFAULT_CLEAR_REWARDS
 	if table == null:

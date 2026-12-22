@@ -7,21 +7,23 @@
 [node name="Lounge" groups=["lounge"] instance=ExtResource("1_base")]
 script = ExtResource("2_lounge")
 
-[node name="Pillar1" parent="Obstacles" instance=ExtResource("3_obstacle")]
-position = Vector2(250, 200)
-size = Vector2(64, 64)
-accent = Color(0.3, 1, 0.85, 1)
+[node name="PlantL" parent="Obstacles" instance=ExtResource("3_obstacle")]
+position = Vector2(210, 200)
+kind = 1
+size = Vector2(44, 44)
+accent = Color(1, 0.55, 0.25, 1)
 
-[node name="Pillar2" parent="Obstacles" instance=ExtResource("3_obstacle")]
-position = Vector2(902, 200)
-size = Vector2(64, 64)
-accent = Color(0.3, 1, 0.85, 1)
+[node name="PlantR" parent="Obstacles" instance=ExtResource("3_obstacle")]
+position = Vector2(942, 200)
+kind = 1
+size = Vector2(44, 44)
+accent = Color(1, 0.55, 0.25, 1)
 
-[node name="Console" parent="Obstacles" instance=ExtResource("3_obstacle")]
-position = Vector2(576, 520)
+[node name="Bar" parent="Obstacles" instance=ExtResource("3_obstacle")]
+position = Vector2(576, 530)
 kind = 2
-size = Vector2(220, 48)
-accent = Color(0.3, 1, 0.85, 1)
+size = Vector2(260, 52)
+accent = Color(1, 0.5, 0.28, 1)
 
 [node name="PlayerSpawn" parent="." index="6"]
-position = Vector2(576, 460)
+position = Vector2(576, 430)
