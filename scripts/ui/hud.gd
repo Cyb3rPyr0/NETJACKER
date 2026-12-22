@@ -28,7 +28,7 @@ var _reload_elapsed: float = 0.0
 
 @onready var _weapon_label: Label = %WeaponLabel
 @onready var _ammo_label: Label = %AmmoLabel
-@onready var _reload_bar: ProgressBar = %ReloadBar
+@onready var _reload_icon: Control = %ReloadIcon
 @onready var _icons: HBoxContainer = %Icons
 @onready var _hearts_box: HBoxContainer = %Hearts
 @onready var _pips_box: HBoxContainer = %DodgePips
@@ -39,7 +39,7 @@ var _scrap_tween: Tween
 
 
 func _ready() -> void:
-	_reload_bar.modulate.a = 0.0
+	_reload_icon.visible = false
 	set_process(false)
 	_scrap = Run.scrap
 	_scrap_label.text = str(_scrap)
@@ -72,7 +72,7 @@ func _pulse_scrap() -> void:
 
 func _process(delta: float) -> void:
 	_reload_elapsed += delta
-	_reload_bar.value = clampf(_reload_elapsed / _reload_duration, 0.0, 1.0)
+	_reload_icon.set("progress", clampf(_reload_elapsed / _reload_duration, 0.0, 1.0))
 
 
 func bind(weapon_controller: WeaponController) -> void:
@@ -165,8 +165,8 @@ func _on_reload_started(duration: float) -> void:
 	_reloading = true
 	_reload_duration = maxf(duration, 0.01)
 	_reload_elapsed = 0.0
-	_reload_bar.value = 0.0
-	_reload_bar.modulate.a = 1.0
+	_reload_icon.set("progress", 0.0)
+	_reload_icon.visible = true
 	set_process(true)
 	_refresh()
 
@@ -178,7 +178,8 @@ func _on_reload_finished() -> void:
 
 func _end_reload() -> void:
 	_reloading = false
-	_reload_bar.modulate.a = 0.0
+	_reload_icon.visible = false
+	_reload_icon.set("progress", 0.0)
 	set_process(false)
 
 

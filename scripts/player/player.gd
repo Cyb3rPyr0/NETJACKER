@@ -46,8 +46,11 @@ var _dodge_direction: Vector2 = Vector2.ZERO
 var _refresh_progress: float = 0.0
 var _stick_aiming: bool = false
 var _last_mouse_pos: Vector2 = Vector2.ZERO
+## Body art faces right. Flip it when aiming left so the character stays upright.
+var _facing_left: bool = false
 
 @onready var _aim_indicator: Node2D = $AimIndicator
+@onready var _body_sprite: Sprite2D = $Body
 @onready var _camera: Camera2D = $Camera2D
 
 
@@ -188,6 +191,11 @@ func _update_aim() -> void:
 			aim_direction = to_mouse.normalized()
 	_last_mouse_pos = mouse_pos
 	_aim_indicator.rotation = aim_direction.angle()
+	if absf(aim_direction.x) > 0.05:
+		_facing_left = aim_direction.x < 0.0
+	_body_sprite.flip_h = _facing_left
+	# Keep the separate weapon sprite upright while it follows the aim.
+	_aim_indicator.scale.y = -1.0 if _facing_left else 1.0
 
 
 func _try_dodge(input_dir: Vector2) -> void:
