@@ -4,7 +4,7 @@ extends Area2D
 
 const WALL_EFFECT: PackedScene = preload("res://scenes/effects/wall_impact.tscn")
 
-var damage: int = 1
+var damage: int = 2
 var direction: Vector2 = Vector2.RIGHT
 var speed: float = 260.0
 var max_range: float = 1400.0

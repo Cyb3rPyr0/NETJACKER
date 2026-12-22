@@ -15,6 +15,7 @@ const BLOOD_EFFECT: PackedScene = preload("res://scenes/effects/blood_impact.tsc
 @export var wall_margin: float = 48.0
 @export var wander_distance: float = 150.0
 ## Half-hearts dealt to the player while overlapping `Hurtbox` (0 = no contact damage).
+## A full heart is 2.
 @export var contact_damage: int = 0
 @export var outline_color: Color = Color(1.0, 0.7, 0.3, 1.0)
 

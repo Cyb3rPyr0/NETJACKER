@@ -36,6 +36,11 @@ var _reload_elapsed: float = 0.0
 
 var _scrap: int = 0
 var _scrap_tween: Tween
+var _boss_panel: Control
+var _boss_name: Label
+var _boss_fill: ColorRect
+var _boss_bar: Control
+var _banner: Label
 
 
 func _ready() -> void:
@@ -43,6 +48,7 @@ func _ready() -> void:
 	set_process(false)
 	_scrap = Run.scrap
 	_scrap_label.text = str(_scrap)
+	_build_boss_ui()
 	if not Run.scrap_changed.is_connected(_on_scrap_changed):
 		Run.scrap_changed.connect(_on_scrap_changed)
 
@@ -73,6 +79,36 @@ func _pulse_scrap() -> void:
 func _process(delta: float) -> void:
 	_reload_elapsed += delta
 	_reload_icon.set("progress", clampf(_reload_elapsed / _reload_duration, 0.0, 1.0))
+
+
+## Shows the boss health bar. Call again to update the fill.
+func show_boss(display_name: String, health: float, max_health: float) -> void:
+	if _boss_panel == null:
+		return
+	_boss_panel.visible = true
+	_boss_name.text = display_name
+	var ratio: float = 0.0 if max_health <= 0.0 else clampf(health / max_health, 0.0, 1.0)
+	_boss_fill.size = Vector2(356.0 * ratio, 10.0)
+
+
+## Hides the boss health bar.
+func hide_boss() -> void:
+	if _boss_panel != null:
+		_boss_panel.visible = false
+
+
+## Shows a short centre message, such as a floor clear.
+func show_banner(text: String) -> void:
+	if _banner == null:
+		return
+	_banner.text = text
+	_banner.visible = true
+
+
+## Hides the centre message.
+func hide_banner() -> void:
+	if _banner != null:
+		_banner.visible = false
 
 
 func bind(weapon_controller: WeaponController) -> void:
@@ -222,6 +258,67 @@ func _make_style(color: Color, top_radius: int, bottom_radius: int) -> StyleBoxF
 	style.corner_radius_bottom_left = bottom_radius
 	style.corner_radius_bottom_right = bottom_radius
 	return style
+
+
+func _build_boss_ui() -> void:
+	var root: Control = $Root
+	_boss_panel = Control.new()
+	_boss_panel.name = "BossPanel"
+	_boss_panel.visible = false
+	_boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_panel.offset_left = -180.0
+	_boss_panel.offset_top = 18.0
+	_boss_panel.offset_right = 180.0
+	_boss_panel.offset_bottom = 62.0
+	root.add_child(_boss_panel)
+
+	_boss_name = Label.new()
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_name.offset_bottom = 22.0
+	_boss_name.add_theme_color_override("font_color", Color(1.0, 0.35, 0.4, 1.0))
+	_boss_name.add_theme_color_override("font_outline_color", Color.BLACK)
+	_boss_name.add_theme_constant_override("outline_size", 5)
+	_boss_name.add_theme_font_size_override("font_size", 16)
+	_boss_name.text = "WARDEN"
+	_boss_panel.add_child(_boss_name)
+
+	_boss_bar = Control.new()
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_boss_bar.offset_top = -14.0
+	_boss_panel.add_child(_boss_bar)
+
+	var back: ColorRect = ColorRect.new()
+	back.color = Color(0.08, 0.05, 0.07, 0.9)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.add_child(back)
+
+	_boss_fill = ColorRect.new()
+	_boss_fill.color = Color(1.0, 0.22, 0.32, 1.0)
+	_boss_fill.position = Vector2(2, 2)
+	_boss_fill.size = Vector2(356, 10)
+	_boss_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.add_child(_boss_fill)
+
+	_banner = Label.new()
+	_banner.name = "Banner"
+	_banner.visible = false
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_banner.set_anchors_preset(Control.PRESET_CENTER)
+	_banner.offset_left = -220.0
+	_banner.offset_top = -28.0
+	_banner.offset_right = 220.0
+	_banner.offset_bottom = 28.0
+	_banner.add_theme_color_override("font_color", Color(0.35, 1.0, 0.85, 1.0))
+	_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	_banner.add_theme_constant_override("outline_size", 8)
+	_banner.add_theme_font_size_override("font_size", 32)
+	root.add_child(_banner)
 
 
 func _refresh() -> void:

@@ -11,7 +11,7 @@ const PROJECTILE: PackedScene = preload("res://scenes/enemies/enemy_projectile.t
 @export var fire_interval: float = 1.8
 @export var telegraph_time: float = 0.4
 @export var bullet_speed: float = 260.0
-@export var bullet_damage: int = 1
+@export var bullet_damage: int = 2
 
 var _fire_timer: float
 var _charge_left: float = 0.0

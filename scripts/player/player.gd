@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 	_update_body_anim(delta)
 
 
-## Damage in half-hearts (standard hit = 1, big hit = 2). `from_direction` points from the
+## Damage in half-hearts. A full heart is 2. `from_direction` points from the
 ## attacker towards the player, so knockback pushes along it.
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO) -> void:
 	if dead or invulnerable or hit_invulnerable or amount <= 0:
