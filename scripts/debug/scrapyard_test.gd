@@ -18,6 +18,8 @@ func _run() -> void:
 	_test_generator()
 	await _test_rooms()
 	await _test_tire_break()
+	await _test_lighting()
+	await _test_music()
 	print("SCRAPYARD TEST DONE passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -135,6 +137,9 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 	if lights == null or lights.get_child_count() < 2:
 		_bad("%s %s missing lights" % [kind, shape])
 		return
+	if not _room_has_shared_light(room):
+		_bad("%s %s lighting is not shared" % [kind, shape])
+		return
 
 	for direction: Vector2i in open:
 		var door: Door = _door(room, direction)
@@ -179,6 +184,146 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 			return
 
 	_ok("%s %s room" % [kind, shape])
+
+
+func _test_lighting() -> void:
+	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	var kinds: Array[String] = ["combat", "shop", "item", "boss"]
+	var scenes: Array[PackedScene] = [
+		load("res://scenes/rooms/scrapyard_room.tscn"),
+		load("res://scenes/rooms/scrapyard_shop.tscn"),
+		load("res://scenes/rooms/scrapyard_item.tscn"),
+		load("res://scenes/rooms/scrapyard_boss.tscn"),
+	]
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+	var ambient: Color = Color(0, 0, 0, 0)
+	for i: int in kinds.size():
+		var room: Room = scenes[i].instantiate() as Room
+		room.call("build_scrapyard", kinds[i], 21 + i, "wide", open, false)
+		room.configure(open)
+		holder.add_child(room)
+		await get_tree().process_frame
+		var modulate: CanvasModulate = _ambient(room)
+		if modulate == null:
+			_bad("%s missing ambient" % kinds[i])
+			continue
+		if i == 0:
+			ambient = modulate.color
+		elif not modulate.color.is_equal_approx(ambient):
+			_bad("%s ambient differs from combat" % kinds[i])
+			continue
+		if room.get_node_or_null("Lights/Sun") == null:
+			_bad("%s missing shared sun" % kinds[i])
+			continue
+		if not _props_share_shadows(room):
+			_bad("%s prop shadows differ" % kinds[i])
+			continue
+		if not _doors_share_shadows(room):
+			_bad("%s door shadows differ" % kinds[i])
+			continue
+		_ok("%s shared lighting" % kinds[i])
+		holder.remove_child(room)
+		room.free()
+	holder.queue_free()
+
+
+func _test_music() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	var music: Node = main.get_node_or_null("LocationMusic")
+	if music == null:
+		_bad("main has no location music")
+		main.queue_free()
+		return
+	if bool(music.get("playing")):
+		_bad("music plays on the main menu")
+	else:
+		_ok("main menu is silent")
+	main.call("_on_menu_start")
+	await get_tree().process_frame
+	if bool(music.get("playing")):
+		_bad("music plays in the lounge")
+	else:
+		_ok("lounge is silent")
+	main.call("_start_run", "floor_1")
+	await get_tree().process_frame
+	if bool(music.get("playing")) and str(music.get("current_location")) == "floor_1":
+		_ok("floor 1 plays the scrapyard loop")
+	else:
+		_bad("floor 1 did not start the scrapyard loop")
+	main.call("_enter_lounge")
+	await get_tree().process_frame
+	if bool(music.get("playing")):
+		_bad("music kept playing after returning to the lounge")
+	else:
+		_ok("music stops in the lounge")
+	main.call("_show_main_menu")
+	await get_tree().process_frame
+	if bool(music.get("playing")):
+		_bad("music plays after returning to the main menu")
+	else:
+		_ok("music stops on the main menu")
+	main.queue_free()
+	await get_tree().process_frame
+
+
+func _room_has_shared_light(room: Room) -> bool:
+	var modulate: CanvasModulate = _ambient(room)
+	if modulate == null or not modulate.color.is_equal_approx(Color(0.90, 0.84, 0.76, 1)):
+		return false
+	return room.get_node_or_null("Lights/Sun") is DirectionalLight2D
+
+
+func _ambient(room: Room) -> CanvasModulate:
+	var lights: Node = room.get_node_or_null("Lights")
+	if lights == null:
+		return null
+	for child: Node in lights.get_children():
+		if child is CanvasModulate:
+			return child as CanvasModulate
+	return null
+
+
+func _props_share_shadows(room: Room) -> bool:
+	for child: Node in room.get_node("Obstacles").get_children():
+		var shadow: Polygon2D = child.get_node_or_null("Shadow") as Polygon2D
+		if shadow == null:
+			return false
+		if not shadow.position.is_equal_approx(Vector2(12, 14)):
+			return false
+		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.40)):
+			return false
+	for child: Node in room.get_node("Breakables").get_children():
+		var shadow: Polygon2D = child.get_node_or_null("Visual/Shadow") as Polygon2D
+		if shadow == null:
+			return false
+		if not shadow.position.is_equal_approx(Vector2(12, 14)):
+			return false
+		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.40)):
+			return false
+	for child: Node in room.get_node("Dressing").get_children():
+		var shadow: Polygon2D = child.get_node_or_null("Shadow") as Polygon2D
+		if shadow == null:
+			return false
+		if not shadow.position.is_equal_approx(Vector2(12, 14)):
+			return false
+	return true
+
+
+func _doors_share_shadows(room: Room) -> bool:
+	for child: Node in room.get_node("Doors").get_children():
+		var door: Node2D = child as Node2D
+		var shadow: Polygon2D = door.get_node_or_null("Shadow") as Polygon2D
+		if shadow == null:
+			return false
+		var world_offset: Vector2 = shadow.position.rotated(door.rotation)
+		if not world_offset.is_equal_approx(Vector2(12, 14)):
+			return false
+		if not shadow.color.is_equal_approx(Color(0, 0, 0, 0.40)):
+			return false
+	return true
 
 
 func _test_tire_break() -> void:

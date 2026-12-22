@@ -29,6 +29,7 @@ var _tween: Tween
 
 func _ready() -> void:
 	rotation = Vector2.UP.angle_to(Vector2(direction))
+	ScrapyardLight.align_door_shadow(self)
 	_trigger.body_entered.connect(_on_trigger_body_entered)
 	_apply_state(false)
 

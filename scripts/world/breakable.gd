@@ -24,6 +24,7 @@ func _ready() -> void:
 	health = max_health
 	if drop_table == null:
 		drop_table = DEFAULT_DROPS
+	_apply_scrapyard_shadow()
 
 
 func take_damage(amount: float, hit_direction: Vector2, _knockback: float = 0.0) -> void:
@@ -48,6 +49,28 @@ func _play_hit(hit_direction: Vector2) -> void:
 	_tween.tween_property(_visual, "modulate", Color.WHITE, 0.12)
 	_tween.tween_property(_visual, "position", shove, 0.03)
 	_tween.chain().tween_property(_visual, "position", Vector2.ZERO, 0.09)
+
+
+func _apply_scrapyard_shadow() -> void:
+	if _visual == null:
+		return
+	var shadow: Polygon2D = _visual.get_node_or_null("Shadow") as Polygon2D
+	if shadow == null:
+		return
+	var body: Sprite2D = _visual.get_node_or_null("Body") as Sprite2D
+	if body == null or body.texture == null or not str(body.texture.resource_path).contains("scrapyard"):
+		return
+	var shape_node: CollisionShape2D = get_node_or_null("CollisionShape2D") as CollisionShape2D
+	var size: Vector2 = Vector2(54, 28)
+	if shape_node != null and shape_node.shape is CircleShape2D:
+		var radius: float = (shape_node.shape as CircleShape2D).radius
+		size = Vector2(radius * 2.1, radius * 1.2)
+	elif shape_node != null and shape_node.shape is RectangleShape2D:
+		var rect: Vector2 = (shape_node.shape as RectangleShape2D).size
+		size = Vector2(rect.x, rect.y * 0.5)
+	ScrapyardLight.apply_shadow(shadow, size.x, size.y)
+	if get_node_or_null("Occluder") == null:
+		add_child(ScrapyardLight.make_occluder(size * Vector2(1.0, 1.6)))
 
 
 func _break() -> void:

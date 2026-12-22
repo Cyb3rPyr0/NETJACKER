@@ -72,7 +72,7 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 	_draw_walls(room, mask, open)
 	_build_collision(room, mask)
 	_place_doors(room)
-	_place_lights(room, mask, kind, rng)
+	_place_lights(room)
 	_place_contents(room, mask, kind, open, is_start, rng)
 	_place_spawn(room, mask, open, is_start)
 
@@ -313,31 +313,32 @@ static func _draw_walls(room: Room, mask: Array, open: Array[Vector2i]) -> void:
 			var px: float = float(x * TILE)
 			var py: float = float(y * TILE)
 			if north and west:
-				_stamp_sprite(layer, CORNER_NW, Vector2(px - 18, py - 28))
+				_stamp_sprite(layer, CORNER_NW, Vector2(px - 16, py - CORNER_NW.get_height() + 22), "northwest")
 			elif north and east:
-				_stamp_sprite(layer, CORNER_NE, Vector2(px + TILE - 74, py - 28))
+				_stamp_sprite(layer, CORNER_NE, Vector2(px + TILE - CORNER_NE.get_width() + 16, py - CORNER_NE.get_height() + 22), "northeast")
 			elif south and west:
-				_stamp_sprite(layer, CORNER_SW, Vector2(px - 18, py + TILE - 78))
+				# South corners stay low so they do not cover the player or the floor.
+				_stamp_sprite(layer, CORNER_SW, Vector2(px - 16, py + TILE - 18), "southwest")
 			elif south and east:
-				_stamp_sprite(layer, CORNER_SE, Vector2(px + TILE - 74, py + TILE - 78))
+				_stamp_sprite(layer, CORNER_SE, Vector2(px + TILE - CORNER_SE.get_width() + 16, py + TILE - 18), "southeast")
 			else:
 				if north:
-					_stamp_sprite(layer, WALL_NORTH, Vector2(px + TILE * 0.5 - WALL_NORTH.get_width() * 0.5, py - 34))
+					_stamp_sprite(layer, WALL_NORTH, Vector2(px + TILE * 0.5 - WALL_NORTH.get_width() * 0.5, py - WALL_NORTH.get_height() + 20), "north")
 				if south:
-					_stamp_sprite(layer, WALL_SOUTH, Vector2(px + TILE * 0.5 - WALL_SOUTH.get_width() * 0.5, py + TILE - 12))
+					_stamp_sprite(layer, WALL_SOUTH, Vector2(px + TILE * 0.5 - WALL_SOUTH.get_width() * 0.5, py + TILE - 12), "south")
 				if west:
-					_stamp_sprite(layer, WALL_WEST, Vector2(px - 30, py + TILE * 0.5 - WALL_WEST.get_height() * 0.5))
+					_stamp_sprite(layer, WALL_WEST, Vector2(px - WALL_WEST.get_width() + 16, py + TILE * 0.5 - WALL_WEST.get_height() * 0.5), "west")
 				if east:
-					_stamp_sprite(layer, WALL_EAST, Vector2(px + TILE - 10, py + TILE * 0.5 - WALL_EAST.get_height() * 0.5))
+					_stamp_sprite(layer, WALL_EAST, Vector2(px + TILE - 16, py + TILE * 0.5 - WALL_EAST.get_height() * 0.5), "east")
 			if not north and not south and not west and not east:
 				if _solid_side(mask, open, x - 1, y - 1):
-					_stamp_sprite(layer, INNER_NW, Vector2(px - 16, py - 20))
+					_stamp_sprite(layer, INNER_NW, Vector2(px - 14, py - 16), "northwest")
 				if _solid_side(mask, open, x + 1, y - 1):
-					_stamp_sprite(layer, INNER_NE, Vector2(px + TILE - 68, py - 20))
+					_stamp_sprite(layer, INNER_NE, Vector2(px + TILE - INNER_NE.get_width() + 14, py - 16), "northeast")
 				if _solid_side(mask, open, x - 1, y + 1):
-					_stamp_sprite(layer, INNER_SW, Vector2(px - 16, py + TILE - 70))
+					_stamp_sprite(layer, INNER_SW, Vector2(px - 14, py + TILE - INNER_SW.get_height() + 8), "southwest")
 				if _solid_side(mask, open, x + 1, y + 1):
-					_stamp_sprite(layer, INNER_SE, Vector2(px + TILE - 68, py + TILE - 70))
+					_stamp_sprite(layer, INNER_SE, Vector2(px + TILE - INNER_SE.get_width() + 14, py + TILE - INNER_SE.get_height() + 8), "southeast")
 
 
 static func _solid_side(mask: Array, open: Array[Vector2i], x: int, y: int) -> bool:
@@ -357,13 +358,25 @@ static func _stamp_region(layer: Node2D, atlas: Texture2D, x: int, y: int) -> vo
 	layer.add_child(tile)
 
 
-static func _stamp_sprite(layer: Node2D, texture: Texture2D, pos: Vector2) -> void:
+static func _stamp_sprite(layer: Node2D, texture: Texture2D, pos: Vector2, facing: String = "") -> void:
+	var room: Node = layer.get_parent()
+	var floor_layer: Node2D = room.get_node_or_null("FloorLayer") as Node2D if room != null else null
+	if floor_layer != null and texture != null:
+		var shadow: Polygon2D = ScrapyardLight.make_shadow(float(texture.get_width()) * 0.72, float(texture.get_height()) * 0.28)
+		shadow.position = pos + Vector2(float(texture.get_width()) * 0.5, float(texture.get_height()) * 0.62) + ScrapyardLight.SHADOW_OFFSET
+		floor_layer.add_child(shadow)
 	var sprite: Sprite2D = Sprite2D.new()
 	sprite.texture = texture
 	sprite.centered = false
 	sprite.position = pos
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if facing != "":
+		sprite.modulate = ScrapyardLight.wall_modulate(facing)
 	layer.add_child(sprite)
+	if texture != null:
+		var occluder: LightOccluder2D = ScrapyardLight.make_occluder(Vector2(texture.get_width(), texture.get_height()))
+		occluder.position = pos + Vector2(float(texture.get_width()) * 0.5, float(texture.get_height()) * 0.5)
+		layer.add_child(occluder)
 
 
 static func _is_door_opening(open: Array[Vector2i], x: int, y: int) -> bool:
@@ -408,38 +421,15 @@ static func _add_door(parent: Node2D, door_name: String, pos: Vector2, direction
 	door.position = pos
 	door.direction = direction
 	parent.add_child(door)
+	if door.get_node_or_null("Shadow") == null:
+		door.add_child(ScrapyardLight.make_shadow(118.0, 42.0))
+	if door.get_node_or_null("Occluder") == null:
+		door.add_child(ScrapyardLight.make_occluder(Vector2(128, 64)))
+	ScrapyardLight.align_door_shadow(door)
 
 
-static func _place_lights(room: Room, mask: Array, kind: String, rng: RandomNumberGenerator) -> void:
-	var lights: Node2D = room.get_node("Lights")
-	var ambient: CanvasModulate = CanvasModulate.new()
-	ambient.color = Color(0.92, 0.84, 0.74, 1) if kind == "combat" or kind == "boss" else Color(0.96, 0.90, 0.82, 1)
-	lights.add_child(ambient)
-
-	var spots: Array[Vector2] = [
-		Vector2(180, 140), Vector2(972, 140), Vector2(180, 564), Vector2(972, 564), Vector2(576, 352)
-	]
-	if kind == "shop" or kind == "item":
-		spots.append(Vector2(576, 250))
-	for spot: Vector2 in spots:
-		if not _point_on_floor(mask, spot) and spot != Vector2(576, 352):
-			continue
-		_add_lamp(lights, spot, 1.15 if kind != "combat" else 0.95, rng)
-	# A couple of weaker wreck lights so the yard is not evenly lit.
-	for _i: int in 2:
-		var extra: Vector2 = Vector2(rng.randf_range(220, 930), rng.randf_range(180, 520))
-		if _point_on_floor(mask, extra):
-			_add_lamp(lights, extra, 0.55, rng)
-
-
-static func _add_lamp(parent: Node2D, pos: Vector2, energy: float, rng: RandomNumberGenerator) -> void:
-	var lamp: PointLight2D = PointLight2D.new()
-	lamp.texture = _light_texture()
-	lamp.position = pos
-	lamp.color = Color(1.0, 0.55, 0.16, 1) if rng.randf() < 0.7 else Color(1.0, 0.38, 0.08, 1)
-	lamp.energy = energy * 0.55
-	lamp.texture_scale = 2.2
-	parent.add_child(lamp)
+static func _place_lights(room: Room) -> void:
+	ScrapyardLight.apply_room_lights(room, _light_texture())
 
 
 static func _light_texture() -> Texture2D:
@@ -628,12 +618,18 @@ static func _place_flat_dressing(room: Room, mask: Array, rng: RandomNumberGener
 			continue
 		if _near_door(spot):
 			continue
+		var texture: Texture2D = junk[rng.randi_range(0, junk.size() - 1)]
+		var holder: Node2D = Node2D.new()
+		holder.position = spot
+		var shadow: Polygon2D = ScrapyardLight.make_shadow(float(texture.get_width()) * 0.7, float(texture.get_height()) * 0.28)
+		holder.add_child(shadow)
 		var piece: Sprite2D = Sprite2D.new()
-		piece.texture = junk[rng.randi_range(0, junk.size() - 1)]
-		piece.position = spot
+		piece.texture = texture
 		piece.flip_h = rng.randf() < 0.5
 		piece.modulate = Color(1, 1, 1, 0.94)
-		layer.add_child(piece)
+		holder.add_child(piece)
+		holder.add_child(ScrapyardLight.make_occluder(Vector2(texture.get_width(), texture.get_height()) * 0.7))
+		layer.add_child(holder)
 
 
 static func _place_enemies(room: Room, mask: Array, blocked: Array[Rect2], kind: String, rng: RandomNumberGenerator) -> void:

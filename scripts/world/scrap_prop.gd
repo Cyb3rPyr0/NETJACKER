@@ -40,6 +40,7 @@ func _apply() -> void:
 			_circle.shape = shape
 		shape.radius = circle_radius
 		_set_shadow(circle_radius * 2.1, circle_radius * 1.5)
+		_set_occluder(Vector2(circle_radius * 2.0, circle_radius * 2.0))
 	else:
 		_circle.disabled = true
 		_rect.disabled = false
@@ -49,15 +50,25 @@ func _apply() -> void:
 			_rect.shape = rect
 		rect.size = collision_size
 		_set_shadow(collision_size.x, collision_size.y * 0.55)
+		_set_occluder(collision_size)
 
 
 func _set_shadow(width: float, height: float) -> void:
-	if _shadow == null:
+	ScrapyardLight.apply_shadow(_shadow, width, height)
+
+
+func _set_occluder(size: Vector2) -> void:
+	var occluder: LightOccluder2D = get_node_or_null("Occluder") as LightOccluder2D
+	if occluder == null:
+		occluder = ScrapyardLight.make_occluder(size)
+		add_child(occluder)
 		return
-	var hw: float = width * 0.5
-	var hh: float = height * 0.5
-	_shadow.polygon = PackedVector2Array([
-		Vector2(-hw, -hh * 0.2), Vector2(hw, -hh * 0.2),
-		Vector2(hw * 0.9, hh), Vector2(-hw * 0.9, hh),
+	var poly: OccluderPolygon2D = occluder.occluder
+	if poly == null:
+		poly = OccluderPolygon2D.new()
+		occluder.occluder = poly
+	var half: Vector2 = size * 0.5
+	poly.polygon = PackedVector2Array([
+		Vector2(-half.x, -half.y), Vector2(half.x, -half.y),
+		Vector2(half.x, half.y), Vector2(-half.x, half.y),
 	])
-	_shadow.position = Vector2(3, 8)

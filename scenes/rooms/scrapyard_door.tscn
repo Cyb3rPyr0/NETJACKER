@@ -11,6 +11,11 @@ size = Vector2(112, 40)
 [node name="Door" type="Node2D"]
 script = ExtResource("1_door")
 
+[node name="Shadow" type="Polygon2D" parent="."]
+z_index = -1
+color = Color(0, 0, 0, 0.40)
+polygon = PackedVector2Array(-59, -6, 59, -6, 52, 21, -52, 21)
+
 [node name="Closed" type="Node2D" parent="."]
 
 [node name="Plate" type="Polygon2D" parent="Closed"]

@@ -5,6 +5,7 @@ extends Node2D
 
 const FloorManagerScript = preload("res://scripts/floor/floor_manager.gd")
 const FloorGeneratorScript = preload("res://scripts/floor/floor_generator.gd")
+const LocationMusicScript = preload("res://scripts/audio/location_music.gd")
 const LOUNGE_SCENE: PackedScene = preload("res://scenes/lounge/lounge.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const DEATH_DELAY: float = 1.5
@@ -18,6 +19,7 @@ var _on_main_menu: bool = false
 var _boss: Node = null
 var _lounge: Lounge = null
 var _exit_prompt: Label = null
+var _music: LocationMusicScript = null
 
 @onready var _player: Player = $Player
 # Untyped on purpose: avoids depending on the HUD's global class cache.
@@ -28,6 +30,9 @@ var _exit_prompt: Label = null
 
 
 func _ready() -> void:
+	_music = LocationMusicScript.new()
+	_music.name = "LocationMusic"
+	add_child(_music)
 	_hud.bind(_player.get_node("WeaponController"))
 	_hud.bind_player(_player)
 	_player.died.connect(_on_player_died)
@@ -63,6 +68,7 @@ func _show_main_menu() -> void:
 	_unload_lounge()
 	_pause.set_allow_pause(false)
 	_pause.set_in_lounge(false)
+	_music.stop_music()
 	_main_menu.show_menu()
 
 
@@ -114,6 +120,7 @@ func _enter_lounge() -> void:
 	_player.set_camera_limits(LOUNGE_BOUNDS)
 	_pause.set_allow_pause(true)
 	_pause.set_in_lounge(true)
+	_music.stop_music()
 
 
 ## Starts the floor named by the lounge door. The lounge is unloaded from view first.
@@ -128,6 +135,7 @@ func _start_run(destination: String = "floor_1") -> void:
 	_pause.set_in_lounge(false)
 	var layout: Resource = _layout_for(destination)
 	_floor.start(layout, _player, LOUNGE_ENTRY)
+	_music.play_location(destination)
 
 
 ## Puts the lounge in the tree so the player can walk around it.
