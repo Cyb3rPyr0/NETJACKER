@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/shooter_enemy.gd" id="1_enemy"]
+[ext_resource type="Texture2D" path="res://assets/sprites/shooter.png" id="2_shooter"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 16.0
@@ -18,10 +19,6 @@ shape = SubResource("CircleShape2D_body")
 
 [node name="Visual" type="Node2D" parent="."]
 
-[node name="Body" type="Polygon2D" parent="Visual"]
-color = Color(0.4, 0.08, 0.6, 1)
-polygon = PackedVector2Array(18, 0, 9, 15.6, -9, 15.6, -18, 0, -9, -15.6, 9, -15.6)
-
-[node name="Core" type="Polygon2D" parent="Visual"]
-color = Color(1, 0.2, 0.85, 1)
-polygon = PackedVector2Array(7, 0, 4.9, 4.9, 0, 7, -4.9, 4.9, -7, 0, -4.9, -4.9, 0, -7, 4.9, -4.9)
+[node name="Body" type="Sprite2D" parent="Visual"]
+position = Vector2(0, -4)
+texture = ExtResource("2_shooter")

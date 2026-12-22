@@ -25,6 +25,8 @@ const HIT_COLOR: Color = Color(1.0, 0.2, 0.2, 1.0)
 const DEFAULT_STATS: CharacterStats = preload("res://data/characters/basic.tres")
 const IDLE_TEXTURE: Texture2D = preload("res://assets/sprites/player_idle.png")
 const WALK_TEXTURE: Texture2D = preload("res://assets/sprites/player_walk.png")
+const FRONT_TEXTURE: Texture2D = preload("res://assets/sprites/player_front.png")
+const BACK_TEXTURE: Texture2D = preload("res://assets/sprites/player_back.png")
 
 @export var stats: CharacterStats = DEFAULT_STATS
 
@@ -197,7 +199,6 @@ func _update_aim() -> void:
 	_aim_indicator.rotation = aim_direction.angle()
 	if absf(aim_direction.x) > 0.05:
 		_facing_left = aim_direction.x < 0.0
-	_body_sprite.flip_h = _facing_left
 	# The pistol is drawn in the character art, so the old separate gun stays hidden.
 	_aim_indicator.scale.y = -1.0 if _facing_left else 1.0
 
@@ -205,7 +206,8 @@ func _update_aim() -> void:
 ## Smooth idle breath and walk bob. The held pistol stays in the sprite.
 func _update_body_anim(delta: float) -> void:
 	var moving: bool = not dead and _move_velocity.length() > 24.0 and not invulnerable
-	_body_sprite.texture = WALK_TEXTURE if moving else IDLE_TEXTURE
+	_body_sprite.texture = _texture_for_aim(moving)
+	_body_sprite.flip_h = _facing_left and absf(aim_direction.x) >= absf(aim_direction.y)
 	_anim_time += delta * (11.0 if moving else 2.4)
 	var bob: float = sin(_anim_time) * (2.4 if moving else 1.0)
 	var lean: float = 0.0
@@ -217,6 +219,12 @@ func _update_body_anim(delta: float) -> void:
 		_body_sprite.scale = Vector2(1.08, 0.9)
 	else:
 		_body_sprite.scale = Vector2.ONE
+
+
+func _texture_for_aim(moving: bool) -> Texture2D:
+	if absf(aim_direction.y) > absf(aim_direction.x):
+		return FRONT_TEXTURE if aim_direction.y > 0.0 else BACK_TEXTURE
+	return WALK_TEXTURE if moving else IDLE_TEXTURE
 
 
 func _try_dodge(input_dir: Vector2) -> void:

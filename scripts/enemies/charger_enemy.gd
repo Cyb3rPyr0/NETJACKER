@@ -19,7 +19,7 @@ var _timer: float = 0.0
 var _dash_dir: Vector2 = Vector2.RIGHT
 var _hit_wall: bool = false
 
-@onready var _body: Polygon2D = $Visual/Body
+@onready var _body: CanvasItem = $Visual/Body
 @onready var _aim_line: Line2D = $AimLine
 
 
@@ -81,7 +81,7 @@ func _enter(new_state: State, duration: float) -> void:
 	contact_active = new_state == State.DASH
 	_body.modulate = Color.WHITE
 	if new_state == State.DASH:
-		_visual.rotation = _dash_dir.angle()
+		_face_dash()
 
 
 func _update_telegraph() -> void:
@@ -91,9 +91,19 @@ func _update_telegraph() -> void:
 		var player: Node2D = get_player()
 		if player != null:
 			_dash_dir = global_position.direction_to(player.global_position)
-	_visual.rotation = _dash_dir.angle()
+	_face_dash()
 	_visual.position = Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5)) * (0.4 + t)
 	_body.modulate = Color(1.0, 1.0, 1.0).lerp(Color(2.5, 2.0, 2.0), t)
 	_aim_line.points = PackedVector2Array([_dash_dir * 30.0, _dash_dir * dash_speed * dash_time])
 	_aim_line.default_color = Color(1.0, 0.15, 0.2, 0.25 + 0.6 * t)
 	_aim_line.width = 3.0 + 5.0 * t
+
+
+func _face_dash() -> void:
+	# The brute art is drawn facing right, so flip it instead of spinning the sprite.
+	_visual.rotation = 0.0
+	var sprite: Sprite2D = _body as Sprite2D
+	if sprite != null:
+		sprite.flip_h = _dash_dir.x < 0.0
+	else:
+		_visual.rotation = _dash_dir.angle()

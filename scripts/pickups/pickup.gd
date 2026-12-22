@@ -7,6 +7,8 @@ extends Area2D
 @export var amount: int = 1
 
 var _collected: bool = false
+var _bob_time: float = 0.0
+var _spawned: bool = false
 
 @onready var _visual: Node2D = get_node_or_null("Visual") as Node2D
 
@@ -16,7 +18,15 @@ func _ready() -> void:
 	collision_mask = 2
 	body_entered.connect(_on_body_entered)
 	set_physics_process(false)
+	_bob_time = randf() * TAU
 	_play_spawn_tween()
+
+
+func _process(delta: float) -> void:
+	if _visual == null or not _spawned or _collected:
+		return
+	_bob_time += delta * 4.0
+	_visual.position.y = sin(_bob_time) * 2.5
 
 
 func _physics_process(_delta: float) -> void:
@@ -59,3 +69,4 @@ func _play_spawn_tween() -> void:
 	var tween: Tween = create_tween().set_parallel(true)
 	tween.tween_property(_visual, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_visual, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_callback(func() -> void: _spawned = true)

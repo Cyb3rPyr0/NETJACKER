@@ -20,12 +20,14 @@ var _strafe_sign: float = 1.0
 var _strafe_timer: float = 0.0
 var _blocked: bool = false
 
-@onready var _core: Polygon2D = $Visual/Core
+@onready var _core: CanvasItem = $Visual/Body
+var _hover_time: float = 0.0
 
 
 func _ready() -> void:
 	super._ready()
 	_fire_timer = randf_range(0.8, fire_interval)
+	_hover_time = randf() * TAU
 
 
 func _think(delta: float) -> Vector2:
@@ -34,6 +36,12 @@ func _think(delta: float) -> Vector2:
 		return Vector2.ZERO
 
 	_update_firing(delta, player)
+	_hover_time += delta * 3.2
+	_visual.position.y = sin(_hover_time) * 3.0
+	var sprite: Sprite2D = _core as Sprite2D
+	if sprite != null:
+		# Art faces left, so flip when the player is on the right.
+		sprite.flip_h = player.global_position.x > global_position.x
 
 	_strafe_timer -= delta
 	if _strafe_timer <= 0.0:
