@@ -17,6 +17,7 @@ var _boss: Node = null
 func _ready() -> void:
 	_hud.bind(_player.get_node("WeaponController"))
 	_hud.bind_player(_player)
+	_hud.bind_floor(_floor)
 	_player.died.connect(_on_player_died)
 	_floor.room_changed.connect(_on_room_changed)
 	_floor.start(FLOOR_1, _player)
@@ -36,6 +37,7 @@ func _on_player_died() -> void:
 	weapons.call("set_weapon", load("res://data/weapons/pistol.tres"))
 	_hud.hide_banner()
 	_floor.start(FLOOR_1, _player)
+	_hud.bind_floor(_floor)
 	await _floor.fade_in()
 	_restarting = false
 

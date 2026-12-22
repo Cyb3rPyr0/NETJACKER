@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
 const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
+const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const CYAN: Color = Color(0.0, 0.9, 1.0)
 const CYAN_TIP: Color = Color(0.7, 1.0, 1.0)
 const PINK: Color = Color(1.0, 0.15, 0.6)
@@ -41,6 +42,8 @@ var _boss_name: Label
 var _boss_fill: ColorRect
 var _boss_bar: Control
 var _banner: Label
+var _floor: Node
+var _minimap: Control
 
 
 func _ready() -> void:
@@ -49,6 +52,7 @@ func _ready() -> void:
 	_scrap = Run.scrap
 	_scrap_label.text = str(_scrap)
 	_build_boss_ui()
+	_build_minimap()
 	if not Run.scrap_changed.is_connected(_on_scrap_changed):
 		Run.scrap_changed.connect(_on_scrap_changed)
 
@@ -56,6 +60,57 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Run.scrap_changed.is_connected(_on_scrap_changed):
 		Run.scrap_changed.disconnect(_on_scrap_changed)
+	_unbind_floor()
+
+
+## Shows the rooms the player has already entered. Call again after the floor restarts.
+func bind_floor(floor: Node) -> void:
+	_unbind_floor()
+	_floor = floor
+	if _floor == null:
+		return
+	if not _floor.room_changed.is_connected(_on_floor_room_changed):
+		_floor.room_changed.connect(_on_floor_room_changed)
+	_refresh_minimap()
+
+
+func _unbind_floor() -> void:
+	if _floor != null and is_instance_valid(_floor) and _floor.room_changed.is_connected(_on_floor_room_changed):
+		_floor.room_changed.disconnect(_on_floor_room_changed)
+	_floor = null
+
+
+func _on_floor_room_changed(_cell: Vector2i, _room: Room) -> void:
+	_refresh_minimap()
+
+
+func _refresh_minimap() -> void:
+	if _minimap == null or _floor == null:
+		return
+	var visited: Array = _floor.call("get_visited_cells")
+	var kinds: Dictionary = {}
+	for cell: Variant in visited:
+		kinds[cell] = _floor.call("get_room_kind", cell)
+	_minimap.call("show_rooms", visited, kinds, _floor.get("current_cell"))
+	_place_minimap()
+
+
+func _build_minimap() -> void:
+	var root: Control = $Root
+	_minimap = MinimapScript.new()
+	_minimap.name = "Minimap"
+	root.add_child(_minimap)
+	_place_minimap()
+	_place_minimap.call_deferred()
+	if not root.resized.is_connected(_place_minimap):
+		root.resized.connect(_place_minimap)
+
+
+func _place_minimap() -> void:
+	if _minimap == null:
+		return
+	var root: Control = $Root
+	_minimap.position = Vector2(root.size.x - _minimap.size.x - 16.0, 16.0)
 
 
 func _on_scrap_changed(scrap: int) -> void:
