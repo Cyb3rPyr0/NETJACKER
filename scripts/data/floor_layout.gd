@@ -7,3 +7,7 @@ extends Resource
 @export var cells: Array[Vector2i] = []
 @export var rooms: Array[PackedScene] = []
 @export var start_cell: Vector2i = Vector2i.ZERO
+## Optional generated-floor data. Empty on the old hand-built layout.
+@export var room_kinds: Array[String] = []
+@export var room_seeds: Array[int] = []
+@export var room_shapes: Array[String] = []

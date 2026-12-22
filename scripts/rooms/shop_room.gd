@@ -48,6 +48,12 @@ func _physics_process(delta: float) -> void:
 
 func _spawn_offers() -> void:
 	var slots: Array[Vector2] = [Vector2(400, 250), Vector2(576, 250), Vector2(752, 250)]
+	if has_method("get_offer_slots"):
+		var generated: Variant = call("get_offer_slots")
+		if generated is Array and not generated.is_empty():
+			slots.clear()
+			for slot: Variant in generated:
+				slots.append(slot)
 	var count: int = mini(stock.items.size(), slots.size())
 	for i: int in count:
 		var data: ShopItemData = stock.items[i]

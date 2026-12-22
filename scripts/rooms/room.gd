@@ -168,7 +168,13 @@ func _try_spawn_clear_reward() -> void:
 	var table: RoomClearRewards = clear_rewards if clear_rewards != null else DEFAULT_CLEAR_REWARDS
 	if table == null:
 		return
-	table.spawn(self, size * 0.5, Run.rng)
+	table.spawn(self, get_reward_position(), Run.rng)
+
+
+## Local spot for a first-clear drop. Generated rooms override this so the pickup
+## lands on open floor instead of a cut-away wall.
+func get_reward_position() -> Vector2:
+	return size * 0.5
 
 
 ## Enemies that are still in the tree, not queued for deletion and have not reported `died`.

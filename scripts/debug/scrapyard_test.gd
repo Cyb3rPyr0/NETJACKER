@@ -1,0 +1,239 @@
+extends Node
+## Headless checks for generated scrapyard floors. Run with:
+## godot --headless --path . res://scenes/debug/scrapyard_test.tscn
+
+const FloorGeneratorScript = preload("res://scripts/floor/floor_generator.gd")
+const TIRE_SCENE: PackedScene = preload("res://scenes/world/tire_stack.tscn")
+
+var _failed: int = 0
+var _passed: int = 0
+
+
+func _ready() -> void:
+	_run()
+
+
+func _run() -> void:
+	print("SCRAPYARD TEST START")
+	_test_generator()
+	await _test_rooms()
+	await _test_tire_break()
+	print("SCRAPYARD TEST DONE passed=%d failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _ok(label: String) -> void:
+	_passed += 1
+	print("PASS  ", label)
+
+
+func _bad(label: String) -> void:
+	_failed += 1
+	print("FAIL  ", label)
+
+
+func _test_generator() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	for seed_value: int in range(1, 41):
+		rng.seed = seed_value
+		var layout: Resource = FloorGeneratorScript.generate(rng)
+		var cells: Array = layout.get("cells")
+		var kinds: Array = layout.get("room_kinds")
+		var start: Vector2i = layout.get("start_cell")
+		if cells.size() < 6 or cells.size() > 9:
+			_bad("seed %d room count %d" % [seed_value, cells.size()])
+			continue
+		if not cells.has(start):
+			_bad("seed %d missing start" % seed_value)
+			continue
+		var shop_i: int = kinds.find("shop")
+		var boss_i: int = kinds.find("boss")
+		var item_i: int = kinds.find("item")
+		if shop_i < 0 or boss_i < 0 or item_i < 0:
+			_bad("seed %d missing special room" % seed_value)
+			continue
+		if str(kinds[cells.find(start)]) != "combat":
+			_bad("seed %d start is not combat" % seed_value)
+			continue
+		var shop: Vector2i = cells[shop_i]
+		var boss: Vector2i = cells[boss_i]
+		var item: Vector2i = cells[item_i]
+		if absi(shop.x - boss.x) + absi(shop.y - boss.y) != 1:
+			_bad("seed %d shop is not beside boss" % seed_value)
+			continue
+		if _degree(boss, cells) != 1:
+			_bad("seed %d boss is not a dead end" % seed_value)
+			continue
+		if _degree(item, cells) != 1:
+			_bad("seed %d reward is not a dead end" % seed_value)
+			continue
+		if not _shop_guards(start, shop, boss, cells):
+			_bad("seed %d boss reachable without shop" % seed_value)
+			continue
+		_ok("seed %d layout" % seed_value)
+
+
+func _test_rooms() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	var layout: Resource = FloorGeneratorScript.generate(rng)
+	var cells: Array = layout.get("cells")
+	var scenes: Array = layout.get("rooms")
+	var kinds: Array = layout.get("room_kinds")
+	var seeds: Array = layout.get("room_seeds")
+	var shapes: Array = layout.get("room_shapes")
+	var start: Vector2i = layout.get("start_cell")
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+
+	for i: int in cells.size():
+		var cell: Vector2i = cells[i]
+		var open: Array[Vector2i] = []
+		for direction: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if cells.has(cell + direction):
+				open.append(direction)
+		var room: Room = (scenes[i] as PackedScene).instantiate() as Room
+		room.call("build_scrapyard", str(kinds[i]), int(seeds[i]), str(shapes[i]), open, cell == start)
+		room.configure(open)
+		holder.add_child(room)
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		_check_room(room, str(kinds[i]), str(shapes[i]), open, cell == start)
+		holder.remove_child(room)
+		room.free()
+
+	# Extra shape coverage on a four-door combat room.
+	var shapes_to_try: Array[String] = ["wide", "small", "l", "t", "cut", "block"]
+	var all_open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	for shape: String in shapes_to_try:
+		var room: Room = load("res://scenes/rooms/scrapyard_room.tscn").instantiate() as Room
+		room.call("build_scrapyard", "combat", 99 + shape.hash(), shape, all_open, false)
+		room.configure(all_open)
+		holder.add_child(room)
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		_check_room(room, "combat", shape, all_open, false)
+		holder.remove_child(room)
+		room.free()
+	holder.queue_free()
+
+
+func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i], is_start: bool) -> void:
+	var doors: Node = room.get_node_or_null("Doors")
+	if doors == null or doors.get_child_count() != 4:
+		_bad("%s %s missing doors" % [kind, shape])
+		return
+	var walls: Node = room.get_node_or_null("Walls")
+	if walls == null or walls.get_child_count() < 10:
+		_bad("%s %s missing wall collision" % [kind, shape])
+		return
+	var floor_layer: Node = room.get_node_or_null("FloorLayer")
+	if floor_layer == null or floor_layer.get_child_count() < 20:
+		_bad("%s %s missing floor tiles" % [kind, shape])
+		return
+	var lights: Node = room.get_node_or_null("Lights")
+	if lights == null or lights.get_child_count() < 2:
+		_bad("%s %s missing lights" % [kind, shape])
+		return
+
+	for direction: Vector2i in open:
+		var door: Door = _door(room, direction)
+		if door == null or not door.enabled:
+			_bad("%s %s door %s not enabled" % [kind, shape, str(direction)])
+			return
+		var mouth: Vector2 = door.position + Vector2(-direction) * 110.0
+		if _blocked_at(room, mouth):
+			_bad("%s %s door mouth blocked at %s" % [kind, shape, str(mouth)])
+			return
+
+	if is_start:
+		var south: Vector2 = Vector2(576, 562)
+		if _blocked_at(room, south):
+			_bad("start room lounge entry blocked")
+			return
+
+	if kind == "combat" or kind == "boss":
+		var enemies: Node = room.get_node("Enemies")
+		if enemies.get_child_count() < 1:
+			_bad("%s %s has no enemies" % [kind, shape])
+			return
+		for enemy: Node2D in enemies.get_children():
+			if _blocked_at(room, enemy.position):
+				_bad("%s %s enemy spawned in solid %s" % [kind, shape, str(enemy.position)])
+				return
+
+	if kind == "combat":
+		var tires: int = 0
+		for child: Node in room.get_node("Breakables").get_children():
+			if str(child.name).begins_with("Tire") or child.is_in_group("breakable"):
+				tires += 1
+		if room.get_node("Breakables").get_child_count() < 1:
+			_bad("%s %s has no breakables" % [kind, shape])
+			return
+
+	_ok("%s %s room" % [kind, shape])
+
+
+func _test_tire_break() -> void:
+	var tire: Breakable = TIRE_SCENE.instantiate() as Breakable
+	add_child(tire)
+	await get_tree().process_frame
+	if tire.health <= 0.0:
+		_bad("tire stack spawned broken")
+		tire.queue_free()
+		return
+	tire.take_damage(1.0, Vector2.RIGHT)
+	tire.take_damage(1.0, Vector2.RIGHT)
+	if tire.health <= 0.0:
+		_bad("tire stack broke too early")
+	tire.take_damage(1.0, Vector2.RIGHT)
+	await get_tree().process_frame
+	if is_instance_valid(tire) and not tire.is_queued_for_deletion():
+		_bad("tire stack did not break after 3 hits")
+	else:
+		_ok("tire stack breaks")
+
+
+func _door(room: Room, direction: Vector2i) -> Door:
+	for child: Node in room.get_node("Doors").get_children():
+		var door: Door = child as Door
+		if door != null and door.direction == direction:
+			return door
+	return null
+
+
+func _blocked_at(room: Room, local_pos: Vector2) -> bool:
+	var space: PhysicsDirectSpaceState2D = room.get_world_2d().direct_space_state
+	var query: PhysicsPointQueryParameters2D = PhysicsPointQueryParameters2D.new()
+	query.position = room.to_global(local_pos)
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hits: Array = space.intersect_point(query, 8)
+	return not hits.is_empty()
+
+
+func _degree(cell: Vector2i, cells: Array) -> int:
+	var count: int = 0
+	for direction: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if cells.has(cell + direction):
+			count += 1
+	return count
+
+
+func _shop_guards(start: Vector2i, shop: Vector2i, boss: Vector2i, cells: Array) -> bool:
+	var seen: Dictionary = {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		if cell == boss:
+			return false
+		if cell == shop:
+			continue
+		for direction: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next: Vector2i = cell + direction
+			if seen.has(next) or not cells.has(next):
+				continue
+			seen[next] = true
+			queue.append(next)
+	return true

@@ -59,6 +59,12 @@ func _physics_process(delta: float) -> void:
 
 func _spawn_choices() -> void:
 	var slots: Array[Vector2] = [Vector2(456, 310), Vector2(696, 310)]
+	if has_method("get_choice_slots"):
+		var generated: Variant = call("get_choice_slots")
+		if generated is Array and generated.size() >= 2:
+			slots.clear()
+			for slot: Variant in generated:
+				slots.append(slot)
 	var rng: RandomNumberGenerator = Run.rng
 	var rolled: Array[Dictionary] = pool.pick_choices(2, rng)
 	for i: int in rolled.size():

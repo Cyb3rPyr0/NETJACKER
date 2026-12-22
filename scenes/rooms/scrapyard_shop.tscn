@@ -1,0 +1,32 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/scrapyard_shop.gd" id="1_shop"]
+
+[node name="ScrapyardShop" type="Node2D" groups=["shop_room"]]
+script = ExtResource("1_shop")
+
+[node name="Backdrop" type="Node2D" parent="."]
+
+[node name="FloorLayer" type="Node2D" parent="."]
+
+[node name="WallVisuals" type="Node2D" parent="."]
+
+[node name="Walls" type="StaticBody2D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="Doors" type="Node2D" parent="."]
+
+[node name="Obstacles" type="Node2D" parent="."]
+
+[node name="Breakables" type="Node2D" parent="."]
+
+[node name="Dressing" type="Node2D" parent="."]
+
+[node name="Lights" type="Node2D" parent="."]
+
+[node name="Enemies" type="Node2D" parent="."]
+process_mode = 4
+
+[node name="PlayerSpawn" type="Marker2D" parent="."]
+position = Vector2(576, 520)

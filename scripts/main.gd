@@ -4,7 +4,7 @@ extends Node2D
 ## another destination without sharing the floor load path.
 
 const FloorManagerScript = preload("res://scripts/floor/floor_manager.gd")
-const FLOOR_1: Resource = preload("res://data/floors/floor_1.tres")
+const FloorGeneratorScript = preload("res://scripts/floor/floor_generator.gd")
 const LOUNGE_SCENE: PackedScene = preload("res://scenes/lounge/lounge.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const DEATH_DELAY: float = 1.5
@@ -155,9 +155,9 @@ func _unload_lounge() -> void:
 func _layout_for(destination: String) -> Resource:
 	match destination:
 		"floor_1":
-			return FLOOR_1
+			return FloorGeneratorScript.generate(Run.rng)
 		_:
-			return FLOOR_1
+			return FloorGeneratorScript.generate(Run.rng)
 
 
 func _on_player_died() -> void:

@@ -53,6 +53,9 @@ func start(layout: Resource, player: Node2D, entry_from: Vector2i = Vector2i.ZER
 	var cells: Array = layout.get("cells")
 	var scenes: Array = layout.get("rooms")
 	var start_cell: Vector2i = layout.get("start_cell")
+	var kinds: Array = layout.get("room_kinds") if layout.get("room_kinds") != null else []
+	var seeds: Array = layout.get("room_seeds") if layout.get("room_seeds") != null else []
+	var shapes: Array = layout.get("room_shapes") if layout.get("room_shapes") != null else []
 	_epoch += 1
 	_transitioning = false
 	_player = player
@@ -70,6 +73,11 @@ func start(layout: Resource, player: Node2D, entry_from: Vector2i = Vector2i.ZER
 		for direction: Vector2i in DIRECTIONS:
 			if cells.has(cell + direction):
 				open.append(direction)
+		if room.has_method("build_scrapyard"):
+			var kind: String = str(kinds[i]) if i < kinds.size() else "combat"
+			var seed_value: int = int(seeds[i]) if i < seeds.size() else i + 1
+			var shape: String = str(shapes[i]) if i < shapes.size() else "wide"
+			room.call("build_scrapyard", kind, seed_value, shape, open, cell == start_cell)
 		room.configure(open)
 		room.door_entered.connect(_on_door_entered.bind(cell))
 		_rooms[cell] = room
