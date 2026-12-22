@@ -21,6 +21,7 @@ func _run() -> void:
 	await _test_shop_and_reward()
 	await _test_lighting()
 	await _test_music()
+	await _test_death_sound()
 	print("SCRAPYARD TEST DONE passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -359,6 +360,33 @@ func _test_music() -> void:
 	else:
 		_ok("music stops on the main menu")
 	main.queue_free()
+	await get_tree().process_frame
+
+
+func _test_death_sound() -> void:
+	var player: Player = load("res://scenes/player/player.tscn").instantiate() as Player
+	add_child(player)
+	await get_tree().process_frame
+	var sfx: AudioStreamPlayer = player.get_node_or_null("DeathSfx") as AudioStreamPlayer
+	if sfx == null or sfx.stream == null:
+		_bad("player has no death sound")
+		player.queue_free()
+		return
+	if str(sfx.stream.resource_path) != "res://assets/audio/death-powerdown.ogg":
+		_bad("player death sound is not death-powerdown.ogg")
+		player.queue_free()
+		return
+	if sfx.playing:
+		_bad("death sound plays before the player dies")
+		player.queue_free()
+		return
+	player.take_damage(99, Vector2.RIGHT)
+	await get_tree().process_frame
+	if player.dead and sfx.playing:
+		_ok("death sound plays when the player dies")
+	else:
+		_bad("death sound did not play when the player died")
+	player.queue_free()
 	await get_tree().process_frame
 
 

@@ -25,6 +25,7 @@ const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_COLOR: Color = Color(1.0, 0.2, 0.2, 1.0)
 const DEFAULT_STATS: CharacterStats = preload("res://data/characters/basic.tres")
+const DEATH_SFX: AudioStream = preload("res://assets/audio/death-powerdown.ogg")
 const JACK_DIR: String = "res://assets/sprites/jack/"
 ## Eight aim sectors, starting at east and turning clockwise on screen.
 const SECTOR_NAMES: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
@@ -69,6 +70,8 @@ var equipped_cybernetics: Array[CyberneticData] = []
 @onready var _camera: Camera2D = $Camera2D
 @onready var _ability: AbilityController = $AbilityController
 
+var _death_sfx: AudioStreamPlayer
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -77,6 +80,11 @@ func _ready() -> void:
 	health = stats.max_health
 	dodge_charges = stats.dodge_count
 	_camera.enabled = true
+	_death_sfx = AudioStreamPlayer.new()
+	_death_sfx.name = "DeathSfx"
+	_death_sfx.stream = DEATH_SFX
+	_death_sfx.bus = "Master"
+	add_child(_death_sfx)
 	_load_jack_frames()
 	if _ability != null:
 		_ability.bind(self)
@@ -173,6 +181,8 @@ func _die() -> void:
 	if weapons != null:
 		weapons.process_mode = Node.PROCESS_MODE_DISABLED
 	modulate = Color(1.0, 1.0, 1.0, 0.45)
+	if _death_sfx != null:
+		_death_sfx.play()
 	died.emit()
 
 

@@ -8,7 +8,7 @@ const FloorGeneratorScript = preload("res://scripts/floor/floor_generator.gd")
 const LocationMusicScript = preload("res://scripts/audio/location_music.gd")
 const LOUNGE_SCENE: PackedScene = preload("res://scenes/lounge/lounge.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
-const DEATH_DELAY: float = 1.5
+const DEATH_DELAY: float = 1.8
 const LOUNGE_BOUNDS: Rect2 = Rect2(0, 0, 1152, 704)
 ## Player walks north out of the lounge, so they arrive through the south door of room 1.
 const LOUNGE_ENTRY: Vector2i = Vector2i.DOWN
