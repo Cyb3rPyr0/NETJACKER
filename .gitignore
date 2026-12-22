@@ -16,3 +16,6 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local editor settings
+.vscode/settings.json
