@@ -60,9 +60,7 @@ func _show_main_menu() -> void:
 	_player.revive()
 	_player.visible = false
 	_player.set_physics_process(false)
-	if _lounge != null and is_instance_valid(_lounge):
-		_lounge.deactivate()
-		_lounge.visible = false
+	_unload_lounge()
 	_pause.set_allow_pause(false)
 	_pause.set_in_lounge(false)
 	_main_menu.show_menu()
@@ -110,12 +108,7 @@ func _enter_lounge() -> void:
 	_player.visible = true
 	_player.set_physics_process(true)
 	_player.get_node("WeaponController").call("set_weapon", PISTOL)
-	if _lounge == null or not is_instance_valid(_lounge):
-		_lounge = LOUNGE_SCENE.instantiate() as Lounge
-		_lounge.run_requested.connect(_start_run)
-		add_child(_lounge)
-		move_child(_lounge, 0)
-	_lounge.visible = true
+	_load_lounge()
 	_lounge.prepare_exit()
 	_player.teleport_to(_lounge.get_player_spawn())
 	_player.set_camera_limits(LOUNGE_BOUNDS)
@@ -128,14 +121,35 @@ func _start_run(destination: String = "floor_1") -> void:
 	if not _in_lounge or _restarting:
 		return
 	_in_lounge = false
-	if _lounge != null:
-		_lounge.deactivate()
-		_lounge.visible = false
+	# Hidden lounge walls still collide, and they sit on the same spot as floor rooms.
+	_unload_lounge()
 	_hud.set_minimap_visible(true)
 	_hud.bind_floor(_floor)
 	_pause.set_in_lounge(false)
 	var layout: Resource = _layout_for(destination)
 	_floor.start(layout, _player, LOUNGE_ENTRY)
+
+
+## Puts the lounge in the tree so the player can walk around it.
+func _load_lounge() -> void:
+	if _lounge == null or not is_instance_valid(_lounge):
+		_lounge = LOUNGE_SCENE.instantiate() as Lounge
+		_lounge.run_requested.connect(_start_run)
+	if _lounge.get_parent() == null:
+		add_child(_lounge)
+		move_child(_lounge, 0)
+	_lounge.visible = true
+	_lounge.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Takes the lounge out of the tree. `visible = false` does not turn off its walls.
+func _unload_lounge() -> void:
+	if _lounge == null or not is_instance_valid(_lounge):
+		return
+	_lounge.deactivate()
+	_lounge.visible = false
+	if _lounge.get_parent() != null:
+		_lounge.get_parent().remove_child(_lounge)
 
 
 func _layout_for(destination: String) -> Resource:
