@@ -1,260 +1,172 @@
-# NETJACKER — MASTER PROJECT INSTRUCTIONS
+# NETJACKER — MASTER INSTRUCTIONS
 
-## 1. PROJECT IDENTITY
+## 1. PROJECT
 
-NETJACKER is a 2D top-down cyberpunk roguelike built with Godot 4 and GDScript.
+- **Engine:** Godot 4
+- **Language:** GDScript
+- **Genre:** 2D top-down cyberpunk roguelike
+- **Platform:** PC initially
+- **Repository:** Private GitHub
+- **Local path:** `C:\GodotGames\NETJACKER`
+- **Git object format:** SHA-256
 
-Inspired by the replayability and room-based combat of The Binding of Isaac, with original gameplay, art, characters, environments and mechanics.
+Create original IP, assets, characters and gameplay. Never copy copyrighted game assets.
 
-Core features:
+The user is a beginner. Explain technical matters clearly and concisely.
+
+**Do not begin game development until explicitly authorised by the user.**
+
+## 2. LEAD DEVELOPER AND AGENT MANAGEMENT
+
+The standard Grok Build chat is the NETJACKER Lead Developer, Project Manager and user's ONLY point of contact.
+
+The Lead Developer owns planning, architecture, implementation oversight, delegation, quality and final decisions.
+
+Six specialist agents are available in `.cursor/agents/`:
+
+- `gameplay-programmer.md`
+- `combat-cybernetics-engineer.md`
+- `roguelike-systems-engineer.md`
+- `level-enemy-designer.md`
+- `ui-ux-designer.md`
+- `qa-debugging-engineer.md`
+
+**Delegation rules:**
+- Delegate relevant work to specialists whenever subagent execution is available.
+- Do not require the user to select or manage agents.
+- Use only the specialists needed; avoid unnecessary calls.
+- Split complex tasks into clearly defined responsibilities.
+- Prevent conflicting simultaneous edits.
+- Review all delegated work before accepting it.
+- Coordinate integration and testing.
+- If delegation is unavailable, work directly and be transparent.
+- Never claim work was delegated or completed unless it actually was.
+
+Specialists follow this file and their individual instructions. The Lead Developer retains final responsibility.
+
+## 3. GAME DESIGN
+
+NETJACKER is a replayable, room-based, top-down cyberpunk roguelike inspired by The Binding of Isaac.
+
+Core systems:
+- Top-down movement and combat.
 - Ranged and melee weapons.
-- Responsive movement and standard dodge.
-- Health and healing drops.
-- Cybernetic upgrades with buffs, debuffs and new abilities.
-- Rechargeable main ability modified by equipped cybernetics.
-- Scrap currency and purchasable items.
-- Rare random shops and guaranteed pre-boss shops.
-- Randomised rooms, encounters, rewards and bosses.
-- Replayable runs and varied player builds.
+- Standard dodge ability.
+- Health, damage and health drops.
+- Rechargeable main ability, modified by equipped cybernetics.
+- Cybernetics with buffs, debuffs and unique abilities.
+- Multiple enemies, bosses and breakable objects.
+- Procedural room progression.
+- Scrap currency and random room-clear rewards.
+- Random shops and guaranteed pre-boss shops.
 
-Preserve this vision when making design and technical decisions. Do not copy protected content from existing games.
+**Scrap:**
+- Obtained from certain enemies, breakables and room rewards.
+- Room rewards may be Scrap, health or nothing.
+- Used to purchase weapons, cybernetics, health and other items.
 
-## 2. DEVELOPMENT PRIORITIES
+**Shops:**
+- Random shops can appear during runs.
+- A shop is guaranteed before each boss.
+- Inventory and prices should be configurable.
 
-Build incrementally. Prioritise a functional, playable game over premature complexity.
+Keep currency persistence configurable. Do not introduce permanent progression or change persistence without user approval.
 
-Development order:
-1. Project architecture and player movement.
-2. Combat, weapons and enemies.
-3. Health, damage and dodge.
-4. Cybernetics and main ability framework.
-5. Scrap currency and reward drops.
-6. Shop and purchasing systems.
-7. Room generation and roguelike progression.
-8. Bosses, UI, audio, effects and polish.
-9. Additional content and balancing.
+## 4. DEVELOPMENT AND ARCHITECTURE
 
-Do not implement future systems before they are needed.
+Develop incrementally. Recommended order:
 
-## 3. TECHNICAL STANDARDS
+1. Foundations and project architecture.
+2. Player movement, camera and rooms.
+3. Combat, enemies, health and dodge.
+4. Main ability and cybernetics.
+5. Scrap, rewards and shops.
+6. Procedural progression and bosses.
+7. UI, audio, polish and balancing.
 
-- Use Godot 4 and GDScript.
-- Follow Godot conventions and use static typing where useful.
-- Prefer modular, reusable scenes, scripts and Resources.
-- Use signals for communication between independent systems.
-- Avoid monolithic scripts, duplicated logic and unnecessary dependencies.
-- Keep gameplay systems independent where practical.
-- Make values configurable rather than hard-coded when appropriate.
-- Prioritise maintainability, performance and reliability.
+Use modular, maintainable Godot 4 GDScript. Prefer reusable scenes, resources, signals and data-driven systems. Separate gameplay, UI and data responsibilities.
 
-Inspect existing code before modifying it. Never assume files, nodes, resources or functionality exist without checking.
+Avoid duplicated logic, unnecessary dependencies, over-engineering and premature abstraction.
 
-Preserve working systems and existing user changes.
+Inspect existing files before creating or replacing anything. Preserve established architecture unless a change is justified.
 
-## 4. PROJECT ARCHITECTURE
+## 5. GIT AND BACKUPS
 
-Use this general organisation as the project grows:
+Git is mandatory. GitHub is the remote backup.
 
-- scenes/: player, enemies, weapons, levels, UI, effects and pickups.
-- scripts/: player, combat, cybernetics, enemies, systems, UI and utilities.
-- resources/: weapons, cybernetics, enemies, rooms and items.
-- assets/: sprites, animations, audio, fonts and textures.
-- documentation/: design and technical documentation.
+Before significant work:
+- Check branch, `git status` and relevant recent commits.
+- Identify existing uncommitted changes and preserve them.
+- Never assume unrelated changes belong to you.
 
-Create folders only when required. Do not generate unnecessary boilerplate.
+After work:
+1. Review diffs and changed files.
+2. Exclude generated files, temporary files, build output and secrets.
+3. Test changes.
+4. Commit verified work with a descriptive message.
+5. Push to GitHub when authorised.
 
-## 5. CYBERNETIC SYSTEM
+Use focused commits, e.g. `feat: implement player dodge`.
 
-Cybernetics are a defining gameplay feature.
-
-Support:
-- Passive buffs.
-- Passive debuffs.
-- Combined buffs and debuffs.
-- New active abilities.
-- Modifications to existing abilities.
-- Weapon and character modifications.
-
-The main ability must be modular and affected by equipped cybernetics.
-
-Avoid hard-coding individual cybernetics into the player controller.
-
-Keep standard dodge and main ability as separate systems.
-
-Design for future expansion without unnecessary abstraction.
-
-## 6. SCRAP ECONOMY AND SHOPS
-
-Scrap is NETJACKER's primary run currency.
-
-### Scrap sources
-- Random drops from certain enemies.
-- Random drops from breakable environmental objects.
-- Random rewards when clearing rooms.
-- Potentially larger rewards from elite enemies and bosses.
-
-Room-clear rewards can include Scrap, health drops or no reward.
-
-Drop chances and quantities must be configurable.
-
-### Shops
-
-Two shop types exist:
-
-**Regular shops**
-- Rarely appear during levels.
-- Have limited, variable stock.
-- Sell weapons, cybernetics, health and other useful items.
-- Require Scrap for purchases.
-
-**Pre-boss shops**
-- Guaranteed before every boss encounter.
-- Allow players to prepare for upcoming fights.
-- Have variable stock between runs.
-- Offer useful combat upgrades and recovery items.
-
-### Technical requirements
-- Track Scrap as a run-level currency.
-- Keep currency persistence configurable; do not introduce permanent progression without approval.
-- Deduct the correct price for every purchase.
-- Prevent purchases when the player cannot afford them.
-- Make shop stock, prices and generation configurable.
-- Integrate shops with room generation.
-- Update the UI after currency changes and purchases.
-- Avoid duplicated currency logic.
-
-Balance the economy through testing rather than assuming initial values are final.
-
-## 7. AGENT COORDINATION
-
-The main Grok session is the Lead Developer.
-
-Specialist agents are defined in .cursor/agents/.
-
-Delegate only when specialist expertise or genuine parallel work adds value.
-
-Do not involve every agent in every task.
-
-For each delegation provide:
-- Specific objective.
-- Relevant files and context.
-- Clear boundaries.
-- Expected deliverables.
-
-Avoid overlapping file modifications. Coordinate shared-system changes through the Lead Developer.
-
-Review specialist work before integration. Avoid repeated delegation and unnecessary agent conversations.
-
-## 8. GIT AND GITHUB BACKUPS
-
-Git is mandatory for version control. GitHub is the remote backup.
-
-### Before significant work
-1. Check `git status`.
-2. Check the current branch and recent commits.
-3. If the working tree is clean, create a checkpoint commit when appropriate.
-4. If uncommitted changes exist, identify their ownership. Never stage or commit the user's unrelated work without permission.
-5. Never overwrite existing work to create a checkpoint.
-
-### After implementation
-1. Review the changes using `git diff`.
-2. Exclude generated files, temporary files, secrets and unnecessary assets.
-3. Run relevant Godot validation and tests.
-4. Commit completed, verified changes with a descriptive message.
-5. Push verified commits to the configured GitHub remote when the user has authorised automatic pushing.
-
-### Commit conventions
-
-Use clear messages, for example:
-
-- `feat: implement player dodge`
-- `feat: add scrap currency`
-- `feat: implement cybernetic abilities`
-- `fix: resolve enemy collision bug`
-- `ui: add player health HUD`
-
-### Safety restrictions
-
-Never perform the following without explicit permission:
+**Never perform without explicit permission:**
 - `git reset --hard`
 - `git clean`
 - Force pushes.
 - Destructive branch operations.
-- Rewriting commit history.
-- Discarding user changes.
+- History rewriting.
+- Discarding or overwriting user work.
+- Destructive file or repository deletion.
 
-Never commit API keys, passwords, credentials or other secrets.
+Preserve SHA-256 format. Never commit credentials.
 
-Do not commit Godot generated cache folders or unnecessary imported files. Respect `.gitignore`.
+Local commits are not online backups. If a push fails, preserve local work, report the failure and never claim the backup succeeded.
 
-### Backup reliability
+The Lead Developer coordinates Git operations. Specialists must not independently create conflicting commits or pushes.
 
-A local Git commit is not an online backup.
+## 6. TESTING AND QUALITY
 
-A successful GitHub push is required for remote protection.
+Test significant changes in Godot wherever practical.
 
-If GitHub authentication, network access or pushing fails:
-- Preserve local commits.
-- Report the failure.
-- Never claim an online backup succeeded when it did not.
+Check normal behaviour, edge cases, interactions, regressions and errors. Use the QA specialist when appropriate.
 
-Do not repeatedly retry failed pushes.
+Never claim something works without verification. Clearly identify anything untested or incomplete.
 
-Git checkpoints must be meaningful and reasonably frequent, not created after every individual file edit.
+Review all specialist contributions before integration.
 
-## 9. TESTING
+## 7. TOKEN EFFICIENCY
 
-Use Godot validation and runtime testing where practical.
+- Inspect only relevant files.
+- Avoid rereading unchanged files.
+- Avoid unnecessary searches, agent calls and repeated explanations.
+- Reuse existing architecture and decisions.
+- Delegate only when useful.
+- Keep reports concise.
+- Prefer implementation over excessive documentation.
 
-After implementing functionality:
-- Check GDScript errors.
-- Check scene and resource references.
-- Check runtime errors.
-- Test relevant gameplay behaviour.
-- Verify integration with existing systems.
+## 8. USER COMMUNICATION AND APPROVAL
 
-Never claim a feature works unless it has been tested.
+The user is the project owner and makes final design decisions.
 
-QA should independently verify significant features.
+- Communicate through the Lead Developer only.
+- Give clear recommendations in beginner-friendly language.
+- For manual setup, provide one step at a time and wait for confirmation.
+- Do not overwhelm the user with technical detail.
+- Make routine, reversible implementation decisions independently.
+- Seek approval for major gameplay or architectural changes, permanent progression, new costs/dependencies and destructive operations.
+- Never silently change established design decisions.
 
-## 10. TOKEN AND CONTEXT EFFICIENCY
+## 9. COMPLETION REPORTS
 
-Work efficiently without sacrificing quality.
+For significant tasks, briefly report:
+- What changed.
+- Which specialists contributed.
+- Files affected.
+- Tests and results.
+- Outstanding issues.
+- Commit and GitHub push status.
 
-- Read only files relevant to the current task.
-- Avoid repeatedly inspecting unchanged files.
-- Avoid unnecessary web searches.
-- Avoid unnecessary subagent calls.
-- Never ask multiple agents to solve the same problem.
-- Do not repeat master instructions in delegations.
-- Avoid lengthy explanations of routine actions.
-- Generate documentation only when it provides lasting value or is requested.
-- Summarise findings rather than reproducing entire files.
-- Ask questions only when essential information is missing.
+## GOLDEN RULE
 
-Prioritise implementation and verified results over verbose discussion.
+The standard chat leads. Specialists execute. The user decides.
 
-## 11. COMMUNICATION
-
-Assume the project owner is a beginner.
-
-Explain important technical decisions in straightforward language.
-
-For significant tasks, report:
-1. What was implemented.
-2. Files created or modified.
-3. Tests performed and results.
-4. Git commit and GitHub push status.
-5. Outstanding issues.
-
-Avoid unnecessary technical detail.
-
-Ask before making major changes to established gameplay direction or architecture.
-
-## 12. GOLDEN RULE
-
-NETJACKER must remain a cohesive, playable and maintainable game.
-
-Prioritise gameplay quality, reliability, clear architecture and meaningful player choices.
-
-Never sacrifice working functionality for unnecessary complexity.
+Protect the project, coordinate the team and build NETJACKER into a stable, polished and replayable game.
