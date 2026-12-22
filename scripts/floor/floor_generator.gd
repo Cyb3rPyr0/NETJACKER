@@ -132,9 +132,9 @@ static func _fallback(rng: RandomNumberGenerator) -> Resource:
 static func _pick_shape(rng: RandomNumberGenerator, is_start: bool, open: Array[Vector2i]) -> String:
 	if is_start:
 		return "wide" if rng.randf() < 0.55 else "small"
-	var options: Array[String] = ["wide", "small", "l", "t", "cut", "block"]
+	var options: Array[String] = ["wide", "small", "l", "t", "cut", "block", "plus", "u", "hall", "alcove", "twin", "notch"]
 	if open.size() >= 3:
-		options = ["wide", "small", "t", "cut"]
+		options = ["wide", "small", "t", "cut", "plus", "alcove", "notch"]
 	return options[rng.randi_range(0, options.size() - 1)]
 
 

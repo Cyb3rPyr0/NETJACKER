@@ -12,6 +12,7 @@ const TIRE_SCENE: PackedScene = preload("res://scenes/world/tire_stack.tscn")
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 	await _capture_shapes()
+	await _capture_close_prompts()
 	await _capture_tire_break()
 	await _capture_live_run()
 	get_tree().quit()
@@ -25,6 +26,12 @@ func _capture_shapes() -> void:
 		{"scene": ROOM_SCENE, "kind": "combat", "shape": "cut", "name": "combat-cut", "seed": 44},
 		{"scene": ROOM_SCENE, "kind": "combat", "shape": "block", "name": "combat-block", "seed": 55},
 		{"scene": ROOM_SCENE, "kind": "combat", "shape": "small", "name": "combat-small", "seed": 66},
+		{"scene": ROOM_SCENE, "kind": "combat", "shape": "plus", "name": "combat-plus", "seed": 71},
+		{"scene": ROOM_SCENE, "kind": "combat", "shape": "u", "name": "combat-u", "seed": 72},
+		{"scene": ROOM_SCENE, "kind": "combat", "shape": "hall", "name": "combat-hall", "seed": 73},
+		{"scene": ROOM_SCENE, "kind": "combat", "shape": "alcove", "name": "combat-alcove", "seed": 74},
+		{"scene": ROOM_SCENE, "kind": "combat", "shape": "twin", "name": "combat-twin", "seed": 75},
+		{"scene": ROOM_SCENE, "kind": "combat", "shape": "notch", "name": "combat-notch", "seed": 76},
 		{"scene": SHOP_SCENE, "kind": "shop", "shape": "wide", "name": "shop", "seed": 77},
 		{"scene": ITEM_SCENE, "kind": "item", "shape": "wide", "name": "reward", "seed": 88},
 		{"scene": BOSS_SCENE, "kind": "boss", "shape": "wide", "name": "boss", "seed": 99},
@@ -48,6 +55,40 @@ func _capture_shapes() -> void:
 		_save_view(str(shot["name"]))
 		room.queue_free()
 		await get_tree().process_frame
+
+
+func _capture_close_prompts() -> void:
+	await _capture_close_room(SHOP_SCENE, "shop", 77, "Offer1", "shop-close")
+	await _capture_close_room(ITEM_SCENE, "item", 88, "Choice1", "reward-close")
+
+
+func _capture_close_room(scene: PackedScene, kind: String, seed_value: int, target_name: String, shot_name: String) -> void:
+	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	var room: Room = scene.instantiate() as Room
+	room.call("build_scrapyard", kind, seed_value, "wide", open, false)
+	room.configure(open)
+	add_child(room)
+	room.activate()
+	var camera: Camera2D = Camera2D.new()
+	camera.position = Vector2(576, 352)
+	camera.enabled = true
+	room.add_child(camera)
+	await get_tree().process_frame
+	await get_tree().create_timer(0.35).timeout
+	var target: Node2D = room.get_node_or_null(target_name) as Node2D
+	var player: Node2D = load("res://scenes/player/player.tscn").instantiate() as Node2D
+	room.add_child(player)
+	var player_camera: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
+	if player_camera != null:
+		player_camera.enabled = false
+	if target != null:
+		player.global_position = target.global_position + Vector2(0, 40)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().create_timer(0.1).timeout
+	_save_view(shot_name)
+	room.queue_free()
+	await get_tree().process_frame
 
 
 func _capture_tire_break() -> void:

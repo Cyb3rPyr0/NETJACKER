@@ -17,6 +17,14 @@ const CHARGER: PackedScene = preload("res://scenes/enemies/charger_enemy.tscn")
 const BOSS: PackedScene = preload("res://scenes/enemies/boss_enemy.tscn")
 
 const FLOOR_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/floor_atlas.png")
+const FLOOR_ATLASES: Array[Texture2D] = [
+	preload("res://assets/sprites/scrapyard/floor_atlas.png"),
+	preload("res://assets/sprites/scrapyard/floor_atlas_alt.png"),
+	preload("res://assets/sprites/scrapyard/floor_atlas_grate.png"),
+	preload("res://assets/sprites/scrapyard/floor_atlas_cracked.png"),
+	preload("res://assets/sprites/scrapyard/floor_atlas_stained.png"),
+	preload("res://assets/sprites/scrapyard/floor_atlas_rivets.png"),
+]
 const OUTER_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/outer_atlas.png")
 const BACKDROP: Texture2D = preload("res://assets/sprites/scrapyard/backdrop_scrap.png")
 const WALL_NORTH: Texture2D = preload("res://assets/sprites/scrapyard/wall_north.png")
@@ -36,13 +44,14 @@ const CAR_VAN: Texture2D = preload("res://assets/sprites/scrapyard/car_van.png")
 const CAR_PICKUP: Texture2D = preload("res://assets/sprites/scrapyard/car_pickup.png")
 const CAR_CHASSIS: Texture2D = preload("res://assets/sprites/scrapyard/car_chassis.png")
 const CAR_FLIPPED: Texture2D = preload("res://assets/sprites/scrapyard/car_flipped.png")
+const CAMPER_VAN: Texture2D = preload("res://assets/sprites/scrapyard/shop_camper_van.png")
+const SHOP_DEALER: Texture2D = preload("res://assets/sprites/scrapyard/shop_dealer.png")
 const LOOSE_TIRE: Texture2D = preload("res://assets/sprites/scrapyard/loose_tire.png")
 const BARREL: Texture2D = preload("res://assets/sprites/scrapyard/barrel.png")
 const BARREL_DENTED: Texture2D = preload("res://assets/sprites/scrapyard/barrel_dented.png")
 const ENGINE: Texture2D = preload("res://assets/sprites/scrapyard/engine_block.png")
 const ENGINE_WRECK: Texture2D = preload("res://assets/sprites/scrapyard/engine_wreck.png")
 const CANISTER: Texture2D = preload("res://assets/sprites/scrapyard/canister.png")
-const PANEL: Texture2D = preload("res://assets/sprites/scrapyard/wreck_panel.png")
 const CRATE_OPEN: Texture2D = preload("res://assets/sprites/scrapyard/scrap_crate_open.png")
 const GEAR: Texture2D = preload("res://assets/sprites/scrapyard/gear.png")
 const PIPES: Texture2D = preload("res://assets/sprites/scrapyard/pipes.png")
@@ -69,7 +78,7 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 
 	_draw_backdrop(room)
 	_draw_floor(room, mask, rng)
-	_draw_walls(room, mask, open)
+	_draw_walls(room, mask, open, rng)
 	_build_collision(room, mask)
 	_place_doors(room)
 	_place_lights(room)
@@ -152,6 +161,8 @@ static func _make_mask(shape: String, open: Array[Vector2i], rng: RandomNumberGe
 	var inset: int = 1
 	if shape == "small":
 		inset = 2
+	if shape == "hall":
+		inset = 1
 	for y: int in range(inset, ROWS - inset):
 		for x: int in range(inset, COLS - inset):
 			mask[y][x] = true
@@ -162,15 +173,15 @@ static func _make_mask(shape: String, open: Array[Vector2i], rng: RandomNumberGe
 			var cut_bottom: bool = rng.randf() < 0.5
 			for y: int in ROWS:
 				for x: int in COLS:
-					var in_cut_x: bool = x >= 11 if cut_right else x <= 6
-					var in_cut_y: bool = y >= 7 if cut_bottom else y <= 3
+					var in_cut_x: bool = x >= 12 if cut_right else x <= 5
+					var in_cut_y: bool = y >= 8 if cut_bottom else y <= 2
 					if in_cut_x and in_cut_y:
 						mask[y][x] = false
 		"t":
 			for y: int in ROWS:
 				for x: int in COLS:
-					var stem: bool = x >= 6 and x <= 11
-					var bar: bool = y >= 2 and y <= 5
+					var stem: bool = x >= 5 and x <= 12
+					var bar: bool = y >= 1 and y <= 6
 					if not stem and not bar:
 						mask[y][x] = false
 		"cut":
@@ -180,13 +191,13 @@ static func _make_mask(shape: String, open: Array[Vector2i], rng: RandomNumberGe
 					var hit: bool = false
 					match corner:
 						0:
-							hit = x + y < 6
+							hit = x + y < 5
 						1:
-							hit = (COLS - 1 - x) + y < 6
+							hit = (COLS - 1 - x) + y < 5
 						2:
-							hit = x + (ROWS - 1 - y) < 6
+							hit = x + (ROWS - 1 - y) < 5
 						_:
-							hit = (COLS - 1 - x) + (ROWS - 1 - y) < 6
+							hit = (COLS - 1 - x) + (ROWS - 1 - y) < 5
 					if hit:
 						mask[y][x] = false
 		"block":
@@ -195,6 +206,45 @@ static func _make_mask(shape: String, open: Array[Vector2i], rng: RandomNumberGe
 			for y: int in range(by, by + 2):
 				for x: int in range(bx, bx + 3):
 					if y > 0 and y < ROWS - 1 and x > 0 and x < COLS - 1:
+						mask[y][x] = false
+		"plus":
+			for y: int in ROWS:
+				for x: int in COLS:
+					var arm_v: bool = x >= 6 and x <= 11
+					var arm_h: bool = y >= 3 and y <= 7
+					if not arm_v and not arm_h:
+						mask[y][x] = false
+		"u":
+			var open_south: bool = rng.randf() < 0.5
+			for y: int in ROWS:
+				for x: int in COLS:
+					var in_mouth: bool = x >= 6 and x <= 11
+					var cut: bool = y >= 6 if open_south else y <= 4
+					if in_mouth and cut:
+						mask[y][x] = false
+		"hall":
+			for y: int in ROWS:
+				for x: int in COLS:
+					if y < 3 or y > 7:
+						mask[y][x] = false
+		"alcove":
+			for y: int in ROWS:
+				for x: int in COLS:
+					var side_bite: bool = (x <= 3 or x >= 14) and y >= 4 and y <= 6
+					if side_bite:
+						mask[y][x] = false
+		"twin":
+			for y: int in ROWS:
+				for x: int in COLS:
+					var neck: bool = y >= 4 and y <= 6
+					if x >= 8 and x <= 9 and not neck:
+						mask[y][x] = false
+		"notch":
+			var from_right: bool = rng.randf() < 0.5
+			for y: int in ROWS:
+				for x: int in COLS:
+					var bite_x: bool = x >= 13 if from_right else x <= 4
+					if bite_x and y >= 3 and y <= 7:
 						mask[y][x] = false
 
 	_carve_doors(mask, open)
@@ -290,55 +340,149 @@ static func _draw_backdrop(room: Room) -> void:
 	layer.add_child(art)
 
 
-static func _draw_floor(room: Room, mask: Array, _rng: RandomNumberGenerator) -> void:
+static func _draw_floor(room: Room, mask: Array, rng: RandomNumberGenerator) -> void:
 	var layer: Node2D = room.get_node("FloorLayer")
+	var atlas: Texture2D = FLOOR_ATLASES[rng.randi_range(0, FLOOR_ATLASES.size() - 1)]
+	room.set_meta("floor_atlas_path", atlas.resource_path)
+	# Fill the whole room first so cut-away corners are worn scrapyard ground,
+	# not empty black space.
+	for y: int in ROWS:
+		for x: int in COLS:
+			_stamp_region(layer, OUTER_ATLAS, x, y)
 	for y: int in ROWS:
 		for x: int in COLS:
 			if mask[y][x]:
-				_stamp_region(layer, FLOOR_ATLAS, x, y)
-			else:
-				_stamp_region(layer, OUTER_ATLAS, x, y)
+				_stamp_region(layer, atlas, x, y)
+	_stamp_floor_details(layer, mask, rng)
 
 
-static func _draw_walls(room: Room, mask: Array, open: Array[Vector2i]) -> void:
+static func _stamp_floor_details(layer: Node2D, mask: Array, rng: RandomNumberGenerator) -> void:
+	var details: Array[Texture2D] = [
+		preload("res://assets/sprites/scrapyard/floor_grate.png"),
+		preload("res://assets/sprites/scrapyard/floor_cracked.png"),
+		preload("res://assets/sprites/scrapyard/floor_plate.png"),
+	]
+	var count: int = rng.randi_range(3, 7)
+	for _i: int in count:
+		var x: int = rng.randi_range(2, COLS - 3)
+		var y: int = rng.randi_range(2, ROWS - 3)
+		if not mask[y][x]:
+			continue
+		var texture: Texture2D = details[rng.randi_range(0, details.size() - 1)]
+		var patch: Sprite2D = Sprite2D.new()
+		patch.texture = texture
+		patch.centered = true
+		patch.position = Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
+		patch.scale = Vector2(0.22, 0.22)
+		patch.modulate = Color(1, 1, 1, 0.55)
+		patch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		layer.add_child(patch)
+
+
+static func _draw_walls(room: Room, mask: Array, open: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 	var layer: Node2D = room.get_node("WallVisuals")
+	_draw_horizontal_runs(layer, mask, open, true)
+	_draw_horizontal_runs(layer, mask, open, false)
+	_draw_vertical_runs(layer, mask, open, true)
+	_draw_vertical_runs(layer, mask, open, false)
+	_stamp_wall_details(layer, mask, open, rng)
+
+
+static func _draw_horizontal_runs(layer: Node2D, mask: Array, open: Array[Vector2i], north: bool) -> void:
+	var texture: Texture2D = WALL_NORTH if north else WALL_SOUTH
+	var facing: String = "north" if north else "south"
 	for y: int in ROWS:
-		for x: int in COLS:
-			if not mask[y][x]:
+		var x: int = 0
+		while x < COLS:
+			var edge: bool = mask[y][x] and _solid_side(mask, open, x, y - 1 if north else y + 1)
+			if not edge:
+				x += 1
 				continue
-			var north: bool = _solid_side(mask, open, x, y - 1)
-			var south: bool = _solid_side(mask, open, x, y + 1)
-			var west: bool = _solid_side(mask, open, x - 1, y)
-			var east: bool = _solid_side(mask, open, x + 1, y)
-			var px: float = float(x * TILE)
-			var py: float = float(y * TILE)
-			if north and west:
-				_stamp_sprite(layer, CORNER_NW, Vector2(px - 16, py - CORNER_NW.get_height() + 22), "northwest")
-			elif north and east:
-				_stamp_sprite(layer, CORNER_NE, Vector2(px + TILE - CORNER_NE.get_width() + 16, py - CORNER_NE.get_height() + 22), "northeast")
-			elif south and west:
-				# South corners stay low so they do not cover the player or the floor.
-				_stamp_sprite(layer, CORNER_SW, Vector2(px - 16, py + TILE - 18), "southwest")
-			elif south and east:
-				_stamp_sprite(layer, CORNER_SE, Vector2(px + TILE - CORNER_SE.get_width() + 16, py + TILE - 18), "southeast")
-			else:
-				if north:
-					_stamp_sprite(layer, WALL_NORTH, Vector2(px + TILE * 0.5 - WALL_NORTH.get_width() * 0.5, py - WALL_NORTH.get_height() + 20), "north")
-				if south:
-					_stamp_sprite(layer, WALL_SOUTH, Vector2(px + TILE * 0.5 - WALL_SOUTH.get_width() * 0.5, py + TILE - 12), "south")
-				if west:
-					_stamp_sprite(layer, WALL_WEST, Vector2(px - WALL_WEST.get_width() + 16, py + TILE * 0.5 - WALL_WEST.get_height() * 0.5), "west")
-				if east:
-					_stamp_sprite(layer, WALL_EAST, Vector2(px + TILE - 16, py + TILE * 0.5 - WALL_EAST.get_height() * 0.5), "east")
-			if not north and not south and not west and not east:
-				if _solid_side(mask, open, x - 1, y - 1):
-					_stamp_sprite(layer, INNER_NW, Vector2(px - 14, py - 16), "northwest")
-				if _solid_side(mask, open, x + 1, y - 1):
-					_stamp_sprite(layer, INNER_NE, Vector2(px + TILE - INNER_NE.get_width() + 14, py - 16), "northeast")
-				if _solid_side(mask, open, x - 1, y + 1):
-					_stamp_sprite(layer, INNER_SW, Vector2(px - 14, py + TILE - INNER_SW.get_height() + 8), "southwest")
-				if _solid_side(mask, open, x + 1, y + 1):
-					_stamp_sprite(layer, INNER_SE, Vector2(px + TILE - INNER_SE.get_width() + 14, py + TILE - INNER_SE.get_height() + 8), "southeast")
+			var x0: int = x
+			while x < COLS and mask[y][x] and _solid_side(mask, open, x, y - 1 if north else y + 1):
+				x += 1
+			_stamp_horizontal_run(layer, texture, x0, x, y, north, facing)
+
+
+static func _draw_vertical_runs(layer: Node2D, mask: Array, open: Array[Vector2i], west: bool) -> void:
+	var texture: Texture2D = WALL_WEST if west else WALL_EAST
+	var facing: String = "west" if west else "east"
+	for x: int in COLS:
+		var y: int = 0
+		while y < ROWS:
+			var edge: bool = mask[y][x] and _solid_side(mask, open, x - 1 if west else x + 1, y)
+			if not edge:
+				y += 1
+				continue
+			var y0: int = y
+			while y < ROWS and mask[y][x] and _solid_side(mask, open, x - 1 if west else x + 1, y):
+				y += 1
+			_stamp_vertical_run(layer, texture, y0, y, x, west, facing)
+
+
+static func _stamp_horizontal_run(layer: Node2D, texture: Texture2D, x0: int, x1: int, y: int, north: bool, facing: String) -> void:
+	var left: float = float(x0 * TILE)
+	var right: float = float(x1 * TILE)
+	var top: float = float(y * TILE) - float(texture.get_height()) + 22.0 if north else float(y * TILE + TILE) - 16.0
+	_stamp_wall_backing(layer, Rect2(left, top + 8.0, right - left, float(texture.get_height()) - 10.0), north)
+	var cursor: float = left
+	var step: float = float(texture.get_width()) - 8.0
+	while cursor < right - 1.0:
+		_stamp_sprite(layer, texture, Vector2(cursor, top), facing)
+		cursor += step
+	# Cap the run so the last piece ends on the straight edge.
+	if right - left > float(texture.get_width()):
+		_stamp_sprite(layer, texture, Vector2(right - float(texture.get_width()), top), facing)
+
+
+static func _stamp_vertical_run(layer: Node2D, texture: Texture2D, y0: int, y1: int, x: int, west: bool, facing: String) -> void:
+	var top: float = float(y0 * TILE)
+	var bottom: float = float(y1 * TILE)
+	var left: float = float(x * TILE) - float(texture.get_width()) + 18.0 if west else float(x * TILE + TILE) - 18.0
+	_stamp_wall_backing(layer, Rect2(left + 6.0, top, float(texture.get_width()) - 8.0, bottom - top), false)
+	var cursor: float = top
+	var step: float = float(texture.get_height()) - 10.0
+	while cursor < bottom - 1.0:
+		_stamp_sprite(layer, texture, Vector2(left, cursor), facing)
+		cursor += step
+	if bottom - top > float(texture.get_height()):
+		_stamp_sprite(layer, texture, Vector2(left, bottom - float(texture.get_height())), facing)
+
+
+static func _stamp_wall_backing(layer: Node2D, rect: Rect2, lit: bool) -> void:
+	var fill: Polygon2D = Polygon2D.new()
+	fill.color = Color(0.16, 0.14, 0.12, 1) if lit else Color(0.10, 0.09, 0.08, 1)
+	fill.polygon = PackedVector2Array([
+		rect.position,
+		rect.position + Vector2(rect.size.x, 0),
+		rect.position + rect.size,
+		rect.position + Vector2(0, rect.size.y),
+	])
+	layer.add_child(fill)
+
+
+static func _stamp_wall_details(layer: Node2D, mask: Array, open: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	var details: Array[Texture2D] = [PIPES, GEAR]
+	var placed: int = 0
+	for _attempt: int in 10:
+		if placed >= rng.randi_range(1, 3):
+			return
+		var x: int = rng.randi_range(2, COLS - 3)
+		var y: int = rng.randi_range(2, ROWS - 3)
+		if not mask[y][x]:
+			continue
+		var on_wall: bool = _solid_side(mask, open, x, y - 1) or _solid_side(mask, open, x, y + 1) or _solid_side(mask, open, x - 1, y) or _solid_side(mask, open, x + 1, y)
+		if not on_wall:
+			continue
+		var texture: Texture2D = details[rng.randi_range(0, details.size() - 1)]
+		var sprite: Sprite2D = Sprite2D.new()
+		sprite.texture = texture
+		sprite.centered = true
+		sprite.position = Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
+		sprite.scale = Vector2(0.7, 0.7)
+		sprite.modulate = Color(1, 1, 1, 0.9)
+		layer.add_child(sprite)
+		placed += 1
 
 
 static func _solid_side(mask: Array, open: Array[Vector2i], x: int, y: int) -> bool:
@@ -451,8 +595,9 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 	var blocked: Array[Rect2] = reserved.duplicate()
 
 	if kind == "shop":
-		var slots: Array[Vector2] = _pick_row(mask, blocked, 3, 176.0)
+		var slots: Array[Vector2] = _pick_row(mask, blocked, 3, 400.0)
 		room.set_meta("offer_slots", slots)
+		_place_shop_set(room, mask, blocked, slots)
 		_place_special_dressing(room, mask, blocked, rng)
 		return
 	if kind == "item":
@@ -477,11 +622,11 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 	for _i: int in crate_count:
 		_try_place_breakable(room, mask, blocked, CRATE_SCENE, Vector2(54, 56), rng)
 
-	var prop_count: int = rng.randi_range(2, 4)
+	var prop_count: int = rng.randi_range(4, 7)
 	for _i: int in prop_count:
 		_try_place_solid_scrap(room, mask, blocked, rng)
 
-	_place_flat_dressing(room, mask, rng)
+	_place_flat_dressing(room, mask, rng, blocked)
 
 	if room.get_node("Breakables").get_child_count() == 0:
 		_force_breakable(room, mask, reserved, TIRE_SCENE, Vector2(66, 86))
@@ -500,7 +645,46 @@ static func _place_contents(room: Room, mask: Array, kind: String, open: Array[V
 static func _place_special_dressing(room: Room, mask: Array, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
 	_try_place_breakable(room, mask, blocked, CRATE_SCENE, Vector2(54, 56), rng)
 	_try_place_solid_scrap(room, mask, blocked, rng)
-	_place_flat_dressing(room, mask, rng)
+	_place_flat_dressing(room, mask, rng, blocked)
+
+
+static func _place_shop_set(room: Room, mask: Array, blocked: Array[Rect2], slots: Array[Vector2]) -> void:
+	var mid: Vector2 = Vector2(576, 340)
+	if not slots.is_empty():
+		mid = Vector2.ZERO
+		for slot: Vector2 in slots:
+			mid += slot
+		mid /= float(slots.size())
+	var van_size: Vector2 = Vector2(230, 118)
+	var dealer_size: Vector2 = Vector2(52, 40)
+	var van_spot: Vector2 = _shop_spot(mask, blocked, van_size, mid + Vector2(-36, -150))
+	_spawn_named_prop(room, "CamperVan", CAMPER_VAN, van_spot, van_size)
+	blocked.append(Rect2(van_spot - van_size * 0.5, van_size).grow(16.0))
+	var dealer_spot: Vector2 = _shop_spot(mask, blocked, dealer_size, van_spot + Vector2(168, 28))
+	if dealer_spot.distance_to(van_spot) < 80.0:
+		dealer_spot = _shop_spot(mask, blocked, dealer_size, van_spot + Vector2(-168, 28))
+	_spawn_named_prop(room, "ShopDealer", SHOP_DEALER, dealer_spot, dealer_size)
+	blocked.append(Rect2(dealer_spot - dealer_size * 0.5, dealer_size).grow(12.0))
+
+
+static func _shop_spot(mask: Array, blocked: Array[Rect2], size: Vector2, preferred: Vector2) -> Vector2:
+	if _area_on_floor(mask, preferred, size) and not _hits_blocked(preferred, size, blocked):
+		return preferred
+	for radius: int in range(16, 220, 16):
+		for step: int in 12:
+			var angle: float = float(step) * TAU / 12.0
+			var spot: Vector2 = preferred + Vector2(cos(angle), sin(angle)) * float(radius)
+			if _area_on_floor(mask, spot, size) and not _hits_blocked(spot, size, blocked):
+				return spot
+	return preferred
+
+
+static func _spawn_named_prop(room: Room, prop_name: String, texture: Texture2D, spot: Vector2, size: Vector2) -> void:
+	var prop: ScrapProp = PROP_SCENE.instantiate() as ScrapProp
+	prop.name = prop_name
+	prop.position = spot
+	room.get_node("Obstacles").add_child(prop)
+	prop.setup(texture, size)
 
 
 static func _car_variants() -> Array[Dictionary]:
@@ -568,7 +752,6 @@ static func _try_place_solid_scrap(room: Room, mask: Array, blocked: Array[Rect2
 		{"tex": ENGINE_WRECK, "size": Vector2(60, 66), "radius": 0.0},
 		{"tex": CANISTER, "size": Vector2(34, 46), "radius": 0.0},
 		{"tex": CRATE_OPEN, "size": Vector2(54, 58), "radius": 0.0},
-		{"tex": PANEL, "size": Vector2(46, 56), "radius": 0.0},
 	]
 	var variant: Dictionary = variants[rng.randi_range(0, variants.size() - 1)]
 	var size: Vector2 = variant["size"]
@@ -609,14 +792,16 @@ static func _try_place_breakable(room: Room, mask: Array, blocked: Array[Rect2],
 	blocked.append(Rect2(spot - size * 0.5, size).grow(14.0))
 
 
-static func _place_flat_dressing(room: Room, mask: Array, rng: RandomNumberGenerator) -> void:
+static func _place_flat_dressing(room: Room, mask: Array, rng: RandomNumberGenerator, blocked: Array[Rect2] = []) -> void:
 	var layer: Node2D = room.get_node("Dressing")
-	var junk: Array[Texture2D] = [LOOSE_TIRE, GEAR, PIPES, SCRAP_PILE, PANEL]
-	for _i: int in rng.randi_range(4, 8):
+	var junk: Array[Texture2D] = [LOOSE_TIRE, GEAR, PIPES, SCRAP_PILE]
+	for _i: int in rng.randi_range(8, 14):
 		var spot: Vector2 = Vector2(rng.randf_range(120, 1030), rng.randf_range(120, 580))
 		if not _point_on_interior(mask, spot):
 			continue
 		if _near_door(spot):
+			continue
+		if _hits_blocked(spot, Vector2(36, 36), blocked):
 			continue
 		var texture: Texture2D = junk[rng.randi_range(0, junk.size() - 1)]
 		var holder: Node2D = Node2D.new()

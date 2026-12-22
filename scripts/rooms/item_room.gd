@@ -23,13 +23,14 @@ func _ready() -> void:
 		pool = DEFAULT_POOL
 	_prompt = Label.new()
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position = Vector2(276, 188)
+	_prompt.position = Vector2(276, 118)
 	_prompt.size = Vector2(600, 28)
 	_prompt.add_theme_color_override("font_color", Color(0.85, 1.0, 0.95, 1.0))
 	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
 	_prompt.add_theme_constant_override("outline_size", 5)
 	_prompt.add_theme_font_size_override("font_size", 18)
-	_prompt.text = _idle_prompt()
+	_prompt.text = ""
+	_prompt.visible = false
 	add_child(_prompt)
 
 
@@ -40,21 +41,31 @@ func activate() -> void:
 		return
 	_spawned = true
 	_spawn_choices()
-	_prompt.text = _idle_prompt()
+	_prompt.text = ""
+	_prompt.visible = false
 
 
 func _physics_process(delta: float) -> void:
 	if _message_left > 0.0:
 		_message_left -= delta
 		if _message_left <= 0.0:
-			_prompt.text = _idle_prompt()
+			_prompt.text = ""
+			_prompt.visible = false
 	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
+	for choice: ItemChoice in _choices:
+		if choice != null and is_instance_valid(choice):
+			choice.set_name_visible(choice.is_player_close(player))
 	var choice: ItemChoice = _closest_choice(player)
 	if choice != null and not choice.taken and _message_left <= 0.0:
 		_prompt.text = "E / A  TAKE %s" % str(choice.item.get("display_name", "ITEM")).to_upper()
+		_prompt.visible = true
+	elif _message_left <= 0.0:
+		_prompt.text = ""
+		_prompt.visible = false
 	if choice != null and Input.is_action_just_pressed("interact"):
 		_message_left = 1.4
 		_prompt.text = _take(choice, player)
+		_prompt.visible = _prompt.text != ""
 
 
 func _spawn_choices() -> void:
@@ -80,7 +91,7 @@ func _spawn_choices() -> void:
 
 func _take(choice: ItemChoice, player: Node) -> String:
 	if _picked or choice == null:
-		return _idle_prompt()
+		return ""
 	var message: String = choice.try_take(player)
 	return message
 
@@ -106,11 +117,3 @@ func _closest_choice(player: Node2D) -> ItemChoice:
 			best = choice
 			best_dist = dist
 	return best
-
-
-func _idle_prompt() -> String:
-	if _picked:
-		return "CHOICE MADE"
-	if _choices.is_empty():
-		return "NO ITEMS AVAILABLE"
-	return "WALK UP AND PRESS E OR A TO TAKE ONE ITEM"

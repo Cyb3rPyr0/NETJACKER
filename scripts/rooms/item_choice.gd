@@ -132,9 +132,19 @@ func _build() -> void:
 	add_child(_icon)
 
 	_name_label = _make_label(Vector2(-70, -78), Color(0.75, 0.95, 1.0, 1.0), 14)
+	_name_label.visible = false
 	_kind_label = _make_label(Vector2(-70, -58), Color(0.7, 1.0, 0.85, 1.0), 16)
+	_kind_label.visible = false
 	add_child(_name_label)
 	add_child(_kind_label)
+
+
+## Shows this item's name and kind only while the player is standing close.
+func set_name_visible(shown: bool) -> void:
+	if _name_label != null:
+		_name_label.visible = shown
+	if _kind_label != null:
+		_kind_label.visible = shown
 
 
 func _refresh() -> void:

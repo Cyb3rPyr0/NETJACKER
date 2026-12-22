@@ -18,6 +18,7 @@ func _run() -> void:
 	_test_generator()
 	await _test_rooms()
 	await _test_tire_break()
+	await _test_shop_and_reward()
 	await _test_lighting()
 	await _test_music()
 	print("SCRAPYARD TEST DONE passed=%d failed=%d" % [_passed, _failed])
@@ -105,7 +106,7 @@ func _test_rooms() -> void:
 		room.free()
 
 	# Extra shape coverage on a four-door combat room.
-	var shapes_to_try: Array[String] = ["wide", "small", "l", "t", "cut", "block"]
+	var shapes_to_try: Array[String] = ["wide", "small", "l", "t", "cut", "block", "plus", "u", "hall", "alcove", "twin", "notch"]
 	var all_open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 	for shape: String in shapes_to_try:
 		var room: Room = load("res://scenes/rooms/scrapyard_room.tscn").instantiate() as Room
@@ -184,6 +185,98 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 			return
 
 	_ok("%s %s room" % [kind, shape])
+
+
+func _test_shop_and_reward() -> void:
+	var open: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	var holder: Node2D = Node2D.new()
+	add_child(holder)
+	var player: Node2D = load("res://scenes/player/player.tscn").instantiate() as Node2D
+	holder.add_child(player)
+
+	var shop: Room = load("res://scenes/rooms/scrapyard_shop.tscn").instantiate() as Room
+	shop.call("build_scrapyard", "shop", 77, "wide", open, false)
+	shop.configure(open)
+	holder.add_child(shop)
+	shop.activate()
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var van: Node = shop.get_node_or_null("Obstacles/CamperVan")
+	var dealer: Node = shop.get_node_or_null("Obstacles/ShopDealer")
+	if van == null or dealer == null:
+		_bad("shop missing camper van or dealer")
+	elif dealer.position.x <= van.position.x and dealer.position.distance_to(van.position) < 40.0:
+		_bad("shop dealer is not beside the camper van")
+	else:
+		_ok("shop has camper van and dealer")
+	var shop_prompt: Label = _room_prompt(shop)
+	if shop_prompt == null or shop_prompt.visible or shop_prompt.text.contains("WALK UP"):
+		_bad("shop still shows passive text")
+	else:
+		_ok("shop hides passive text")
+	var offer: Node2D = shop.get_node_or_null("Offer1") as Node2D
+	if offer == null:
+		_bad("shop missing first offer")
+	else:
+		player.global_position = offer.global_position + Vector2(0, 36)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		shop_prompt = _room_prompt(shop)
+		if shop_prompt != null and shop_prompt.visible and shop_prompt.text.contains("BUY"):
+			_ok("shop shows buy text when close")
+		else:
+			_bad("shop did not show buy text when close")
+	holder.remove_child(shop)
+	shop.free()
+
+	Run.set_run_seed(88)
+	var reward: Room = load("res://scenes/rooms/scrapyard_item.tscn").instantiate() as Room
+	reward.call("build_scrapyard", "item", 88, "wide", open, false)
+	reward.configure(open)
+	holder.add_child(reward)
+	reward.activate()
+	player.global_position = Vector2(80, 80)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	await get_tree().create_timer(0.4).timeout
+	var reward_prompt: Label = _room_prompt(reward)
+	if reward_prompt == null or reward_prompt.visible or reward_prompt.text.contains("WALK UP"):
+		_bad("reward room still shows passive text")
+	else:
+		_ok("reward room hides passive text")
+	var choice: Node2D = reward.get_node_or_null("Choice1") as Node2D
+	if choice == null:
+		_bad("reward room missing first item")
+	elif _choice_text_visible(choice):
+		_bad("reward item text shows before the player walks up")
+	else:
+		_ok("reward item text stays hidden until close")
+		player.global_position = choice.global_position + Vector2(0, 36)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		reward_prompt = _room_prompt(reward)
+		if _choice_text_visible(choice) and reward_prompt != null and reward_prompt.visible and reward_prompt.text.contains("TAKE"):
+			_ok("reward shows item text when close")
+		else:
+			_bad("reward did not show item text when close")
+	holder.queue_free()
+	await get_tree().process_frame
+
+
+func _room_prompt(room: Node) -> Label:
+	for child: Node in room.get_children():
+		var label: Label = child as Label
+		if label != null:
+			return label
+	return null
+
+
+func _choice_text_visible(choice: Node) -> bool:
+	for child: Node in choice.get_children():
+		var label: Label = child as Label
+		if label != null and label.visible:
+			return true
+	return false
 
 
 func _test_lighting() -> void:
