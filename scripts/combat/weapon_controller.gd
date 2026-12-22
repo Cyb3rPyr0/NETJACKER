@@ -11,7 +11,6 @@ signal reload_finished
 
 const PROJECTILE_SCENE: PackedScene = preload("res://scenes/combat/projectile.tscn")
 const DEFAULT_WEAPON: WeaponData = preload("res://data/weapons/pistol.tres")
-const AIM_STICK_THRESHOLD: float = 0.2
 const MUZZLE_OFFSET: float = 36.0
 
 @export var weapon: WeaponData = DEFAULT_WEAPON
@@ -44,7 +43,7 @@ func _physics_process(delta: float) -> void:
 		if _reloading:
 			return
 
-	if _wants_to_fire() and _cooldown <= 0.0 and ammo > 0:
+	if Input.is_action_pressed("shoot") and _cooldown <= 0.0 and ammo > 0:
 		_fire()
 
 
@@ -62,12 +61,6 @@ func set_weapon(new_weapon: WeaponData) -> void:
 	_reload_left = 0.0
 	_cooldown = 0.0
 	emit_state()
-
-
-func _wants_to_fire() -> bool:
-	if Input.is_action_pressed("shoot"):
-		return true
-	return Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down").length() > AIM_STICK_THRESHOLD
 
 
 func _fire() -> void:
