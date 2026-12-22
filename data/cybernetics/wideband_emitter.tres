@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "wideband_emitter"
+display_name = "Wideband Emitter"
+description = "Spreads the cyber pulse over a wider area, at the cost of a longer recharge."
+buff_text = "Pulse radius increased to 160"
+debuff_text = "Ability recharge increased to 8 seconds"
+ability_cooldown_multiplier = 1.3333333
+ability_radius_multiplier = 1.6
+ability_damage_multiplier = 1.0

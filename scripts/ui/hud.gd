@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
 const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
+const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const CYAN: Color = Color(0.0, 0.9, 1.0)
 const CYAN_TIP: Color = Color(0.7, 1.0, 1.0)
 const PINK: Color = Color(1.0, 0.15, 0.6)
@@ -41,6 +42,12 @@ var _boss_name: Label
 var _boss_fill: ColorRect
 var _boss_bar: Control
 var _banner: Label
+var _floor: Node
+var _minimap: Control
+var _ability_name: Label
+var _ability_hint: Label
+var _ability_fill: ColorRect
+var _ability_ready: bool = true
 
 
 func _ready() -> void:
@@ -49,6 +56,8 @@ func _ready() -> void:
 	_scrap = Run.scrap
 	_scrap_label.text = str(_scrap)
 	_build_boss_ui()
+	_build_minimap()
+	_build_ability_ui()
 	if not Run.scrap_changed.is_connected(_on_scrap_changed):
 		Run.scrap_changed.connect(_on_scrap_changed)
 
@@ -56,6 +65,57 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Run.scrap_changed.is_connected(_on_scrap_changed):
 		Run.scrap_changed.disconnect(_on_scrap_changed)
+	_unbind_floor()
+
+
+## Shows the rooms the player has already entered. Call again after the floor restarts.
+func bind_floor(floor: Node) -> void:
+	_unbind_floor()
+	_floor = floor
+	if _floor == null:
+		return
+	if not _floor.room_changed.is_connected(_on_floor_room_changed):
+		_floor.room_changed.connect(_on_floor_room_changed)
+	_refresh_minimap()
+
+
+func _unbind_floor() -> void:
+	if _floor != null and is_instance_valid(_floor) and _floor.room_changed.is_connected(_on_floor_room_changed):
+		_floor.room_changed.disconnect(_on_floor_room_changed)
+	_floor = null
+
+
+func _on_floor_room_changed(_cell: Vector2i, _room: Room) -> void:
+	_refresh_minimap()
+
+
+func _refresh_minimap() -> void:
+	if _minimap == null or _floor == null:
+		return
+	var visited: Array = _floor.call("get_visited_cells")
+	var kinds: Dictionary = {}
+	for cell: Variant in visited:
+		kinds[cell] = _floor.call("get_room_kind", cell)
+	_minimap.call("show_rooms", visited, kinds, _floor.get("current_cell"))
+	_place_minimap()
+
+
+func _build_minimap() -> void:
+	var root: Control = $Root
+	_minimap = MinimapScript.new()
+	_minimap.name = "Minimap"
+	root.add_child(_minimap)
+	_place_minimap()
+	_place_minimap.call_deferred()
+	if not root.resized.is_connected(_place_minimap):
+		root.resized.connect(_place_minimap)
+
+
+func _place_minimap() -> void:
+	if _minimap == null:
+		return
+	var root: Control = $Root
+	_minimap.position = Vector2(root.size.x - _minimap.size.x - 16.0, 16.0)
 
 
 func _on_scrap_changed(scrap: int) -> void:
@@ -134,6 +194,8 @@ func bind_player(player: Player) -> void:
 			_player.health_changed.disconnect(_on_health_changed)
 		if _player.dodge_refresh_changed.is_connected(_on_dodge_refresh_changed):
 			_player.dodge_refresh_changed.disconnect(_on_dodge_refresh_changed)
+		if _player.ability_changed.is_connected(_on_ability_changed):
+			_player.ability_changed.disconnect(_on_ability_changed)
 	_player = player
 	if _player == null:
 		return
@@ -141,7 +203,20 @@ func bind_player(player: Player) -> void:
 		_player.health_changed.connect(_on_health_changed)
 	if not _player.dodge_refresh_changed.is_connected(_on_dodge_refresh_changed):
 		_player.dodge_refresh_changed.connect(_on_dodge_refresh_changed)
+	if not _player.ability_changed.is_connected(_on_ability_changed):
+		_player.ability_changed.connect(_on_ability_changed)
 	_player.emit_state()
+
+
+func _on_ability_changed(progress: float, ready: bool, display_name: String) -> void:
+	if _ability_name == null:
+		return
+	_ability_ready = ready
+	_ability_name.text = display_name.to_upper()
+	_ability_hint.text = "READY  ·  Q / Y" if ready else "RECHARGING"
+	_ability_fill.size = Vector2(148.0 * clampf(progress, 0.0, 1.0), 8.0)
+	_ability_fill.color = Color(0.2, 1.0, 0.9, 1.0) if ready else Color(0.15, 0.55, 0.7, 1.0)
+	_ability_name.add_theme_color_override("font_color", Color(0.2, 1.0, 0.9, 1.0) if ready else Color(0.55, 0.75, 0.8, 1.0))
 
 
 func _on_health_changed(health: int, max_health: int) -> void:
@@ -258,6 +333,64 @@ func _make_style(color: Color, top_radius: int, bottom_radius: int) -> StyleBoxF
 	style.corner_radius_bottom_left = bottom_radius
 	style.corner_radius_bottom_right = bottom_radius
 	return style
+
+
+func _build_ability_ui() -> void:
+	var root: Control = $Root
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "AbilityPanel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.offset_left = -196.0
+	panel.offset_top = -168.0
+	panel.offset_right = -16.0
+	panel.offset_bottom = -88.0
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.04, 0.05, 0.09, 0.85)
+	style.border_color = Color(0.0, 0.9, 1.0, 0.8)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", style)
+	root.add_child(panel)
+
+	var box: VBoxContainer = VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+
+	_ability_name = Label.new()
+	_ability_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_name.add_theme_font_size_override("font_size", 14)
+	_ability_name.add_theme_color_override("font_color", Color(0.2, 1.0, 0.9, 1.0))
+	_ability_name.text = "CYBER PULSE"
+	box.add_child(_ability_name)
+
+	_ability_hint = Label.new()
+	_ability_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_hint.add_theme_font_size_override("font_size", 12)
+	_ability_hint.add_theme_color_override("font_color", Color(0.75, 0.9, 0.95, 1.0))
+	_ability_hint.text = "READY  ·  Q / Y"
+	box.add_child(_ability_hint)
+
+	var bar: Control = Control.new()
+	bar.custom_minimum_size = Vector2(148, 8)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(bar)
+	var back: ColorRect = ColorRect.new()
+	back.color = Color(0.08, 0.1, 0.14, 0.95)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(back)
+	_ability_fill = ColorRect.new()
+	_ability_fill.color = Color(0.2, 1.0, 0.9, 1.0)
+	_ability_fill.position = Vector2.ZERO
+	_ability_fill.size = Vector2(148, 8)
+	_ability_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(_ability_fill)
 
 
 func _build_boss_ui() -> void:

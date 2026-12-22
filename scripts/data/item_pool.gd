@@ -1,0 +1,104 @@
+class_name ItemPool
+extends Resource
+## One shared pool of weapons and cybernetics. The choice room draws two items from this list.
+## Cybernetic files in data/cybernetics/ are included automatically when they exist.
+
+const CYBERNETICS_DIR: String = "res://data/cybernetics"
+const WEAPON_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
+
+@export var weapons: Array[WeaponData] = []
+## Extra cybernetics to offer, on top of any files found in data/cybernetics/.
+@export var cybernetics: Array[Resource] = []
+## When true, every .tres in data/cybernetics/ is added to the pool if that folder exists.
+@export var include_folder_cybernetics: bool = true
+
+
+## Every item that can appear in a choice pair.
+func list_items() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for weapon: WeaponData in weapons:
+		if weapon == null:
+			continue
+		items.append({
+			"kind": "weapon",
+			"display_name": weapon.display_name,
+			"data": weapon,
+			"icon": WEAPON_ICON,
+		})
+	for cyber: Resource in _all_cybernetics():
+		if cyber == null:
+			continue
+		var title: String = str(cyber.get("display_name"))
+		if title.is_empty():
+			title = "Cybernetic"
+		items.append({
+			"kind": "cybernetic",
+			"display_name": title,
+			"data": cyber,
+			"icon": WEAPON_ICON,
+		})
+	return items
+
+
+## Returns up to `count` different items. Safe when the pool is empty or has one entry.
+func pick_choices(count: int, rng: RandomNumberGenerator = null) -> Array[Dictionary]:
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var items: Array[Dictionary] = list_items()
+	_shuffle(items, rng)
+	var take: int = mini(maxi(count, 0), items.size())
+	var choices: Array[Dictionary] = []
+	for i: int in take:
+		choices.append(items[i])
+	return choices
+
+
+func _all_cybernetics() -> Array[Resource]:
+	var found: Array[Resource] = []
+	var seen: Dictionary = {}
+	for cyber: Resource in cybernetics:
+		_add_cybernetic(found, seen, cyber)
+	if include_folder_cybernetics:
+		for cyber: Resource in _load_folder():
+			_add_cybernetic(found, seen, cyber)
+	return found
+
+
+func _add_cybernetic(found: Array[Resource], seen: Dictionary, cyber: Resource) -> void:
+	if cyber == null:
+		return
+	var key: String = cyber.resource_path
+	if key.is_empty():
+		key = str(cyber.get_instance_id())
+	if seen.has(key):
+		return
+	seen[key] = true
+	found.append(cyber)
+
+
+func _load_folder() -> Array[Resource]:
+	var loaded: Array[Resource] = []
+	var dir: DirAccess = DirAccess.open(CYBERNETICS_DIR)
+	if dir == null:
+		return loaded
+	dir.list_dir_begin()
+	var file_name: String = dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+			var path: String = CYBERNETICS_DIR.path_join(file_name)
+			if ResourceLoader.exists(path):
+				var res: Resource = load(path)
+				if res != null:
+					loaded.append(res)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	return loaded
+
+
+func _shuffle(items: Array[Dictionary], rng: RandomNumberGenerator) -> void:
+	for i: int in range(items.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var swap: Dictionary = items[i]
+		items[i] = items[j]
+		items[j] = swap

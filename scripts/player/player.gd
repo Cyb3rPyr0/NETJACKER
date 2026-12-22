@@ -10,6 +10,8 @@ signal health_changed(health: int, max_health: int)
 signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
 ## Emitted once when health reaches 0.
 signal died
+## `progress` is 0.0 to 1.0 (1.0 when the main ability is ready).
+signal ability_changed(progress: float, ready: bool, display_name: String)
 
 const BASE_SPEED: float = 240.0
 const ACCELERATION: float = 2200.0
@@ -59,9 +61,13 @@ var _idle: Dictionary = {}
 var _walk: Dictionary = {}
 var _dodge: Dictionary = {}
 
+## Cybernetics equipped this run. Cleared on revive so a new run starts clean.
+var equipped_cybernetics: Array[CyberneticData] = []
+
 @onready var _aim_indicator: Node2D = $AimIndicator
 @onready var _body_sprite: Sprite2D = $Body
 @onready var _camera: Camera2D = $Camera2D
+@onready var _ability: AbilityController = $AbilityController
 
 
 func _ready() -> void:
@@ -72,6 +78,10 @@ func _ready() -> void:
 	dodge_charges = stats.dodge_count
 	_camera.enabled = true
 	_load_jack_frames()
+	if _ability != null:
+		_ability.bind(self)
+		if not _ability.ability_changed.is_connected(_on_ability_changed):
+			_ability.ability_changed.connect(_on_ability_changed)
 	dodge_charges_changed.emit(dodge_charges)
 	emit_state()
 
@@ -88,6 +98,10 @@ func _physics_process(delta: float) -> void:
 		var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		if Input.is_action_just_pressed("dodge"):
 			_try_dodge(input_dir)
+		if Input.is_action_just_pressed("ability") and _ability != null:
+			_ability.try_activate()
+		if _ability != null:
+			_ability.tick(delta)
 
 		if invulnerable:
 			_dodge_time_left -= delta
@@ -134,7 +148,11 @@ func revive() -> void:
 	_dodge_time_left = 0.0
 	_refresh_progress = 0.0
 	dodge_charges = stats.dodge_count
+	equipped_cybernetics.clear()
 	modulate = Color.WHITE
+	if _ability != null:
+		_ability.apply_cybernetics(equipped_cybernetics)
+		_ability.reset()
 	var weapons: Node = get_node_or_null("WeaponController")
 	if weapons != null:
 		weapons.process_mode = Node.PROCESS_MODE_INHERIT
@@ -335,6 +353,37 @@ func get_dodge_refresh_time() -> float:
 func emit_state() -> void:
 	health_changed.emit(health, stats.max_health)
 	_emit_dodge_refresh()
+	if _ability != null:
+		_ability.emit_state()
+
+
+## Equips a cybernetic for this run. Reward and shop code can call this later.
+## Equipping the same id again replaces that implant. Pass null to do nothing.
+func equip_cybernetic(data: Resource) -> void:
+	if data == null:
+		return
+	var cyber: CyberneticData = data as CyberneticData
+	if cyber == null:
+		return
+	var replaced: bool = false
+	if cyber.id != "":
+		for i: int in equipped_cybernetics.size():
+			if equipped_cybernetics[i].id == cyber.id:
+				equipped_cybernetics[i] = cyber
+				replaced = true
+				break
+	if not replaced:
+		equipped_cybernetics.append(cyber)
+	if _ability != null:
+		_ability.apply_cybernetics(equipped_cybernetics)
+
+
+func get_equipped_cybernetics() -> Array[CyberneticData]:
+	return equipped_cybernetics
+
+
+func _on_ability_changed(progress: float, ready: bool, display_name: String) -> void:
+	ability_changed.emit(progress, ready, display_name)
 
 
 func _emit_dodge_refresh() -> void:

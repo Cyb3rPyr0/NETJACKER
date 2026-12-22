@@ -13,10 +13,13 @@ signal cleared
 signal door_entered(direction: Vector2i)
 
 const DoorScript = preload("res://scripts/rooms/door.gd")
+const DEFAULT_CLEAR_REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 ## Distance from a door's centre to where the player appears when entering through it.
 const ENTRY_DISTANCE: float = 110.0
 
 @export var size: Vector2 = Vector2(1152, 704)
+## First-clear drop table. Leave empty to use data/rewards/room_clear.tres.
+@export var clear_rewards: RoomClearRewards = DEFAULT_CLEAR_REWARDS
 
 ## True once the room has no living enemies (immediately for enemy-free rooms after activate()).
 ## Note: named `is_cleared` because GDScript does not allow a variable and a signal both called `cleared`.
@@ -26,6 +29,10 @@ var _active: bool = false
 var _tracked: Dictionary = {}
 var _dead: Dictionary = {}
 var _check_queued: bool = false
+## True if this room started with at least one enemy. Empty rooms never roll a clear reward.
+var _had_enemies: bool = false
+## First-clear reward is rolled at most once, even if the player leaves and returns.
+var _clear_reward_claimed: bool = false
 
 
 func _ready() -> void:
@@ -35,6 +42,7 @@ func _ready() -> void:
 		door.entered.connect(_on_door_entered)
 	for enemy: Node in enemies.get_children():
 		_track_enemy(enemy)
+	_had_enemies = enemies.get_child_count() > 0
 	enemies.child_entered_tree.connect(_track_enemy)
 
 
@@ -143,7 +151,24 @@ func _check_cleared() -> void:
 		return
 	is_cleared = true
 	_set_doors_locked(false)
+	_try_spawn_clear_reward()
 	cleared.emit()
+
+
+## Combat rooms may drop scrap, health, or nothing the first time they are cleared.
+## Start, shop, item and boss rooms are skipped. The boss keeps its own heart and scrap drop.
+func _try_spawn_clear_reward() -> void:
+	if _clear_reward_claimed:
+		return
+	_clear_reward_claimed = true
+	if not _had_enemies:
+		return
+	if is_in_group("boss_room") or is_in_group("shop_room") or is_in_group("item_room"):
+		return
+	var table: RoomClearRewards = clear_rewards if clear_rewards != null else DEFAULT_CLEAR_REWARDS
+	if table == null:
+		return
+	table.spawn(self, size * 0.5, Run.rng)
 
 
 ## Enemies that are still in the tree, not queued for deletion and have not reported `died`.

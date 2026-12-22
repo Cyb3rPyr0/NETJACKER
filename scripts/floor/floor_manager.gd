@@ -15,6 +15,10 @@ var current_cell: Vector2i = Vector2i.ZERO
 var current_room: Room
 
 var _rooms: Dictionary = {}
+## Cells the player has entered this floor. The minimap reads this and nothing else.
+var _visited: Dictionary = {}
+## Cell -> "shop", "boss" or "room", recorded when the floor is built.
+var _kinds: Dictionary = {}
 var _player: Node2D
 var _transitioning: bool = false
 var _frozen: bool = false
@@ -53,6 +57,8 @@ func start(layout: Resource, player: Node2D) -> void:
 	_unfreeze_player()
 	_free_projectiles()
 	_clear_rooms()
+	_visited.clear()
+	_kinds.clear()
 
 	for i: int in cells.size():
 		var cell: Vector2i = cells[i]
@@ -65,6 +71,7 @@ func start(layout: Resource, player: Node2D) -> void:
 		room.configure(open)
 		room.door_entered.connect(_on_door_entered.bind(cell))
 		_rooms[cell] = room
+		_kinds[cell] = _kind_of(room)
 
 	current_cell = start_cell
 	current_room = _rooms[current_cell]
@@ -72,7 +79,23 @@ func start(layout: Resource, player: Node2D) -> void:
 	_player.teleport_to(current_room.get_player_spawn())
 	_player.call("set_camera_limits", current_room.get_bounds())
 	current_room.activate()
+	_visited[current_cell] = true
 	room_changed.emit(current_cell, current_room)
+
+
+## Rooms entered so far. Unvisited rooms are left out on purpose.
+func get_visited_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Variant in _visited.keys():
+		cells.append(cell)
+	return cells
+
+
+## Map label for a visited room. Unknown or unvisited cells read as a normal room.
+func get_room_kind(cell: Vector2i) -> String:
+	if not _visited.has(cell):
+		return "room"
+	return str(_kinds.get(cell, "room"))
 
 
 ## Fades the screen to black. Await it to wait for the fade to finish.
@@ -117,6 +140,7 @@ func _change_room(direction: Vector2i) -> void:
 
 	var fade: Tween = _start_fade(0.0, FADE_TIME)
 	current_room.activate()
+	_visited[current_cell] = true
 	room_changed.emit(current_cell, current_room)
 	await fade.finished
 	if epoch != _epoch:
@@ -170,3 +194,13 @@ func _clear_rooms() -> void:
 		room.free()
 	_rooms.clear()
 	current_room = null
+
+
+func _kind_of(room: Room) -> String:
+	if room.is_in_group("boss_room"):
+		return "boss"
+	if room.is_in_group("shop_room"):
+		return "shop"
+	if room.is_in_group("item_room"):
+		return "item"
+	return "room"
