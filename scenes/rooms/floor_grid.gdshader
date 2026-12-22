@@ -26,7 +26,8 @@ void fragment() {
 	float wave = sin(TIME * pulse_speed * 6.2831 - length(p - room_size * 0.5) * 0.008);
 	float pulse = 0.8 + 0.2 * wave;
 
-	vec3 col = COLOR.rgb * vignette;
-	col += line_color.rgb * line * line_strength * vignette * pulse;
+	vec4 tex = texture(TEXTURE, local_pos / 128.0);
+	vec3 col = mix(COLOR.rgb, tex.rgb, 0.82) * vignette;
+	col += line_color.rgb * line * line_strength * 0.35 * vignette * pulse;
 	COLOR = vec4(col, COLOR.a);
 }

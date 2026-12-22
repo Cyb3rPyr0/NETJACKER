@@ -57,6 +57,14 @@ func _rebuild() -> void:
 
 	_add_polygon(visual, _transformed(outline, Vector2(1.14, 1.14), Vector2(5, 9)), Color(0, 0, 0, 0.16))
 	_add_polygon(visual, _transformed(outline, Vector2(1.06, 1.06), Vector2(3, 5)), Color(0, 0, 0, 0.24))
+	if kind == Kind.PILLAR:
+		var pillar: Sprite2D = Sprite2D.new()
+		pillar.texture = preload("res://assets/sprites/pillar.png")
+		pillar.position = Vector2(0, -size.y * 0.28)
+		var fit: float = maxf(size.x, size.y) / 80.0
+		pillar.scale = Vector2(fit, fit)
+		visual.add_child(pillar)
+		return
 	_add_polygon(visual, outline, BODY_COLOR)
 	var inset: Vector2 = Vector2(maxf(size.x - 16.0, 4.0) / size.x, maxf(size.y - 16.0, 4.0) / size.y)
 	_add_polygon(visual, _transformed(outline, inset, Vector2.ZERO), TOP_COLOR)

@@ -18,7 +18,10 @@ var _timer: float = 0.0
 var _jump_dir: Vector2 = Vector2.RIGHT
 var _hit_wall: bool = false
 
-@onready var _body: Polygon2D = $Visual/Body
+const STAND_TEXTURE: Texture2D = preload("res://assets/sprites/spider_stand.png")
+const CROUCH_TEXTURE: Texture2D = preload("res://assets/sprites/spider_crouch.png")
+
+@onready var _body: Sprite2D = $Visual/Body
 @onready var _aim_line: Line2D = $AimLine
 
 
@@ -78,7 +81,8 @@ func _begin_charge() -> void:
 
 func _begin_jump() -> void:
 	_enter(State.JUMP, jump_time)
-	_visual.rotation = _jump_dir.angle()
+	_body.texture = STAND_TEXTURE
+	_body.flip_h = _jump_dir.x < 0.0
 
 
 func _begin_recover() -> void:
@@ -95,6 +99,7 @@ func _enter(new_state: State, duration: float) -> void:
 	if new_state != State.JUMP:
 		_visual.position = Vector2.ZERO
 		_visual.scale = Vector2.ONE
+	_body.texture = STAND_TEXTURE
 	_body.modulate = Color.WHITE
 
 
@@ -105,10 +110,12 @@ func _update_charge() -> void:
 		var player: Node2D = get_player()
 		if player != null:
 			_jump_dir = global_position.direction_to(player.global_position)
-	_visual.rotation = _jump_dir.angle()
-	_visual.scale = Vector2(1.0 + 0.12 * t, 1.0 - 0.18 * t)
-	_visual.position = Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6)) * t
-	_body.modulate = Color.WHITE.lerp(Color(1.8, 1.35, 0.7), t)
+	_body.texture = CROUCH_TEXTURE
+	_body.flip_h = _jump_dir.x < 0.0
+	# Legs fold in as the wind-up builds, then the crouch sprite holds the low pose.
+	_visual.scale = Vector2(1.0 + 0.16 * t, 1.0 - 0.22 * t)
+	_visual.position = Vector2(randf_range(-1.2, 1.2), 4.0 * t) * t
+	_body.modulate = Color.WHITE.lerp(Color(1.6, 0.7, 1.3), t)
 	var reach: float = jump_speed * jump_time
 	_aim_line.points = PackedVector2Array([_jump_dir * 22.0, _jump_dir * reach])
 	_aim_line.default_color = Color(1.0, 0.75, 0.25, 0.25 + 0.55 * t)
@@ -126,4 +133,5 @@ func _reset_pose() -> void:
 	_visual.position = Vector2.ZERO
 	_visual.scale = Vector2.ONE
 	_visual.rotation = 0.0
+	_body.texture = STAND_TEXTURE
 	_body.modulate = Color.WHITE

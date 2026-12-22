@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/rooms/room.gd" id="1_room"]
 [ext_resource type="Shader" path="res://scenes/rooms/floor_grid.gdshader" id="2_shader"]
 [ext_resource type="PackedScene" path="res://scenes/rooms/door.tscn" id="3_door"]
+[ext_resource type="Texture2D" path="res://assets/sprites/floor.png" id="4_floor"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_floor"]
 shader = ExtResource("2_shader")
@@ -96,6 +97,8 @@ width = 3.0
 default_color = Color(1, 0.2, 0.7, 0.85)
 
 [node name="Floor" type="Polygon2D" parent="."]
+texture = ExtResource("4_floor")
+texture_repeat = 2
 material = SubResource("ShaderMaterial_floor")
 color = Color(0.04, 0.05, 0.09, 1)
 polygon = PackedVector2Array(64, 160, 160, 64, 992, 64, 1088, 160, 1088, 544, 992, 640, 160, 640, 64, 544)

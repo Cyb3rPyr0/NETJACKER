@@ -23,6 +23,8 @@ const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_COLOR: Color = Color(1.0, 0.2, 0.2, 1.0)
 const DEFAULT_STATS: CharacterStats = preload("res://data/characters/basic.tres")
+const IDLE_TEXTURE: Texture2D = preload("res://assets/sprites/player_idle.png")
+const WALK_TEXTURE: Texture2D = preload("res://assets/sprites/player_walk.png")
 
 @export var stats: CharacterStats = DEFAULT_STATS
 
@@ -48,6 +50,7 @@ var _stick_aiming: bool = false
 var _last_mouse_pos: Vector2 = Vector2.ZERO
 ## Body art faces right. Flip it when aiming left so the character stays upright.
 var _facing_left: bool = false
+var _anim_time: float = 0.0
 
 @onready var _aim_indicator: Node2D = $AimIndicator
 @onready var _body_sprite: Sprite2D = $Body
@@ -92,6 +95,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	# Keep walls from building up hidden speed in either component.
 	_move_velocity = velocity - _knockback
+	_update_body_anim(delta)
 
 
 ## Damage in half-hearts (standard hit = 1, big hit = 2). `from_direction` points from the
@@ -194,8 +198,25 @@ func _update_aim() -> void:
 	if absf(aim_direction.x) > 0.05:
 		_facing_left = aim_direction.x < 0.0
 	_body_sprite.flip_h = _facing_left
-	# Keep the separate weapon sprite upright while it follows the aim.
+	# The pistol is drawn in the character art, so the old separate gun stays hidden.
 	_aim_indicator.scale.y = -1.0 if _facing_left else 1.0
+
+
+## Smooth idle breath and walk bob. The held pistol stays in the sprite.
+func _update_body_anim(delta: float) -> void:
+	var moving: bool = not dead and _move_velocity.length() > 24.0 and not invulnerable
+	_body_sprite.texture = WALK_TEXTURE if moving else IDLE_TEXTURE
+	_anim_time += delta * (11.0 if moving else 2.4)
+	var bob: float = sin(_anim_time) * (2.4 if moving else 1.0)
+	var lean: float = 0.0
+	if moving:
+		lean = clampf(_move_velocity.x / BASE_SPEED, -1.0, 1.0) * 0.06
+	_body_sprite.position = Vector2(0.0, -34.0 + bob)
+	_body_sprite.rotation = lean
+	if invulnerable:
+		_body_sprite.scale = Vector2(1.08, 0.9)
+	else:
+		_body_sprite.scale = Vector2.ONE
 
 
 func _try_dodge(input_dir: Vector2) -> void:

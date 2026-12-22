@@ -158,6 +158,7 @@ func _flash() -> void:
 ## Adds a soft shadow and a neon outline traced from the `Visual/Body` polygon.
 func _build_look() -> void:
 	var body: Polygon2D = _visual.get_node_or_null("Body") as Polygon2D
+	var sprite: Sprite2D = _visual.get_node_or_null("Body") as Sprite2D
 	var radius: float = 16.0
 	var shape_node: CollisionShape2D = get_node_or_null("Shape") as CollisionShape2D
 	if shape_node != null and shape_node.shape is CircleShape2D:
@@ -183,3 +184,6 @@ func _build_look() -> void:
 		outline.default_color = outline_color
 		outline.joint_mode = Line2D.LINE_JOINT_ROUND
 		body.add_child(outline)
+	elif sprite != null:
+		# Sprite enemies already carry their own outline in the art.
+		pass
