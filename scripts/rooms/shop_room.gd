@@ -36,6 +36,8 @@ func _physics_process(delta: float) -> void:
 		if _message_left <= 0.0:
 			_prompt.text = "WALK UP AND PRESS E OR A TO BUY"
 	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
+	for stand: ShopOffer in _offers:
+		stand.set_name_visible(stand.is_player_close(player))
 	var offer: ShopOffer = _closest_offer(player)
 	if offer != null and not offer.sold and _message_left <= 0.0:
 		_prompt.text = "E / A  BUY %s  ·  %d SCRAP" % [offer.item.display_name.to_upper(), offer.item.price]
