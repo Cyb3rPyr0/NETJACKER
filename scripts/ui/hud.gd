@@ -100,6 +100,12 @@ func _refresh_minimap() -> void:
 	_place_minimap()
 
 
+## Hides the floor map in the lounge, where there is no floor yet.
+func set_minimap_visible(shown: bool) -> void:
+	if _minimap != null:
+		_minimap.visible = shown
+
+
 func _build_minimap() -> void:
 	var root: Control = $Root
 	_minimap = MinimapScript.new()

@@ -83,6 +83,20 @@ func start(layout: Resource, player: Node2D) -> void:
 	room_changed.emit(current_cell, current_room)
 
 
+## Removes the current floor so the player can return to the lounge.
+func stop() -> void:
+	_epoch += 1
+	_transitioning = false
+	_unfreeze_player()
+	_free_projectiles()
+	if current_room != null and current_room.is_inside_tree():
+		current_room.deactivate()
+		_holder.remove_child(current_room)
+	_clear_rooms()
+	_visited.clear()
+	_kinds.clear()
+
+
 ## Rooms entered so far. Unvisited rooms are left out on purpose.
 func get_visited_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
