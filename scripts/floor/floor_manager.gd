@@ -83,6 +83,20 @@ func start(layout: Resource, player: Node2D) -> void:
 	room_changed.emit(current_cell, current_room)
 
 
+## Removes the current floor so the player can return to the lounge.
+func stop() -> void:
+	_epoch += 1
+	_transitioning = false
+	_unfreeze_player()
+	_free_projectiles()
+	if current_room != null and current_room.is_inside_tree():
+		current_room.deactivate()
+		_holder.remove_child(current_room)
+	_clear_rooms()
+	_visited.clear()
+	_kinds.clear()
+
+
 ## Every cell on this floor. The minimap uses these only to place visited rooms.
 ## It must not draw a cell that the player has not entered.
 func get_floor_cells() -> Array[Vector2i]:
@@ -90,6 +104,7 @@ func get_floor_cells() -> Array[Vector2i]:
 	for cell: Variant in _rooms.keys():
 		cells.append(cell)
 	return cells
+
 
 
 ## Rooms entered so far. Unvisited rooms are left out on purpose.
