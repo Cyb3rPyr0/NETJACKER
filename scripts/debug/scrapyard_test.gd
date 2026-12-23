@@ -622,7 +622,7 @@ func _test_oil_and_factory() -> void:
 			var walk_slick: Node2D = load("res://scenes/world/oil_slick.tscn").instantiate() as Node2D
 			walk_slick.name = "WalkTestSlick"
 			room.get_node("Dressing").add_child(walk_slick)
-			walk_slick.position = Vector2(576, 352)
+			walk_slick.position = Vector2(1024, 980)
 			var walker: Player = load("res://scenes/player/player.tscn").instantiate() as Player
 			holder.add_child(walker)
 			walker.global_position = walk_slick.global_position

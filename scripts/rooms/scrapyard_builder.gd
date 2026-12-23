@@ -19,7 +19,7 @@ const BOSS: PackedScene = preload("res://scenes/enemies/boss_enemy.tscn")
 
 const ROOM_PLATE: Texture2D = preload("res://assets/sprites/scrapyard/room_plate.jpg")
 const ROOM_NORMAL: Texture2D = preload("res://assets/sprites/scrapyard/room_plate_normal.png")
-const PAINTED_SIZE: Vector2 = Vector2(1906, 1024)
+const PAINTED_SIZE: Vector2 = Vector2(2048, 1152)
 const FLOOR_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/floor_atlas.png")
 const FLOOR_SLOTS: Array[Texture2D] = [
 	preload("res://assets/sprites/scrapyard/floor_slot_crack.png"),
@@ -125,72 +125,147 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 	_place_doors(room)
 	_place_painted_lights(room)
 	var blocked: Array[Rect2] = [
-		Rect2(40, 40, 280, 340),
-		Rect2(170, 280, 360, 290),
-		Rect2(470, 300, 120, 90),
-		Rect2(450, 430, 160, 140),
-		Rect2(240, 520, 150, 130),
-		Rect2(80, 680, 190, 190),
-		Rect2(1400, 70, 430, 230),
-		Rect2(1560, 270, 300, 200),
-		Rect2(1540, 450, 310, 200),
-		Rect2(1620, 730, 230, 200),
+		Rect2(90, 90, 220, 240),
+		Rect2(300, 190, 180, 210),
+		Rect2(510, 145, 420, 180),
+		Rect2(650, 220, 220, 190),
+		Rect2(520, 320, 180, 180),
+		Rect2(80, 500, 240, 140),
+		Rect2(740, 490, 240, 140),
+		Rect2(1040, 120, 220, 200),
+		Rect2(1020, 280, 310, 220),
+		Rect2(1380, 140, 400, 140),
+		Rect2(1260, 280, 260, 150),
+		Rect2(1580, 250, 260, 250),
+		Rect2(1080, 480, 160, 100),
+		Rect2(1360, 470, 90, 80),
+		Rect2(140, 840, 140, 180),
+		Rect2(300, 680, 50, 300),
+		Rect2(310, 930, 620, 50),
+		Rect2(910, 680, 50, 300),
+		Rect2(460, 580, 200, 260),
+		Rect2(720, 730, 160, 140),
+		Rect2(1070, 590, 50, 400),
+		Rect2(1080, 960, 370, 50),
+		Rect2(1220, 620, 280, 200),
+		Rect2(1200, 840, 280, 180),
+		Rect2(1440, 720, 90, 90),
+		Rect2(1580, 720, 180, 80),
+		Rect2(1680, 620, 220, 130),
+		Rect2(1760, 840, 180, 180),
 	]
 	if not is_start:
 		var crate: Node2D = CRATE_SCENE.instantiate() as Node2D
-		crate.position = Vector2(980, 560)
+		crate.position = Vector2(980, 400)
 		room.get_node("Breakables").add_child(crate)
 		var barrel: Node2D = OIL_BARREL_SCENE.instantiate() as Node2D
 		barrel.name = "OilBarrel"
-		barrel.position = Vector2(1180, 420)
+		barrel.position = Vector2(1000, 820)
 		room.get_node("Breakables").add_child(barrel)
-		blocked.append(Rect2(950, 530, 60, 60))
-		blocked.append(Rect2(1160, 390, 40, 50))
+		blocked.append(Rect2(950, 370, 60, 60))
+		blocked.append(Rect2(975, 795, 50, 50))
 		_place_painted_enemies(room, blocked, rng)
 
 	var spawn: Marker2D = room.get_node("PlayerSpawn")
-	spawn.position = Vector2(room.size.x * 0.5, room.size.y * 0.62)
+	spawn.position = Vector2(room.size.x * 0.5, 980.0)
 
 
 static func _add_painted_solids(walls: StaticBody2D) -> void:
 	# Bases only, so the player can walk slightly behind the tall props.
 	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(70, 150), Vector2(250, 140), Vector2(300, 250), Vector2(270, 360),
-		Vector2(90, 370), Vector2(50, 250),
+		Vector2(120, 200), Vector2(250, 195), Vector2(275, 255), Vector2(250, 315),
+		Vector2(130, 320), Vector2(100, 255),
+	]))
+	_add_wall_circle(walls, Vector2(452, 236), 34.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(400, 322), Vector2(462, 314), Vector2(478, 366), Vector2(432, 386), Vector2(390, 358),
+	]))
+	_add_wall_circle(walls, Vector2(368, 378), 28.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(690, 250), Vector2(810, 235), Vector2(850, 300), Vector2(820, 380),
+		Vector2(710, 390), Vector2(665, 320),
+	]))
+	_add_wall_rect(walls, Rect2(530, 152, 350, 26))
+	_add_wall_rect(walls, Rect2(888, 156, 28, 145))
+	_add_wall_circle(walls, Vector2(572, 358), 30.0)
+	_add_wall_circle(walls, Vector2(624, 346), 30.0)
+	_add_wall_circle(walls, Vector2(554, 410), 30.0)
+	_add_wall_circle(walls, Vector2(614, 424), 32.0)
+	_add_wall_circle(walls, Vector2(584, 466), 30.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(168, 505), Vector2(250, 488), Vector2(305, 530), Vector2(300, 590),
+		Vector2(210, 612), Vector2(165, 575),
 	]))
 	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(190, 430), Vector2(250, 340), Vector2(430, 320), Vector2(530, 400),
-		Vector2(500, 520), Vector2(300, 560), Vector2(190, 510),
-	]))
-	_add_wall_circle(walls, Vector2(530, 350), 36.0)
-	_add_wall_circle(walls, Vector2(520, 500), 42.0)
-	_add_wall_circle(walls, Vector2(310, 590), 40.0)
-	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(100, 760), Vector2(150, 710), Vector2(220, 720), Vector2(250, 790),
-		Vector2(210, 850), Vector2(130, 850), Vector2(95, 800),
+		Vector2(760, 525), Vector2(900, 510), Vector2(955, 550), Vector2(930, 605),
+		Vector2(800, 620), Vector2(745, 575),
 	]))
 	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(1480, 150), Vector2(1760, 130), Vector2(1840, 190), Vector2(1800, 280),
-		Vector2(1520, 290), Vector2(1460, 210),
+		Vector2(1085, 140), Vector2(1200, 130), Vector2(1235, 190), Vector2(1190, 240),
+		Vector2(1090, 235), Vector2(1055, 180),
 	]))
-	_add_wall_circle(walls, Vector2(1455, 210), 32.0)
+	_add_wall_circle(walls, Vector2(1155, 300), 34.0)
+	_add_wall_rect(walls, Rect2(1048, 432, 210, 24))
+	_add_wall_rect(walls, Rect2(1336, 292, 26, 164))
 	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(1600, 330), Vector2(1780, 310), Vector2(1860, 370), Vector2(1830, 460),
-		Vector2(1640, 470), Vector2(1580, 400),
-	]))
-	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(1540, 520), Vector2(1660, 505), Vector2(1700, 555), Vector2(1680, 630),
-		Vector2(1560, 635), Vector2(1510, 570),
+		Vector2(1405, 185), Vector2(1680, 170), Vector2(1745, 210), Vector2(1710, 250),
+		Vector2(1430, 258), Vector2(1385, 220),
 	]))
 	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(1660, 820), Vector2(1720, 770), Vector2(1800, 790), Vector2(1830, 860),
-		Vector2(1780, 920), Vector2(1680, 920), Vector2(1640, 860),
+		Vector2(1285, 330), Vector2(1455, 315), Vector2(1505, 360), Vector2(1470, 410),
+		Vector2(1310, 420), Vector2(1265, 370),
+	]))
+	_add_wall_circle(walls, Vector2(1588, 280), 28.0)
+	_add_wall_circle(walls, Vector2(1650, 306), 26.0)
+	_add_wall_circle(walls, Vector2(1628, 406), 36.0)
+	_add_wall_circle(walls, Vector2(1638, 458), 34.0)
+	_add_wall_circle(walls, Vector2(1744, 342), 28.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(1155, 518), Vector2(1250, 512), Vector2(1265, 562), Vector2(1205, 582), Vector2(1140, 558),
+	]))
+	_add_wall_circle(walls, Vector2(1408, 508), 32.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(155, 875), Vector2(210, 855), Vector2(255, 890), Vector2(250, 960),
+		Vector2(200, 995), Vector2(150, 960),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(1810, 875), Vector2(1865, 850), Vector2(1920, 885), Vector2(1925, 955),
+		Vector2(1865, 995), Vector2(1805, 955),
+	]))
+	_add_wall_rect(walls, Rect2(312, 700, 26, 250))
+	_add_wall_rect(walls, Rect2(320, 942, 600, 26))
+	_add_wall_rect(walls, Rect2(922, 690, 26, 270))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(480, 680), Vector2(600, 660), Vector2(640, 730), Vector2(620, 820),
+		Vector2(510, 835), Vector2(465, 750),
+	]))
+	_add_wall_circle(walls, Vector2(778, 768), 28.0)
+	_add_wall_circle(walls, Vector2(832, 782), 28.0)
+	_add_wall_circle(walls, Vector2(810, 832), 28.0)
+	_add_wall_circle(walls, Vector2(758, 824), 26.0)
+	_add_wall_circle(walls, Vector2(248, 688), 28.0)
+	_add_wall_rect(walls, Rect2(1082, 610, 26, 320))
+	_add_wall_rect(walls, Rect2(1095, 1000, 340, 26))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(1255, 680), Vector2(1420, 665), Vector2(1475, 720), Vector2(1450, 790),
+		Vector2(1290, 805), Vector2(1235, 740),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(1235, 870), Vector2(1380, 855), Vector2(1435, 910), Vector2(1400, 980),
+		Vector2(1260, 990), Vector2(1205, 930),
+	]))
+	_add_wall_circle(walls, Vector2(1488, 768), 32.0)
+	_add_wall_circle(walls, Vector2(1635, 792), 28.0)
+	_add_wall_circle(walls, Vector2(1725, 782), 28.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(1705, 650), Vector2(1840, 640), Vector2(1885, 690), Vector2(1855, 730),
+		Vector2(1720, 735), Vector2(1685, 690),
 	]))
 
 
 static func _mark_painted_holes(room: Room) -> void:
 	var holes: Node2D = room.get_node("Holes")
-	var spots: Array[Vector2] = [Vector2(170, 790), Vector2(1740, 850)]
+	var spots: Array[Vector2] = [Vector2(200, 930), Vector2(1865, 930)]
 	for spot: Vector2 in spots:
 		var marker: Node2D = Node2D.new()
 		marker.position = spot
@@ -222,9 +297,9 @@ static func _add_wall_rect(walls: StaticBody2D, rect: Rect2) -> void:
 
 
 static func _add_painted_walls(walls: StaticBody2D, open: Array[Vector2i], size: Vector2) -> void:
-	var thick: float = 92.0
-	var side: float = 84.0
-	var gap: float = 100.0
+	var thick: float = 100.0
+	var side: float = 100.0
+	var gap: float = 54.0
 	var mid_x: float = size.x * 0.5
 	var mid_y: float = size.y * 0.5
 	if open.has(Vector2i.UP):
@@ -817,14 +892,21 @@ static func _place_painted_lights(room: Room) -> void:
 	lights.add_child(sun)
 
 	var light_tex: Texture2D = _light_texture()
-	_add_painted_lamp(lights, light_tex, Vector2(225, 251), Color(1.0, 0.48, 0.16), 1.8, 2.6)
+	_add_painted_lamp(lights, light_tex, Vector2(205, 243), Color(1.0, 0.48, 0.16), 1.9, 2.8)
+	_add_painted_lamp(lights, light_tex, Vector2(790, 575), Color(1.0, 0.55, 0.22), 0.85, 1.4)
+	_add_painted_lamp(lights, light_tex, Vector2(1320, 385), Color(1.0, 0.55, 0.22), 0.85, 1.4)
 	var strips: Array[Vector2] = [
-		Vector2(280, 70), Vector2(620, 70), Vector2(1280, 70), Vector2(1620, 70),
-		Vector2(280, 960), Vector2(620, 960), Vector2(1280, 960), Vector2(1620, 960),
-		Vector2(70, 280), Vector2(70, 760), Vector2(1836, 280), Vector2(1836, 760),
+		Vector2(306, 77), Vector2(416, 79), Vector2(614, 80), Vector2(729, 80),
+		Vector2(1064, 80), Vector2(1166, 80), Vector2(1326, 80), Vector2(1439, 80),
+		Vector2(1572, 80), Vector2(1697, 80),
+		Vector2(308, 1079), Vector2(420, 1079), Vector2(609, 1079), Vector2(729, 1079),
+		Vector2(1069, 1079), Vector2(1177, 1079), Vector2(1328, 1079), Vector2(1444, 1079),
+		Vector2(1563, 1079), Vector2(1695, 1079),
+		Vector2(68, 300), Vector2(68, 380), Vector2(68, 790), Vector2(68, 870),
+		Vector2(1979, 290), Vector2(1979, 370), Vector2(1979, 790), Vector2(1979, 870),
 	]
 	for spot: Vector2 in strips:
-		_add_painted_lamp(lights, light_tex, spot, Color(1.0, 0.52, 0.20), 1.15, 1.8)
+		_add_painted_lamp(lights, light_tex, spot, Color(1.0, 0.52, 0.20), 1.25, 1.8)
 
 
 static func _add_painted_lamp(lights: Node2D, light_tex: Texture2D, spot: Vector2, color: Color, energy: float, scale: float) -> void:
