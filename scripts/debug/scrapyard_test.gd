@@ -528,6 +528,10 @@ func _test_holes_and_solids() -> void:
 			_ok("hole is impassable")
 		else:
 			_bad("hole is not blocked")
+		if hole != null and _shot_crosses(room, hole.position):
+			_ok("shots pass over the hole")
+		else:
+			_bad("shots stop on the hole")
 		if hole != null and _hole_hidden_by_wall(room, hole.position):
 			_bad("a wall strip covers the hole")
 		else:
@@ -917,11 +921,24 @@ func _door(room: Room, direction: Vector2i) -> Door:
 	return null
 
 
+func _shot_crosses(room: Room, local_pos: Vector2) -> bool:
+	var space: PhysicsDirectSpaceState2D = room.get_world_2d().direct_space_state
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		room.to_global(local_pos + Vector2(-90, 0)),
+		room.to_global(local_pos + Vector2(90, 0))
+	)
+	query.collision_mask = 5
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit: Dictionary = space.intersect_ray(query)
+	return hit.is_empty()
+
+
 func _blocked_at(room: Room, local_pos: Vector2) -> bool:
 	var space: PhysicsDirectSpaceState2D = room.get_world_2d().direct_space_state
 	var query: PhysicsPointQueryParameters2D = PhysicsPointQueryParameters2D.new()
 	query.position = room.to_global(local_pos)
-	query.collision_mask = 1
+	query.collision_mask = 33
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
 	var hits: Array = space.intersect_point(query, 8)
