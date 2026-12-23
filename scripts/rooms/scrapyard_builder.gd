@@ -113,31 +113,28 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 	var walls: StaticBody2D = room.get_node("Walls")
 	walls.collision_layer = 1
 	walls.collision_mask = 0
+	# Footprints sit on the base of each painted object so the player can step slightly behind it.
 	var solids: Array[Rect2] = [
-		Rect2(0, 0, 1152, 86),
-		Rect2(0, 628, 1152, 76),
-		Rect2(0, 0, 62, 704),
-		Rect2(1090, 0, 62, 704),
-		Rect2(40, 30, 200, 230),
-		Rect2(230, 36, 280, 150),
-		Rect2(560, 40, 470, 140),
-		Rect2(150, 170, 320, 160),
-		Rect2(220, 300, 120, 130),
-		Rect2(450, 250, 120, 140),
-		Rect2(30, 370, 140, 150),
-		Rect2(230, 490, 150, 140),
-		Rect2(560, 490, 150, 140),
-		Rect2(880, 270, 180, 160),
-		Rect2(980, 430, 120, 110),
-		Rect2(900, 150, 90, 80),
+		Rect2(130, 147, 112, 88),
+		Rect2(248, 108, 315, 68),
+		Rect2(576, 93, 441, 78),
+		Rect2(256, 293, 261, 78),
+		Rect2(306, 386, 81, 49),
+		Rect2(540, 332, 76, 49),
+		Rect2(410, 381, 63, 39),
+		Rect2(112, 386, 135, 137),
+		Rect2(310, 484, 153, 98),
+		Rect2(742, 484, 153, 98),
+		Rect2(896, 284, 117, 132),
+		Rect2(963, 445, 117, 64),
 	]
+	_add_painted_walls(walls, open)
 	for rect: Rect2 in solids:
 		_add_wall_rect(walls, rect)
-	_open_door_gaps(walls, open)
 
 	_place_doors(room)
 	var blocked: Array[Rect2] = solids.duplicate()
-	blocked.append(Rect2(470, 470, 210, 180))
+	blocked.append(Rect2(500, 400, 160, 80))
 	if not is_start:
 		var crate: Node2D = CRATE_SCENE.instantiate() as Node2D
 		crate.position = Vector2(820, 430)
@@ -163,33 +160,27 @@ static func _add_wall_rect(walls: StaticBody2D, rect: Rect2) -> void:
 	walls.add_child(shape)
 
 
-static func _open_door_gaps(walls: StaticBody2D, open: Array[Vector2i]) -> void:
-	# Door openings are handled by the door bodies. Leave the painted wall collision
-	# solid except where a connected door must be walkable.
-	for child: Node in walls.get_children():
-		var shape: CollisionShape2D = child as CollisionShape2D
-		if shape == null:
-			continue
-		var box: RectangleShape2D = shape.shape as RectangleShape2D
-		if box == null:
-			continue
-		var rect: Rect2 = Rect2(shape.position - box.size * 0.5, box.size)
-		if open.has(Vector2i.DOWN) and rect.position.y >= 620.0 and rect.size.x > 400.0:
-			shape.disabled = true
-			_add_wall_rect(walls, Rect2(0, 628, 500, 76))
-			_add_wall_rect(walls, Rect2(652, 628, 500, 76))
-		elif open.has(Vector2i.UP) and rect.position.y <= 0.0 and rect.size.x > 400.0:
-			shape.disabled = true
-			_add_wall_rect(walls, Rect2(0, 0, 500, 86))
-			_add_wall_rect(walls, Rect2(652, 0, 500, 86))
-		elif open.has(Vector2i.LEFT) and rect.position.x <= 0.0 and rect.size.y > 400.0:
-			shape.disabled = true
-			_add_wall_rect(walls, Rect2(0, 0, 62, 300))
-			_add_wall_rect(walls, Rect2(0, 460, 62, 244))
-		elif open.has(Vector2i.RIGHT) and rect.position.x >= 1080.0 and rect.size.y > 400.0:
-			shape.disabled = true
-			_add_wall_rect(walls, Rect2(1090, 0, 62, 300))
-			_add_wall_rect(walls, Rect2(1090, 460, 62, 244))
+static func _add_painted_walls(walls: StaticBody2D, open: Array[Vector2i]) -> void:
+	if open.has(Vector2i.UP):
+		_add_wall_rect(walls, Rect2(0, 0, 486, 93))
+		_add_wall_rect(walls, Rect2(666, 0, 486, 93))
+	else:
+		_add_wall_rect(walls, Rect2(0, 0, 1152, 93))
+	if open.has(Vector2i.DOWN):
+		_add_wall_rect(walls, Rect2(0, 596, 486, 108))
+		_add_wall_rect(walls, Rect2(666, 596, 486, 108))
+	else:
+		_add_wall_rect(walls, Rect2(0, 596, 1152, 108))
+	if open.has(Vector2i.LEFT):
+		_add_wall_rect(walls, Rect2(0, 0, 81, 300))
+		_add_wall_rect(walls, Rect2(0, 460, 81, 244))
+	else:
+		_add_wall_rect(walls, Rect2(0, 0, 81, 704))
+	if open.has(Vector2i.RIGHT):
+		_add_wall_rect(walls, Rect2(1071, 0, 81, 300))
+		_add_wall_rect(walls, Rect2(1071, 460, 81, 244))
+	else:
+		_add_wall_rect(walls, Rect2(1071, 0, 81, 704))
 
 
 static func reward_position(room: Room) -> Vector2:
