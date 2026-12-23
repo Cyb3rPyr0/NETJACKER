@@ -347,8 +347,8 @@ func _test_lighting() -> void:
 			if room.get_node_or_null("Lights/Sun") == null:
 				_bad("%s missing shared sun" % kinds[i])
 				continue
-			if kinds[i] == "combat" and not _painted_has_lamps(room):
-				_bad("combat room has no furnace or wall lights")
+			if room.has_meta("painted_room") and not _painted_has_lamps(room):
+				_bad("%s has no furnace or wall lights" % kinds[i])
 				continue
 			if not _props_share_shadows(room):
 				_bad("%s prop shadows differ" % kinds[i])

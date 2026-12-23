@@ -32,6 +32,7 @@ func _ready() -> void:
 	ScrapyardLight.align_door_shadow(self)
 	_trigger.body_entered.connect(_on_trigger_body_entered)
 	_apply_kit_look()
+	_apply_painted_look()
 	_apply_state(false)
 
 
@@ -66,10 +67,18 @@ func _apply_state(animate: bool) -> void:
 	var open_alpha: float = 1.0 if open else 0.0
 	var locked_alpha: float = 1.0 if sealed else 0.0
 	var room: Node = get_parent().get_parent() if get_parent() != null else null
-	if room != null and room.has_meta("painted_room") and not enabled:
-		closed_alpha = 0.0
+	if room != null and room.has_meta("painted_room"):
 		open_alpha = 0.0
-		locked_alpha = 0.0
+		if not enabled:
+			closed_alpha = 0.0
+			locked_alpha = 0.0
+		var seal: CanvasItem = get_node_or_null("Closed/PaintedSeal") as CanvasItem
+		if seal != null:
+			seal.visible = closed_alpha > 0.0 or locked_alpha > 0.0
+		var bars: CanvasItem = get_node_or_null("LockedVisual/PaintedBars") as CanvasItem
+		if bars != null:
+			bars.visible = locked_alpha > 0.0
+		locked_alpha = 0.0 if not enabled else locked_alpha
 	if room != null and room.has_meta("kit_room"):
 		open_alpha = 0.0
 		if has_meta("kit_hide"):
@@ -143,6 +152,54 @@ func _apply_kit_look() -> void:
 	passage.rotation = -rotation
 	add_child(passage)
 	_locked_visual.visible = false
+
+
+## Painted rooms keep the wall art. A sealed doorway gets a metal shutter and bars.
+func _apply_painted_look() -> void:
+	var room: Node = get_parent().get_parent() if get_parent() != null else null
+	if room == null or not room.has_meta("painted_room"):
+		return
+	scale = Vector2(1.2, 1.2)
+	for child: Node in _closed.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).visible = false
+	for child: Node in _open.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).visible = false
+	for child: Node in _locked_visual.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).visible = false
+	var shadow: CanvasItem = get_node_or_null("Shadow") as CanvasItem
+	if shadow != null:
+		shadow.visible = false
+
+	var seal := Polygon2D.new()
+	seal.name = "PaintedSeal"
+	seal.color = Color(0.10, 0.09, 0.08, 1)
+	seal.polygon = PackedVector2Array([Vector2(-58, -18), Vector2(58, -18), Vector2(58, 36), Vector2(-58, 36)])
+	seal.z_index = 3
+	_closed.add_child(seal)
+	var seam := Line2D.new()
+	seam.points = PackedVector2Array([Vector2(-50, 8), Vector2(50, 8)])
+	seam.width = 2.0
+	seam.default_color = Color(0.28, 0.22, 0.16, 1)
+	seal.add_child(seam)
+	var lip := Line2D.new()
+	lip.points = PackedVector2Array([Vector2(-58, -18), Vector2(58, -18), Vector2(58, 36), Vector2(-58, 36)])
+	lip.closed = true
+	lip.width = 3.0
+	lip.default_color = Color(0.32, 0.26, 0.20, 1)
+	seal.add_child(lip)
+
+	var bars := Node2D.new()
+	bars.name = "PaintedBars"
+	bars.z_index = 4
+	_locked_visual.add_child(bars)
+	var lock := Line2D.new()
+	lock.points = PackedVector2Array([Vector2(-36, 10), Vector2(36, 10)])
+	lock.width = 4.0
+	lock.default_color = Color(1.0, 0.48, 0.12, 1)
+	bars.add_child(lock)
 
 
 func _on_trigger_body_entered(_body: Node2D) -> void:

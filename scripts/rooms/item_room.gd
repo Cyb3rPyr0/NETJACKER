@@ -84,6 +84,8 @@ func _spawn_choices() -> void:
 		choice.position = slots[i]
 		add_child(choice)
 		choice.setup(rolled[i])
+		if has_meta("painted_room"):
+			choice.scale = Vector2(1.4, 1.4)
 		choice.chosen.connect(_on_choice_made)
 		choice.play_spawn(0.08 * float(i))
 		_choices.append(choice)

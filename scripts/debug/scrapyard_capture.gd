@@ -46,7 +46,8 @@ func _capture_shapes() -> void:
 		if room.has_method("activate") and str(shot["kind"]) == "item":
 			pass
 		var camera: Camera2D = Camera2D.new()
-		camera.position = Vector2(576, 352)
+		camera.position = room.size * 0.5
+		camera.zoom = Vector2(1280.0 / room.size.x, 720.0 / room.size.y)
 		camera.enabled = true
 		room.add_child(camera)
 		await get_tree().process_frame

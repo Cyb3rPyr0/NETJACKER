@@ -23,13 +23,17 @@ func setup(data: Dictionary) -> void:
 
 ## Rises the plinth into place. `delay` staggers the second plinth.
 func play_spawn(delay: float = 0.0) -> void:
+	var target: Vector2 = Vector2.ONE
+	var room: Node = get_parent()
+	if room != null and room.has_meta("painted_room"):
+		target = Vector2(1.4, 1.4)
 	scale = Vector2(0.2, 0.2)
 	modulate.a = 0.0
 	var tween: Tween = create_tween()
 	if delay > 0.0:
 		tween.tween_interval(delay)
 	tween.set_parallel(true)
-	tween.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "scale", target, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "modulate:a", 1.0, 0.18)
 
 
@@ -94,34 +98,18 @@ func _build() -> void:
 	monitoring = false
 
 	var shadow: Polygon2D = Polygon2D.new()
-	shadow.color = Color(0.0, 0.0, 0.0, 0.4)
-	shadow.polygon = PackedVector2Array([Vector2(-32, 30), Vector2(32, 30), Vector2(26, 44), Vector2(-26, 44)])
+	shadow.color = Color(0.0, 0.0, 0.0, 0.42)
+	shadow.polygon = PackedVector2Array([Vector2(-30, 12), Vector2(30, 12), Vector2(24, 28), Vector2(-24, 28)])
 	add_child(shadow)
-
-	var base: Polygon2D = Polygon2D.new()
-	base.color = Color(0.55, 0.42, 0.28, 1.0)
-	base.polygon = PackedVector2Array([Vector2(-30, 14), Vector2(30, 14), Vector2(24, 36), Vector2(-24, 36)])
-	add_child(base)
-
-	var column: Polygon2D = Polygon2D.new()
-	column.color = Color(0.78, 0.64, 0.42, 1.0)
-	column.polygon = PackedVector2Array([Vector2(-18, -10), Vector2(18, -10), Vector2(20, 16), Vector2(-20, 16)])
-	add_child(column)
-
-	var top: Polygon2D = Polygon2D.new()
-	top.color = Color(1.0, 0.86, 0.28, 1.0)
-	top.polygon = PackedVector2Array([Vector2(-26, -18), Vector2(26, -18), Vector2(20, -6), Vector2(-20, -6)])
-	add_child(top)
-
-	var rim: Line2D = Line2D.new()
-	rim.points = PackedVector2Array([Vector2(-26, -18), Vector2(26, -18), Vector2(20, -6), Vector2(-20, -6)])
-	rim.closed = true
-	rim.width = 2.0
-	rim.default_color = Color(1.0, 0.95, 0.65, 1.0)
-	add_child(rim)
+	var stand := Sprite2D.new()
+	stand.texture = load("res://assets/sprites/scrapyard/scrap_crate_open.png")
+	stand.position = Vector2(0, 6)
+	stand.scale = Vector2(1.25, 1.25)
+	add_child(stand)
 
 	_icon = Sprite2D.new()
-	_icon.position = Vector2(0, -36)
+	_icon.position = Vector2(0, -28)
+	_icon.scale = Vector2(1.45, 1.45)
 	var icon: Texture2D = item.get("icon") as Texture2D
 	if icon != null:
 		_icon.texture = icon

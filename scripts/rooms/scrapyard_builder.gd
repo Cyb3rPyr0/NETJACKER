@@ -81,8 +81,8 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 	room.set_meta("scrap_open", open)
 	room.set_meta("is_start_room", is_start)
 
-	if kind == "combat":
-		_build_painted_room(room, mask, open, is_start, rng)
+	if kind == "combat" or kind == "boss" or kind == "shop" or kind == "item":
+		_build_painted_room(room, mask, open, is_start, rng, kind)
 		return
 
 	_draw_backdrop(room)
@@ -97,7 +97,7 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 
 
 ## One painted combat room. Collision follows the plate. A few breakables only.
-static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], is_start: bool, rng: RandomNumberGenerator) -> void:
+static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], is_start: bool, rng: RandomNumberGenerator, kind: String) -> void:
 	for y: int in ROWS:
 		for x: int in COLS:
 			mask[y][x] = x > 0 and y > 0 and x < COLS - 1 and y < ROWS - 1
@@ -137,18 +137,29 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 		Rect2(680, 730, 220, 210),
 		Rect2(1200, 690, 240, 250),
 		Rect2(1480, 760, 390, 280),
+		Rect2(1110, 510, 190, 170),
 	]
-	if not is_start:
+	if kind == "shop":
+		room.set_meta("offer_slots", [Vector2(860, 700), Vector2(1040, 760), Vector2(1220, 700)])
+		_place_painted_shop(room)
+	elif kind == "item":
+		room.set_meta("choice_slots", [Vector2(900, 720), Vector2(1140, 720)])
+	elif not is_start:
 		var crate: Node2D = CRATE_SCENE.instantiate() as Node2D
 		crate.position = Vector2(1080, 430)
+		crate.scale = Vector2(1.7, 1.7)
 		room.get_node("Breakables").add_child(crate)
 		var barrel: Node2D = OIL_BARREL_SCENE.instantiate() as Node2D
 		barrel.name = "OilBarrel"
 		barrel.position = Vector2(980, 760)
+		barrel.scale = Vector2(1.85, 1.85)
 		room.get_node("Breakables").add_child(barrel)
 		blocked.append(Rect2(1050, 400, 60, 60))
 		blocked.append(Rect2(955, 735, 50, 50))
-		_place_painted_enemies(room, blocked, rng)
+		if kind == "boss":
+			_place_painted_boss(room, blocked, rng)
+		else:
+			_place_painted_enemies(room, blocked, rng)
 
 	var spawn: Marker2D = room.get_node("PlayerSpawn")
 	spawn.position = Vector2(room.size.x * 0.5, 980.0)
@@ -313,6 +324,8 @@ static func _add_painted_walls(walls: StaticBody2D, open: Array[Vector2i], size:
 
 
 static func reward_position(room: Room) -> Vector2:
+	if room.has_meta("painted_room"):
+		return Vector2(1024, 680)
 	var mask: Array = room.get_meta("scrap_mask", [])
 	if mask.is_empty():
 		return room.size * 0.5
@@ -323,11 +336,23 @@ static func reward_position(room: Room) -> Vector2:
 
 
 static func offer_slots(room: Room) -> Array[Vector2]:
-	return room.get_meta("offer_slots", [Vector2(400, 250), Vector2(576, 250), Vector2(752, 250)])
+	return _slots_from_meta(room, "offer_slots", [Vector2(400, 250), Vector2(576, 250), Vector2(752, 250)])
 
 
 static func choice_slots(room: Room) -> Array[Vector2]:
-	return room.get_meta("choice_slots", [Vector2(456, 310), Vector2(696, 310)])
+	return _slots_from_meta(room, "choice_slots", [Vector2(456, 310), Vector2(696, 310)])
+
+
+static func _slots_from_meta(room: Room, key: String, fallback: Array[Vector2]) -> Array[Vector2]:
+	var slots: Array[Vector2] = []
+	var raw: Variant = room.get_meta(key, [])
+	if raw is Array:
+		for slot: Variant in raw:
+			if slot is Vector2:
+				slots.append(slot)
+	if slots.is_empty():
+		return fallback
+	return slots
 
 
 static func _ensure_nodes(room: Room) -> void:
@@ -884,32 +909,25 @@ static func _place_lights(room: Room) -> void:
 static func _place_painted_lights(room: Room) -> void:
 	var lights: Node2D = room.get_node("Lights")
 	var ambient: CanvasModulate = CanvasModulate.new()
-	ambient.color = Color(0.58, 0.54, 0.50, 1)
+	# Keep the painted plate readable. The reference shot is darker than this.
+	ambient.color = Color(0.94, 0.90, 0.84, 1)
 	lights.add_child(ambient)
 
 	var sun: DirectionalLight2D = DirectionalLight2D.new()
 	sun.name = "Sun"
-	sun.color = Color(1.0, 0.86, 0.70, 1)
-	sun.energy = 0.35
-	sun.height = 0.58
+	sun.color = Color(1.0, 0.90, 0.78, 1)
+	sun.energy = 0.28
+	sun.height = 0.62
 	sun.rotation = deg_to_rad(135.0)
 	lights.add_child(sun)
 
 	var light_tex: Texture2D = _light_texture()
-	_add_painted_lamp(lights, light_tex, Vector2(207, 230), Color(1.0, 0.48, 0.16), 1.9, 2.8)
-	_add_painted_lamp(lights, light_tex, Vector2(1714, 322), Color(1.0, 0.50, 0.18), 1.15, 1.5)
-	var strips: Array[Vector2] = [
-		Vector2(426, 77), Vector2(539, 77), Vector2(732, 77), Vector2(852, 77),
-		Vector2(1186, 77), Vector2(1296, 77), Vector2(1450, 77), Vector2(1559, 77),
-		Vector2(1695, 77), Vector2(1819, 77),
-		Vector2(236, 1085), Vector2(432, 1085), Vector2(541, 1085), Vector2(727, 1085),
-		Vector2(850, 1085), Vector2(1190, 1085), Vector2(1300, 1085), Vector2(1450, 1085),
-		Vector2(1566, 1085), Vector2(1683, 1085), Vector2(1810, 1085),
-		Vector2(67, 290), Vector2(67, 370), Vector2(67, 770), Vector2(67, 845),
-		Vector2(1979, 295), Vector2(1979, 375), Vector2(1979, 780), Vector2(1979, 870),
-	]
-	for spot: Vector2 in strips:
-		_add_painted_lamp(lights, light_tex, spot, Color(1.0, 0.52, 0.20), 1.25, 1.8)
+	_add_painted_lamp(lights, light_tex, Vector2(207, 230), Color(1.0, 0.48, 0.14), 1.55, 2.8)
+	_add_painted_lamp(lights, light_tex, Vector2(248, 286), Color(1.0, 0.62, 0.28), 0.7, 1.8)
+	_add_painted_lamp(lights, light_tex, Vector2(1714, 322), Color(1.0, 0.52, 0.20), 0.95, 1.7)
+	_add_painted_lamp(lights, light_tex, Vector2(1200, 592), Color(1.0, 0.44, 0.12), 1.15, 1.5)
+	_add_painted_lamp(lights, light_tex, Vector2(900, 640), Color(1.0, 0.86, 0.70), 0.22, 3.6)
+	_add_painted_lamp(lights, light_tex, Vector2(1320, 760), Color(0.78, 0.86, 1.0), 0.16, 3.2)
 
 
 static func _add_painted_lamp(lights: Node2D, light_tex: Texture2D, spot: Vector2, color: Color, energy: float, scale: float) -> void:
@@ -921,6 +939,46 @@ static func _add_painted_lamp(lights: Node2D, light_tex: Texture2D, spot: Vector
 	lamp.texture_scale = scale
 	lamp.height = 36.0
 	lights.add_child(lamp)
+
+
+static func _place_painted_shop(room: Room) -> void:
+	var van_scale: float = 460.0 / float(CAMPER_VAN.get_width())
+	var van_size: Vector2 = Vector2(CAMPER_VAN.get_width(), CAMPER_VAN.get_height()) * van_scale
+	_spawn_named_prop(room, "CamperVan", CAMPER_VAN, Vector2(1040, 390), van_size)
+	var van: Node = room.get_node_or_null("Obstacles/CamperVan")
+	if van != null:
+		var van_sprite: Sprite2D = van.get_node_or_null("Sprite") as Sprite2D
+		if van_sprite != null:
+			van_sprite.scale = Vector2(van_scale, van_scale)
+	var dealer_scale: float = 156.0 / float(SHOP_DEALER.get_height())
+	var dealer_size: Vector2 = Vector2(SHOP_DEALER.get_width(), SHOP_DEALER.get_height()) * dealer_scale
+	_spawn_named_prop(room, "ShopDealer", SHOP_DEALER, Vector2(1360, 500), dealer_size)
+	var dealer: Node = room.get_node_or_null("Obstacles/ShopDealer")
+	if dealer != null:
+		var dealer_sprite: Sprite2D = dealer.get_node_or_null("Sprite") as Sprite2D
+		if dealer_sprite != null:
+			dealer_sprite.scale = Vector2(dealer_scale, dealer_scale)
+
+
+static func _place_painted_boss(room: Room, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
+	var enemies: Node2D = room.get_node("Enemies")
+	var boss_spot: Vector2 = Vector2(1024, 470)
+	if _hits_blocked(boss_spot, Vector2(80, 80), blocked):
+		boss_spot = _painted_spot(room.size, blocked, rng)
+	var boss: Node2D = BOSS.instantiate() as Node2D
+	boss.position = boss_spot
+	boss.scale = Vector2(1.55, 1.55)
+	enemies.add_child(boss)
+	blocked.append(Rect2(boss_spot - Vector2(40, 40), Vector2(80, 80)))
+	for _i: int in 2:
+		var spot: Vector2 = _painted_spot(room.size, blocked, rng)
+		if spot == Vector2.INF:
+			continue
+		var spider: Node2D = SPIDER.instantiate() as Node2D
+		spider.position = spot
+		spider.scale = Vector2(1.25, 1.25)
+		enemies.add_child(spider)
+		blocked.append(Rect2(spot - Vector2(24, 24), Vector2(48, 48)))
 
 
 static func _place_painted_enemies(room: Room, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
@@ -937,6 +995,7 @@ static func _place_painted_enemies(room: Room, blocked: Array[Rect2], rng: Rando
 			continue
 		var enemy: Node2D = scene.instantiate() as Node2D
 		enemy.position = spot
+		enemy.scale = Vector2(1.25, 1.25)
 		enemies.add_child(enemy)
 		blocked.append(Rect2(spot - Vector2(24, 24), Vector2(48, 48)))
 
