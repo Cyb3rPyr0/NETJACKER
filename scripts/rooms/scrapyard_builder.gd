@@ -113,28 +113,25 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 	var walls: StaticBody2D = room.get_node("Walls")
 	walls.collision_layer = 1
 	walls.collision_mask = 0
-	# Footprints sit on the base of each painted object so the player can step slightly behind it.
-	var solids: Array[Rect2] = [
-		Rect2(130, 147, 112, 88),
-		Rect2(248, 108, 315, 68),
-		Rect2(576, 93, 441, 78),
-		Rect2(256, 293, 261, 78),
-		Rect2(306, 386, 81, 49),
-		Rect2(540, 332, 76, 49),
-		Rect2(410, 381, 63, 39),
-		Rect2(112, 386, 135, 137),
-		Rect2(310, 484, 153, 98),
-		Rect2(742, 484, 153, 98),
-		Rect2(896, 284, 117, 132),
-		Rect2(963, 445, 117, 64),
-	]
 	_add_painted_walls(walls, open)
-	for rect: Rect2 in solids:
-		_add_wall_rect(walls, rect)
+	_add_painted_solids(walls)
 
 	_place_doors(room)
-	var blocked: Array[Rect2] = solids.duplicate()
-	blocked.append(Rect2(500, 400, 160, 80))
+	var blocked: Array[Rect2] = [
+		Rect2(120, 90, 130, 160),
+		Rect2(250, 60, 310, 140),
+		Rect2(570, 50, 460, 150),
+		Rect2(250, 210, 260, 160),
+		Rect2(310, 360, 80, 80),
+		Rect2(520, 320, 90, 90),
+		Rect2(410, 320, 90, 70),
+		Rect2(110, 370, 150, 130),
+		Rect2(360, 470, 100, 140),
+		Rect2(740, 470, 170, 120),
+		Rect2(880, 260, 120, 130),
+		Rect2(940, 410, 140, 110),
+		Rect2(500, 400, 160, 80),
+	]
 	if not is_start:
 		var crate: Node2D = CRATE_SCENE.instantiate() as Node2D
 		crate.position = Vector2(820, 430)
@@ -149,6 +146,82 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 
 	var spawn: Marker2D = room.get_node("PlayerSpawn")
 	spawn.position = Vector2(576, 430)
+
+
+static func _add_painted_solids(walls: StaticBody2D) -> void:
+	_add_wall_circle(walls, Vector2(348.8, 396.0), 38.0)
+	_add_wall_circle(walls, Vector2(562.5, 356.9), 45.0)
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(247.5, 249.3), Vector2(306.0, 210.2), Vector2(450.0, 220.0), Vector2(499.5, 268.9),
+		Vector2(490.5, 337.3), Vector2(423.0, 366.7), Vector2(306.0, 356.9), Vector2(247.5, 312.9),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(270.0, 68.4), Vector2(504.0, 63.6), Vector2(549.0, 117.3), Vector2(540.0, 180.9),
+		Vector2(423.0, 195.6), Vector2(279.0, 180.9), Vector2(256.5, 117.3),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(130.5, 92.9), Vector2(225.0, 88.0), Vector2(243.0, 171.1), Vector2(220.5, 244.4),
+		Vector2(144.0, 249.3), Vector2(117.0, 185.8),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(576.0, 53.8), Vector2(1008.0, 48.9), Vector2(1030.5, 141.8), Vector2(990.0, 190.7),
+		Vector2(630.0, 195.6), Vector2(571.5, 136.9),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(958.5, 420.4), Vector2(1048.5, 415.6), Vector2(1075.5, 479.1), Vector2(1026.0, 523.1),
+		Vector2(954.0, 508.4), Vector2(940.5, 459.6),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(423.0, 322.7), Vector2(490.5, 317.8), Vector2(504.0, 361.8), Vector2(468.0, 391.1),
+		Vector2(418.5, 376.4),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(139.5, 438.0), Vector2(151.2, 413.6), Vector2(151.2, 393.1), Vector2(152.1, 392.1),
+		Vector2(175.5, 380.4), Vector2(196.2, 374.5), Vector2(197.1, 375.5), Vector2(219.6, 398.0),
+		Vector2(245.7, 396.0), Vector2(252.0, 417.5), Vector2(256.5, 427.3), Vector2(252.0, 451.7),
+		Vector2(227.7, 466.4), Vector2(220.5, 478.1), Vector2(218.7, 480.1), Vector2(203.4, 484.0),
+		Vector2(186.3, 491.8), Vector2(166.5, 492.8), Vector2(152.1, 489.9), Vector2(137.7, 479.1),
+		Vector2(112.5, 471.3), Vector2(120.6, 460.5),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(387.9, 540.7), Vector2(387.9, 527.0), Vector2(386.1, 518.2), Vector2(392.4, 514.3),
+		Vector2(402.3, 489.9), Vector2(417.6, 488.9), Vector2(435.6, 476.2), Vector2(448.2, 477.2),
+		Vector2(440.1, 522.1), Vector2(450.9, 526.0), Vector2(448.2, 530.9), Vector2(442.8, 545.6),
+		Vector2(438.3, 560.3), Vector2(438.3, 571.0), Vector2(427.5, 580.8), Vector2(426.6, 580.8),
+		Vector2(403.2, 605.2), Vector2(401.4, 606.2), Vector2(376.2, 587.6), Vector2(364.5, 576.9),
+		Vector2(363.6, 575.9), Vector2(366.3, 556.4),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(739.8, 519.2), Vector2(747.9, 513.3), Vector2(774.0, 492.8), Vector2(794.7, 479.1),
+		Vector2(794.7, 478.1), Vector2(818.1, 482.0), Vector2(828.9, 485.0), Vector2(843.3, 490.8),
+		Vector2(856.8, 498.7), Vector2(878.4, 515.3), Vector2(900.0, 530.0), Vector2(890.1, 544.6),
+		Vector2(882.0, 557.3), Vector2(855.9, 574.9), Vector2(841.5, 580.8), Vector2(835.2, 583.7),
+		Vector2(819.9, 578.8), Vector2(802.8, 583.7), Vector2(785.7, 585.7), Vector2(784.8, 579.8),
+		Vector2(743.4, 562.2), Vector2(740.7, 557.3),
+	]))
+	_add_wall_poly(walls, PackedVector2Array([
+		Vector2(900.9, 322.7), Vector2(897.3, 309.0), Vector2(907.2, 291.4), Vector2(907.2, 269.9),
+		Vector2(914.4, 264.0), Vector2(946.8, 264.0), Vector2(957.6, 264.0), Vector2(974.7, 291.4),
+		Vector2(977.4, 292.4), Vector2(982.8, 307.0), Vector2(982.8, 333.4), Vector2(988.2, 349.1),
+		Vector2(990.9, 368.6), Vector2(992.7, 380.4), Vector2(975.6, 385.2), Vector2(963.9, 392.1),
+		Vector2(936.9, 381.3), Vector2(930.6, 381.3), Vector2(915.3, 370.6), Vector2(895.5, 368.6),
+		Vector2(895.5, 367.6), Vector2(888.3, 346.1),
+	]))
+
+
+static func _add_wall_circle(walls: StaticBody2D, center: Vector2, radius: float) -> void:
+	var shape: CollisionShape2D = CollisionShape2D.new()
+	var circle: CircleShape2D = CircleShape2D.new()
+	circle.radius = radius
+	shape.shape = circle
+	shape.position = center
+	walls.add_child(shape)
+
+
+static func _add_wall_poly(walls: StaticBody2D, points: PackedVector2Array) -> void:
+	var poly: CollisionPolygon2D = CollisionPolygon2D.new()
+	poly.polygon = points
+	walls.add_child(poly)
 
 
 static func _add_wall_rect(walls: StaticBody2D, rect: Rect2) -> void:
