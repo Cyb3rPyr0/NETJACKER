@@ -17,6 +17,7 @@ const DRONE: PackedScene = preload("res://scenes/enemies/shooter_enemy.tscn")
 const CHARGER: PackedScene = preload("res://scenes/enemies/charger_enemy.tscn")
 const BOSS: PackedScene = preload("res://scenes/enemies/boss_enemy.tscn")
 
+const ROOM_PLATE: Texture2D = preload("res://assets/sprites/scrapyard/room_plate.jpg")
 const FLOOR_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/floor_atlas.png")
 const FLOOR_SLOTS: Array[Texture2D] = [
 	preload("res://assets/sprites/scrapyard/floor_slot_crack.png"),
@@ -78,6 +79,10 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 	room.set_meta("scrap_open", open)
 	room.set_meta("is_start_room", is_start)
 
+	if kind == "combat":
+		_build_painted_room(room, mask, open, is_start, rng)
+		return
+
 	_draw_backdrop(room)
 	_draw_floor(room, mask, rng)
 	_draw_holes(room, mask)
@@ -87,6 +92,104 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 	_place_lights(room)
 	_place_contents(room, mask, kind, open, is_start, rng)
 	_place_spawn(room, mask, open, is_start)
+
+
+## One painted combat room. Collision follows the plate. A few breakables only.
+static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], is_start: bool, rng: RandomNumberGenerator) -> void:
+	for y: int in ROWS:
+		for x: int in COLS:
+			mask[y][x] = x > 0 and y > 0 and x < COLS - 1 and y < ROWS - 1
+	room.set_meta("scrap_mask", mask)
+	room.set_meta("hole_origins", [])
+	room.set_meta("painted_room", true)
+
+	var floor_layer: Node2D = room.get_node("FloorLayer")
+	var plate: Sprite2D = Sprite2D.new()
+	plate.texture = ROOM_PLATE
+	plate.centered = false
+	plate.scale = Vector2(ROOM_SIZE.x / float(ROOM_PLATE.get_width()), ROOM_SIZE.y / float(ROOM_PLATE.get_height()))
+	floor_layer.add_child(plate)
+
+	var walls: StaticBody2D = room.get_node("Walls")
+	walls.collision_layer = 1
+	walls.collision_mask = 0
+	var solids: Array[Rect2] = [
+		Rect2(0, 0, 1152, 86),
+		Rect2(0, 628, 1152, 76),
+		Rect2(0, 0, 62, 704),
+		Rect2(1090, 0, 62, 704),
+		Rect2(40, 30, 200, 230),
+		Rect2(230, 36, 280, 150),
+		Rect2(560, 40, 470, 140),
+		Rect2(150, 170, 320, 160),
+		Rect2(220, 300, 120, 130),
+		Rect2(450, 250, 120, 140),
+		Rect2(30, 370, 140, 150),
+		Rect2(230, 490, 150, 140),
+		Rect2(560, 490, 150, 140),
+		Rect2(880, 270, 180, 160),
+		Rect2(980, 430, 120, 110),
+		Rect2(900, 150, 90, 80),
+	]
+	for rect: Rect2 in solids:
+		_add_wall_rect(walls, rect)
+	_open_door_gaps(walls, open)
+
+	_place_doors(room)
+	var blocked: Array[Rect2] = solids.duplicate()
+	blocked.append(Rect2(470, 470, 210, 180))
+	if not is_start:
+		var crate: Node2D = CRATE_SCENE.instantiate() as Node2D
+		crate.position = Vector2(820, 430)
+		room.get_node("Breakables").add_child(crate)
+		var barrel: Node2D = OIL_BARREL_SCENE.instantiate() as Node2D
+		barrel.name = "OilBarrel"
+		barrel.position = Vector2(760, 250)
+		room.get_node("Breakables").add_child(barrel)
+		blocked.append(Rect2(790, 400, 60, 60))
+		blocked.append(Rect2(740, 220, 40, 50))
+		_place_enemies(room, mask, blocked, "combat", rng)
+
+	var spawn: Marker2D = room.get_node("PlayerSpawn")
+	spawn.position = Vector2(576, 430)
+
+
+static func _add_wall_rect(walls: StaticBody2D, rect: Rect2) -> void:
+	var shape: CollisionShape2D = CollisionShape2D.new()
+	var box: RectangleShape2D = RectangleShape2D.new()
+	box.size = rect.size
+	shape.shape = box
+	shape.position = rect.position + rect.size * 0.5
+	walls.add_child(shape)
+
+
+static func _open_door_gaps(walls: StaticBody2D, open: Array[Vector2i]) -> void:
+	# Door openings are handled by the door bodies. Leave the painted wall collision
+	# solid except where a connected door must be walkable.
+	for child: Node in walls.get_children():
+		var shape: CollisionShape2D = child as CollisionShape2D
+		if shape == null:
+			continue
+		var box: RectangleShape2D = shape.shape as RectangleShape2D
+		if box == null:
+			continue
+		var rect: Rect2 = Rect2(shape.position - box.size * 0.5, box.size)
+		if open.has(Vector2i.DOWN) and rect.position.y >= 620.0 and rect.size.x > 400.0:
+			shape.disabled = true
+			_add_wall_rect(walls, Rect2(0, 628, 500, 76))
+			_add_wall_rect(walls, Rect2(652, 628, 500, 76))
+		elif open.has(Vector2i.UP) and rect.position.y <= 0.0 and rect.size.x > 400.0:
+			shape.disabled = true
+			_add_wall_rect(walls, Rect2(0, 0, 500, 86))
+			_add_wall_rect(walls, Rect2(652, 0, 500, 86))
+		elif open.has(Vector2i.LEFT) and rect.position.x <= 0.0 and rect.size.y > 400.0:
+			shape.disabled = true
+			_add_wall_rect(walls, Rect2(0, 0, 62, 300))
+			_add_wall_rect(walls, Rect2(0, 460, 62, 244))
+		elif open.has(Vector2i.RIGHT) and rect.position.x >= 1080.0 and rect.size.y > 400.0:
+			shape.disabled = true
+			_add_wall_rect(walls, Rect2(1090, 0, 62, 300))
+			_add_wall_rect(walls, Rect2(1090, 460, 62, 244))
 
 
 static func reward_position(room: Room) -> Vector2:
