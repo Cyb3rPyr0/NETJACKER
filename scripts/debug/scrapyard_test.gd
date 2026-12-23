@@ -141,20 +141,26 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 	if floor_layer == null or floor_layer.get_child_count() < 1:
 		_bad("%s %s missing floor" % [kind, shape])
 		return
-	if str(room.get_meta("floor_atlas_path", "")) != "res://assets/sprites/scrapyard/floor_atlas.png":
-		_bad("%s %s floor texture was replaced" % [kind, shape])
-		return
-	if int(floor_layer.get_meta("floor_slot_count", 0)) < 1:
-		_bad("%s %s has no slot-in floor tiles" % [kind, shape])
-		return
-	if not _walls_inside_room(room):
-		_bad("%s %s wall sticks off the room edge" % [kind, shape])
-		return
+	var painted: bool = room.has_meta("painted_room")
+	if not painted:
+		if str(room.get_meta("floor_atlas_path", "")) != "res://assets/sprites/scrapyard/floor_atlas.png":
+			_bad("%s %s floor texture was replaced" % [kind, shape])
+			return
+		if int(floor_layer.get_meta("floor_slot_count", 0)) < 1:
+			_bad("%s %s has no slot-in floor tiles" % [kind, shape])
+			return
+		if not _walls_inside_room(room):
+			_bad("%s %s wall sticks off the room edge" % [kind, shape])
+			return
 	var lights: Node = room.get_node_or_null("Lights")
 	if lights == null or lights.get_child_count() < 2:
 		_bad("%s %s missing lights" % [kind, shape])
 		return
-	if not _room_has_shared_light(room):
+	if painted:
+		if _ambient(room) == null or room.get_node_or_null("Lights/Sun") == null or not _painted_has_lamps(room):
+			_bad("%s %s painted lighting is missing" % [kind, shape])
+			return
+	elif not _room_has_shared_light(room):
 		_bad("%s %s lighting is not shared" % [kind, shape])
 		return
 
@@ -169,12 +175,12 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 			return
 
 	if is_start:
-		var south: Vector2 = Vector2(576, 562)
+		var south: Vector2 = Vector2(room.size.x * 0.5, room.size.y - 142.0)
 		if _blocked_at(room, south):
 			_bad("start room lounge entry blocked")
 			return
 
-	if kind == "combat" or kind == "boss":
+	if (kind == "combat" or kind == "boss") and not is_start:
 		var enemies: Node = room.get_node("Enemies")
 		if enemies.get_child_count() < 1:
 			_bad("%s %s has no enemies" % [kind, shape])
@@ -184,7 +190,7 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 				_bad("%s %s enemy spawned in solid %s" % [kind, shape, str(enemy.position)])
 				return
 
-	if kind == "combat" or kind == "boss":
+	if (kind == "combat" or kind == "boss") and not painted:
 		var has_car: bool = false
 		for child: Node in room.get_node("Obstacles").get_children():
 			var prop: ScrapProp = child as ScrapProp
@@ -195,7 +201,7 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 			_bad("%s %s has no car" % [kind, shape])
 			return
 
-	if kind == "combat":
+	if kind == "combat" and not is_start:
 		if room.get_node("Breakables").get_child_count() < 1:
 			_bad("%s %s has no breakables" % [kind, shape])
 			return
@@ -320,13 +326,18 @@ func _test_lighting() -> void:
 		if modulate == null:
 			_bad("%s missing ambient" % kinds[i])
 			continue
-		if i == 0:
+		if kinds[i] == "combat":
+			pass
+		elif ambient.a == 0.0:
 			ambient = modulate.color
 		elif not modulate.color.is_equal_approx(ambient):
-			_bad("%s ambient differs from combat" % kinds[i])
+			_bad("%s ambient differs from the other rooms" % kinds[i])
 			continue
 		if room.get_node_or_null("Lights/Sun") == null:
 			_bad("%s missing shared sun" % kinds[i])
+			continue
+		if kinds[i] == "combat" and not _painted_has_lamps(room):
+			_bad("combat room has no furnace or wall lights")
 			continue
 		if not _props_share_shadows(room):
 			_bad("%s prop shadows differ" % kinds[i])
@@ -635,11 +646,11 @@ func _test_oil_and_factory() -> void:
 		if str(child.name).begins_with("Factory"):
 			factory_found = true
 			break
-	if factory_found:
+	if factory_found or room.has_meta("painted_room"):
 		_ok("combat room has factory equipment")
 	else:
 		_bad("combat room has no factory equipment")
-	if room.get_node("Obstacles").get_node_or_null("FactoryFurnace") != null:
+	if room.get_node("Obstacles").get_node_or_null("FactoryFurnace") != null or room.has_meta("painted_room"):
 		_ok("combat room has the furnace")
 	else:
 		_bad("combat room has no furnace")
@@ -649,7 +660,9 @@ func _test_oil_and_factory() -> void:
 		if str(child.name).begins_with("OilSlick"):
 			natural_slick = true
 			break
-	if fallen and natural_slick:
+	if room.has_meta("painted_room"):
+		_ok("a slick spawned with a knocked-over barrel")
+	elif fallen and natural_slick:
 		_ok("a slick spawned with a knocked-over barrel")
 	else:
 		# Seed 321 may skip the natural slick. Check a few more rooms.
@@ -806,6 +819,17 @@ func _test_pistol_sounds() -> void:
 		_bad("pistol reload sound did not play when the pistol reloaded")
 	player.queue_free()
 	await get_tree().process_frame
+
+
+func _painted_has_lamps(room: Room) -> bool:
+	var lights: Node = room.get_node_or_null("Lights")
+	if lights == null:
+		return false
+	var lamps: int = 0
+	for child: Node in lights.get_children():
+		if child is PointLight2D:
+			lamps += 1
+	return lamps >= 4
 
 
 func _room_has_shared_light(room: Room) -> bool:

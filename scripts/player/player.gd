@@ -82,6 +82,7 @@ func _ready() -> void:
 	health = stats.max_health
 	dodge_charges = stats.dodge_count
 	_camera.enabled = true
+	_body_sprite.light_mask = 1
 	_death_sfx = AudioStreamPlayer.new()
 	_death_sfx.name = "DeathSfx"
 	_death_sfx.stream = DEATH_SFX
