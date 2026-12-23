@@ -156,53 +156,52 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 
 static func _add_painted_solids(walls: StaticBody2D) -> void:
 	# Ground contact only, so the player can walk slightly behind tall props.
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(112, 168), Vector2(298, 158), Vector2(314, 220), Vector2(302, 302),
 		Vector2(118, 308), Vector2(96, 230),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(528, 300), Vector2(640, 262), Vector2(790, 222), Vector2(862, 198),
 		Vector2(880, 242), Vector2(842, 292), Vector2(710, 348), Vector2(575, 416),
 		Vector2(532, 398), Vector2(508, 348),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(708, 498), Vector2(792, 492), Vector2(808, 548), Vector2(792, 612),
 		Vector2(768, 652), Vector2(724, 648), Vector2(698, 590), Vector2(694, 530),
 	]))
-	_add_wall_circle(walls, Vector2(1368, 236), 28.0)
-	_add_wall_circle(walls, Vector2(1334, 276), 28.0)
-	_add_wall_circle(walls, Vector2(1414, 270), 28.0)
-	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(1338, 314), Vector2(1414, 310), Vector2(1424, 352), Vector2(1370, 378),
-		Vector2(1326, 350),
+	# One hull around the barrel pile so a diagonal walk cannot wedge between circles.
+	_add_slide_poly(walls, PackedVector2Array([
+		Vector2(1368, 204), Vector2(1400, 228), Vector2(1446, 262), Vector2(1442, 302),
+		Vector2(1408, 318), Vector2(1368, 360), Vector2(1328, 352), Vector2(1302, 318),
+		Vector2(1304, 268), Vector2(1336, 214),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(1584, 292), Vector2(1786, 288), Vector2(1790, 392), Vector2(1580, 396),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(1566, 508), Vector2(1806, 504), Vector2(1810, 572), Vector2(1562, 576),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(168, 910), Vector2(214, 800), Vector2(330, 700), Vector2(430, 672),
 		Vector2(478, 728), Vector2(430, 800), Vector2(330, 880), Vector2(246, 962),
 		Vector2(186, 982), Vector2(150, 932),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(708, 792), Vector2(802, 748), Vector2(872, 798), Vector2(852, 882),
 		Vector2(758, 922), Vector2(688, 862),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(1236, 742), Vector2(1342, 708), Vector2(1422, 778), Vector2(1402, 882),
 		Vector2(1298, 922), Vector2(1218, 842),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_slide_poly(walls, PackedVector2Array([
 		Vector2(1504, 798), Vector2(1574, 774), Vector2(1710, 868), Vector2(1828, 958),
 		Vector2(1854, 996), Vector2(1788, 1022), Vector2(1648, 934), Vector2(1512, 848),
 	]))
 
 static func _add_painted_pit(room: Room) -> void:
 	var pits: StaticBody2D = _pit_body(room)
-	_add_wall_poly(pits, _ellipse_points(Vector2(1200, 592), Vector2(74, 62)))
+	_add_wall_poly(pits, _ellipse_points(Vector2(1202, 594), Vector2(86, 74), 20))
 
 
 static func _ellipse_points(center: Vector2, radii: Vector2, count: int = 14) -> PackedVector2Array:
@@ -235,6 +234,45 @@ static func _add_wall_poly(walls: StaticBody2D, points: PackedVector2Array) -> v
 	var poly: CollisionPolygon2D = CollisionPolygon2D.new()
 	poly.polygon = points
 	walls.add_child(poly)
+
+
+## Cut sharp corners so a circle sliding in on a diagonal does not catch.
+static func _add_slide_poly(walls: StaticBody2D, points: PackedVector2Array, cut: float = 12.0) -> void:
+	points = _convex_hull(points)
+	var rounded: PackedVector2Array = PackedVector2Array()
+	var count: int = points.size()
+	for i: int in count:
+		var prev: Vector2 = points[(i - 1 + count) % count]
+		var cur: Vector2 = points[i]
+		var nxt: Vector2 = points[(i + 1) % count]
+		var back: float = minf(cut, cur.distance_to(prev) * 0.35)
+		var fwd: float = minf(cut, cur.distance_to(nxt) * 0.35)
+		rounded.append(cur + (prev - cur).normalized() * back)
+		rounded.append(cur + (nxt - cur).normalized() * fwd)
+	_add_wall_poly(walls, rounded)
+
+
+static func _convex_hull(points: PackedVector2Array) -> PackedVector2Array:
+	var pts: Array[Vector2] = []
+	for point: Vector2 in points:
+		pts.append(point)
+	pts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	var hull: Array[Vector2] = []
+	for point: Vector2 in pts:
+		while hull.size() >= 2 and (hull[-1] - hull[-2]).cross(point - hull[-1]) <= 0.0:
+			hull.pop_back()
+		hull.append(point)
+	var lower_count: int = hull.size() + 1
+	for i: int in range(pts.size() - 2, -1, -1):
+		var point: Vector2 = pts[i]
+		while hull.size() >= lower_count and (hull[-1] - hull[-2]).cross(point - hull[-1]) <= 0.0:
+			hull.pop_back()
+		hull.append(point)
+	hull.pop_back()
+	var out: PackedVector2Array = PackedVector2Array()
+	for point: Vector2 in hull:
+		out.append(point)
+	return out
 
 
 static func _add_wall_rect(walls: StaticBody2D, rect: Rect2) -> void:
