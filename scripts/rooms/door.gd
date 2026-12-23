@@ -64,6 +64,11 @@ func _apply_state(animate: bool) -> void:
 	var closed_alpha: float = 0.0 if open else 1.0
 	var open_alpha: float = 1.0 if open else 0.0
 	var locked_alpha: float = 1.0 if sealed else 0.0
+	var room: Node = get_parent().get_parent() if get_parent() != null else null
+	if room != null and room.has_meta("painted_room") and not enabled:
+		closed_alpha = 0.0
+		open_alpha = 0.0
+		locked_alpha = 0.0
 	var bars_scale: float = 1.0 if sealed else 0.15
 	if not animate:
 		_closed.modulate.a = closed_alpha

@@ -18,6 +18,8 @@ const BLOOD_EFFECT: PackedScene = preload("res://scenes/effects/blood_impact.tsc
 ## A full heart is 2.
 @export var contact_damage: int = 0
 @export var outline_color: Color = Color(1.0, 0.7, 0.3, 1.0)
+## Colour of the real light that comes from this enemy's glow.
+@export var glow_color: Color = Color(1.0, 0.28, 0.12, 1.0)
 ## Optional scrap or health drops when this enemy dies.
 @export var drop_table: DropTable
 
@@ -191,5 +193,80 @@ func _build_look() -> void:
 		outline.joint_mode = Line2D.LINE_JOINT_ROUND
 		body.add_child(outline)
 	elif sprite != null:
-		# Sprite enemies already carry their own outline in the art.
-		pass
+		# Sprite glow stays on the art. Room lights must not wash their backs.
+		sprite.light_mask = 0
+		_visual.light_mask = 0
+	_add_glow_light()
+
+
+## The painted glow is also a real light, so it falls on the floor and nearby props.
+func _add_glow_light() -> void:
+	if get_node_or_null("GlowLight") != null:
+		return
+	var glow: PointLight2D = PointLight2D.new()
+	glow.name = "GlowLight"
+	glow.texture = _glow_texture()
+	glow.color = glow_color
+	glow.energy = 2.15
+	glow.texture_scale = 2.45
+	glow.shadow_enabled = false
+	glow.position = _glow_source_position()
+	add_child(glow)
+
+
+## Sit the light on the painted glow, not the middle of the sprite.
+func _glow_source_position() -> Vector2:
+	var sprite: Sprite2D = _visual.get_node_or_null("Body") as Sprite2D
+	if sprite == null:
+		return Vector2.ZERO
+	if sprite.texture == null:
+		return sprite.position
+	var image: Image = sprite.texture.get_image()
+	if image == null:
+		return sprite.position
+	if image.is_compressed():
+		image.decompress()
+	var width: int = image.get_width()
+	var height: int = image.get_height()
+	var sum: Vector2 = Vector2.ZERO
+	var weight_sum: float = 0.0
+	for y: int in height:
+		for x: int in width:
+			var pixel: Color = image.get_pixel(x, y)
+			if pixel.a < 0.2:
+				continue
+			var brightest: float = maxf(pixel.r, maxf(pixel.g, pixel.b))
+			var darkest: float = minf(pixel.r, minf(pixel.g, pixel.b))
+			if brightest < 0.55:
+				continue
+			var saturation: float = 0.0 if brightest <= 0.0 else (brightest - darkest) / brightest
+			var orange: bool = pixel.r > 0.62 and pixel.r > pixel.g + 0.08 and pixel.r > pixel.b + 0.12
+			var cyan: bool = pixel.b > 0.55 and pixel.g > 0.4 and pixel.b > pixel.r + 0.08
+			if saturation < 0.35 or not (orange or cyan):
+				continue
+			var weight: float = brightest * pixel.a
+			sum += Vector2(float(x) + 0.5, float(y) + 0.5) * weight
+			weight_sum += weight
+	if weight_sum <= 0.0:
+		return sprite.position
+	var local: Vector2 = (sum / weight_sum) - Vector2(float(width), float(height)) * 0.5
+	if not sprite.centered:
+		local = (sum / weight_sum)
+	return sprite.position + local * sprite.scale
+
+
+static var _glow_tex: Texture2D
+
+
+static func _glow_texture() -> Texture2D:
+	if _glow_tex != null:
+		return _glow_tex
+	var image: Image = Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	for y: int in 96:
+		for x: int in 96:
+			var dist: float = Vector2(x - 48, y - 48).length() / 48.0
+			var alpha: float = clampf(1.0 - dist, 0.0, 1.0)
+			alpha *= alpha
+			image.set_pixel(x, y, Color(1, 1, 1, alpha))
+	_glow_tex = ImageTexture.create_from_image(image)
+	return _glow_tex

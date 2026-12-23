@@ -84,14 +84,30 @@ func _build() -> void:
 	_name_label = _make_label(Vector2(-70, -78), Color(0.75, 0.95, 1.0, 1.0), 14)
 	_name_label.visible = false
 	_price_label = _make_label(Vector2(-70, -58), Color(1.0, 0.88, 0.3, 1.0), 16)
+	_price_label.visible = false
 	add_child(_name_label)
 	add_child(_price_label)
 
 
-## Shows this item's name only while the player is standing close.
+## Shows this item's name and price only while the player is standing close.
 func set_name_visible(shown: bool) -> void:
 	if _name_label != null:
 		_name_label.visible = shown
+	if _price_label != null:
+		_price_label.visible = shown
+
+
+## Short buy result, shown on this stand instead of a banner over the van.
+func set_result(text: String) -> void:
+	if _price_label == null:
+		return
+	if text == "":
+		_refresh()
+		return
+	_price_label.text = text
+	_price_label.visible = true
+	if _name_label != null:
+		_name_label.visible = true
 
 
 func _refresh() -> void:

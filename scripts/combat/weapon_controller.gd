@@ -11,6 +11,9 @@ signal reload_finished
 
 const PROJECTILE_SCENE: PackedScene = preload("res://scenes/combat/projectile.tscn")
 const DEFAULT_WEAPON: WeaponData = preload("res://data/weapons/pistol.tres")
+const PISTOL_PATH: String = "res://data/weapons/pistol.tres"
+const PISTOL_SHOT_SFX: AudioStream = preload("res://assets/audio/pistol-shot.ogg")
+const PISTOL_RELOAD_SFX: AudioStream = preload("res://assets/audio/pistol-reload.ogg")
 const MUZZLE_OFFSET: float = 36.0
 
 @export var weapon: WeaponData = DEFAULT_WEAPON
@@ -21,12 +24,18 @@ var _cooldown: float = 0.0
 var _reloading: bool = false
 var _reload_left: float = 0.0
 var _reload_target: int = 0
+var _reload_sfx: AudioStreamPlayer
 
 
 func _ready() -> void:
 	if weapon == null:
 		weapon = DEFAULT_WEAPON
 	ammo = weapon.magazine_size
+	_reload_sfx = AudioStreamPlayer.new()
+	_reload_sfx.name = "PistolReloadSfx"
+	_reload_sfx.stream = PISTOL_RELOAD_SFX
+	_reload_sfx.bus = "Master"
+	add_child(_reload_sfx)
 
 
 func _physics_process(delta: float) -> void:
@@ -87,6 +96,7 @@ func _fire() -> void:
 	_cooldown = weapon.fire_interval
 	ammo -= 1
 	ammo_changed.emit(ammo, weapon.magazine_size)
+	_play_pistol_shot()
 	if ammo <= 0:
 		_start_reload(weapon.magazine_size)
 
@@ -104,7 +114,30 @@ func _start_reload(target_ammo: int) -> void:
 	_reloading = true
 	_reload_left = weapon.reload_time
 	_reload_target = target_ammo
+	_play_pistol_reload()
 	reload_started.emit(weapon.reload_time)
+
+
+func _is_pistol() -> bool:
+	return weapon != null and (weapon.resource_path == PISTOL_PATH or weapon.display_name == "Pistol")
+
+
+func _play_pistol_shot() -> void:
+	if not _is_pistol():
+		return
+	var shot: AudioStreamPlayer = AudioStreamPlayer.new()
+	shot.name = "PistolShotSfx"
+	shot.stream = PISTOL_SHOT_SFX
+	shot.bus = "Master"
+	add_child(shot)
+	shot.finished.connect(shot.queue_free)
+	shot.play()
+
+
+func _play_pistol_reload() -> void:
+	if not _is_pistol() or _reload_sfx == null:
+		return
+	_reload_sfx.play()
 
 
 func _finish_reload() -> void:

@@ -6,7 +6,6 @@ signal quit_requested
 
 const MenuStyleScript = preload("res://scripts/ui/menu_style.gd")
 
-@onready var _title: Label = %Title
 @onready var _start: Button = %StartButton
 @onready var _options: Button = %OptionsButton
 @onready var _scores: Button = %ScoresButton
@@ -16,7 +15,6 @@ const MenuStyleScript = preload("res://scripts/ui/menu_style.gd")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	MenuStyleScript.apply_label(_title, 64, Color(1.0, 0.28, 0.62, 1.0), true)
 	MenuStyleScript.apply_label(_note, 16, MenuStyleScript.TEXT_DIM)
 	MenuStyleScript.apply_button(_start, 22)
 	MenuStyleScript.apply_button(_options, 22)

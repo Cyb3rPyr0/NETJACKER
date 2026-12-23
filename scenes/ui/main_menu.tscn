@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://assets/ui/netjacker_title.png" id="2_title"]
 
 [node name="MainMenu" type="CanvasLayer"]
 layer = 40
@@ -29,11 +30,15 @@ layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="Title" type="Label" parent="Center/Panel"]
+[node name="Title" type="TextureRect" parent="Center/Panel"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(720, 295)
 layout_mode = 2
-text = "NETJACKER"
-horizontal_alignment = 1
+mouse_filter = 2
+texture = ExtResource("2_title")
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 2
 
 [node name="StartButton" type="Button" parent="Center/Panel"]
 unique_name_in_owner = true
