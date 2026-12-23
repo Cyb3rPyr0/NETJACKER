@@ -82,6 +82,7 @@ func _ready() -> void:
 	health = stats.max_health
 	dodge_charges = stats.dodge_count
 	_camera.enabled = true
+	_body_sprite.light_mask = 1
 	_death_sfx = AudioStreamPlayer.new()
 	_death_sfx.name = "DeathSfx"
 	_death_sfx.stream = DEATH_SFX
@@ -261,7 +262,7 @@ func _update_body_anim(delta: float) -> void:
 	_face_sector = _stable_sector(aim_direction)
 	var moving: bool = not dead and _move_velocity.length() > 24.0 and not invulnerable
 	_anim_time += delta * (WALK_FPS if moving else 2.2)
-	_body_sprite.texture = _texture_for_sector(_face_sector, moving, invulnerable)
+	_body_sprite.texture = _lit_texture(_texture_for_sector(_face_sector, moving, invulnerable))
 	_body_sprite.flip_h = _sector_flipped(_face_sector)
 	var bob: float = sin(_anim_time) * (2.2 if moving else 1.0)
 	if invulnerable:
@@ -287,6 +288,24 @@ func _load_jack_frames() -> void:
 		for i: int in 4:
 			frames.append(load(JACK_DIR + "walk_%s_%d.png" % [source, i]))
 		_walk[source] = frames
+
+
+var _lit: Dictionary = {}
+
+
+func _lit_texture(diffuse: Texture2D) -> Texture2D:
+	if diffuse == null:
+		return null
+	var path: String = diffuse.resource_path
+	if _lit.has(path):
+		return _lit[path] as Texture2D
+	var canvas := CanvasTexture.new()
+	canvas.diffuse_texture = diffuse
+	var normal_path: String = path.get_basename() + "_n.png"
+	if ResourceLoader.exists(normal_path):
+		canvas.normal_texture = load(normal_path)
+	_lit[path] = canvas
+	return canvas
 
 
 func _texture_for_sector(sector: int, moving: bool, dodging: bool) -> Texture2D:

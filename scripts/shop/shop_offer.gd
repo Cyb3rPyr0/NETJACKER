@@ -66,17 +66,23 @@ func _build() -> void:
 	collision_mask = 0
 	monitoring = false
 
-	var stand: Polygon2D = Polygon2D.new()
-	stand.color = Color(0.12, 0.15, 0.22, 1.0)
-	stand.polygon = PackedVector2Array([-28, 10, 28, 10, 22, 28, -22, 28])
+	var shadow: Polygon2D = Polygon2D.new()
+	shadow.color = Color(0.0, 0.0, 0.0, 0.42)
+	shadow.polygon = PackedVector2Array([Vector2(-28, 10), Vector2(28, 10), Vector2(22, 24), Vector2(-22, 24)])
+	add_child(shadow)
+	var stand := Sprite2D.new()
+	stand.texture = load("res://assets/sprites/scrapyard/scrap_crate_open.png")
+	stand.position = Vector2(0, 8)
+	stand.scale = Vector2(1.15, 1.15)
 	add_child(stand)
 
 	_icon = Sprite2D.new()
-	_icon.position = Vector2(0, -8)
+	_icon.position = Vector2(0, -22)
+	_icon.scale = Vector2(1.35, 1.35)
 	if item != null and item.icon != null:
 		_icon.texture = item.icon
 		if item.kind == ShopItemData.Kind.HEALTH and item.heal_amount < 2:
-			_icon.scale = Vector2(0.72, 0.72)
+			_icon.scale = Vector2(1.2, 1.2)
 		elif item.kind == ShopItemData.Kind.WEAPON:
 			_icon.modulate = Color(1.0, 0.75, 0.35, 1.0)
 	add_child(_icon)

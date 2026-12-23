@@ -18,6 +18,9 @@ const CHARGER: PackedScene = preload("res://scenes/enemies/charger_enemy.tscn")
 const BOSS: PackedScene = preload("res://scenes/enemies/boss_enemy.tscn")
 
 const ROOM_PLATE: Texture2D = preload("res://assets/sprites/scrapyard/room_plate.jpg")
+const ROOM_NORMAL: Texture2D = preload("res://assets/sprites/scrapyard/room_plate_normal.png")
+const PAINTED_SIZE: Vector2 = Vector2(1280, 720)
+const PAINTED_FROM: Vector2 = Vector2(1280.0 / 1152.0, 720.0 / 704.0)
 const FLOOR_ATLAS: Texture2D = preload("res://assets/sprites/scrapyard/floor_atlas.png")
 const FLOOR_SLOTS: Array[Texture2D] = [
 	preload("res://assets/sprites/scrapyard/floor_slot_crack.png"),
@@ -79,8 +82,8 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 	room.set_meta("scrap_open", open)
 	room.set_meta("is_start_room", is_start)
 
-	if kind == "combat":
-		_build_painted_room(room, mask, open, is_start, rng)
+	if kind == "combat" or kind == "boss" or kind == "shop" or kind == "item":
+		_build_painted_room(room, mask, open, is_start, rng, kind)
 		return
 
 	_draw_backdrop(room)
@@ -95,19 +98,23 @@ static func build(room: Room, kind: String, seed_value: int, shape: String, open
 
 
 ## One painted combat room. Collision follows the plate. A few breakables only.
-static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], is_start: bool, rng: RandomNumberGenerator) -> void:
+static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], is_start: bool, rng: RandomNumberGenerator, kind: String) -> void:
 	for y: int in ROWS:
 		for x: int in COLS:
 			mask[y][x] = x > 0 and y > 0 and x < COLS - 1 and y < ROWS - 1
+	room.size = PAINTED_SIZE
 	room.set_meta("scrap_mask", mask)
 	room.set_meta("hole_origins", [])
 	room.set_meta("painted_room", true)
 
 	var floor_layer: Node2D = room.get_node("FloorLayer")
+	var canvas: CanvasTexture = CanvasTexture.new()
+	canvas.diffuse_texture = ROOM_PLATE
+	canvas.normal_texture = ROOM_NORMAL
 	var plate: Sprite2D = Sprite2D.new()
-	plate.texture = ROOM_PLATE
+	plate.texture = canvas
 	plate.centered = false
-	plate.scale = Vector2(ROOM_SIZE.x / float(ROOM_PLATE.get_width()), ROOM_SIZE.y / float(ROOM_PLATE.get_height()))
+	plate.scale = Vector2(PAINTED_SIZE.x / float(ROOM_PLATE.get_width()), PAINTED_SIZE.y / float(ROOM_PLATE.get_height()))
 	floor_layer.add_child(plate)
 
 	var walls: StaticBody2D = room.get_node("Walls")
@@ -115,37 +122,95 @@ static func _build_painted_room(room: Room, mask: Array, open: Array[Vector2i], 
 	walls.collision_mask = 0
 	_add_painted_walls(walls, open)
 	_add_painted_solids(walls)
+	_mark_painted_holes(room)
+	_add_painted_pit(room)
+	_scale_painted_body(walls)
+	_scale_painted_body(room.get_node("Pits"))
+	_scale_painted_markers(room.get_node("Holes"))
 
 	_place_doors(room)
+	_place_painted_lights(room)
 	var blocked: Array[Rect2] = [
-		Rect2(120, 90, 130, 160),
-		Rect2(250, 60, 310, 140),
-		Rect2(570, 50, 460, 150),
-		Rect2(250, 210, 260, 160),
-		Rect2(310, 360, 80, 80),
-		Rect2(520, 320, 90, 90),
-		Rect2(410, 320, 90, 70),
-		Rect2(110, 370, 150, 130),
-		Rect2(360, 470, 100, 140),
-		Rect2(740, 470, 170, 120),
-		Rect2(880, 260, 120, 130),
-		Rect2(940, 410, 140, 110),
-		Rect2(500, 400, 160, 80),
+		Rect2(110, 80, 140, 180),
+		Rect2(250, 60, 310, 150),
+		Rect2(560, 45, 480, 160),
+		Rect2(240, 200, 270, 180),
+		Rect2(300, 350, 100, 90),
+		Rect2(500, 310, 110, 100),
+		Rect2(400, 310, 110, 90),
+		Rect2(110, 370, 160, 140),
+		Rect2(350, 460, 120, 150),
+		Rect2(720, 460, 190, 140),
+		Rect2(870, 250, 140, 150),
+		Rect2(930, 400, 160, 140),
+		Rect2(490, 390, 170, 90),
 	]
-	if not is_start:
+	if kind == "shop":
+		room.set_meta("offer_slots", [_plate_point(Vector2(470, 500)), _plate_point(Vector2(620, 520)), _plate_point(Vector2(770, 500))])
+		_place_painted_shop(room)
+	elif kind == "item":
+		room.set_meta("choice_slots", [_plate_point(Vector2(500, 500)), _plate_point(Vector2(680, 500))])
+	elif not is_start:
 		var crate: Node2D = CRATE_SCENE.instantiate() as Node2D
-		crate.position = Vector2(820, 430)
+		crate.position = _plate_point(Vector2(700, 430))
 		room.get_node("Breakables").add_child(crate)
 		var barrel: Node2D = OIL_BARREL_SCENE.instantiate() as Node2D
 		barrel.name = "OilBarrel"
-		barrel.position = Vector2(760, 250)
+		barrel.position = _plate_point(Vector2(640, 300))
 		room.get_node("Breakables").add_child(barrel)
-		blocked.append(Rect2(790, 400, 60, 60))
-		blocked.append(Rect2(740, 220, 40, 50))
-		_place_enemies(room, mask, blocked, "combat", rng)
+		blocked.append(Rect2(670, 400, 60, 60))
+		blocked.append(Rect2(615, 275, 50, 50))
+		blocked = _plate_rects(blocked)
+		if kind == "boss":
+			_place_painted_boss(room, blocked, rng)
+		else:
+			_place_painted_enemies(room, blocked, rng)
+	elif kind != "shop" and kind != "item":
+		blocked = _plate_rects(blocked)
 
 	var spawn: Marker2D = room.get_node("PlayerSpawn")
-	spawn.position = Vector2(576, 430)
+	spawn.position = _plate_point(Vector2(576, 430))
+
+
+static func _plate_point(point: Vector2) -> Vector2:
+	return Vector2(point.x * PAINTED_FROM.x, point.y * PAINTED_FROM.y)
+
+
+static func _plate_rects(rects: Array[Rect2]) -> Array[Rect2]:
+	var scaled: Array[Rect2] = []
+	for rect: Rect2 in rects:
+		scaled.append(Rect2(_plate_point(rect.position), Vector2(rect.size.x * PAINTED_FROM.x, rect.size.y * PAINTED_FROM.y)))
+	return scaled
+
+
+static func _scale_painted_markers(holes: Node2D) -> void:
+	for child: Node in holes.get_children():
+		var marker: Node2D = child as Node2D
+		if marker != null:
+			marker.position = _plate_point(marker.position)
+
+
+static func _scale_painted_body(body: Node) -> void:
+	if body == null:
+		return
+	for child: Node in body.get_children():
+		var shape: CollisionShape2D = child as CollisionShape2D
+		if shape != null:
+			shape.position = _plate_point(shape.position)
+			var circle: CircleShape2D = shape.shape as CircleShape2D
+			if circle != null:
+				circle.radius *= (PAINTED_FROM.x + PAINTED_FROM.y) * 0.5
+			var box: RectangleShape2D = shape.shape as RectangleShape2D
+			if box != null:
+				box.size = Vector2(box.size.x * PAINTED_FROM.x, box.size.y * PAINTED_FROM.y)
+			continue
+		var poly: CollisionPolygon2D = child as CollisionPolygon2D
+		if poly == null:
+			continue
+		var points: PackedVector2Array = poly.polygon
+		for i: int in points.size():
+			points[i] = _plate_point(points[i])
+		poly.polygon = points
 
 
 static func _add_painted_solids(walls: StaticBody2D) -> void:
@@ -164,8 +229,8 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 		Vector2(144.0, 249.3), Vector2(117.0, 185.8),
 	]))
 	_add_wall_poly(walls, PackedVector2Array([
-		Vector2(576.0, 53.8), Vector2(1008.0, 48.9), Vector2(1030.5, 141.8), Vector2(990.0, 190.7),
-		Vector2(630.0, 195.6), Vector2(571.5, 136.9),
+		Vector2(648.0, 53.8), Vector2(1008.0, 48.9), Vector2(1030.5, 141.8), Vector2(990.0, 190.7),
+		Vector2(648.0, 195.6), Vector2(648.0, 136.9),
 	]))
 	_add_wall_poly(walls, PackedVector2Array([
 		Vector2(958.5, 420.4), Vector2(1048.5, 415.6), Vector2(1075.5, 479.1), Vector2(1026.0, 523.1),
@@ -175,7 +240,11 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 		Vector2(423.0, 322.7), Vector2(490.5, 317.8), Vector2(504.0, 361.8), Vector2(468.0, 391.1),
 		Vector2(418.5, 376.4),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+
+
+static func _add_painted_pit(room: Room) -> void:
+	var pits: StaticBody2D = _pit_body(room)
+	_add_wall_poly(pits, PackedVector2Array([
 		Vector2(139.5, 438.0), Vector2(151.2, 413.6), Vector2(151.2, 393.1), Vector2(152.1, 392.1),
 		Vector2(175.5, 380.4), Vector2(196.2, 374.5), Vector2(197.1, 375.5), Vector2(219.6, 398.0),
 		Vector2(245.7, 396.0), Vector2(252.0, 417.5), Vector2(256.5, 427.3), Vector2(252.0, 451.7),
@@ -183,7 +252,7 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 		Vector2(186.3, 491.8), Vector2(166.5, 492.8), Vector2(152.1, 489.9), Vector2(137.7, 479.1),
 		Vector2(112.5, 471.3), Vector2(120.6, 460.5),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_wall_poly(pits, PackedVector2Array([
 		Vector2(387.9, 540.7), Vector2(387.9, 527.0), Vector2(386.1, 518.2), Vector2(392.4, 514.3),
 		Vector2(402.3, 489.9), Vector2(417.6, 488.9), Vector2(435.6, 476.2), Vector2(448.2, 477.2),
 		Vector2(440.1, 522.1), Vector2(450.9, 526.0), Vector2(448.2, 530.9), Vector2(442.8, 545.6),
@@ -191,7 +260,7 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 		Vector2(403.2, 605.2), Vector2(401.4, 606.2), Vector2(376.2, 587.6), Vector2(364.5, 576.9),
 		Vector2(363.6, 575.9), Vector2(366.3, 556.4),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_wall_poly(pits, PackedVector2Array([
 		Vector2(739.8, 519.2), Vector2(747.9, 513.3), Vector2(774.0, 492.8), Vector2(794.7, 479.1),
 		Vector2(794.7, 478.1), Vector2(818.1, 482.0), Vector2(828.9, 485.0), Vector2(843.3, 490.8),
 		Vector2(856.8, 498.7), Vector2(878.4, 515.3), Vector2(900.0, 530.0), Vector2(890.1, 544.6),
@@ -199,7 +268,7 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 		Vector2(819.9, 578.8), Vector2(802.8, 583.7), Vector2(785.7, 585.7), Vector2(784.8, 579.8),
 		Vector2(743.4, 562.2), Vector2(740.7, 557.3),
 	]))
-	_add_wall_poly(walls, PackedVector2Array([
+	_add_wall_poly(pits, PackedVector2Array([
 		Vector2(900.9, 322.7), Vector2(897.3, 309.0), Vector2(907.2, 291.4), Vector2(907.2, 269.9),
 		Vector2(914.4, 264.0), Vector2(946.8, 264.0), Vector2(957.6, 264.0), Vector2(974.7, 291.4),
 		Vector2(977.4, 292.4), Vector2(982.8, 307.0), Vector2(982.8, 333.4), Vector2(988.2, 349.1),
@@ -207,6 +276,23 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 		Vector2(936.9, 381.3), Vector2(930.6, 381.3), Vector2(915.3, 370.6), Vector2(895.5, 368.6),
 		Vector2(895.5, 367.6), Vector2(888.3, 346.1),
 	]))
+
+
+static func _ellipse_points(center: Vector2, radii: Vector2, count: int = 14) -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	for i: int in count:
+		var angle: float = TAU * float(i) / float(count)
+		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
+	return points
+
+
+static func _mark_painted_holes(room: Room) -> void:
+	var holes: Node2D = room.get_node("Holes")
+	var spots: Array[Vector2] = [Vector2(186, 445), Vector2(410, 540), Vector2(823, 545), Vector2(947, 341)]
+	for spot: Vector2 in spots:
+		var marker: Node2D = Node2D.new()
+		marker.position = spot
+		holes.add_child(marker)
 
 
 static func _add_wall_circle(walls: StaticBody2D, center: Vector2, radius: float) -> void:
@@ -222,6 +308,45 @@ static func _add_wall_poly(walls: StaticBody2D, points: PackedVector2Array) -> v
 	var poly: CollisionPolygon2D = CollisionPolygon2D.new()
 	poly.polygon = points
 	walls.add_child(poly)
+
+
+## Cut sharp corners so a circle sliding in on a diagonal does not catch.
+static func _add_slide_poly(walls: StaticBody2D, points: PackedVector2Array, cut: float = 12.0) -> void:
+	points = _convex_hull(points)
+	var rounded: PackedVector2Array = PackedVector2Array()
+	var count: int = points.size()
+	for i: int in count:
+		var prev: Vector2 = points[(i - 1 + count) % count]
+		var cur: Vector2 = points[i]
+		var nxt: Vector2 = points[(i + 1) % count]
+		var back: float = minf(cut, cur.distance_to(prev) * 0.35)
+		var fwd: float = minf(cut, cur.distance_to(nxt) * 0.35)
+		rounded.append(cur + (prev - cur).normalized() * back)
+		rounded.append(cur + (nxt - cur).normalized() * fwd)
+	_add_wall_poly(walls, rounded)
+
+
+static func _convex_hull(points: PackedVector2Array) -> PackedVector2Array:
+	var pts: Array[Vector2] = []
+	for point: Vector2 in points:
+		pts.append(point)
+	pts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	var hull: Array[Vector2] = []
+	for point: Vector2 in pts:
+		while hull.size() >= 2 and (hull[-1] - hull[-2]).cross(point - hull[-1]) <= 0.0:
+			hull.pop_back()
+		hull.append(point)
+	var lower_count: int = hull.size() + 1
+	for i: int in range(pts.size() - 2, -1, -1):
+		var point: Vector2 = pts[i]
+		while hull.size() >= lower_count and (hull[-1] - hull[-2]).cross(point - hull[-1]) <= 0.0:
+			hull.pop_back()
+		hull.append(point)
+	hull.pop_back()
+	var out: PackedVector2Array = PackedVector2Array()
+	for point: Vector2 in hull:
+		out.append(point)
+	return out
 
 
 static func _add_wall_rect(walls: StaticBody2D, rect: Rect2) -> void:
@@ -257,6 +382,8 @@ static func _add_painted_walls(walls: StaticBody2D, open: Array[Vector2i]) -> vo
 
 
 static func reward_position(room: Room) -> Vector2:
+	if room.has_meta("painted_room"):
+		return _plate_point(Vector2(620, 500))
 	var mask: Array = room.get_meta("scrap_mask", [])
 	if mask.is_empty():
 		return room.size * 0.5
@@ -267,11 +394,23 @@ static func reward_position(room: Room) -> Vector2:
 
 
 static func offer_slots(room: Room) -> Array[Vector2]:
-	return room.get_meta("offer_slots", [Vector2(400, 250), Vector2(576, 250), Vector2(752, 250)])
+	return _slots_from_meta(room, "offer_slots", [Vector2(400, 250), Vector2(576, 250), Vector2(752, 250)])
 
 
 static func choice_slots(room: Room) -> Array[Vector2]:
-	return room.get_meta("choice_slots", [Vector2(456, 310), Vector2(696, 310)])
+	return _slots_from_meta(room, "choice_slots", [Vector2(456, 310), Vector2(696, 310)])
+
+
+static func _slots_from_meta(room: Room, key: String, fallback: Array[Vector2]) -> Array[Vector2]:
+	var slots: Array[Vector2] = []
+	var raw: Variant = room.get_meta(key, [])
+	if raw is Array:
+		for slot: Variant in raw:
+			if slot is Vector2:
+				slots.append(slot)
+	if slots.is_empty():
+		return fallback
+	return slots
 
 
 static func _ensure_nodes(room: Room) -> void:
@@ -315,7 +454,7 @@ static func _ensure(room: Node, node_name: String, node: Node) -> void:
 
 
 static func _clear_generated(room: Room) -> void:
-	for node_name: String in ["Backdrop", "FloorLayer", "Holes", "WallVisuals", "Walls", "Doors", "Obstacles", "Breakables", "Dressing", "Lights", "Enemies"]:
+	for node_name: String in ["Backdrop", "FloorLayer", "Holes", "WallVisuals", "Walls", "Pits", "Doors", "Obstacles", "Breakables", "Dressing", "Lights", "Enemies"]:
 		var node: Node = room.get_node_or_null(node_name)
 		if node == null:
 			continue
@@ -767,10 +906,23 @@ static func _is_door_opening(open: Array[Vector2i], x: int, y: int) -> bool:
 	return false
 
 
+static func _pit_body(room: Room) -> StaticBody2D:
+	var pits: StaticBody2D = room.get_node_or_null("Pits") as StaticBody2D
+	if pits == null:
+		pits = StaticBody2D.new()
+		pits.name = "Pits"
+		room.add_child(pits)
+	pits.collision_layer = 32
+	pits.collision_mask = 0
+	return pits
+
+
 static func _build_collision(room: Room, mask: Array) -> void:
 	var walls: StaticBody2D = room.get_node("Walls")
 	walls.collision_layer = 1
 	walls.collision_mask = 0
+	var pits: StaticBody2D = _pit_body(room)
+	var holes: Array = room.get_meta("hole_origins", [])
 	for y: int in ROWS:
 		for x: int in COLS:
 			if mask[y][x]:
@@ -780,15 +932,19 @@ static func _build_collision(room: Room, mask: Array) -> void:
 			rect.size = Vector2(TILE, TILE)
 			shape.shape = rect
 			shape.position = Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
-			walls.add_child(shape)
+			if _cell_in_hole(holes, x, y):
+				pits.add_child(shape)
+			else:
+				walls.add_child(shape)
 
 
 static func _place_doors(room: Room) -> void:
 	var doors: Node2D = room.get_node("Doors")
-	_add_door(doors, "DoorNorth", Vector2(576, 32), Vector2i.UP)
-	_add_door(doors, "DoorSouth", Vector2(576, 672), Vector2i.DOWN)
-	_add_door(doors, "DoorWest", Vector2(32, 384), Vector2i.LEFT)
-	_add_door(doors, "DoorEast", Vector2(1120, 384), Vector2i.RIGHT)
+	var size: Vector2 = room.size
+	_add_door(doors, "DoorNorth", Vector2(size.x * 0.5, 32), Vector2i.UP)
+	_add_door(doors, "DoorSouth", Vector2(size.x * 0.5, size.y - 32), Vector2i.DOWN)
+	_add_door(doors, "DoorWest", Vector2(32, size.y * 0.5), Vector2i.LEFT)
+	_add_door(doors, "DoorEast", Vector2(size.x - 32, size.y * 0.5), Vector2i.RIGHT)
 
 
 static func _add_door(parent: Node2D, door_name: String, pos: Vector2, direction: Vector2i) -> void:
@@ -806,6 +962,123 @@ static func _add_door(parent: Node2D, door_name: String, pos: Vector2, direction
 
 static func _place_lights(room: Room) -> void:
 	ScrapyardLight.apply_room_lights(room, _light_texture())
+
+
+static func _place_painted_lights(room: Room) -> void:
+	var lights: Node2D = room.get_node("Lights")
+	var ambient: CanvasModulate = CanvasModulate.new()
+	# Plate is the dark furnace room. Lift it enough to fight, without washing the floor grey.
+	ambient.color = Color(0.86, 0.80, 0.74, 1)
+	lights.add_child(ambient)
+
+	var sun: DirectionalLight2D = DirectionalLight2D.new()
+	sun.name = "Sun"
+	sun.color = Color(1.0, 0.86, 0.70, 1)
+	sun.energy = 0.34
+	sun.height = 0.55
+	sun.rotation = deg_to_rad(135.0)
+	lights.add_child(sun)
+
+	var light_tex: Texture2D = _light_texture()
+	_add_painted_lamp(lights, light_tex, _plate_point(Vector2(205, 156)), Color(1.0, 0.40, 0.08), 2.15, 3.1)
+	_add_painted_lamp(lights, light_tex, _plate_point(Vector2(260, 250)), Color(1.0, 0.48, 0.14), 1.05, 2.4)
+	_add_painted_lamp(lights, light_tex, _plate_point(Vector2(186, 445)), Color(1.0, 0.36, 0.08), 0.75, 1.4)
+	_add_painted_lamp(lights, light_tex, _plate_point(Vector2(823, 545)), Color(1.0, 0.38, 0.10), 0.9, 1.5)
+	_add_painted_lamp(lights, light_tex, _plate_point(Vector2(640, 400)), Color(1.0, 0.78, 0.58), 0.32, 3.6)
+	_add_painted_lamp(lights, light_tex, _plate_point(Vector2(860, 360)), Color(0.70, 0.78, 0.92), 0.14, 2.8)
+
+
+static func _add_painted_lamp(lights: Node2D, light_tex: Texture2D, spot: Vector2, color: Color, energy: float, scale: float) -> void:
+	var lamp: PointLight2D = PointLight2D.new()
+	lamp.texture = light_tex
+	lamp.position = spot
+	lamp.color = color
+	lamp.energy = energy
+	lamp.texture_scale = scale
+	lamp.height = 36.0
+	lights.add_child(lamp)
+
+
+static func _place_painted_shop(room: Room) -> void:
+	var van_scale: float = 280.0 / float(CAMPER_VAN.get_width())
+	var van_size: Vector2 = Vector2(CAMPER_VAN.get_width(), CAMPER_VAN.get_height()) * van_scale
+	_spawn_named_prop(room, "CamperVan", CAMPER_VAN, _plate_point(Vector2(620, 300)), van_size)
+	var van: Node = room.get_node_or_null("Obstacles/CamperVan")
+	if van != null:
+		var van_sprite: Sprite2D = van.get_node_or_null("Sprite") as Sprite2D
+		if van_sprite != null:
+			van_sprite.scale = Vector2(van_scale, van_scale)
+	var dealer_scale: float = 156.0 / float(SHOP_DEALER.get_height())
+	var dealer_size: Vector2 = Vector2(SHOP_DEALER.get_width(), SHOP_DEALER.get_height()) * dealer_scale
+	_spawn_named_prop(room, "ShopDealer", SHOP_DEALER, _plate_point(Vector2(780, 430)), dealer_size)
+	var dealer: Node = room.get_node_or_null("Obstacles/ShopDealer")
+	if dealer != null:
+		var dealer_sprite: Sprite2D = dealer.get_node_or_null("Sprite") as Sprite2D
+		if dealer_sprite != null:
+			dealer_sprite.scale = Vector2(dealer_scale, dealer_scale)
+
+
+static func _place_painted_boss(room: Room, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
+	var enemies: Node2D = room.get_node("Enemies")
+	var boss_spot: Vector2 = _plate_point(Vector2(640, 400))
+	if _hits_blocked(boss_spot, Vector2(80, 80), blocked):
+		boss_spot = _painted_spot(room.size, blocked, rng)
+	var boss: Node2D = BOSS.instantiate() as Node2D
+	boss.position = boss_spot
+	boss.scale = Vector2(1.15, 1.15)
+	enemies.add_child(boss)
+	blocked.append(Rect2(boss_spot - Vector2(40, 40), Vector2(80, 80)))
+	for _i: int in 2:
+		var spot: Vector2 = _painted_spot(room.size, blocked, rng)
+		if spot == Vector2.INF:
+			continue
+		var spider: Node2D = SPIDER.instantiate() as Node2D
+		spider.position = spot
+		spider.scale = Vector2.ONE
+		enemies.add_child(spider)
+		blocked.append(Rect2(spot - Vector2(24, 24), Vector2(48, 48)))
+
+
+static func _place_painted_enemies(room: Room, blocked: Array[Rect2], rng: RandomNumberGenerator) -> void:
+	var enemies: Node2D = room.get_node("Enemies")
+	var count: int = rng.randi_range(5, 8)
+	for i: int in count:
+		var scene: PackedScene = SPIDER
+		if i >= 3 and rng.randf() < 0.45:
+			scene = DRONE
+		if i >= 5 and rng.randf() < 0.35:
+			scene = CHARGER
+		var spot: Vector2 = _painted_spot(room.size, blocked, rng)
+		if spot == Vector2.INF:
+			continue
+		var enemy: Node2D = scene.instantiate() as Node2D
+		enemy.position = spot
+		enemy.scale = Vector2.ONE
+		enemies.add_child(enemy)
+		blocked.append(Rect2(spot - Vector2(24, 24), Vector2(48, 48)))
+
+
+static func _painted_spot(size: Vector2, blocked: Array[Rect2], rng: RandomNumberGenerator) -> Vector2:
+	var doors: Array[Vector2] = [
+		Vector2(size.x * 0.5, 90), Vector2(size.x * 0.5, size.y - 90),
+		Vector2(110, size.y * 0.5), Vector2(size.x - 110, size.y * 0.5),
+	]
+	for _attempt: int in 240:
+		var spot: Vector2 = Vector2(rng.randf_range(160, size.x - 160), rng.randf_range(160, size.y - 160))
+		var near_door: bool = false
+		for door: Vector2 in doors:
+			if spot.distance_to(door) < 120.0:
+				near_door = true
+				break
+		if near_door or _hits_blocked(spot, Vector2(80, 80), blocked):
+			continue
+		return spot
+	for y: int in range(180, int(size.y) - 180, 48):
+		for x: int in range(180, int(size.x) - 180, 48):
+			var spot: Vector2 = Vector2(x, y)
+			if not _hits_blocked(spot, Vector2(64, 64), blocked):
+				return spot
+	return Vector2.INF
 
 
 static func _light_texture() -> Texture2D:

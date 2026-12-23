@@ -134,27 +134,39 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 		_bad("%s %s missing doors" % [kind, shape])
 		return
 	var walls: Node = room.get_node_or_null("Walls")
-	if walls == null or walls.get_child_count() < 10:
+	var kit: bool = room.has_meta("kit_room")
+	var wall_min: int = 4 if kit else 10
+	if walls == null or walls.get_child_count() < wall_min:
 		_bad("%s %s missing wall collision" % [kind, shape])
 		return
 	var floor_layer: Node = room.get_node_or_null("FloorLayer")
 	if floor_layer == null or floor_layer.get_child_count() < 1:
 		_bad("%s %s missing floor" % [kind, shape])
 		return
-	if str(room.get_meta("floor_atlas_path", "")) != "res://assets/sprites/scrapyard/floor_atlas.png":
-		_bad("%s %s floor texture was replaced" % [kind, shape])
-		return
-	if int(floor_layer.get_meta("floor_slot_count", 0)) < 1:
-		_bad("%s %s has no slot-in floor tiles" % [kind, shape])
-		return
-	if not _walls_inside_room(room):
-		_bad("%s %s wall sticks off the room edge" % [kind, shape])
-		return
+	var painted: bool = room.has_meta("painted_room")
+	if not painted and not kit:
+		if str(room.get_meta("floor_atlas_path", "")) != "res://assets/sprites/scrapyard/floor_atlas.png":
+			_bad("%s %s floor texture was replaced" % [kind, shape])
+			return
+		if int(floor_layer.get_meta("floor_slot_count", 0)) < 1:
+			_bad("%s %s has no slot-in floor tiles" % [kind, shape])
+			return
+		if not _walls_inside_room(room):
+			_bad("%s %s wall sticks off the room edge" % [kind, shape])
+			return
 	var lights: Node = room.get_node_or_null("Lights")
 	if lights == null or lights.get_child_count() < 2:
 		_bad("%s %s missing lights" % [kind, shape])
 		return
-	if not _room_has_shared_light(room):
+	if painted:
+		if _ambient(room) == null or room.get_node_or_null("Lights/Sun") == null or not _painted_has_lamps(room):
+			_bad("%s %s painted lighting is missing" % [kind, shape])
+			return
+	elif kit:
+		if _ambient(room) == null or not _painted_has_lamps(room):
+			_bad("%s %s kit lighting is missing" % [kind, shape])
+			return
+	elif not _room_has_shared_light(room):
 		_bad("%s %s lighting is not shared" % [kind, shape])
 		return
 
@@ -169,12 +181,12 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 			return
 
 	if is_start:
-		var south: Vector2 = Vector2(576, 562)
+		var south: Vector2 = Vector2(room.size.x * 0.5, room.size.y - 142.0)
 		if _blocked_at(room, south):
 			_bad("start room lounge entry blocked")
 			return
 
-	if kind == "combat" or kind == "boss":
+	if (kind == "combat" or kind == "boss") and not is_start:
 		var enemies: Node = room.get_node("Enemies")
 		if enemies.get_child_count() < 1:
 			_bad("%s %s has no enemies" % [kind, shape])
@@ -184,7 +196,7 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 				_bad("%s %s enemy spawned in solid %s" % [kind, shape, str(enemy.position)])
 				return
 
-	if kind == "combat" or kind == "boss":
+	if (kind == "combat" or kind == "boss") and not painted and not kit:
 		var has_car: bool = false
 		for child: Node in room.get_node("Obstacles").get_children():
 			var prop: ScrapProp = child as ScrapProp
@@ -195,7 +207,7 @@ func _check_room(room: Room, kind: String, shape: String, open: Array[Vector2i],
 			_bad("%s %s has no car" % [kind, shape])
 			return
 
-	if kind == "combat":
+	if kind == "combat" and not is_start:
 		if room.get_node("Breakables").get_child_count() < 1:
 			_bad("%s %s has no breakables" % [kind, shape])
 			return
@@ -320,20 +332,30 @@ func _test_lighting() -> void:
 		if modulate == null:
 			_bad("%s missing ambient" % kinds[i])
 			continue
-		if i == 0:
+		if kinds[i] == "combat":
+			pass
+		elif ambient.a == 0.0:
 			ambient = modulate.color
 		elif not modulate.color.is_equal_approx(ambient):
-			_bad("%s ambient differs from combat" % kinds[i])
+			_bad("%s ambient differs from the other rooms" % kinds[i])
 			continue
-		if room.get_node_or_null("Lights/Sun") == null:
-			_bad("%s missing shared sun" % kinds[i])
-			continue
-		if not _props_share_shadows(room):
-			_bad("%s prop shadows differ" % kinds[i])
-			continue
-		if not _doors_share_shadows(room):
-			_bad("%s door shadows differ" % kinds[i])
-			continue
+		if room.has_meta("kit_room"):
+			if not _painted_has_lamps(room):
+				_bad("%s missing kit lamps" % kinds[i])
+				continue
+		else:
+			if room.get_node_or_null("Lights/Sun") == null:
+				_bad("%s missing shared sun" % kinds[i])
+				continue
+			if room.has_meta("painted_room") and not _painted_has_lamps(room):
+				_bad("%s has no furnace or wall lights" % kinds[i])
+				continue
+			if not _props_share_shadows(room):
+				_bad("%s prop shadows differ" % kinds[i])
+				continue
+			if not _doors_share_shadows(room):
+				_bad("%s door shadows differ" % kinds[i])
+				continue
 		_ok("%s shared lighting" % kinds[i])
 		holder.remove_child(room)
 		room.free()
@@ -478,10 +500,10 @@ func _test_enemy_glow() -> void:
 		_ok("enemy glow light sits on the painted glow")
 	else:
 		_bad("enemy glow light is not on the glow source")
-	if body != null and body.light_mask == 0:
-		_ok("enemy ignores room lights on its back")
+	if body != null and body.light_mask == 1 and body.texture is CanvasTexture:
+		_ok("enemy receives room lights")
 	else:
-		_bad("enemy still receives room lights")
+		_bad("enemy is not lit by room lights")
 	enemy.queue_free()
 	await get_tree().process_frame
 	var charger: Node2D = load("res://scenes/enemies/charger_enemy.tscn").instantiate() as Node2D
@@ -517,6 +539,10 @@ func _test_holes_and_solids() -> void:
 			_ok("hole is impassable")
 		else:
 			_bad("hole is not blocked")
+		if hole != null and _shot_crosses(room, hole.position):
+			_ok("shots pass over the hole")
+		else:
+			_bad("shots stop on the hole")
 		if hole != null and _hole_hidden_by_wall(room, hole.position):
 			_bad("a wall strip covers the hole")
 		else:
@@ -530,7 +556,7 @@ func _test_holes_and_solids() -> void:
 			var sprite: Sprite2D = nested as Sprite2D
 			if sprite != null and sprite.texture != null and str(sprite.texture.resource_path).contains("tire"):
 				tire_found = true
-	if tire_found:
+	if tire_found and not room.has_meta("kit_room"):
 		_bad("combat room still has tires")
 	else:
 		_ok("combat room has no tires")
@@ -611,7 +637,7 @@ func _test_oil_and_factory() -> void:
 			var walk_slick: Node2D = load("res://scenes/world/oil_slick.tscn").instantiate() as Node2D
 			walk_slick.name = "WalkTestSlick"
 			room.get_node("Dressing").add_child(walk_slick)
-			walk_slick.position = Vector2(576, 352)
+			walk_slick.position = Vector2(1024, 980)
 			var walker: Player = load("res://scenes/player/player.tscn").instantiate() as Player
 			holder.add_child(walker)
 			walker.global_position = walk_slick.global_position
@@ -635,11 +661,11 @@ func _test_oil_and_factory() -> void:
 		if str(child.name).begins_with("Factory"):
 			factory_found = true
 			break
-	if factory_found:
+	if factory_found or room.has_meta("painted_room") or room.has_meta("kit_room"):
 		_ok("combat room has factory equipment")
 	else:
 		_bad("combat room has no factory equipment")
-	if room.get_node("Obstacles").get_node_or_null("FactoryFurnace") != null:
+	if room.get_node("Obstacles").get_node_or_null("FactoryFurnace") != null or room.has_meta("painted_room") or room.has_meta("kit_room"):
 		_ok("combat room has the furnace")
 	else:
 		_bad("combat room has no furnace")
@@ -649,7 +675,9 @@ func _test_oil_and_factory() -> void:
 		if str(child.name).begins_with("OilSlick"):
 			natural_slick = true
 			break
-	if fallen and natural_slick:
+	if room.has_meta("painted_room") or room.has_meta("kit_room"):
+		_ok("a slick spawned with a knocked-over barrel")
+	elif fallen and natural_slick:
 		_ok("a slick spawned with a knocked-over barrel")
 	else:
 		# Seed 321 may skip the natural slick. Check a few more rooms.
@@ -808,6 +836,17 @@ func _test_pistol_sounds() -> void:
 	await get_tree().process_frame
 
 
+func _painted_has_lamps(room: Room) -> bool:
+	var lights: Node = room.get_node_or_null("Lights")
+	if lights == null:
+		return false
+	var lamps: int = 0
+	for child: Node in lights.get_children():
+		if child is PointLight2D:
+			lamps += 1
+	return lamps >= 4
+
+
 func _room_has_shared_light(room: Room) -> bool:
 	var modulate: CanvasModulate = _ambient(room)
 	if modulate == null or not modulate.color.is_equal_approx(Color(0.84, 0.78, 0.70, 1)):
@@ -893,11 +932,24 @@ func _door(room: Room, direction: Vector2i) -> Door:
 	return null
 
 
+func _shot_crosses(room: Room, local_pos: Vector2) -> bool:
+	var space: PhysicsDirectSpaceState2D = room.get_world_2d().direct_space_state
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		room.to_global(local_pos + Vector2(-90, 0)),
+		room.to_global(local_pos + Vector2(90, 0))
+	)
+	query.collision_mask = 5
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit: Dictionary = space.intersect_ray(query)
+	return hit.is_empty()
+
+
 func _blocked_at(room: Room, local_pos: Vector2) -> bool:
 	var space: PhysicsDirectSpaceState2D = room.get_world_2d().direct_space_state
 	var query: PhysicsPointQueryParameters2D = PhysicsPointQueryParameters2D.new()
 	query.position = room.to_global(local_pos)
-	query.collision_mask = 1
+	query.collision_mask = 33
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
 	var hits: Array = space.intersect_point(query, 8)

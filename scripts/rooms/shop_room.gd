@@ -54,6 +54,8 @@ func _spawn_offers() -> void:
 		offer.position = slots[i]
 		add_child(offer)
 		offer.setup(data)
+		if has_meta("painted_room"):
+			offer.scale = Vector2(1.8, 1.8)
 		_offers.append(offer)
 
 
