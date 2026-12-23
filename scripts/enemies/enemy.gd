@@ -193,10 +193,32 @@ func _build_look() -> void:
 		outline.joint_mode = Line2D.LINE_JOINT_ROUND
 		body.add_child(outline)
 	elif sprite != null:
-		# Sprite glow stays on the art. Room lights must not wash their backs.
-		sprite.light_mask = 0
-		_visual.light_mask = 0
+		# Room lights shade the body. The painted glow stays a real light of its own.
+		sprite.light_mask = 1
+		_visual.light_mask = 1
+		apply_lit_sprite(sprite)
 	_add_glow_light()
+
+
+## Puts a matching normal map on a sprite so room lights catch the body.
+static func apply_lit_sprite(sprite: Sprite2D) -> void:
+	if sprite == null or sprite.texture == null:
+		return
+	var diffuse: Texture2D = sprite.texture
+	if diffuse is CanvasTexture:
+		diffuse = (diffuse as CanvasTexture).diffuse_texture
+	if diffuse == null:
+		return
+	var path: String = diffuse.resource_path
+	if path.is_empty():
+		return
+	var normal_path: String = path.get_basename() + "_n.png"
+	if not ResourceLoader.exists(normal_path):
+		return
+	var canvas := CanvasTexture.new()
+	canvas.diffuse_texture = diffuse
+	canvas.normal_texture = load(normal_path)
+	sprite.texture = canvas
 
 
 ## The painted glow is also a real light, so it falls on the floor and nearby props.
@@ -221,7 +243,12 @@ func _glow_source_position() -> Vector2:
 		return Vector2.ZERO
 	if sprite.texture == null:
 		return sprite.position
-	var image: Image = sprite.texture.get_image()
+	var source: Texture2D = sprite.texture
+	if source is CanvasTexture:
+		source = (source as CanvasTexture).diffuse_texture
+	if source == null:
+		return sprite.position
+	var image: Image = source.get_image()
 	if image == null:
 		return sprite.position
 	if image.is_compressed():

@@ -31,6 +31,7 @@ func _ready() -> void:
 	rotation = Vector2.UP.angle_to(Vector2(direction))
 	ScrapyardLight.align_door_shadow(self)
 	_trigger.body_entered.connect(_on_trigger_body_entered)
+	_apply_kit_look()
 	_apply_state(false)
 
 
@@ -69,6 +70,21 @@ func _apply_state(animate: bool) -> void:
 		closed_alpha = 0.0
 		open_alpha = 0.0
 		locked_alpha = 0.0
+	if room != null and room.has_meta("kit_room"):
+		open_alpha = 0.0
+		if has_meta("kit_hide"):
+			closed_alpha = 0.0
+			locked_alpha = 0.0
+		if has_meta("kit_seal"):
+			closed_alpha = 1.0
+		var kit_door: CanvasItem = get_node_or_null("Closed/KitDoor") as CanvasItem
+		if kit_door != null:
+			kit_door.visible = closed_alpha > 0.0
+			kit_door.modulate = Color(1.0, 0.55, 0.48) if sealed else Color.WHITE
+		locked_alpha = 0.0
+		var passage: CanvasItem = get_node_or_null("KitPassage") as CanvasItem
+		if passage != null:
+			passage.visible = open
 	var bars_scale: float = 1.0 if sealed else 0.15
 	if not animate:
 		_closed.modulate.a = closed_alpha
@@ -81,6 +97,52 @@ func _apply_state(animate: bool) -> void:
 	_tween.tween_property(_open, "modulate:a", open_alpha, FADE_TIME)
 	_tween.tween_property(_locked_visual, "modulate:a", locked_alpha, FADE_TIME)
 	_tween.tween_property(_bars, "scale", Vector2(bars_scale, 1.0), FADE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Kit rooms use the metal door sprite. The old polygon door stays hidden.
+func _apply_kit_look() -> void:
+	var room: Node = get_parent().get_parent() if get_parent() != null else null
+	if room == null or not room.has_meta("kit_room"):
+		return
+	for child: Node in _closed.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).visible = false
+	for child: Node in _open.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).visible = false
+	var shadow: CanvasItem = get_node_or_null("Shadow") as CanvasItem
+	if shadow != null:
+		shadow.visible = false
+	var sprite := Sprite2D.new()
+	sprite.name = "KitDoor"
+	var canvas := CanvasTexture.new()
+	canvas.diffuse_texture = load("res://assets/sprites/kit/door-albedo.png")
+	canvas.normal_texture = load("res://assets/sprites/kit/door-n.png")
+	sprite.texture = canvas
+	sprite.centered = true
+	sprite.rotation = -rotation
+	if direction == Vector2i.LEFT or direction == Vector2i.RIGHT:
+		sprite.scale = Vector2(0.15, 0.12)
+	elif direction == Vector2i.DOWN:
+		sprite.scale = Vector2(0.176, 0.118)
+	else:
+		sprite.scale = Vector2(0.176, 0.100)
+	sprite.z_index = 4
+	_closed.add_child(sprite)
+	var passage := ColorRect.new()
+	passage.name = "KitPassage"
+	passage.color = Color(0.01, 0.01, 0.014)
+	passage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	passage.z_index = 2
+	if direction == Vector2i.LEFT or direction == Vector2i.RIGHT:
+		passage.size = Vector2(36, 92)
+		passage.position = Vector2(-18, -46)
+	else:
+		passage.size = Vector2(78, 70)
+		passage.position = Vector2(-39, -28)
+	passage.rotation = -rotation
+	add_child(passage)
+	_locked_visual.visible = false
 
 
 func _on_trigger_body_entered(_body: Node2D) -> void:

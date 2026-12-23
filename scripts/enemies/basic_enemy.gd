@@ -109,6 +109,7 @@ func _apply_state_texture() -> void:
 
 func _set_texture(texture: Texture2D) -> void:
 	_body.texture = texture
+	Enemy.apply_lit_sprite(_body)
 	_body.flip_h = _jump_dir.x < 0.0
 
 
