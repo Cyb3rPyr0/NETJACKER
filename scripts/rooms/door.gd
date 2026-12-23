@@ -159,7 +159,7 @@ func _apply_painted_look() -> void:
 	var room: Node = get_parent().get_parent() if get_parent() != null else null
 	if room == null or not room.has_meta("painted_room"):
 		return
-	scale = Vector2(1.2, 1.2)
+	scale = Vector2.ONE
 	for child: Node in _closed.get_children():
 		if child is CanvasItem:
 			(child as CanvasItem).visible = false
@@ -176,7 +176,7 @@ func _apply_painted_look() -> void:
 	var seal := Polygon2D.new()
 	seal.name = "PaintedSeal"
 	seal.color = Color(0.10, 0.09, 0.08, 1)
-	seal.polygon = PackedVector2Array([Vector2(-58, -18), Vector2(58, -18), Vector2(58, 36), Vector2(-58, 36)])
+	seal.polygon = PackedVector2Array([Vector2(-42, -10), Vector2(42, -10), Vector2(42, 16), Vector2(-42, 16)])
 	seal.z_index = 3
 	_closed.add_child(seal)
 	var seam := Line2D.new()
@@ -185,7 +185,7 @@ func _apply_painted_look() -> void:
 	seam.default_color = Color(0.28, 0.22, 0.16, 1)
 	seal.add_child(seam)
 	var lip := Line2D.new()
-	lip.points = PackedVector2Array([Vector2(-58, -18), Vector2(58, -18), Vector2(58, 36), Vector2(-58, 36)])
+	lip.points = PackedVector2Array([Vector2(-42, -10), Vector2(42, -10), Vector2(42, 16), Vector2(-42, 16)])
 	lip.closed = true
 	lip.width = 3.0
 	lip.default_color = Color(0.32, 0.26, 0.20, 1)
