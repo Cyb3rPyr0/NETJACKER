@@ -49,7 +49,7 @@ func _fire() -> void:
 	var room: Node = _player.get_parent()
 	room.add_child(shot)
 	var offset: Vector3 = Vector3(aim.x, 0.0, aim.y) * Scale.metres(MUZZLE)
-	shot.global_position = _player.global_position + offset
+	shot.global_position = _player.global_position + offset + Vector3(0.0, 0.7, 0.0)
 	shot.set("direction", Vector3(aim.x, 0.0, aim.y).normalized())
 	shot.set("speed", float(WEAPON.get("bullet_speed")))
 	shot.set("max_range", float(WEAPON.get("bullet_range")))

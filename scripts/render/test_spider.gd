@@ -4,7 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
-const DETECT: float = 380.0
+const HIT_RANGE: float = 1.05
 const WALK_SPEED: float = 60.0
 const CHARGE_TIME: float = 0.55
 const JUMP_SPEED: float = 460.0
@@ -109,9 +109,12 @@ func _physics_process(delta: float) -> void:
 		State.WALK:
 			move = _walk()
 		State.CHARGE:
-			_update_charge()
-			if _timer <= 0.0:
-				_start_jump()
+			if not _in_jump_range():
+				_cancel_charge()
+			else:
+				_update_charge()
+				if _timer <= 0.0:
+					_start_jump()
 		State.JUMP:
 			move = _jump_dir * Scale.metres(JUMP_SPEED)
 			_update_jump_pose()
@@ -124,7 +127,7 @@ func _physics_process(delta: float) -> void:
 	_knockback = _knockback.move_toward(Vector3.ZERO, Scale.metres(KNOCKBACK_DECAY) * delta)
 	velocity = move + _knockback
 	move_and_slide()
-	if _state == State.JUMP and not _hit_player and _player != null and global_position.distance_to(_player.global_position) < 0.7:
+	if _state == State.JUMP and not _hit_player and _player != null and global_position.distance_to(_player.global_position) <= HIT_RANGE:
 		if _player.has_method("take_damage"):
 			var away := _player.global_position - global_position
 			_player.take_damage(HIT_DAMAGE, Vector2(away.x, away.z))
@@ -143,13 +146,26 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 		_die()
 
 func _walk() -> Vector3:
-	if _player != null and global_position.distance_to(_player.global_position) <= Scale.metres(DETECT):
+	if _in_jump_range():
 		_begin_charge()
 		return Vector3.ZERO
 	var drift: Vector3 = Vector3(sin(Time.get_ticks_msec() * 0.001), 0.0, cos(Time.get_ticks_msec() * 0.0013))
 	var move: Vector3 = drift.normalized() * Scale.metres(WALK_SPEED)
 	_aim(move)
 	return move
+
+func _jump_reach() -> float:
+	return Scale.metres(JUMP_SPEED * JUMP_TIME) + HIT_RANGE
+
+func _in_jump_range() -> bool:
+	if _player == null:
+		return false
+	var flat := Vector2(_player.global_position.x - global_position.x, _player.global_position.z - global_position.z)
+	return flat.length() <= _jump_reach()
+
+func _cancel_charge() -> void:
+	_state = State.WALK
+	_reset_pose()
 
 func _begin_charge() -> void:
 	_state = State.CHARGE
