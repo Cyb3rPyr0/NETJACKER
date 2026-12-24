@@ -43,7 +43,7 @@ var _warn: MeshInstance3D
 var _warn_mat: StandardMaterial3D
 var _mark: MeshInstance3D
 var _mark_mat: StandardMaterial3D
-var _brightness: float = 0.94
+var _brightness: float = 0.66
 var _look: Label
 var _tint: Color = Color.WHITE
 
@@ -55,7 +55,7 @@ func _ready() -> void:
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_metal.alpha_scissor_threshold = 0.5
-	_metal.metallic = 0.18
+	_metal.metallic = 0.33
 	_metal.roughness = 0.7
 	_metal.metallic_specular = 0.22
 	_metal.normal_enabled = true
@@ -161,8 +161,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_APOSTROPHE:
 			_metal.metallic = clampf(_metal.metallic + 0.05, 0.0, 1.0)
 		KEY_0:
-			_brightness = 0.94
-			_metal.metallic = 0.18
+			_brightness = 0.66
+			_metal.metallic = 0.33
 		_:
 			return
 	_paint(_tint)
