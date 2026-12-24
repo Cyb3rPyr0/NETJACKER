@@ -7,6 +7,9 @@ const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
+const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
+const Scale := preload("res://scripts/render/world_scale.gd")
+const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
@@ -39,7 +42,9 @@ var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
 var _death_left: float = -1.0
 var _pause: CanvasLayer
+var _menu: CanvasLayer
 var _prompt_left: float = 0.0
+var _on_main_menu: bool = false
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
@@ -49,7 +54,55 @@ func _ready() -> void:
 	_pause = PauseScript.new()
 	_pause.name = "Pause"
 	add_child(_pause)
-	_pause.lounge_requested.connect(_enter_lounge)
+	_pause.lounge_requested.connect(_on_pause_lounge)
+	_pause.main_menu_requested.connect(_show_main_menu)
+	_menu = MenuScene.instantiate() as CanvasLayer
+	_menu.name = "MainMenu"
+	add_child(_menu)
+	_menu.start_requested.connect(_on_menu_start)
+	_menu.quit_requested.connect(_on_menu_quit)
+	_show_main_menu()
+
+func _show_main_menu() -> void:
+	_on_main_menu = true
+	_in_lounge = false
+	_death_left = -1.0
+	if get_tree().paused:
+		get_tree().paused = false
+	if _pause != null:
+		_pause.visible = false
+		_pause.call("set_allow_pause", false)
+	_wipe_content()
+	EnvRoom.clear(self)
+	_clear_enemies()
+	_doors.clear()
+	_layout = null
+	_state.clear()
+	_cleared.clear()
+	_visited.clear()
+	_kinds.clear()
+	Run.reset()
+	_player.call("revive")
+	_player.visible = false
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	$Hud.visible = false
+	_menu.call("show_menu")
+
+func _on_menu_start() -> void:
+	_menu.call("hide_menu")
+	_on_main_menu = false
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.visible = true
+	_pause.call("set_allow_pause", true)
+	_enter_lounge()
+
+func _on_menu_quit() -> void:
+	get_tree().quit()
+
+func _on_pause_lounge() -> void:
+	if _on_main_menu or _in_lounge:
+		return
 	_enter_lounge()
 
 func _enter_lounge() -> void:
@@ -74,16 +127,120 @@ func _build_lounge() -> void:
 	_clear_enemies()
 	_doors.clear()
 	_grace = 0.45
-	var outline: PackedVector2Array = EnvRoom.rectangle(16.0, 12.0)
-	var doors: Array = [{"position": Vector2(0, -6), "width": 2.3, "dir": Vector2i(0, -1)}]
-	var built: Dictionary = EnvRoom.build(self, outline, doors, _player.global_position, 3)
+	# Match the 2D lounge room: 1152x704 px at the shared world scale.
+	var outline: PackedVector2Array = EnvRoom.rectangle(Scale.metres(1152.0), Scale.metres(704.0))
+	var north_z: float = -Scale.metres(704.0) * 0.5
+	var doors: Array = [{"position": Vector2(0, north_z), "width": 2.3, "dir": Vector2i(0, -1)}]
+	var spawn: Vector3 = _lounge_from_2d(Vector2(576, 430))
+	_player.global_position = spawn
+	var built: Dictionary = EnvRoom.build(self, outline, doors, spawn, 3, false)
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)
-	_player.global_position = Vector3(0, 0, 2.2)
+	_apply_lounge_look()
+	_build_lounge_furniture(north_z)
 	$Hud.set_room("LOUNGE")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
-	$Hud.show_prompt("WALK NORTH TO START")
+	$Hud.show_prompt("WALK THROUGH THE DOOR TO START")
+
+
+func _lounge_from_2d(at: Vector2) -> Vector3:
+	return Vector3(Scale.metres(at.x - 576.0), 0.0, Scale.metres(at.y - 352.0))
+
+
+func _apply_lounge_look() -> void:
+	var floor_mesh: MeshInstance3D = get_node_or_null("EnvFloor") as MeshInstance3D
+	if floor_mesh != null and floor_mesh.material_override is StandardMaterial3D:
+		var mat: StandardMaterial3D = (floor_mesh.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		mat.albedo_color = Color(1.15, 0.7, 0.55, 1.0)
+		floor_mesh.material_override = mat
+
+
+func _build_lounge_furniture(north_z: float) -> void:
+	var decor := Node3D.new()
+	decor.name = "EnvLounge"
+	add_child(decor)
+	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)), Vector2(Scale.metres(340.0), Scale.metres(180.0)))
+	_lounge_sofa(decor, _lounge_from_2d(Vector2(400, 400)))
+	_lounge_sofa(decor, _lounge_from_2d(Vector2(752, 400)))
+	_lounge_table(decor, _lounge_from_2d(Vector2(576, 360)))
+	_lounge_lamp(decor, _lounge_from_2d(Vector2(300, 280)))
+	_lounge_lamp(decor, _lounge_from_2d(Vector2(852, 280)))
+	_lounge_screen(decor, _lounge_from_2d(Vector2(576, 200)))
+	var door_label := Label3D.new()
+	door_label.name = "FloorLabel"
+	door_label.text = "FLOOR 1"
+	door_label.font = LoungeFont
+	door_label.font_size = 64
+	door_label.pixel_size = 0.012
+	door_label.modulate = Color(1.0, 0.7, 0.4, 1.0)
+	door_label.outline_modulate = Color(0.08, 0.03, 0.02, 1.0)
+	door_label.outline_size = 8
+	door_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	door_label.position = Vector3(0.0, 2.55, north_z + 0.55)
+	decor.add_child(door_label)
+
+
+func _lounge_rug(parent: Node3D, at: Vector3, size: Vector2) -> void:
+	_lounge_box(parent, at + Vector3(0, 0.03, 0), Vector3(size.x, 0.04, size.y), EnvMaterials.paint(Color(0.55, 0.16, 0.28)), false)
+
+
+func _lounge_sofa(parent: Node3D, at: Vector3) -> void:
+	var width: float = Scale.metres(140.0)
+	var depth: float = Scale.metres(44.0)
+	_lounge_box(parent, at + Vector3(0, 0.28, 0), Vector3(width, 0.56, depth), EnvMaterials.paint(Color(0.28, 0.1, 0.16)), true)
+	_lounge_box(parent, at + Vector3(0, 0.42, -0.04), Vector3(width - 0.28, 0.22, depth - 0.22), EnvMaterials.paint(Color(0.46, 0.16, 0.24)), false)
+
+
+func _lounge_table(parent: Node3D, at: Vector3) -> void:
+	var width: float = Scale.metres(96.0)
+	var depth: float = Scale.metres(44.0)
+	_lounge_box(parent, at + Vector3(0, 0.26, 0), Vector3(width, 0.52, depth), EnvMaterials.paint(Color(0.18, 0.1, 0.08)), true)
+	_lounge_box(parent, at + Vector3(0, 0.54, 0), Vector3(width - 0.18, 0.06, depth - 0.14), EnvMaterials.paint(Color(0.32, 0.18, 0.12)), false)
+
+
+func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
+	_lounge_box(parent, at + Vector3(0, 0.7, 0), Vector3(0.12, 1.4, 0.12), EnvMaterials.trim(), true)
+	_lounge_box(parent, at + Vector3(0, 1.48, 0), Vector3(0.28, 0.16, 0.28), EnvMaterials.glow(Color(1.0, 0.72, 0.35), 1.8), false)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.55, 0.22)
+	glow.light_energy = 1.8
+	glow.omni_range = 4.4
+	glow.position = at + Vector3(0, 1.55, 0)
+	parent.add_child(glow)
+
+
+func _lounge_screen(parent: Node3D, at: Vector3) -> void:
+	var width: float = Scale.metres(180.0)
+	var height: float = Scale.metres(56.0)
+	_lounge_box(parent, at + Vector3(0, 1.55, 0), Vector3(width, height, 0.12), EnvMaterials.paint(Color(0.08, 0.05, 0.07)), true)
+	_lounge_box(parent, at + Vector3(0, 1.55, 0.04), Vector3(width - 0.22, height - 0.18, 0.04), EnvMaterials.glow(Color(0.55, 0.18, 0.32), 1.4), false)
+
+
+func _lounge_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, solid: bool) -> void:
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = pos
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = size
+		mesh.mesh = box
+		mesh.material_override = mat
+		body.add_child(mesh)
+		var shape := CollisionShape3D.new()
+		var col := BoxShape3D.new()
+		col.size = size
+		shape.shape = col
+		body.add_child(shape)
+		parent.add_child(body)
+		return
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	mesh.position = pos
+	parent.add_child(mesh)
 
 func _start_floor() -> void:
 	_in_lounge = false
@@ -309,7 +466,7 @@ func _has_room(cell: Vector2i) -> bool:
 	return false
 
 func _physics_process(delta: float) -> void:
-	if _player == null:
+	if _player == null or _on_main_menu:
 		return
 	if _death_left >= 0.0:
 		_death_left -= delta
@@ -345,6 +502,8 @@ func _physics_process(delta: float) -> void:
 				return
 
 func _on_died() -> void:
+	if _on_main_menu:
+		return
 	_death_left = 1.2
 
 func _on_room_cleared() -> void:

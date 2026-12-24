@@ -31,14 +31,16 @@ static func clear(parent: Node3D) -> void:
 		if node_name.begins_with("Env") or node_name.begins_with("@"):
 			child.free()
 
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int) -> Dictionary:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int, dress: bool = true) -> Dictionary:
 	_hide_old(parent)
 	_fit_floor(parent, outline)
 	EnvFloor.build(parent, outline, EnvMaterials.floor_plate())
 	EnvFloor.build_edges(parent, outline, doors)
-	EnvFloor.build_zones(parent, outline, doors, seed_value)
+	if dress:
+		EnvFloor.build_zones(parent, outline, doors, seed_value)
 	EnvWalls.build(parent, outline, doors, EnvMaterials.wall_plate(), EnvMaterials.trim())
-	EnvProps.build(parent, outline, doors, spawn, seed_value)
+	if dress:
+		EnvProps.build(parent, outline, doors, spawn, seed_value)
 	EnvLights.build(parent, outline, doors)
 	var built: Array = []
 	for i in range(doors.size()):

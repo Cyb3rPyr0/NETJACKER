@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Terminal pause screen. Esc opens and closes it.
 
 signal lounge_requested
+signal main_menu_requested
 
 const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
 const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
@@ -42,6 +43,7 @@ func _ready() -> void:
 	col.add_child(_button("RESUME", resume))
 	_lounge_button = _button("BACK TO LOUNGE", _lounge)
 	col.add_child(_lounge_button)
+	col.add_child(_button("MAIN MENU", _menu))
 
 func _button(text: String, callback: Callable) -> Button:
 	var button := Button.new()
@@ -59,6 +61,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		pause()
 	get_viewport().set_input_as_handled()
 
+func set_allow_pause(allowed: bool) -> void:
+	allow_pause = allowed
+	if not allowed and visible:
+		resume()
+
 func pause() -> void:
 	if not allow_pause:
 		return
@@ -73,3 +80,7 @@ func resume() -> void:
 func _lounge() -> void:
 	resume()
 	lounge_requested.emit()
+
+func _menu() -> void:
+	resume()
+	main_menu_requested.emit()
