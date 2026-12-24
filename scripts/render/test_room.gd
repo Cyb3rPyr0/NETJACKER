@@ -2,6 +2,8 @@ extends Node3D
 ## First visual test room. Floor, walls, light, shadows, and player systems.
 
 const WALL_TEX: Texture2D = preload("res://assets/textures/wall_panel.png")
+const WALL_N: Texture2D = preload("res://assets/textures/wall_panel_n.png")
+const GLOW := Color(1.0, 0.55, 0.16)
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
@@ -9,8 +11,8 @@ func _ready() -> void:
 	_dress_walls()
 
 func _dress_walls() -> void:
-	var trim := _metal(Color(0.16, 0.17, 0.19), false)
-	var plate := _metal(Color(1, 1, 1), true)
+	var trim := _metal(Color(0.42, 0.44, 0.48), false)
+	var plate := _metal(Color(0.94, 0.94, 0.96), true)
 	_add_run("WallNorth", Vector3(0, 0, -8), true, 24.4, trim, plate)
 	_add_run("WallSouth", Vector3(0, 0, 8), true, 24.4, trim, plate)
 	_add_run("WallWest", Vector3(-12, 0, 0), false, 16.0, trim, plate)
@@ -37,6 +39,8 @@ func _add_run(wall_name: String, center: Vector3, along_x: bool, length: float, 
 		pos.y = 1.6
 		var rib := Vector3(0.16, 2.7, 0.12) if along_x else Vector3(0.12, 2.7, 0.16)
 		_box(pos, rib, plate)
+		if i % 2 == 1:
+			_glow_strip(pos, inward, along_x)
 
 func _box(pos: Vector3, size: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
@@ -47,11 +51,30 @@ func _box(pos: Vector3, size: Vector3, material: Material) -> void:
 	mesh.position = pos
 	add_child(mesh)
 
+func _glow_strip(pos: Vector3, inward: Vector3, along_x: bool) -> void:
+	var strip := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.08, 0.7, 0.04) if along_x else Vector3(0.04, 0.7, 0.08)
+	strip.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = GLOW
+	mat.emission_enabled = true
+	mat.emission = GLOW
+	mat.emission_energy_multiplier = 1.8
+	strip.material_override = mat
+	strip.position = pos + inward * 0.1 + Vector3(0, 0.15, 0)
+	add_child(strip)
+
 func _metal(color: Color, textured: bool) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = 0.78
+	mat.metallic = 0.18
+	mat.metallic_specular = 0.22
+	mat.roughness = 0.7
 	if textured:
 		mat.albedo_texture = WALL_TEX
+		mat.normal_enabled = true
+		mat.normal_texture = WALL_N
 		mat.uv1_scale = Vector3(1, 2, 1)
 	return mat
