@@ -109,12 +109,9 @@ func _physics_process(delta: float) -> void:
 		State.WALK:
 			move = _walk()
 		State.CHARGE:
-			if not _in_jump_range():
-				_cancel_charge()
-			else:
-				_update_charge()
-				if _timer <= 0.0:
-					_start_jump()
+			_update_charge()
+			if _timer <= 0.0:
+				_start_jump()
 		State.JUMP:
 			move = _jump_dir * Scale.metres(JUMP_SPEED)
 			_update_jump_pose()
@@ -162,10 +159,6 @@ func _in_jump_range() -> bool:
 		return false
 	var flat := Vector2(_player.global_position.x - global_position.x, _player.global_position.z - global_position.z)
 	return flat.length() <= _jump_reach()
-
-func _cancel_charge() -> void:
-	_state = State.WALK
-	_reset_pose()
 
 func _begin_charge() -> void:
 	_state = State.CHARGE
