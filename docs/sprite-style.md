@@ -15,6 +15,7 @@ Game lights own the lighting. The image must not contain lighting.
 
 Required:
 - Base colour only. Local colour of metal, cloth, and parts.
+- Dark metal stays dark. Unlit means no painted light. It does not mean pale grey.
 - No painted highlight, rim light, cast shadow, ambient occlusion, or shiny reflection.
 - No dark side and no bright side.
 - Glow is separate. Eyes, lamps, and energy strips may be bright. Nothing else emits light.
