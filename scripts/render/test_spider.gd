@@ -24,6 +24,10 @@ var _player: Node3D
 var _sprite: Sprite3D
 var _metal: StandardMaterial3D
 var _glow: Sprite3D
+var _eye_light: SpotLight3D
+var _leg_lights: Array[OmniLight3D] = []
+var _draw_facing: String = "s"
+var _flip: bool = false
 var _face: Vector2 = Vector2(0.0, 1.0)
 var _knockback: Vector3 = Vector3.ZERO
 var _flash_left: float = 0.0
@@ -41,22 +45,25 @@ func _ready() -> void:
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_metal.alpha_scissor_threshold = 0.5
-	_metal.metallic = 0.35
-	_metal.roughness = 0.28
-	_metal.metallic_specular = 0.7
+	_metal.metallic = 0.18
+	_metal.roughness = 0.7
+	_metal.metallic_specular = 0.22
 	_metal.normal_enabled = true
 	_metal.emission_enabled = false
 	_metal.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.material_override = _metal
+	_sprite.layers = 2
 	_glow = Sprite3D.new()
 	_glow.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_glow.shaded = false
 	_glow.pixel_size = _sprite.pixel_size
 	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_glow.modulate = Color(1.35, 1.2, 1.0)
+	_glow.modulate = Color(1.15, 1.05, 0.95)
+	_glow.layers = 2
 	_sprite.add_child(_glow)
+	_build_lights()
 	_build_warning()
 	_show_facing()
 
@@ -108,6 +115,8 @@ func _show_facing() -> void:
 		facing = "ne"
 	_sprite.texture = load(SPIDER + "walk_" + facing + ".png")
 	_sprite.flip_h = flip
+	_draw_facing = facing
+	_flip = flip
 	if _metal != null:
 		_metal.albedo_texture = _sprite.texture
 		_metal.normal_texture = load(SPIDER + "walk_" + facing + "_n.png")
@@ -119,7 +128,7 @@ func _paint(color: Color) -> void:
 	if _sprite != null:
 		_sprite.modulate = color
 	if _metal != null:
-		_metal.albedo_color = color * Color(1.45, 1.4, 1.35)
+		_metal.albedo_color = color * Color(0.62, 0.62, 0.64)
 
 func _aim(dir: Vector3) -> void:
 	var flat := Vector2(dir.x, dir.z)
@@ -129,6 +138,73 @@ func _aim(dir: Vector3) -> void:
 
 func _process(_delta: float) -> void:
 	_face_camera()
+	_place_lights()
+
+const GLOW := Color(1.0, 0.55, 0.16)
+const EYES := {
+	"s": Vector2(130, 74),
+	"se": Vector2(156, 71),
+	"e": Vector2(192, 67),
+	"ne": Vector2(184, 80),
+}
+const LEGS := {
+	"s": [Vector2(63, 126), Vector2(203, 88), Vector2(17, 67), Vector2(59, 163)],
+	"se": [Vector2(130, 126), Vector2(20, 80), Vector2(131, 161), Vector2(226, 83)],
+	"e": [Vector2(24, 99), Vector2(212, 117), Vector2(65, 100), Vector2(7, 140)],
+	"ne": [Vector2(104, 124), Vector2(16, 91), Vector2(199, 86), Vector2(6, 127)],
+	"n": [Vector2(181, 124), Vector2(45, 124), Vector2(18, 64), Vector2(208, 63)],
+}
+
+func _build_lights() -> void:
+	_eye_light = SpotLight3D.new()
+	_eye_light.light_color = GLOW
+	_eye_light.light_energy = 1.6
+	_eye_light.spot_range = 3.4
+	_eye_light.spot_angle = 38.0
+	_eye_light.shadow_enabled = false
+	_eye_light.light_cull_mask = 1
+	add_child(_eye_light)
+	for i in range(4):
+		var leg := OmniLight3D.new()
+		leg.light_color = GLOW
+		leg.light_energy = 0.35
+		leg.omni_range = 0.42
+		leg.light_cull_mask = 1
+		leg.shadow_enabled = false
+		add_child(leg)
+		_leg_lights.append(leg)
+
+func _pixel_world(pixel: Vector2) -> Vector3:
+	var tex: Vector2 = _sprite.texture.get_size()
+	var local := Vector3((pixel.x - tex.x * 0.5) * _sprite.pixel_size, (tex.y * 0.5 - pixel.y) * _sprite.pixel_size, 0.03)
+	if _flip:
+		local.x = -local.x
+	return _sprite.global_transform * local
+
+func _place_lights() -> void:
+	if _sprite == null or _eye_light == null or _state == State.DEAD:
+		return
+	var eye_pixel: Vector2 = EYES.get(_draw_facing, Vector2(_sprite.texture.get_width() * 0.5, 72.0))
+	var eye_at: Vector3 = _pixel_world(eye_pixel)
+	if _draw_facing == "n":
+		eye_at += Vector3(_face.x, 0.0, _face.y) * 0.22
+	_eye_light.global_position = eye_at
+	var aim := eye_at + Vector3(_face.x, -0.28, _face.y)
+	if eye_at.distance_to(aim) > 0.01:
+		_eye_light.look_at(aim, Vector3.UP)
+	var legs: Array = LEGS.get(_draw_facing, [])
+	for i in range(_leg_lights.size()):
+		if i >= legs.size():
+			_leg_lights[i].visible = false
+			continue
+		_leg_lights[i].visible = true
+		_leg_lights[i].global_position = _pixel_world(legs[i]) + Vector3(0, 0.02, 0)
+
+func _set_lights(on: bool) -> void:
+	if _eye_light != null:
+		_eye_light.visible = on
+	for leg in _leg_lights:
+		leg.visible = on
 
 func _face_camera() -> void:
 	if _sprite == null:
@@ -293,6 +369,7 @@ func _die() -> void:
 		_paint(Color(0.3, 0.3, 0.3, 1))
 		if _glow != null:
 			_glow.visible = false
+	_set_lights(false)
 	died.emit()
 	await get_tree().create_timer(0.8).timeout
 	queue_free()
