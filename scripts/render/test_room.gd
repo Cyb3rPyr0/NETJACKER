@@ -12,6 +12,7 @@ const Scale := preload("res://scripts/render/world_scale.gd")
 const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
+const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
@@ -384,8 +385,18 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 17
 	var spots: Array[Vector3] = []
+	if _kind_for(_cell) == "boss":
+		_spawn_boss(outline, rng, spots)
+		return
 	_spawn_group(SPIDER_SCENE, "Spider", SPIDER_COUNT, outline, rng, spots)
 	_spawn_group(DRONE_SCENE, "Drone", DRONE_COUNT, outline, rng, spots)
+
+func _spawn_boss(outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
+	var enemy: Node3D = BOSS_SCENE.instantiate() as Node3D
+	enemy.name = "Boss"
+	add_child(enemy)
+	enemy.global_position = _enemy_spot(outline, rng, spots)
+	_enemies.append(enemy)
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	for i in range(count):
