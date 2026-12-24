@@ -40,6 +40,7 @@ Rules:
 - Starting the renderer again from the ground up is allowed when the old 2D setup cannot meet this vision. Keep working gameplay where it can be kept.
 - Unfinished renderer work stays on branch `test`. Do not change `main` or `cursor/side` unless the user asks.
 - Blender may be used for 3D models when a model is needed.
+- Before generating or editing any sprite or texture, read `docs/sprite-style.md` and follow it. Reject art with painted lighting.
 
 ## 2. LEAD DEVELOPER AND AGENT MANAGEMENT
 
