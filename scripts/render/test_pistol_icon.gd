@@ -2,10 +2,10 @@ extends Control
 ## Side-view pistol, same dark slide and short barrel Jack holds.
 
 const ICON: Vector2 = Vector2(46, 28)
-const METAL: Color = Color(0.42, 0.45, 0.5, 1)
-const DARK: Color = Color(0.12, 0.13, 0.16, 1)
-const EDGE: Color = Color(0.72, 0.78, 0.84, 1)
-const SIGHT: Color = Color(0.0, 0.9, 1.0, 1)
+const METAL: Color = Color(0.38, 0.40, 0.44, 1)
+const DARK: Color = Color(0.08, 0.085, 0.10, 1)
+const EDGE: Color = Color(0.55, 0.58, 0.62, 1)
+const SIGHT: Color = Color(0.15, 0.95, 0.90, 1)
 
 var weapon_id: String = "pistol"
 
@@ -18,6 +18,8 @@ func set_weapon(id: String) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	draw_rect(Rect2(0, 0, ICON.x, ICON.y), Color(0.07, 0.075, 0.09, 1))
+	draw_rect(Rect2(0, 0, ICON.x, ICON.y), DARK, false, 1.0)
 	if weapon_id == "repeater":
 		_repeater()
 	elif weapon_id == "rivet":

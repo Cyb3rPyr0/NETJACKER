@@ -1,18 +1,18 @@
 extends CanvasLayer
-## Test-room readout, drawn as a cyberpunk terminal.
+## Test-room readout, drawn as one unlit metal terminal.
 
 const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
 const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
 const PistolIcon := preload("res://scripts/render/test_pistol_icon.gd")
 const ScrapIcon := preload("res://scripts/ui/scrap_icon.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
+const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 
 const CYAN: Color = Color(0.15, 0.95, 0.9, 1)
 const AMBER: Color = Color(1.0, 0.72, 0.22, 1)
 const DIM: Color = Color(0.45, 0.72, 0.7, 1)
-const PANEL: Color = Color(0.02, 0.04, 0.05, 0.88)
 
 var _health: int = 6
 var _max_health: int = 6
@@ -32,6 +32,7 @@ var _room_label: Label
 var _scrap_label: Label
 var _ability_label: Label
 var _prompt: Label
+var _prompt_panel: Control
 var _minimap: Control
 var _scrap: int = 0
 var _ability_progress: float = 1.0
@@ -80,7 +81,9 @@ func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Ar
 func show_prompt(text: String) -> void:
 	_build()
 	_prompt.text = text
-	_prompt.visible = not text.is_empty()
+	var shown: bool = not text.is_empty()
+	_prompt.visible = shown
+	_prompt_panel.visible = shown
 
 func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
@@ -167,7 +170,7 @@ func _build() -> void:
 
 	var weapon := _panel()
 	weapon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	weapon.position = Vector2(18, -92)
+	weapon.position = Vector2(18, -108)
 	weapon.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(weapon)
 	var weapon_row := HBoxContainer.new()
@@ -190,35 +193,30 @@ func _build() -> void:
 
 	_minimap = MinimapScript.new()
 	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_minimap.position = Vector2(-150, 16)
+	_minimap.position = Vector2(-158, 16)
 	_minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_minimap)
 
+	_prompt_panel = _panel()
+	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt_panel.position = Vector2(-196, -62)
+	_prompt_panel.custom_minimum_size = Vector2(392, 44)
+	_prompt_panel.visible = false
+	root.add_child(_prompt_panel)
 	_prompt = Label.new()
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.position = Vector2(-180, -48)
-	_prompt.size = Vector2(360, 28)
+	_prompt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_prompt.add_theme_font_override("font", FONT_BOLD)
 	_prompt.add_theme_font_size_override("font_size", 16)
 	_prompt.add_theme_color_override("font_color", CYAN)
 	_prompt.visible = false
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_prompt)
+	_prompt_panel.add_child(_prompt)
 
 func _panel() -> PanelContainer:
-	var panel := PanelContainer.new()
+	var panel: PanelContainer = TerminalPanel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL
-	style.border_color = CYAN
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
 func _column(panel: PanelContainer) -> VBoxContainer:
@@ -265,5 +263,7 @@ func _refresh() -> void:
 	_scrap_label.text = str(_scrap)
 	if _ability_ready:
 		_ability_label.text = "PULSE READY"
+		_ability_label.add_theme_color_override("font_color", CYAN)
 	else:
 		_ability_label.text = "PULSE %d%%" % int(_ability_progress * 100.0)
+		_ability_label.add_theme_color_override("font_color", DIM)

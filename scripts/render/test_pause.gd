@@ -3,10 +3,11 @@ extends CanvasLayer
 
 signal lounge_requested
 
+const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
+const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const CYAN: Color = Color(0.15, 0.95, 0.9, 1)
-const PANEL: Color = Color(0.02, 0.04, 0.05, 0.94)
 
 var allow_pause: bool = true
 var in_lounge: bool = false
@@ -18,25 +19,17 @@ func _ready() -> void:
 	layer = 20
 	visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.02, 0.03, 0.72)
+	dim.color = Color(0.02, 0.025, 0.03, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -160
-	panel.offset_right = 160
-	panel.offset_top = -120
-	panel.offset_bottom = 120
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL
-	style.border_color = CYAN
-	style.set_border_width_all(2)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
+	var wrap := CenterContainer.new()
+	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(wrap)
+	var panel: PanelContainer = TerminalPanel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.custom_minimum_size = Vector2(320, 0)
+	wrap.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
@@ -53,9 +46,7 @@ func _ready() -> void:
 func _button(text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.add_theme_font_override("font", FONT)
-	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_color_override("font_color", CYAN)
+	TerminalDrawScript.apply_button(button, FONT, 16)
 	button.pressed.connect(callback)
 	return button
 

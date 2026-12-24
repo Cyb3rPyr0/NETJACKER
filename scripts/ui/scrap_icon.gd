@@ -1,11 +1,10 @@
 extends Control
-## Small gold hexagon, matching the scrap pickup.
+## Small amber hexagon, matching the scrap pickup. Flat and unlit.
 
 const ICON_SIZE: Vector2 = Vector2(22, 22)
-const GOLD: Color = Color(1.0, 0.8, 0.15)
-const GOLD_LIGHT: Color = Color(1.0, 0.93, 0.5)
-const GOLD_DARK: Color = Color(0.62, 0.42, 0.05)
-const SHADOW: Color = Color(0, 0, 0, 0.9)
+const AMBER: Color = Color(1.0, 0.72, 0.22)
+const AMBER_DARK: Color = Color(0.62, 0.38, 0.08)
+const LINE: Color = Color(0.03, 0.032, 0.038)
 
 
 func _init() -> void:
@@ -19,13 +18,13 @@ func _draw() -> void:
 	var inner: PackedVector2Array = _hexagon(center, ICON_SIZE.x * 0.5 - 7.0)
 	var outer_closed: PackedVector2Array = outer.duplicate()
 	outer_closed.append(outer[0])
-	draw_polyline(outer_closed, SHADOW, 5.0)
-	draw_colored_polygon(outer, GOLD)
-	draw_colored_polygon(inner, GOLD_DARK)
+	draw_polyline(outer_closed, LINE, 4.0)
+	draw_colored_polygon(outer, AMBER)
+	draw_colored_polygon(inner, AMBER_DARK)
 	var inner_closed: PackedVector2Array = inner.duplicate()
 	inner_closed.append(inner[0])
-	draw_polyline(inner_closed, GOLD_LIGHT, 1.5)
-	draw_polyline(outer_closed, GOLD_LIGHT, 1.5)
+	draw_polyline(inner_closed, LINE, 1.0)
+	draw_polyline(outer_closed, LINE, 1.5)
 
 
 func _hexagon(center: Vector2, radius: float) -> PackedVector2Array:
