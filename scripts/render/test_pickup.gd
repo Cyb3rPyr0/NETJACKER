@@ -85,6 +85,8 @@ func _try_take(body: Node) -> void:
 	var host: Node = get_parent()
 	if host != null:
 		Sfx.play(host, Sfx.PICKUP, "PickupSfx")
+		if kind == "item" and host.has_method("on_item_taken"):
+			host.call("on_item_taken", item)
 	queue_free()
 
 func _grant(body: Node) -> bool:

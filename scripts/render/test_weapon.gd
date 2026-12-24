@@ -1,5 +1,6 @@
 extends Node3D
-## Test-room pistol. Magazine is 7. Reload always fills to 7.
+## Test-room guns. A hand reload fills the magazine plus the chambered round.
+## An empty reload fills the magazine only.
 
 signal ammo_changed(ammo: int, magazine_size: int)
 signal reload_started(duration: float)
@@ -20,6 +21,7 @@ var weapon: Resource = PISTOL
 var _cooldown: float = 0.0
 var _reloading: bool = false
 var _reload_left: float = 0.0
+var _reload_target: int = 0
 
 @onready var _player: CharacterBody3D = get_parent() as CharacterBody3D
 
@@ -32,8 +34,17 @@ func set_weapon(data: Resource) -> void:
 	weapon = data
 	_reloading = false
 	ammo = int(weapon.get("magazine_size"))
-	ammo_changed.emit(ammo, ammo)
+	ammo_changed.emit(ammo, _capacity())
 	weapon_changed.emit(str(weapon.get("display_name")), _weapon_id())
+
+func _magazine() -> int:
+	return int(weapon.get("magazine_size"))
+
+func _chamber() -> int:
+	return int(weapon.get("chamber_bonus"))
+
+func _capacity() -> int:
+	return _magazine() + _chamber()
 
 func _weapon_id() -> String:
 	var path: String = weapon.resource_path
@@ -47,8 +58,8 @@ func _physics_process(delta: float) -> void:
 		_reload_left -= delta
 		if _reload_left <= 0.0:
 			_reloading = false
-			ammo = int(weapon.get("magazine_size"))
-			ammo_changed.emit(ammo, int(weapon.get("magazine_size")))
+			ammo = _reload_target
+			ammo_changed.emit(ammo, _capacity())
 			reload_finished.emit()
 		return
 	if Input.is_action_just_pressed("reload"):
@@ -76,15 +87,19 @@ func _fire() -> void:
 	shot.set("knockback", float(weapon.get("knockback")))
 	ammo -= 1
 	_cooldown = float(weapon.get("fire_interval"))
-	ammo_changed.emit(ammo, int(weapon.get("magazine_size")))
+	ammo_changed.emit(ammo, _capacity())
 	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
 	ShotFx.muzzle(room, shot.global_position, Vector3(aim.x, 0.0, aim.y))
 	shot_fired.emit()
 
 func _start_reload() -> void:
-	if _reloading or ammo >= int(weapon.get("magazine_size")):
+	if _reloading:
+		return
+	var target: int = _magazine() if ammo <= 0 else _capacity()
+	if ammo >= target:
 		return
 	_reloading = true
+	_reload_target = target
 	_reload_left = float(weapon.get("reload_time"))
 	Sfx.play(self, Sfx.RELOAD, "PistolReloadSfx")
 	reload_started.emit(_reload_left)

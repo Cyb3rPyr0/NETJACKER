@@ -10,6 +10,7 @@ const PauseScript := preload("res://scripts/render/test_pause.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const MusicScript := preload("res://scripts/audio/location_music.gd")
 const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
@@ -47,6 +48,8 @@ var _pause: CanvasLayer
 var _menu: CanvasLayer
 var _prompt_left: float = 0.0
 var _on_main_menu: bool = false
+var _floor_clear_left: float = -1.0
+var _music: Node
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
@@ -63,6 +66,9 @@ func _ready() -> void:
 	add_child(_menu)
 	_menu.start_requested.connect(_on_menu_start)
 	_menu.quit_requested.connect(_on_menu_quit)
+	_music = MusicScript.new()
+	_music.name = "Music"
+	add_child(_music)
 	_show_main_menu()
 
 func _show_main_menu() -> void:
@@ -88,6 +94,8 @@ func _show_main_menu() -> void:
 	_player.visible = false
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	$Hud.visible = false
+	_floor_clear_left = -1.0
+	_stop_music()
 	_menu.call("show_menu")
 
 func _on_menu_start() -> void:
@@ -121,6 +129,8 @@ func _enter_lounge() -> void:
 	_player.call("revive")
 	$Player/Weapon.call("set_weapon", PISTOL)
 	_pause.set("in_lounge", true)
+	_floor_clear_left = -1.0
+	_stop_music()
 	_build_lounge()
 
 func _build_lounge() -> void:
@@ -258,6 +268,7 @@ func _start_floor() -> void:
 	var kinds: Array = _layout.room_kinds
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
+	_play_floor_music()
 	_enter_room(Vector2i(0, 1))
 
 func _enter_room(from_dir: Vector2i) -> void:
@@ -291,9 +302,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 
 func _room_spec(cell: Vector2i) -> Dictionary:
 	var seed_value := _seed_for(cell)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var outline := _outline_for(rng)
+	var outline := _outline_for(cell)
 	var doors: Array = []
 	var dirs: Array[Vector2i] = []
 	if cell == _layout.start_cell:
@@ -303,24 +312,73 @@ func _room_spec(cell: Vector2i) -> Dictionary:
 			continue
 		if _has_room(cell + dir):
 			dirs.append(dir)
+	if not _doors_fit(outline, dirs):
+		outline = EnvRoom.rectangle(24.0, 16.0)
 	for dir in dirs:
 		var pos := _door_point(outline, dir)
 		if pos.x < 9000.0:
 			doors.append({"position": pos, "width": 2.3, "dir": dir})
 	return {"outline": outline, "doors": doors, "seed": seed_value}
 
-func _outline_for(rng: RandomNumberGenerator) -> PackedVector2Array:
-	match rng.randi_range(0, 3):
-		1:
-			return EnvRoom.rectangle(32.0, 22.0)
-		2:
+func _outline_for(cell: Vector2i) -> PackedVector2Array:
+	return _shape_outline(_shape_for(cell))
+
+func _shape_for(cell: Vector2i) -> String:
+	var cells: Array = _layout.cells
+	var shapes: Array = _layout.room_shapes
+	for i in range(cells.size()):
+		if cells[i] == cell and i < shapes.size():
+			return str(shapes[i])
+	return "wide"
+
+func _shape_outline(shape_name: String) -> PackedVector2Array:
+	match shape_name:
+		"small":
 			return EnvRoom.rectangle(18.0, 18.0)
-		3:
+		"l":
 			return PackedVector2Array([
-				Vector2(-12, -8), Vector2(4, -8), Vector2(4, 2), Vector2(12, 2), Vector2(12, 8), Vector2(-12, 8)
+				Vector2(-12, -10), Vector2(4, -10), Vector2(4, 2), Vector2(12, 2), Vector2(12, 10), Vector2(-12, 10)
+			])
+		"t":
+			return PackedVector2Array([
+				Vector2(-12, -10), Vector2(12, -10), Vector2(12, -2), Vector2(6, -2), Vector2(6, 10), Vector2(-6, 10), Vector2(-6, -2), Vector2(-12, -2)
+			])
+		"cut":
+			return PackedVector2Array([
+				Vector2(-12, -8), Vector2(8, -8), Vector2(12, -4), Vector2(12, 8), Vector2(-12, 8)
+			])
+		"block":
+			return EnvRoom.rectangle(20.0, 16.0)
+		"plus":
+			return PackedVector2Array([
+				Vector2(-6, -12), Vector2(6, -12), Vector2(6, -6), Vector2(14, -6), Vector2(14, 6), Vector2(6, 6), Vector2(6, 12), Vector2(-6, 12), Vector2(-6, 6), Vector2(-14, 6), Vector2(-14, -6), Vector2(-6, -6)
+			])
+		"u":
+			return PackedVector2Array([
+				Vector2(-12, -10), Vector2(-6, -10), Vector2(-6, 4), Vector2(6, 4), Vector2(6, -10), Vector2(12, -10), Vector2(12, 10), Vector2(-12, 10)
+			])
+		"hall":
+			return EnvRoom.rectangle(28.0, 12.0)
+		"alcove":
+			return PackedVector2Array([
+				Vector2(-12, -8), Vector2(12, -8), Vector2(12, 4), Vector2(6, 4), Vector2(6, 10), Vector2(-6, 10), Vector2(-6, 4), Vector2(-12, 4)
+			])
+		"twin":
+			return PackedVector2Array([
+				Vector2(-14, -8), Vector2(-2, -8), Vector2(-2, -4), Vector2(2, -4), Vector2(2, -8), Vector2(14, -8), Vector2(14, 8), Vector2(2, 8), Vector2(2, 4), Vector2(-2, 4), Vector2(-2, 8), Vector2(-14, 8)
+			])
+		"notch":
+			return PackedVector2Array([
+				Vector2(-12, -10), Vector2(12, -10), Vector2(12, 10), Vector2(4, 10), Vector2(4, 4), Vector2(-4, 4), Vector2(-4, 10), Vector2(-12, 10)
 			])
 		_:
-			return EnvRoom.rectangle(24.0, 16.0)
+			return EnvRoom.rectangle(32.0, 22.0)
+
+func _doors_fit(outline: PackedVector2Array, dirs: Array[Vector2i]) -> bool:
+	for dir in dirs:
+		if _door_point(outline, dir).x > 9000.0:
+			return false
+	return true
 
 func _door_point(outline: PackedVector2Array, dir: Vector2i) -> Vector2:
 	var center := Vector2.ZERO
@@ -486,6 +544,12 @@ func _physics_process(delta: float) -> void:
 			_death_left = -1.0
 			_enter_lounge()
 		return
+	if _floor_clear_left >= 0.0:
+		_floor_clear_left -= delta
+		if _floor_clear_left <= 0.0:
+			_floor_clear_left = -1.0
+			_enter_lounge()
+		return
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
 	if _locked and _enemies_down():
@@ -622,18 +686,23 @@ func _spawn_item_room(saved: Dictionary) -> void:
 
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
-	var spots: Array[Vector3] = [Vector3(-2.4, 0, 0), Vector3(0, 0, 0), Vector3(2.4, 0, 0)]
+	var spots: Array[Vector3] = [Vector3(-3.6, 0, 0), Vector3(-1.2, 0, 0), Vector3(1.2, 0, 0), Vector3(3.6, 0, 0)]
 	var count: int = mini(STOCK.items.size(), spots.size())
 	for i in range(count):
 		var data: Resource = STOCK.items[i]
 		if data == null or sold.has(i):
 			continue
 		var stand: Node3D = StandScript.new() as Node3D
-		var health_item: bool = int(data.get("kind")) == 0
+		var kind_id: int = int(data.get("kind"))
 		var look_kind: String = "weapon"
 		var weapon_id: String = ""
-		if health_item:
+		if kind_id == 0:
 			look_kind = "half" if int(data.get("heal_amount")) < 2 else "heart"
+		elif kind_id == 2:
+			look_kind = "cyber"
+			var cyber: Resource = data.get("cybernetic") as Resource
+			if cyber != null:
+				weapon_id = cyber.resource_path.get_file().get_basename()
 		else:
 			var weapon: Resource = data.get("weapon") as Resource
 			if weapon != null:
@@ -675,10 +744,15 @@ func _buy(stand: Dictionary) -> void:
 	var index: int = int(stand.get("index", -1))
 	if data == null:
 		return
-	var health_item: bool = int(data.get("kind")) == 0
+	var kind_id: int = int(data.get("kind"))
+	var health_item: bool = kind_id == 0
 	var price: int = int(data.get("price"))
 	if health_item and not _player.can_heal():
 		_flash("HEALTH FULL")
+		return
+	var cyber: Resource = data.get("cybernetic") as Resource
+	if kind_id == 2 and _owns_cyber(cyber):
+		_flash("ALREADY OWNED")
 		return
 	if not Run.spend_scrap(price):
 		_flash("NEED %d SCRAP" % price)
@@ -687,8 +761,12 @@ func _buy(stand: Dictionary) -> void:
 	if health_item:
 		_player.heal(int(data.get("heal_amount")))
 		granted = true
-	elif int(data.get("kind")) == 1 and data.get("weapon") != null:
+	elif kind_id == 1 and data.get("weapon") != null:
 		$Player/Weapon.call("set_weapon", data.get("weapon"))
+		granted = true
+	elif kind_id == 2 and cyber != null and _player.has_method("equip_cybernetic"):
+		_player.call("equip_cybernetic", cyber)
+		Run.add_cybernetic(cyber)
 		granted = true
 	if not granted:
 		Run.add_scrap(price)
@@ -726,6 +804,30 @@ func _take_choice(stand: Dictionary) -> void:
 			node.queue_free()
 	_stands.clear()
 	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
+
+func on_item_taken(_item: Dictionary) -> void:
+	if _in_lounge or _layout == null or _kind_for(_cell) != "boss":
+		return
+	if _floor_clear_left >= 0.0:
+		return
+	_flash("FLOOR CLEAR")
+	_floor_clear_left = 1.6
+
+func _owns_cyber(cyber: Resource) -> bool:
+	if cyber == null:
+		return false
+	for owned in Run.cybernetics:
+		if owned == cyber or (owned != null and not str(owned.resource_path).is_empty() and owned.resource_path == cyber.resource_path):
+			return true
+	return false
+
+func _play_floor_music() -> void:
+	if _music != null:
+		_music.call("play_location", "floor_1")
+
+func _stop_music() -> void:
+	if _music != null:
+		_music.call("stop_music")
 
 func _flash(text: String) -> void:
 	_prompt_left = 1.4

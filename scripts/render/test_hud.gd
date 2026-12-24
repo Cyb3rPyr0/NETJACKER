@@ -31,6 +31,7 @@ var _gun: Control
 var _room_label: Label
 var _scrap_label: Label
 var _ability_label: Label
+var _cyber_label: Label
 var _prompt: Label
 var _prompt_panel: Control
 var _minimap: Control
@@ -56,7 +57,10 @@ func bind(player: Node, weapon: Node) -> void:
 		player.ability_changed.connect(_on_ability)
 	if not Run.scrap_changed.is_connected(_on_scrap):
 		Run.scrap_changed.connect(_on_scrap)
+	if not Run.cybernetics_changed.is_connected(_on_cybernetics):
+		Run.cybernetics_changed.connect(_on_cybernetics)
 	_scrap = Run.scrap
+	_on_cybernetics()
 	var held: Resource = weapon.get("weapon") as Resource
 	var held_name: String = "Pistol"
 	if held != null:
@@ -87,6 +91,20 @@ func show_prompt(text: String) -> void:
 
 func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
+	_refresh()
+
+func _on_cybernetics() -> void:
+	_build()
+	var names: PackedStringArray = PackedStringArray()
+	for cyber in Run.cybernetics:
+		if cyber == null:
+			continue
+		var title: String = str(cyber.get("display_name"))
+		if not title.is_empty():
+			names.append(title.to_upper())
+	if _cyber_label != null:
+		_cyber_label.text = "  ".join(names)
+		_cyber_label.visible = not names.is_empty()
 	_refresh()
 
 func _on_ability(progress: float, ready: bool) -> void:
@@ -156,6 +174,10 @@ func _build() -> void:
 	vitals_col.add_child(dodge_row)
 	_ability_label = _caption("PULSE READY")
 	vitals_col.add_child(_ability_label)
+	_cyber_label = _caption("")
+	_cyber_label.add_theme_color_override("font_color", AMBER)
+	_cyber_label.visible = false
+	vitals_col.add_child(_cyber_label)
 	var scrap_row := HBoxContainer.new()
 	scrap_row.add_theme_constant_override("separation", 8)
 	scrap_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
