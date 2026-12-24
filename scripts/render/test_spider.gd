@@ -50,7 +50,7 @@ func _ready() -> void:
 	_metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.material_override = _metal
 	_glow = Sprite3D.new()
-	_glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_glow.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_glow.shaded = false
 	_glow.pixel_size = _sprite.pixel_size
 	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -126,6 +126,18 @@ func _aim(dir: Vector3) -> void:
 	if flat.length() > 0.05:
 		_face = flat.normalized()
 	_show_facing()
+
+func _process(_delta: float) -> void:
+	_face_camera()
+
+func _face_camera() -> void:
+	if _sprite == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var facing := cam.global_transform.basis.orthonormalized()
+	_sprite.global_transform = Transform3D(facing.scaled(_sprite.scale), _sprite.global_position)
 
 func _physics_process(delta: float) -> void:
 	if _state == State.DEAD:
