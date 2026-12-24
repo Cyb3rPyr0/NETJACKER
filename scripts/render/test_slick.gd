@@ -17,12 +17,14 @@ func _ready() -> void:
 	shape.position = Vector3(0, 0.2, 0)
 	add_child(shape)
 	var sprite := Sprite3D.new()
-	sprite.texture = SLICK
+	sprite.texture = load("res://assets/sprites/props/slick.png")
 	sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	sprite.rotation_degrees = Vector3(-90, 0, 0)
-	sprite.pixel_size = 0.02
+	sprite.pixel_size = 0.018
 	sprite.position = Vector3(0, 0.03, 0)
-	sprite.shaded = false
+	sprite.shaded = true
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	add_child(sprite)
 
 func _on_body_entered(body: Node) -> void:

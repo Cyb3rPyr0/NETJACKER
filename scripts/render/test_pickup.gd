@@ -41,8 +41,7 @@ func _ready() -> void:
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
 	var look: Node3D = Look.build(look_kind, weapon_id)
-	look.position = Vector3(0, 0.4, 0)
-	look.scale = Vector3(1.8, 1.8, 1.8)
+	look.position = Vector3(0, 0.45, 0)
 	add_child(look)
 
 func _physics_process(_delta: float) -> void:

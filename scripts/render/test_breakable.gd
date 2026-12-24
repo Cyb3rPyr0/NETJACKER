@@ -28,12 +28,8 @@ func _ready() -> void:
 	shape.shape = box
 	shape.position = Vector3(0, 0.4, 0)
 	add_child(shape)
-	var sprite := Sprite3D.new()
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.shaded = true
-	sprite.pixel_size = 0.014
-	sprite.position = Vector3(0, 0.45, 0)
-	sprite.texture = BARREL if kind == "barrel" else CRATE
+	var Prop := preload("res://scripts/render/test_prop_sprite.gd")
+	var sprite: Sprite3D = Prop.make("barrel" if kind == "barrel" else "crate", 0.028, 0.85)
 	add_child(sprite)
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
