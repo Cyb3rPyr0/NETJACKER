@@ -54,6 +54,7 @@ func _fire() -> void:
 	shot.set("speed", float(WEAPON.get("bullet_speed")))
 	shot.set("max_range", float(WEAPON.get("bullet_range")))
 	shot.set("damage", float(WEAPON.get("damage")))
+	shot.set("knockback", float(WEAPON.get("knockback")))
 	ammo -= 1
 	_cooldown = float(WEAPON.get("fire_interval"))
 	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))

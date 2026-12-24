@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## Test-room player. Same movement, dodge, and health numbers as the 2D player.
+## Test-room player. Dodge and health match the 2D player. Walk speed is 270.
 ## Drawing stays on the mesh. This script does not load sprites.
 
 signal dodge_charges_changed(charges: int)
@@ -7,7 +7,7 @@ signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
 signal health_changed(health: int, max_health: int)
 
 const Scale := preload("res://scripts/render/world_scale.gd")
-const BASE_SPEED: float = 240.0
+const BASE_SPEED: float = 270.0
 const ACCELERATION: float = 2200.0
 const FRICTION: float = 2600.0
 const DODGE_DURATION: float = 0.2
@@ -15,13 +15,21 @@ const DODGE_SPEED: float = 620.0
 const MAX_HEALTH: int = 6
 const DODGE_COUNT: int = 1
 const DODGE_REFRESH: float = 3.0
+const KNOCKBACK_SPEED: float = 280.0
+const KNOCKBACK_DECAY: float = 1400.0
+const HIT_INVULNERABLE_TIME: float = 1.0
+const HIT_FLASH_TIME: float = 0.18
 
 var aim_direction: Vector2 = Vector2.RIGHT
 var health: int = MAX_HEALTH
 var dodge_charges: int = DODGE_COUNT
 var invulnerable: bool = false
+var hit_invulnerable: bool = false
 
 var _move_velocity: Vector2 = Vector2.ZERO
+var _knockback: Vector2 = Vector2.ZERO
+var _hit_invuln_left: float = 0.0
+var _hit_flash_left: float = 0.0
 var _dodge_time_left: float = 0.0
 var _dodge_direction: Vector2 = Vector2.ZERO
 var _refresh_progress: float = 0.0
@@ -45,9 +53,18 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dodge"):
 		_try_dodge(input_dir)
 
+	if hit_invulnerable:
+		_hit_invuln_left -= delta
+		if _hit_invuln_left <= 0.0:
+			hit_invulnerable = false
+	if _hit_flash_left > 0.0:
+		_hit_flash_left -= delta
+		_body.modulate = Color(1.8, 0.7, 0.7) if _hit_flash_left > 0.0 else Color.WHITE
+
 	if invulnerable:
 		_dodge_time_left -= delta
 		_move_velocity = _dodge_direction * DODGE_SPEED
+		_knockback = Vector2.ZERO
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
 	else:
@@ -55,9 +72,11 @@ func _physics_process(delta: float) -> void:
 		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
 		_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
-	velocity = Vector3(Scale.metres(_move_velocity.x), 0.0, Scale.metres(_move_velocity.y))
+	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
+	var pushed: Vector2 = _move_velocity + _knockback
+	velocity = Vector3(Scale.metres(pushed.x), 0.0, Scale.metres(pushed.y))
 	move_and_slide()
-	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE
+	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE - _knockback
 
 	_update_sprite(delta, input_dir)
 
@@ -85,11 +104,17 @@ func _update_sprite(delta: float, input_dir: Vector2) -> void:
 	_body.texture = load(path)
 	_body.flip_h = flip
 
-func take_damage(amount: int) -> void:
-	if invulnerable or amount <= 0:
+func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
+	if invulnerable or hit_invulnerable or amount <= 0:
 		return
 	health = maxi(health - amount, 0)
 	health_changed.emit(health, MAX_HEALTH)
+	if from_direction != Vector2.ZERO:
+		_knockback = from_direction.normalized() * KNOCKBACK_SPEED
+	hit_invulnerable = true
+	_hit_invuln_left = HIT_INVULNERABLE_TIME
+	_hit_flash_left = HIT_FLASH_TIME
+	_body.modulate = Color(1.8, 0.7, 0.7)
 
 func _update_aim() -> void:
 	if _camera == null:

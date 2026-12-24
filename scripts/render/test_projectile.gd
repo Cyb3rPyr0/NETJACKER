@@ -7,6 +7,7 @@ var direction: Vector3 = Vector3.RIGHT
 var speed: float = 700.0
 var max_range: float = 700.0
 var damage: float = 1.0
+var knockback: float = 120.0
 
 var _travelled: float = 0.0
 var _hit: bool = false
@@ -31,5 +32,6 @@ func _on_body_entered(body: Node) -> void:
 		return
 	_hit = true
 	if body.has_method("take_damage"):
-		body.call("take_damage", damage)
+		var push := Vector2(direction.x, direction.z)
+		body.call("take_damage", damage, push, knockback)
 	queue_free()

@@ -11,6 +11,8 @@ const JUMP_SPEED: float = 460.0
 const JUMP_TIME: float = 0.32
 const RECOVER_TIME: float = 0.5
 const MAX_HEALTH: float = 2.0
+const KNOCKBACK_DECAY: float = 900.0
+const HIT_DAMAGE: int = 2
 
 enum State { WALK, CHARGE, JUMP, RECOVER, DEAD }
 
@@ -21,13 +23,53 @@ var _jump_dir: Vector3 = Vector3.RIGHT
 var _player: Node3D
 var _sprite: Sprite3D
 var _face: Vector2 = Vector2(0.0, 1.0)
+var _knockback: Vector3 = Vector3.ZERO
+var _flash_left: float = 0.0
+var _hit_player: bool = false
+var _warn: MeshInstance3D
+var _warn_mat: StandardMaterial3D
+var _mark: MeshInstance3D
+var _mark_mat: StandardMaterial3D
 
 const SPIDER: String = "res://assets/sprites/spider/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
 func _ready() -> void:
 	_sprite = $Body
+	_build_warning()
 	_show_facing()
+
+func _build_warning() -> void:
+	_warn_mat = _glow_mat(Color(1.0, 0.45, 0.12, 0.0))
+	_mark_mat = _glow_mat(Color(1.0, 0.55, 0.15, 0.0))
+	_warn = MeshInstance3D.new()
+	var strip := PlaneMesh.new()
+	strip.size = Vector2(0.22, 1.0)
+	_warn.mesh = strip
+	_warn.material_override = _warn_mat
+	_warn.visible = false
+	add_child(_warn)
+	_mark = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.42
+	disc.bottom_radius = 0.42
+	disc.height = 0.02
+	disc.radial_segments = 24
+	_mark.mesh = disc
+	_mark.material_override = _mark_mat
+	_mark.visible = false
+	add_child(_mark)
+
+func _glow_mat(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = Color(color.r, color.g, color.b)
+	mat.emission_energy_multiplier = 2.4
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
 
 func _show_facing() -> void:
 	if _sprite == null:
@@ -57,62 +99,141 @@ func _physics_process(delta: float) -> void:
 		return
 	if _player == null:
 		_player = get_parent().get_node_or_null("Player") as Node3D
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _sprite != null and _state != State.DEAD:
+			_sprite.modulate = Color(2.2, 2.2, 2.2) if _flash_left > 0.0 else Color.WHITE
 	_timer -= delta
+	var move := Vector3.ZERO
 	match _state:
 		State.WALK:
-			_walk()
+			move = _walk()
 		State.CHARGE:
-			velocity = Vector3.ZERO
+			_update_charge()
 			if _timer <= 0.0:
 				_start_jump()
 		State.JUMP:
-			velocity = _jump_dir * Scale.metres(JUMP_SPEED)
+			move = _jump_dir * Scale.metres(JUMP_SPEED)
+			_update_jump_pose()
 			if _timer <= 0.0:
-				_state = State.RECOVER
-				_timer = RECOVER_TIME
-				velocity = Vector3.ZERO
-				_show_facing()
+				_begin_recover()
 		State.RECOVER:
-			velocity = Vector3.ZERO
 			if _timer <= 0.0:
 				_state = State.WALK
+				_reset_pose()
+	_knockback = _knockback.move_toward(Vector3.ZERO, Scale.metres(KNOCKBACK_DECAY) * delta)
+	velocity = move + _knockback
 	move_and_slide()
-	if _state == State.JUMP and _player != null and global_position.distance_to(_player.global_position) < 0.7:
+	if _state == State.JUMP and not _hit_player and _player != null and global_position.distance_to(_player.global_position) < 0.7:
 		if _player.has_method("take_damage"):
-			_player.take_damage(2)
+			var away := _player.global_position - global_position
+			_player.take_damage(HIT_DAMAGE, Vector2(away.x, away.z))
+			_hit_player = true
 
-func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _state == State.DEAD or amount <= 0.0:
 		return
 	health -= amount
+	_flash_left = 0.12
+	if _sprite != null:
+		_sprite.modulate = Color(2.2, 2.2, 2.2)
+	if dir != Vector2.ZERO and knockback > 0.0:
+		_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(knockback)
 	if health <= 0.0:
 		_die()
 
-func _walk() -> void:
+func _walk() -> Vector3:
 	if _player != null and global_position.distance_to(_player.global_position) <= Scale.metres(DETECT):
-		_state = State.CHARGE
-		_timer = CHARGE_TIME
-		velocity = Vector3.ZERO
-		_show_facing()
-		return
+		_begin_charge()
+		return Vector3.ZERO
 	var drift: Vector3 = Vector3(sin(Time.get_ticks_msec() * 0.001), 0.0, cos(Time.get_ticks_msec() * 0.0013))
-	velocity = drift.normalized() * Scale.metres(WALK_SPEED)
-	_aim(velocity)
+	var move: Vector3 = drift.normalized() * Scale.metres(WALK_SPEED)
+	_aim(move)
+	return move
+
+func _begin_charge() -> void:
+	_state = State.CHARGE
+	_timer = CHARGE_TIME
+	_face_player()
+	_set_warning(true)
+
+func _face_player() -> void:
+	if _player == null:
+		return
+	_jump_dir = _player.global_position - global_position
+	_jump_dir.y = 0.0
+	if _jump_dir.length() < 0.01:
+		_jump_dir = Vector3.RIGHT
+	_jump_dir = _jump_dir.normalized()
+	_aim(_jump_dir)
+
+func _update_charge() -> void:
+	var t: float = 1.0 - clampf(_timer / CHARGE_TIME, 0.0, 1.0)
+	if t < 0.5:
+		_face_player()
+	if _sprite != null:
+		var crouch: float = 1.0 - 0.18 * t
+		_sprite.scale = Vector3(1.0 + 0.12 * t, crouch, 1.0)
+		_sprite.modulate = Color.WHITE.lerp(Color(1.7, 0.75, 0.35), t)
+	_place_warning(t)
+
+func _place_warning(t: float) -> void:
+	var reach: float = Scale.metres(JUMP_SPEED * JUMP_TIME) * (0.35 + 0.65 * t)
+	var yaw: float = atan2(_jump_dir.x, _jump_dir.z)
+	_warn.visible = true
+	_warn.scale = Vector3(1.0, 1.0, reach)
+	_warn.rotation = Vector3(0.0, yaw, 0.0)
+	_warn.position = _jump_dir * (reach * 0.5) + Vector3(0.0, 0.04, 0.0)
+	var pulse: float = 0.35 + 0.5 * t + 0.15 * sin(Time.get_ticks_msec() * 0.02)
+	_warn_mat.albedo_color = Color(1.0, 0.42, 0.1, pulse)
+	_warn_mat.emission_energy_multiplier = 1.6 + 2.2 * t
+	_mark.visible = true
+	_mark.position = _jump_dir * reach + Vector3(0.0, 0.03, 0.0)
+	var grow: float = 0.7 + 0.45 * t
+	_mark.scale = Vector3(grow, 1.0, grow)
+	_mark_mat.albedo_color = Color(1.0, 0.55, 0.16, 0.25 + 0.55 * t)
+
+func _set_warning(on: bool) -> void:
+	if _warn != null:
+		_warn.visible = on
+	if _mark != null:
+		_mark.visible = on
 
 func _start_jump() -> void:
 	_state = State.JUMP
 	_timer = JUMP_TIME
-	if _player != null:
-		_jump_dir = _player.global_position - global_position
-		_jump_dir.y = 0.0
-		if _jump_dir.length() < 0.01:
-			_jump_dir = Vector3.RIGHT
-		_jump_dir = _jump_dir.normalized()
+	_hit_player = false
+	_set_warning(false)
 	_aim(_jump_dir)
+
+func _update_jump_pose() -> void:
+	if _sprite == null:
+		return
+	var t: float = 1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0)
+	var hop: float = sin(t * PI)
+	_sprite.position.y = 0.7 + 0.35 * hop
+	_sprite.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
+	_sprite.modulate = Color.WHITE
+
+func _begin_recover() -> void:
+	_state = State.RECOVER
+	_timer = RECOVER_TIME
+	_reset_pose()
+
+func _reset_pose() -> void:
+	_set_warning(false)
+	if _sprite == null:
+		return
+	_sprite.position.y = 0.7
+	_sprite.scale = Vector3.ONE
+	if _flash_left <= 0.0:
+		_sprite.modulate = Color.WHITE
+	_show_facing()
 
 func _die() -> void:
 	_state = State.DEAD
 	velocity = Vector3.ZERO
+	_set_warning(false)
 	_show_facing()
 	if _sprite != null:
 		_sprite.modulate = Color(0.3, 0.3, 0.3, 1)
