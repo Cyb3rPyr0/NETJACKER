@@ -27,7 +27,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node) -> void:
 	if _hit:
 		return
-	if body.name == "Spider" or body.name == "Drone" or body.name == "Floor":
+	if body.is_in_group("enemy") or body.name == "Floor":
 		return
 	_hit = true
 	if body.name == "Player" and body.has_method("take_damage"):

@@ -51,6 +51,7 @@ const SPIDER: String = "res://assets/sprites/spider/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
 func _ready() -> void:
+	add_to_group("enemy")
 	_sprite = $Body
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

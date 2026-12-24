@@ -2,7 +2,11 @@ extends Node3D
 ## 3D floor host. One room is built at a time. Walking through an open door changes room.
 
 const FloorGeneratorScript := preload("res://scripts/floor/floor_generator.gd")
+const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
+const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const SPIDER_COUNT: int = 3
+const DRONE_COUNT: int = 2
 
 var _player: Node3D
 var _label: Label
@@ -13,6 +17,7 @@ var _locked: bool = true
 var _grace: float = 0.0
 var _cleared: Dictionary = {}
 var _run_seed: int = 0
+var _enemies: Array[Node3D] = []
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
@@ -45,23 +50,10 @@ func _enter_room(from_dir: Vector2i) -> void:
 		var inward: Vector3 = -entry.outward
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
-	var spider: Node3D = get_node_or_null("Spider")
-	var drone: Node3D = get_node_or_null("Drone")
-	_locked = not _cleared.has(_cell)
-	if spider != null:
-		spider.visible = _locked
-		spider.set_physics_process(_locked)
-		if _locked:
-			spider.global_position = Vector3(2.4, spider.global_position.y, -1.6)
-			if spider.get("health") != null:
-				spider.health = 2.0
-	if drone != null:
-		drone.visible = _locked
-		drone.set_physics_process(_locked)
-		if _locked:
-			drone.global_position = Vector3(-2.6, 0.0, 2.2)
-			if drone.get("health") != null:
-				drone.health = 2.0
+	_clear_enemies()
+	_locked = not _cleared.has(_cell) and _room_has_fight()
+	if _locked:
+		_spawn_enemies(spec.outline, int(spec.seed))
 	_label.text = "seed %d   room %d,%d" % [_run_seed, _cell.x, _cell.y]
 
 func _room_spec(cell: Vector2i) -> Dictionary:
@@ -137,13 +129,89 @@ func _seed_for(cell: Vector2i) -> int:
 			return int(seeds[i])
 	return 1
 
-func _enemy_down(node_name: String) -> bool:
-	var enemy: Node = get_node_or_null(node_name)
-	if enemy == null:
-		return true
-	if enemy.get("health") == null:
+func _room_has_fight() -> bool:
+	if _cell == _layout.start_cell:
 		return false
-	return float(enemy.health) <= 0.0
+	var kind: String = _kind_for(_cell)
+	return kind != "item" and kind != "shop"
+
+func _kind_for(cell: Vector2i) -> String:
+	var cells: Array = _layout.cells
+	var kinds: Array = _layout.room_kinds
+	for i in range(cells.size()):
+		if cells[i] == cell:
+			return str(kinds[i])
+	return "combat"
+
+func _clear_enemies() -> void:
+	for enemy in _enemies:
+		if is_instance_valid(enemy):
+			enemy.free()
+	_enemies.clear()
+
+func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 17
+	var spots: Array[Vector3] = []
+	_spawn_group(SPIDER_SCENE, "Spider", SPIDER_COUNT, outline, rng, spots)
+	_spawn_group(DRONE_SCENE, "Drone", DRONE_COUNT, outline, rng, spots)
+
+func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
+	for i in range(count):
+		var enemy: Node3D = scene.instantiate() as Node3D
+		enemy.name = "%s%d" % [prefix, i]
+		add_child(enemy)
+		enemy.global_position = _enemy_spot(outline, rng, spots)
+		_enemies.append(enemy)
+
+func _enemy_spot(outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> Vector3:
+	var bounds := _outline_bounds(outline)
+	for _try in range(40):
+		var point := Vector2(
+			rng.randf_range(bounds.position.x + 2.2, bounds.end.x - 2.2),
+			rng.randf_range(bounds.position.y + 2.2, bounds.end.y - 2.2)
+		)
+		if not _inside(outline, point):
+			continue
+		var at := Vector3(point.x, 0.0, point.y)
+		if at.distance_to(_player.global_position) < 4.5:
+			continue
+		var clear: bool = true
+		for spot in spots:
+			if at.distance_to(spot) < 2.4:
+				clear = false
+				break
+		if clear:
+			spots.append(at)
+			return at
+	var fallback := Vector3(bounds.get_center().x, 0.0, bounds.get_center().y)
+	spots.append(fallback)
+	return fallback
+
+func _outline_bounds(outline: PackedVector2Array) -> Rect2:
+	var bounds := Rect2(outline[0], Vector2.ZERO)
+	for point in outline:
+		bounds = bounds.expand(point)
+	return bounds
+
+func _inside(outline: PackedVector2Array, point: Vector2) -> bool:
+	var hit: bool = false
+	var j: int = outline.size() - 1
+	for i in range(outline.size()):
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[j]
+		if ((a.y > point.y) != (b.y > point.y)) and (point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y + 0.00001) + a.x):
+			hit = not hit
+		j = i
+	return hit
+
+func _enemies_down() -> bool:
+	for enemy in _enemies:
+		if not is_instance_valid(enemy):
+			continue
+		if enemy.get("health") == null or float(enemy.health) > 0.0:
+			return false
+	return true
 
 func _has_room(cell: Vector2i) -> bool:
 	for item in _layout.cells:
@@ -155,7 +223,7 @@ func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
 	_grace = maxf(_grace - delta, 0.0)
-	if _locked and _enemy_down("Spider") and _enemy_down("Drone"):
+	if _locked and _enemies_down():
 		_locked = false
 		_cleared[_cell] = true
 	for door in _doors:
