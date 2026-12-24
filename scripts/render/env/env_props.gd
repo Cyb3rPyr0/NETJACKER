@@ -1,0 +1,116 @@
+class_name EnvProps
+extends RefCounted
+## Seeded props. Same seed rebuilds the same clutter.
+
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int) -> void:
+	var root := Node3D.new()
+	root.name = "EnvProps"
+	parent.add_child(root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var spots: Array[Vector3] = [
+		Vector3(-9.2, 0, -5.4),
+		Vector3(9.0, 0, -5.6),
+		Vector3(-9.4, 0, 4.6),
+		Vector3(8.8, 0, 4.2),
+		Vector3(-6.5, 0, -6.4),
+		Vector3(6.2, 0, 6.1),
+	]
+	var kinds := ["cabinet", "barrel", "crate", "pipe", "vent", "cabinet"]
+	for i in range(spots.size()):
+		var at: Vector3 = spots[i]
+		if not _allowed(at, outline, doors, spawn):
+			continue
+		_place(root, kinds[i], at, rng)
+
+static func _allowed(at: Vector3, outline: PackedVector2Array, doors: Array, spawn: Vector3) -> bool:
+	if Vector2(at.x, at.z).distance_to(Vector2(spawn.x, spawn.z)) < 3.2:
+		return false
+	if absf(at.x) < 2.4 and absf(at.z) < 2.4:
+		return false
+	for door in doors:
+		var pos: Vector2 = door.position
+		if Vector2(at.x, at.z).distance_to(pos) < 3.0:
+			return false
+	return Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), outline)
+
+static func _place(root: Node3D, kind: String, at: Vector3, rng: RandomNumberGenerator) -> void:
+	match kind:
+		"cabinet":
+			_cabinet(root, at, rng.randf_range(-0.2, 0.2))
+		"barrel":
+			_barrel(root, at)
+		"crate":
+			_crate(root, at, rng.randf_range(0.0, 0.6))
+		"pipe":
+			_pipe(root, at)
+		"vent":
+			_vent(root, at)
+
+static func _cabinet(root: Node3D, at: Vector3, yaw: float) -> void:
+	_solid(root, at + Vector3(0, 0.85, 0), Vector3(0.9, 1.7, 0.55), yaw, EnvMaterials.paint(Color(0.22, 0.28, 0.34)))
+	_box(root, at + Vector3(0, 1.15, 0.29), Vector3(0.22, 0.08, 0.04), yaw, EnvMaterials.glow(Color(0.2, 0.85, 0.9), 1.6))
+
+static func _barrel(root: Node3D, at: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = at + Vector3(0, 0.45, 0)
+	var mesh := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.32
+	cyl.bottom_radius = 0.32
+	cyl.height = 0.9
+	mesh.mesh = cyl
+	mesh.material_override = EnvMaterials.rust()
+	body.add_child(mesh)
+	var shape := CollisionShape3D.new()
+	var cyl_shape := CylinderShape3D.new()
+	cyl_shape.radius = 0.32
+	cyl_shape.height = 0.9
+	shape.shape = cyl_shape
+	body.add_child(shape)
+	root.add_child(body)
+
+static func _crate(root: Node3D, at: Vector3, yaw: float) -> void:
+	_solid(root, at + Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), yaw, EnvMaterials.paint(Color(0.34, 0.3, 0.24)))
+
+static func _pipe(root: Node3D, at: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.12
+	cyl.bottom_radius = 0.12
+	cyl.height = 2.4
+	mesh.mesh = cyl
+	mesh.material_override = EnvMaterials.trim()
+	mesh.position = at + Vector3(0, 0.12, 0)
+	mesh.rotation.z = PI * 0.5
+	root.add_child(mesh)
+
+static func _vent(root: Node3D, at: Vector3) -> void:
+	_box(root, at + Vector3(0, 1.7, 0), Vector3(1.1, 0.7, 0.18), 0.0, EnvMaterials.trim())
+
+static func _solid(root: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Material) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.rotation.y = yaw
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	body.add_child(mesh)
+	var shape := CollisionShape3D.new()
+	var col := BoxShape3D.new()
+	col.size = size
+	shape.shape = col
+	body.add_child(shape)
+	root.add_child(body)
+
+static func _box(root: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Material) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	mesh.position = pos
+	mesh.rotation.y = yaw
+	root.add_child(mesh)
