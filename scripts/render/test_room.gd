@@ -20,11 +20,12 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _door == null or _player == null:
 		return
-	var near: bool = _player.global_position.distance_to(Vector3(0, 0, 7.2)) < 2.3
+	var near: bool = _player.global_position.distance_to(Vector3(0, 0, 7.2)) < 1.25
 	var target: float = 1.0 if near else 0.0
 	_door_open = move_toward(_door_open, target, delta * 2.4)
 	_door.position.x = -2.35 * _door_open
 	if _door_body != null:
+		_door_body.position.x = _door.position.x
 		_door_body.collision_layer = 0 if _door_open > 0.85 else 1
 
 func _dress_walls() -> void:
@@ -76,25 +77,25 @@ func _cut_south_door() -> void:
 	var frame := _metal(Color(0.5, 0.52, 0.56), true)
 	_solid(Vector3(-6.65, 1.6, 8), Vector3(11.1, 3.2, 0.4), plate)
 	_solid(Vector3(6.65, 1.6, 8), Vector3(11.1, 3.2, 0.4), plate)
-	_solid(Vector3(0, 2.8, 8), Vector3(2.2, 0.8, 0.4), plate)
-	_box(Vector3(-1.22, 1.2, 7.72), Vector3(0.22, 2.4, 0.55), frame)
-	_box(Vector3(1.22, 1.2, 7.72), Vector3(0.22, 2.4, 0.55), frame)
-	_box(Vector3(0, 2.5, 7.72), Vector3(2.66, 0.22, 0.55), frame)
-	_box(Vector3(0, 0.05, 7.78), Vector3(2.3, 0.1, 0.5), frame)
+	_solid(Vector3(0, 3.02, 8), Vector3(2.2, 0.36, 0.4), plate)
+	_box(Vector3(-1.22, 1.45, 8.28), Vector3(0.22, 2.9, 0.28), frame)
+	_box(Vector3(1.22, 1.45, 8.28), Vector3(0.22, 2.9, 0.28), frame)
+	_box(Vector3(0, 2.98, 8.28), Vector3(2.66, 0.2, 0.28), frame)
+	_box(Vector3(0, 0.05, 8.22), Vector3(2.3, 0.1, 0.36), frame)
 	_door = MeshInstance3D.new()
 	var panel := BoxMesh.new()
-	panel.size = Vector3(2.15, 2.35, 0.12)
+	panel.size = Vector3(2.15, 2.85, 0.1)
 	_door.mesh = panel
 	_door.material_override = _door_mat()
-	_door.position = Vector3(0, 1.2, 7.86)
+	_door.position = Vector3(0, 1.45, 8.34)
 	add_child(_door)
 	_door_body = StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.15, 2.35, 0.16)
+	box.size = Vector3(2.15, 2.85, 0.16)
 	shape.shape = box
 	_door_body.add_child(shape)
-	_door_body.position = Vector3(0, 1.2, 7.86)
+	_door_body.position = Vector3(0, 1.45, 8.34)
 	add_child(_door_body)
 	var lamp := MeshInstance3D.new()
 	var lamp_mesh := BoxMesh.new()
@@ -107,8 +108,15 @@ func _cut_south_door() -> void:
 	glow.emission = GLOW
 	glow.emission_energy_multiplier = 2.2
 	lamp.material_override = glow
-	lamp.position = Vector3(0, 2.62, 7.42)
+	lamp.position = Vector3(0, 2.98, 8.46)
 	add_child(lamp)
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(0.75, 0.82, 0.95)
+	fill.light_energy = 2.4
+	fill.omni_range = 4.5
+	fill.shadow_enabled = false
+	fill.position = Vector3(0, 2.1, 9.6)
+	add_child(fill)
 
 func _solid(pos: Vector3, size: Vector3, material: Material) -> void:
 	var body := StaticBody3D.new()
@@ -127,9 +135,11 @@ func _solid(pos: Vector3, size: Vector3, material: Material) -> void:
 	add_child(body)
 
 func _door_mat() -> StandardMaterial3D:
-	var mat := _metal(Color(0.9, 0.9, 0.92), true)
+	var mat := _metal(Color(1.15, 1.16, 1.2), true)
 	mat.albedo_texture = load("res://assets/textures/door_panel.png")
 	mat.normal_texture = load("res://assets/textures/door_panel_n.png")
+	mat.metallic = 0.45
+	mat.roughness = 0.55
 	mat.uv1_scale = Vector3(1, 1, 1)
 	return mat
 
