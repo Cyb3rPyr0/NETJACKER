@@ -8,20 +8,33 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spa
 	parent.add_child(root)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var spots: Array[Vector3] = [
-		Vector3(-9.2, 0, -5.4),
-		Vector3(9.0, 0, -5.6),
-		Vector3(-9.4, 0, 4.6),
-		Vector3(8.8, 0, 4.2),
-		Vector3(-6.5, 0, -6.4),
-		Vector3(6.2, 0, 6.1),
-	]
+	var spots: Array[Vector3] = []
+	var min_p := outline[0]
+	var max_p := outline[0]
+	for p in outline:
+		min_p = Vector2(minf(min_p.x, p.x), minf(min_p.y, p.y))
+		max_p = Vector2(maxf(max_p.x, p.x), maxf(max_p.y, p.y))
+	var x := min_p.x + 1.6
+	while x < max_p.x - 1.4:
+		var z := min_p.y + 1.6
+		while z < max_p.y - 1.4:
+			var at := Vector3(x, 0, z)
+			if _allowed(at, outline, doors, spawn):
+				spots.append(at)
+			z += 2.4
+		x += 2.4
+	for i in range(spots.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: Vector3 = spots[i]
+		spots[i] = spots[j]
+		spots[j] = swap
 	var kinds := ["cabinet", "barrel", "crate", "pipe", "vent", "cabinet"]
-	for i in range(spots.size()):
-		var at: Vector3 = spots[i]
-		if not _allowed(at, outline, doors, spawn):
-			continue
-		_place(root, kinds[i], at, rng)
+	var placed := 0
+	for at in spots:
+		if placed >= 6:
+			break
+		_place(root, kinds[placed], at, rng)
+		placed += 1
 
 static func _allowed(at: Vector3, outline: PackedVector2Array, doors: Array, spawn: Vector3) -> bool:
 	if Vector2(at.x, at.z).distance_to(Vector2(spawn.x, spawn.z)) < 3.2:

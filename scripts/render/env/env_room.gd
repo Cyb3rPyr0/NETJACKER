@@ -12,16 +12,50 @@ static func rectangle(width: float, depth: float) -> PackedVector2Array:
 		Vector2(-hx, hz),
 	])
 
+static func shape(index: int) -> Dictionary:
+	match index:
+		1:
+			return {"outline": rectangle(32.0, 22.0), "doors": [{"position": Vector2(0, 11), "width": 2.3}], "seed": 21}
+		2:
+			return {"outline": rectangle(18.0, 18.0), "doors": [{"position": Vector2(0, 9), "width": 2.3}], "seed": 22}
+		3:
+			return {"outline": PackedVector2Array([
+				Vector2(-12, -8), Vector2(4, -8), Vector2(4, 2), Vector2(12, 2), Vector2(12, 8), Vector2(-12, 8)
+			]), "doors": [{"position": Vector2(0, 8), "width": 2.3}], "seed": 23}
+		_:
+			return {"outline": rectangle(24.0, 16.0), "doors": [{"position": Vector2(0, 8), "width": 2.3}], "seed": 11}
+
+static func clear(parent: Node3D) -> void:
+	for child in parent.get_children():
+		if str(child.name).begins_with("Env"):
+			child.free()
+
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int) -> Dictionary:
 	_hide_old(parent)
+	_fit_floor(parent, outline)
 	EnvFloor.build(parent, outline, EnvMaterials.floor_plate())
 	EnvWalls.build(parent, outline, doors, EnvMaterials.wall_plate(), EnvMaterials.trim())
 	EnvProps.build(parent, outline, doors, spawn, seed_value)
-	EnvLights.build(parent, doors)
+	EnvLights.build(parent, outline, doors)
 	var door_nodes := {}
 	if doors.size() > 0:
 		door_nodes = _door(parent, doors[0])
 	return door_nodes
+
+static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
+	var floor_body: StaticBody3D = parent.get_node_or_null("Floor")
+	if floor_body == null:
+		return
+	var min_p := outline[0]
+	var max_p := outline[0]
+	for p in outline:
+		min_p = Vector2(minf(min_p.x, p.x), minf(min_p.y, p.y))
+		max_p = Vector2(maxf(max_p.x, p.x), maxf(max_p.y, p.y))
+	var col: CollisionShape3D = floor_body.get_node("Collision")
+	var box := BoxShape3D.new()
+	box.size = Vector3(max_p.x - min_p.x, 0.2, max_p.y - min_p.y)
+	col.shape = box
+	floor_body.position = Vector3((min_p.x + max_p.x) * 0.5, -0.1, (min_p.y + max_p.y) * 0.5)
 
 static func _hide_old(parent: Node3D) -> void:
 	for node_name in ["Floor", "WallNorth", "WallSouth", "WallWest", "WallEast"]:
@@ -46,6 +80,7 @@ static func _door(parent: Node3D, door: Dictionary) -> Dictionary:
 	_frame(parent, Vector3(pos.x + width * 0.5 + 0.12, 1.45, pos.y + 0.28), Vector3(0.22, 2.9, 0.28), frame)
 	_frame(parent, Vector3(pos.x, 2.98, pos.y + 0.28), Vector3(width + 0.5, 0.2, 0.28), frame)
 	var panel := MeshInstance3D.new()
+	panel.name = "EnvDoor"
 	var box := BoxMesh.new()
 	box.size = Vector3(width - 0.15, 2.85, 0.1)
 	panel.mesh = box
@@ -55,6 +90,7 @@ static func _door(parent: Node3D, door: Dictionary) -> Dictionary:
 	mat.roughness = 0.5
 	panel.material_override = mat
 	var fill := OmniLight3D.new()
+	fill.name = "EnvDoorFill"
 	fill.light_color = Color(0.8, 0.84, 0.95)
 	fill.light_energy = 2.2
 	fill.omni_range = 4.2
@@ -63,6 +99,7 @@ static func _door(parent: Node3D, door: Dictionary) -> Dictionary:
 	panel.position = Vector3(pos.x, 1.45, pos.y + 0.34)
 	parent.add_child(panel)
 	var body := StaticBody3D.new()
+	body.name = "EnvDoorBody"
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
 	col.size = Vector3(width - 0.15, 2.85, 0.16)
@@ -74,6 +111,7 @@ static func _door(parent: Node3D, door: Dictionary) -> Dictionary:
 
 static func _frame(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
 	var mesh := MeshInstance3D.new()
+	mesh.name = "EnvDoorFrame"
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box

@@ -14,9 +14,11 @@ static func _mesh(outline: PackedVector2Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tile: float = EnvMaterials.TILE_METRES
-	# Fan from the first point. Fine for the convex rooms in milestone 1 and 2 rectangles.
-	for i in range(1, outline.size() - 1):
-		_tri(st, outline[0], outline[i], outline[i + 1], tile)
+	var indices: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
+	var i := 0
+	while i + 2 < indices.size():
+		_tri(st, outline[indices[i]], outline[indices[i + 1]], outline[indices[i + 2]], tile)
+		i += 3
 	st.generate_normals()
 	st.generate_tangents()
 	return st.commit()
