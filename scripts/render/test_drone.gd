@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const SHOT: PackedScene = preload("res://scenes/render/test_enemy_shot.tscn")
 const DRONE: String = "res://assets/sprites/drone/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
@@ -152,6 +153,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if _dead or amount <= 0.0:
 		return
 	health -= amount
+	Sfx.play(self, Sfx.HIT, "HitSfx")
 	_flash_left = 0.12
 	_paint(Color(2.2, 2.2, 2.2))
 	if dir != Vector2.ZERO and knockback > 0.0:

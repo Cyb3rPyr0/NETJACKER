@@ -9,6 +9,7 @@ const StandScript := preload("res://scripts/render/test_stand.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
@@ -495,6 +496,8 @@ func _physics_process(delta: float) -> void:
 	for door in _doors:
 		var near: bool = (not _locked) and _player.global_position.distance_to(door.at) < 1.6
 		var target: float = 1.0 if near else 0.0
+		if target > 0.0 and float(door.open) <= 0.0:
+			Sfx.play(self, Sfx.DOOR, "DoorSfx")
 		door.open = move_toward(float(door.open), target, delta * 2.4)
 		var slide: Vector3 = door.tangent * (-2.35 * float(door.open))
 		door.door.position = door.closed + slide
@@ -691,6 +694,7 @@ func _buy(stand: Dictionary) -> void:
 		Run.add_scrap(price)
 		_flash("CAN'T BUY")
 		return
+	Sfx.play(self, Sfx.PICKUP, "PickupSfx")
 	var saved: Dictionary = _room_state()
 	var sold: Array = saved.get("sold", [])
 	sold.append(index)
@@ -712,6 +716,7 @@ func _take_choice(stand: Dictionary) -> void:
 		_flash("CAN'T TAKE")
 		return
 	pickup.free()
+	Sfx.play(self, Sfx.PICKUP, "PickupSfx")
 	var saved: Dictionary = _room_state()
 	saved["taken"] = index
 	_state[_cell] = saved

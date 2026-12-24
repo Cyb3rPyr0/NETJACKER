@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const PLAYER_REACH: float = 1.25
 const REACH := {
 	"s": 1.05,
@@ -320,6 +321,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if _state == State.DEAD or amount <= 0.0:
 		return
 	health -= amount
+	Sfx.play(self, Sfx.HIT, "HitSfx")
 	_flash_left = 0.12
 	if _sprite != null:
 		_paint(Color(2.2, 2.2, 2.2))

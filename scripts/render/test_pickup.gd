@@ -3,6 +3,7 @@ extends Area3D
 ## Item rewards wait for interact.
 
 const Look := preload("res://scripts/render/test_item_look.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 var kind: String = "scrap"
 var amount: int = 1
@@ -81,6 +82,9 @@ func _try_take(body: Node) -> void:
 	else:
 		Run.add_scrap(amount)
 	taken = true
+	var host: Node = get_parent()
+	if host != null:
+		Sfx.play(host, Sfx.PICKUP, "PickupSfx")
 	queue_free()
 
 func _grant(body: Node) -> bool:

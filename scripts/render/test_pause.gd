@@ -6,6 +6,7 @@ signal main_menu_requested
 
 const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
 const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const CYAN: Color = Color(0.15, 0.95, 0.9, 1)
@@ -49,6 +50,7 @@ func _button(text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	TerminalDrawScript.apply_button(button, FONT, 16)
+	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
 

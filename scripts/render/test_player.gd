@@ -23,6 +23,7 @@ const PULSE_DAMAGE: float = 2.0
 const PULSE_RADIUS: float = 100.0
 const PULSE_KNOCKBACK: float = 160.0
 const PulseScript := preload("res://scripts/render/test_pulse.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
@@ -191,6 +192,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		_death_time = 0.0
 		invulnerable = true
 		_paint_body(Color.WHITE)
+		Sfx.play(self, Sfx.DEATH, "DeathSfx")
 		died.emit()
 		return
 	if from_direction != Vector2.ZERO:
@@ -200,6 +202,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	_hit_flash_left = HIT_FLASH_TIME
 	_anim_time = 0.0
 	_paint_body(Color(1.8, 0.7, 0.7))
+	Sfx.play(self, Sfx.HIT, "HitSfx")
 
 func _on_shot_fired() -> void:
 	_fire_left = FIRE_TIME
