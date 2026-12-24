@@ -1,5 +1,5 @@
 extends Node3D
-## Test-room pistol. Same magazine, fire rate, and reload as the 2D pistol.
+## Test-room pistol. Magazine is 7. Reload always fills to 7.
 
 signal ammo_changed(ammo: int, magazine_size: int)
 signal reload_started(duration: float)
@@ -19,7 +19,7 @@ var _reload_left: float = 0.0
 @onready var _player: CharacterBody3D = get_parent() as CharacterBody3D
 
 func _ready() -> void:
-	ammo = int(WEAPON.get("magazine_size")) + int(WEAPON.get("chamber_bonus"))
+	ammo = int(WEAPON.get("magazine_size"))
 	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
 
 func _physics_process(delta: float) -> void:
@@ -28,7 +28,7 @@ func _physics_process(delta: float) -> void:
 		_reload_left -= delta
 		if _reload_left <= 0.0:
 			_reloading = false
-			ammo = int(WEAPON.get("magazine_size")) + int(WEAPON.get("chamber_bonus"))
+			ammo = int(WEAPON.get("magazine_size"))
 			ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
 			reload_finished.emit()
 		return
@@ -59,7 +59,7 @@ func _fire() -> void:
 	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
 
 func _start_reload() -> void:
-	if _reloading or ammo >= int(WEAPON.get("magazine_size")) + int(WEAPON.get("chamber_bonus")):
+	if _reloading or ammo >= int(WEAPON.get("magazine_size")):
 		return
 	_reloading = true
 	_reload_left = float(WEAPON.get("reload_time"))

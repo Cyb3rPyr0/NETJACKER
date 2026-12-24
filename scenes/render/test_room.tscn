@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/render/test_camera.gd" id="3_camera"]
 [ext_resource type="Script" path="res://scripts/render/test_weapon.gd" id="4_weapon"]
 [ext_resource type="Script" path="res://scripts/render/test_hud.gd" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/render/test_spider.tscn" id="6_spider"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.02, 0.03, 0.05, 1)
@@ -151,6 +152,9 @@ shape = SubResource("PlayerShape")
 [node name="Weapon" type="Node3D" parent="Player"]
 script = ExtResource("4_weapon")
 
+[node name="Spider" parent="." instance=ExtResource("6_spider")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, -2.2)
+
 [node name="Camera" type="Camera3D" parent="."]
 script = ExtResource("3_camera")
 target_path = NodePath("../Player")
@@ -165,4 +169,4 @@ offset_top = 16.0
 offset_right = 640.0
 offset_bottom = 48.0
 theme_override_font_sizes/font_size = 22
-text = "HP 6   DODGE 1   AMMO 8/7"
+text = "HP 6   DODGE 1   AMMO 7/7"

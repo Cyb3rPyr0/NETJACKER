@@ -59,6 +59,12 @@ func _physics_process(delta: float) -> void:
 		look_at(global_position + Vector3(aim_direction.x, 0.0, aim_direction.y), Vector3.UP)
 	_body.visible = true
 
+func take_damage(amount: int) -> void:
+	if invulnerable or amount <= 0:
+		return
+	health = maxi(health - amount, 0)
+	health_changed.emit(health, MAX_HEALTH)
+
 func _update_aim() -> void:
 	if _camera == null:
 		_camera = get_viewport().get_camera_3d()

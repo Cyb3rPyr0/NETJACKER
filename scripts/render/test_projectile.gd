@@ -27,7 +27,9 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node) -> void:
 	if _hit or body == get_parent():
 		return
-	if body is CharacterBody3D:
+	if body.name == "Player":
 		return
 	_hit = true
+	if body.has_method("take_damage"):
+		body.call("take_damage", damage)
 	queue_free()
