@@ -46,6 +46,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	var spider: Node3D = get_node_or_null("Spider")
+	var drone: Node3D = get_node_or_null("Drone")
 	_locked = not _cleared.has(_cell)
 	if spider != null:
 		spider.visible = _locked
@@ -54,6 +55,13 @@ func _enter_room(from_dir: Vector2i) -> void:
 			spider.global_position = Vector3(2.4, spider.global_position.y, -1.6)
 			if spider.get("health") != null:
 				spider.health = 2.0
+	if drone != null:
+		drone.visible = _locked
+		drone.set_physics_process(_locked)
+		if _locked:
+			drone.global_position = Vector3(-2.6, 0.0, 2.2)
+			if drone.get("health") != null:
+				drone.health = 2.0
 	_label.text = "seed %d   room %d,%d" % [_run_seed, _cell.x, _cell.y]
 
 func _room_spec(cell: Vector2i) -> Dictionary:
@@ -129,6 +137,14 @@ func _seed_for(cell: Vector2i) -> int:
 			return int(seeds[i])
 	return 1
 
+func _enemy_down(node_name: String) -> bool:
+	var enemy: Node = get_node_or_null(node_name)
+	if enemy == null:
+		return true
+	if enemy.get("health") == null:
+		return false
+	return float(enemy.health) <= 0.0
+
 func _has_room(cell: Vector2i) -> bool:
 	for item in _layout.cells:
 		if item == cell:
@@ -139,8 +155,7 @@ func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
 	_grace = maxf(_grace - delta, 0.0)
-	var spider: Node = get_node_or_null("Spider")
-	if _locked and spider != null and spider.get("health") != null and float(spider.health) <= 0.0:
+	if _locked and _enemy_down("Spider") and _enemy_down("Drone"):
 		_locked = false
 		_cleared[_cell] = true
 	for door in _doors:

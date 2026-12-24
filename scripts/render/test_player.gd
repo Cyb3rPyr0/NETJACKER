@@ -35,14 +35,39 @@ var _dodge_direction: Vector2 = Vector2.ZERO
 var _refresh_progress: float = 0.0
 var _camera: Camera3D
 
-const JACK: String = "res://assets/sprites/jack/"
+const JACK: String = "res://assets/sprites/jack_pistol/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
 @onready var _body: Sprite3D = $Body
+var _metal: StandardMaterial3D
+var _glow: Sprite3D
 var _anim_time: float = 0.0
 
 func _ready() -> void:
 	_camera = get_viewport().get_camera_3d()
+	_metal = StandardMaterial3D.new()
+	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	_metal.alpha_scissor_threshold = 0.5
+	_metal.metallic = 0.42
+	_metal.roughness = 0.72
+	_metal.albedo_color = Color(1.45, 1.42, 1.48)
+	_metal.metallic_specular = 0.22
+	_metal.normal_enabled = true
+	_metal.emission_enabled = false
+	_metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_body.material_override = _metal
+	_body.shaded = true
+	_body.layers = 2
+	_glow = Sprite3D.new()
+	_glow.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	_glow.shaded = false
+	_glow.pixel_size = _body.pixel_size
+	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_glow.modulate = Color(0.85, 1.15, 1.25)
+	_glow.layers = 2
+	_body.add_child(_glow)
 	health_changed.emit(health, MAX_HEALTH)
 	dodge_charges_changed.emit(dodge_charges)
 
@@ -59,7 +84,7 @@ func _physics_process(delta: float) -> void:
 			hit_invulnerable = false
 	if _hit_flash_left > 0.0:
 		_hit_flash_left -= delta
-		_body.modulate = Color(1.8, 0.7, 0.7) if _hit_flash_left > 0.0 else Color.WHITE
+		_paint_body(Color(1.8, 0.7, 0.7) if _hit_flash_left > 0.0 else Color.WHITE)
 
 	if invulnerable:
 		_dodge_time_left -= delta
@@ -93,16 +118,15 @@ func _update_sprite(delta: float, input_dir: Vector2) -> void:
 	elif facing == "nw":
 		facing = "ne"
 	var path: String = JACK + "idle_" + facing + ".png"
-	if invulnerable:
-		path = JACK + "dodge_" + facing + ".png"
-	elif input_dir != Vector2.ZERO:
-		_anim_time += delta
-		var frame: int = int(_anim_time * 10.0) % 4
-		path = JACK + "walk_" + facing + "_" + str(frame) + ".png"
-	else:
-		_anim_time = 0.0
 	_body.texture = load(path)
 	_body.flip_h = flip
+	if _metal != null:
+		_metal.albedo_texture = _body.texture
+		_metal.normal_texture = load(JACK + "idle_" + facing + "_n.png")
+	if _glow != null:
+		_glow.texture = load(JACK + "idle_" + facing + "_e.png")
+		_glow.flip_h = flip
+		_glow.pixel_size = _body.pixel_size
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
 	if invulnerable or hit_invulnerable or amount <= 0:
@@ -114,7 +138,13 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	hit_invulnerable = true
 	_hit_invuln_left = HIT_INVULNERABLE_TIME
 	_hit_flash_left = HIT_FLASH_TIME
-	_body.modulate = Color(1.8, 0.7, 0.7)
+	_paint_body(Color(1.8, 0.7, 0.7))
+
+func _paint_body(color: Color) -> void:
+	if _body != null:
+		_body.modulate = Color.WHITE
+	if _metal != null:
+		_metal.albedo_color = color * Color(1.45, 1.42, 1.48)
 
 func _update_aim() -> void:
 	if _camera == null:
