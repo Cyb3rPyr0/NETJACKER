@@ -20,7 +20,17 @@ Required:
 - No dark side and no bright side.
 - Glow is separate. Eyes, lamps, and energy strips may be bright. Nothing else emits light.
 - Transparent background. No floor shadow in the sprite.
-- A matching normal map may be added later for surface detail. The colour image still stays unlit.
+- The colour image still stays unlit. Shine comes from the game lights.
+
+## Surface maps
+
+Required for metal characters, and for metal doors and props:
+
+- One normal map per colour image. Same size, same silhouette, same direction. Import it as a normal map.
+- One emission map per colour image. Only the glow parts are painted. The rest is transparent.
+- The game draws the colour image as albedo on a metal material: metallic, roughness, and the normal map.
+- The emission map is a separate unshaded layer. It does not light the metal.
+- Do not paint highlights, reflections, or shadows into the colour image, the normal map, or the emission map.
 
 Reject an image if the metal already looks lit.
 
@@ -39,6 +49,7 @@ Reject an image if the metal already looks lit.
 - Do not paint a whole room as one picture.
 - Floor, wall, and prop art must tile or fit the 3D pieces.
 - Collision follows the room layout, not the painted image.
+- A doorway is a hole in the wall, with jambs, a lintel, and a door. Do not delete the wall.
 
 ## Check before accepting
 
@@ -47,3 +58,5 @@ Reject an image if the metal already looks lit.
 3. Glow only on parts that should emit light.
 4. Direction set is complete, with flips noted.
 5. Silhouette is readable.
+6. Metal assets have a matching normal map and emission map.
+7. The colour image, normal map, and emission map contain no painted lighting.
