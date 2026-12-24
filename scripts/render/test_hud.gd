@@ -12,6 +12,9 @@ func bind(player: Node, weapon: Node) -> void:
 	player.health_changed.connect(_on_health)
 	player.dodge_charges_changed.connect(_on_dodge)
 	weapon.ammo_changed.connect(_on_ammo)
+	_health = int(player.get("health"))
+	_dodge = int(player.get("dodge_charges"))
+	_ammo = int(weapon.get("ammo"))
 	_refresh()
 
 func _on_health(health: int, _max_health: int) -> void:
