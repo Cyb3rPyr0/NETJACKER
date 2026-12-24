@@ -214,8 +214,8 @@ static func _scale_painted_body(body: Node) -> void:
 
 
 static func _add_painted_solids(walls: StaticBody2D) -> void:
-	_add_wall_circle(walls, Vector2(348.8, 396.0), 38.0)
-	_add_wall_circle(walls, Vector2(562.5, 356.9), 45.0)
+	_add_wall_circle(walls, Vector2(348.8, 396.0), 28.0)
+	_add_wall_circle(walls, Vector2(562.5, 356.9), 38.0)
 	_add_wall_poly(walls, PackedVector2Array([
 		Vector2(247.5, 249.3), Vector2(306.0, 210.2), Vector2(450.0, 220.0), Vector2(499.5, 268.9),
 		Vector2(490.5, 337.3), Vector2(423.0, 366.7), Vector2(306.0, 356.9), Vector2(247.5, 312.9),
@@ -245,36 +245,33 @@ static func _add_painted_solids(walls: StaticBody2D) -> void:
 static func _add_painted_pit(room: Room) -> void:
 	var pits: StaticBody2D = _pit_body(room)
 	_add_wall_poly(pits, PackedVector2Array([
-		Vector2(139.5, 438.0), Vector2(151.2, 413.6), Vector2(151.2, 393.1), Vector2(152.1, 392.1),
-		Vector2(175.5, 380.4), Vector2(196.2, 374.5), Vector2(197.1, 375.5), Vector2(219.6, 398.0),
-		Vector2(245.7, 396.0), Vector2(252.0, 417.5), Vector2(256.5, 427.3), Vector2(252.0, 451.7),
-		Vector2(227.7, 466.4), Vector2(220.5, 478.1), Vector2(218.7, 480.1), Vector2(203.4, 484.0),
-		Vector2(186.3, 491.8), Vector2(166.5, 492.8), Vector2(152.1, 489.9), Vector2(137.7, 479.1),
-		Vector2(112.5, 471.3), Vector2(120.6, 460.5),
+		Vector2(168.0, 446.0), Vector2(176.0, 424.0), Vector2(188.0, 408.0), Vector2(214.0, 404.0),
+		Vector2(236.0, 418.0), Vector2(242.0, 440.0), Vector2(232.0, 462.0), Vector2(206.0, 474.0),
+		Vector2(180.0, 470.0), Vector2(164.0, 456.0),
 	]))
 	_add_wall_poly(pits, PackedVector2Array([
-		Vector2(387.9, 540.7), Vector2(387.9, 527.0), Vector2(386.1, 518.2), Vector2(392.4, 514.3),
-		Vector2(402.3, 489.9), Vector2(417.6, 488.9), Vector2(435.6, 476.2), Vector2(448.2, 477.2),
-		Vector2(440.1, 522.1), Vector2(450.9, 526.0), Vector2(448.2, 530.9), Vector2(442.8, 545.6),
-		Vector2(438.3, 560.3), Vector2(438.3, 571.0), Vector2(427.5, 580.8), Vector2(426.6, 580.8),
-		Vector2(403.2, 605.2), Vector2(401.4, 606.2), Vector2(376.2, 587.6), Vector2(364.5, 576.9),
-		Vector2(363.6, 575.9), Vector2(366.3, 556.4),
+		Vector2(391.2, 541.1), Vector2(391.2, 529.3), Vector2(389.6, 521.7), Vector2(395.0, 518.4),
+		Vector2(403.5, 497.4), Vector2(416.7, 496.6), Vector2(432.2, 485.6), Vector2(443.0, 486.5),
+		Vector2(436.1, 525.1), Vector2(445.3, 528.5), Vector2(443.0, 532.7), Vector2(438.4, 545.3),
+		Vector2(434.5, 558.0), Vector2(434.5, 567.2), Vector2(425.2, 575.6), Vector2(424.4, 575.6),
+		Vector2(404.3, 596.6), Vector2(402.8, 597.4), Vector2(381.1, 581.4), Vector2(371.0, 572.2),
+		Vector2(370.3, 571.4), Vector2(372.6, 554.6),
 	]))
 	_add_wall_poly(pits, PackedVector2Array([
-		Vector2(739.8, 519.2), Vector2(747.9, 513.3), Vector2(774.0, 492.8), Vector2(794.7, 479.1),
-		Vector2(794.7, 478.1), Vector2(818.1, 482.0), Vector2(828.9, 485.0), Vector2(843.3, 490.8),
-		Vector2(856.8, 498.7), Vector2(878.4, 515.3), Vector2(900.0, 530.0), Vector2(890.1, 544.6),
-		Vector2(882.0, 557.3), Vector2(855.9, 574.9), Vector2(841.5, 580.8), Vector2(835.2, 583.7),
-		Vector2(819.9, 578.8), Vector2(802.8, 583.7), Vector2(785.7, 585.7), Vector2(784.8, 579.8),
-		Vector2(743.4, 562.2), Vector2(740.7, 557.3),
+		Vector2(750.5, 521.4), Vector2(757.5, 516.4), Vector2(779.9, 498.7), Vector2(797.7, 486.9),
+		Vector2(797.7, 486.1), Vector2(817.8, 489.4), Vector2(827.1, 492.0), Vector2(839.5, 497.0),
+		Vector2(851.1, 503.8), Vector2(869.7, 518.1), Vector2(888.3, 530.7), Vector2(879.8, 543.3),
+		Vector2(872.8, 554.2), Vector2(850.4, 569.3), Vector2(838.0, 574.4), Vector2(832.6, 576.9),
+		Vector2(819.4, 572.7), Vector2(804.7, 576.9), Vector2(790.0, 578.6), Vector2(789.2, 573.5),
+		Vector2(753.6, 558.4), Vector2(751.3, 554.2),
 	]))
 	_add_wall_poly(pits, PackedVector2Array([
-		Vector2(900.9, 322.7), Vector2(897.3, 309.0), Vector2(907.2, 291.4), Vector2(907.2, 269.9),
-		Vector2(914.4, 264.0), Vector2(946.8, 264.0), Vector2(957.6, 264.0), Vector2(974.7, 291.4),
-		Vector2(977.4, 292.4), Vector2(982.8, 307.0), Vector2(982.8, 333.4), Vector2(988.2, 349.1),
-		Vector2(990.9, 368.6), Vector2(992.7, 380.4), Vector2(975.6, 385.2), Vector2(963.9, 392.1),
-		Vector2(936.9, 381.3), Vector2(930.6, 381.3), Vector2(915.3, 370.6), Vector2(895.5, 368.6),
-		Vector2(895.5, 367.6), Vector2(888.3, 346.1),
+		Vector2(906.6, 324.0), Vector2(903.5, 312.2), Vector2(912.1, 297.1), Vector2(912.1, 278.6),
+		Vector2(918.3, 273.5), Vector2(946.1, 273.5), Vector2(955.4, 273.5), Vector2(970.1, 297.1),
+		Vector2(972.4, 297.9), Vector2(977.1, 310.5), Vector2(977.1, 333.2), Vector2(981.7, 346.7),
+		Vector2(984.0, 363.5), Vector2(985.6, 373.6), Vector2(970.9, 377.7), Vector2(960.8, 383.7),
+		Vector2(937.6, 374.4), Vector2(932.2, 374.4), Vector2(919.0, 365.2), Vector2(902.0, 363.5),
+		Vector2(902.0, 362.6), Vector2(895.8, 344.1),
 	]))
 
 
