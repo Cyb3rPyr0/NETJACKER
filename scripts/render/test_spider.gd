@@ -22,6 +22,8 @@ var _timer: float = 0.0
 var _jump_dir: Vector3 = Vector3.RIGHT
 var _player: Node3D
 var _sprite: Sprite3D
+var _metal: StandardMaterial3D
+var _glow: Sprite3D
 var _face: Vector2 = Vector2(0.0, 1.0)
 var _knockback: Vector3 = Vector3.ZERO
 var _flash_left: float = 0.0
@@ -36,6 +38,25 @@ const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
 func _ready() -> void:
 	_sprite = $Body
+	_metal = StandardMaterial3D.new()
+	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	_metal.alpha_scissor_threshold = 0.5
+	_metal.metallic = 0.35
+	_metal.roughness = 0.28
+	_metal.metallic_specular = 0.7
+	_metal.normal_enabled = true
+	_metal.emission_enabled = false
+	_metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_sprite.material_override = _metal
+	_glow = Sprite3D.new()
+	_glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_glow.shaded = false
+	_glow.pixel_size = _sprite.pixel_size
+	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_glow.modulate = Color(1.35, 1.2, 1.0)
+	_sprite.add_child(_glow)
 	_build_warning()
 	_show_facing()
 
@@ -87,6 +108,18 @@ func _show_facing() -> void:
 		facing = "ne"
 	_sprite.texture = load(SPIDER + "walk_" + facing + ".png")
 	_sprite.flip_h = flip
+	if _metal != null:
+		_metal.albedo_texture = _sprite.texture
+		_metal.normal_texture = load(SPIDER + "walk_" + facing + "_n.png")
+	if _glow != null:
+		_glow.texture = load(SPIDER + "walk_" + facing + "_e.png")
+		_glow.flip_h = flip
+
+func _paint(color: Color) -> void:
+	if _sprite != null:
+		_sprite.modulate = color
+	if _metal != null:
+		_metal.albedo_color = color * Color(1.45, 1.4, 1.35)
 
 func _aim(dir: Vector3) -> void:
 	var flat := Vector2(dir.x, dir.z)
@@ -102,7 +135,7 @@ func _physics_process(delta: float) -> void:
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		if _sprite != null and _state != State.DEAD:
-			_sprite.modulate = Color(2.2, 2.2, 2.2) if _flash_left > 0.0 else Color.WHITE
+			_paint(Color(2.2, 2.2, 2.2) if _flash_left > 0.0 else Color.WHITE)
 	_timer -= delta
 	var move := Vector3.ZERO
 	match _state:
@@ -136,7 +169,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	health -= amount
 	_flash_left = 0.12
 	if _sprite != null:
-		_sprite.modulate = Color(2.2, 2.2, 2.2)
+		_paint(Color(2.2, 2.2, 2.2))
 	if dir != Vector2.ZERO and knockback > 0.0:
 		_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(knockback)
 	if health <= 0.0:
@@ -183,7 +216,7 @@ func _update_charge() -> void:
 	if _sprite != null:
 		var crouch: float = 1.0 - 0.18 * t
 		_sprite.scale = Vector3(1.0 + 0.12 * t, crouch, 1.0)
-		_sprite.modulate = Color.WHITE.lerp(Color(1.7, 0.75, 0.35), t)
+		_paint(Color.WHITE.lerp(Color(1.7, 0.75, 0.35), t))
 	_place_warning(t)
 
 func _place_warning(t: float) -> void:
@@ -222,7 +255,7 @@ func _update_jump_pose() -> void:
 	var hop: float = sin(t * PI)
 	_sprite.position.y = 0.7 + 0.35 * hop
 	_sprite.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
-	_sprite.modulate = Color.WHITE
+	_paint(Color.WHITE)
 
 func _begin_recover() -> void:
 	_state = State.RECOVER
@@ -236,7 +269,7 @@ func _reset_pose() -> void:
 	_sprite.position.y = 0.7
 	_sprite.scale = Vector3.ONE
 	if _flash_left <= 0.0:
-		_sprite.modulate = Color.WHITE
+		_paint(Color.WHITE)
 	_show_facing()
 
 func _die() -> void:
@@ -245,7 +278,9 @@ func _die() -> void:
 	_set_warning(false)
 	_show_facing()
 	if _sprite != null:
-		_sprite.modulate = Color(0.3, 0.3, 0.3, 1)
+		_paint(Color(0.3, 0.3, 0.3, 1))
+		if _glow != null:
+			_glow.visible = false
 	died.emit()
 	await get_tree().create_timer(0.8).timeout
 	queue_free()
