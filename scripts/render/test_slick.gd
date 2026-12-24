@@ -20,7 +20,7 @@ func _ready() -> void:
 	sprite.texture = load("res://assets/sprites/props/slick.png")
 	sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	sprite.rotation_degrees = Vector3(-90, 0, 0)
-	sprite.pixel_size = 0.018
+	sprite.pixel_size = 0.0062
 	sprite.position = Vector3(0, 0.03, 0)
 	sprite.shaded = true
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST

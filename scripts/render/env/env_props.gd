@@ -42,32 +42,32 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spa
 static func _sprite(root: Node3D, kind: String, at: Vector3) -> void:
 	var Prop := preload("res://scripts/render/test_prop_sprite.gd")
 	var height: float = 0.85
-	var pixel: float = 0.028
+	var pixel: float = 0.010
 	match kind:
 		"cabinet":
 			height = 1.35
-			pixel = 0.03
+			pixel = 0.0123
 		"barrel":
 			height = 0.9
-			pixel = 0.026
+			pixel = 0.0114
 		"crate":
 			height = 0.7
-			pixel = 0.026
+			pixel = 0.0097
 		"pipe":
 			height = 0.35
-			pixel = 0.022
+			pixel = 0.0064
 		"vent":
 			height = 1.7
-			pixel = 0.022
+			pixel = 0.0082
 		"generator":
 			height = 0.75
-			pixel = 0.028
+			pixel = 0.0105
 		"scrap":
 			height = 0.35
-			pixel = 0.022
+			pixel = 0.0066
 		"cables":
 			height = 0.2
-			pixel = 0.02
+			pixel = 0.0054
 	var sprite: Sprite3D = Prop.make(kind, pixel, height)
 	sprite.position += at
 	root.add_child(sprite)

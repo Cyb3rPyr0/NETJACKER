@@ -14,4 +14,14 @@ static func build(kind: String, weapon_id: String = "") -> Node3D:
 			sprite_name = "chip"
 		"weapon":
 			sprite_name = weapon_id if weapon_id in ["pistol", "repeater", "rivet"] else "pistol"
-	return Prop.make(sprite_name, 0.048, 0.0)
+	var pixel: float = 0.0158
+	match sprite_name:
+		"heart":
+			pixel = 0.0196
+		"half_heart":
+			pixel = 0.0191
+		"chip":
+			pixel = 0.014
+		"pistol", "repeater", "rivet":
+			pixel = 0.0215
+	return Prop.make(sprite_name, pixel, 0.0)

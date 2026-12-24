@@ -29,7 +29,7 @@ func _ready() -> void:
 	shape.position = Vector3(0, 0.4, 0)
 	add_child(shape)
 	var Prop := preload("res://scripts/render/test_prop_sprite.gd")
-	var sprite: Sprite3D = Prop.make("barrel" if kind == "barrel" else "crate", 0.028, 0.85)
+	var sprite: Sprite3D = Prop.make("barrel" if kind == "barrel" else "crate", 0.0122 if kind == "barrel" else 0.0105, 0.85)
 	add_child(sprite)
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
