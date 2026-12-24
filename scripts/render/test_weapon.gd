@@ -5,13 +5,15 @@ signal ammo_changed(ammo: int, magazine_size: int)
 signal reload_started(duration: float)
 signal reload_finished
 signal shot_fired
+signal weapon_changed(display_name: String, weapon_id: String)
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
-const WEAPON: Resource = preload("res://data/weapons/pistol.tres")
+const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const MUZZLE: float = 36.0
 
 var ammo: int = 0
+var weapon: Resource = PISTOL
 
 var _cooldown: float = 0.0
 var _reloading: bool = false
@@ -20,8 +22,20 @@ var _reload_left: float = 0.0
 @onready var _player: CharacterBody3D = get_parent() as CharacterBody3D
 
 func _ready() -> void:
-	ammo = int(WEAPON.get("magazine_size"))
-	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
+	set_weapon(PISTOL)
+
+func set_weapon(data: Resource) -> void:
+	if data == null:
+		return
+	weapon = data
+	_reloading = false
+	ammo = int(weapon.get("magazine_size"))
+	ammo_changed.emit(ammo, ammo)
+	weapon_changed.emit(str(weapon.get("display_name")), _weapon_id())
+
+func _weapon_id() -> String:
+	var path: String = weapon.resource_path
+	return path.get_file().get_basename()
 
 func _physics_process(delta: float) -> void:
 	if bool(_player.get("dead")):
@@ -31,8 +45,8 @@ func _physics_process(delta: float) -> void:
 		_reload_left -= delta
 		if _reload_left <= 0.0:
 			_reloading = false
-			ammo = int(WEAPON.get("magazine_size"))
-			ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
+			ammo = int(weapon.get("magazine_size"))
+			ammo_changed.emit(ammo, int(weapon.get("magazine_size")))
 			reload_finished.emit()
 		return
 	if Input.is_action_just_pressed("reload"):
@@ -54,18 +68,18 @@ func _fire() -> void:
 	var offset: Vector3 = Vector3(aim.x, 0.0, aim.y) * Scale.metres(MUZZLE)
 	shot.global_position = _player.global_position + offset + Vector3(0.0, 0.7, 0.0)
 	shot.set("direction", Vector3(aim.x, 0.0, aim.y).normalized())
-	shot.set("speed", float(WEAPON.get("bullet_speed")))
-	shot.set("max_range", float(WEAPON.get("bullet_range")))
-	shot.set("damage", float(WEAPON.get("damage")))
-	shot.set("knockback", float(WEAPON.get("knockback")))
+	shot.set("speed", float(weapon.get("bullet_speed")))
+	shot.set("max_range", float(weapon.get("bullet_range")))
+	shot.set("damage", float(weapon.get("damage")))
+	shot.set("knockback", float(weapon.get("knockback")))
 	ammo -= 1
-	_cooldown = float(WEAPON.get("fire_interval"))
-	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
+	_cooldown = float(weapon.get("fire_interval"))
+	ammo_changed.emit(ammo, int(weapon.get("magazine_size")))
 	shot_fired.emit()
 
 func _start_reload() -> void:
-	if _reloading or ammo >= int(WEAPON.get("magazine_size")):
+	if _reloading or ammo >= int(weapon.get("magazine_size")):
 		return
 	_reloading = true
-	_reload_left = float(WEAPON.get("reload_time"))
+	_reload_left = float(weapon.get("reload_time"))
 	reload_started.emit(_reload_left)

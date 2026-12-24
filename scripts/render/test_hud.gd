@@ -4,6 +4,8 @@ extends CanvasLayer
 const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
 const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
 const PistolIcon := preload("res://scripts/render/test_pistol_icon.gd")
+const ScrapIcon := preload("res://scripts/ui/scrap_icon.gd")
+const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 
@@ -24,7 +26,16 @@ var _hearts: Array[Control] = []
 var _heart_box: HBoxContainer
 var _pip: Control
 var _ammo_label: Label
+var _weapon_label: Label
+var _gun: Control
 var _room_label: Label
+var _scrap_label: Label
+var _ability_label: Label
+var _prompt: Label
+var _minimap: Control
+var _scrap: int = 0
+var _ability_progress: float = 1.0
+var _ability_ready: bool = true
 var _built: bool = false
 
 func _ready() -> void:
@@ -38,6 +49,18 @@ func bind(player: Node, weapon: Node) -> void:
 	weapon.ammo_changed.connect(_on_ammo)
 	weapon.reload_started.connect(_on_reload_started)
 	weapon.reload_finished.connect(_on_reload_finished)
+	if weapon.has_signal("weapon_changed"):
+		weapon.weapon_changed.connect(_on_weapon)
+	if player.has_signal("ability_changed"):
+		player.ability_changed.connect(_on_ability)
+	if not Run.scrap_changed.is_connected(_on_scrap):
+		Run.scrap_changed.connect(_on_scrap)
+	_scrap = Run.scrap
+	var held: Resource = weapon.get("weapon") as Resource
+	var held_name: String = "Pistol"
+	if held != null:
+		held_name = str(held.get("display_name"))
+	_on_weapon(held_name, "pistol")
 	_health = int(player.get("health"))
 	_max_health = int(player.get("MAX_HEALTH"))
 	_dodge = int(player.get("dodge_charges"))
@@ -47,6 +70,31 @@ func bind(player: Node, weapon: Node) -> void:
 func set_room(text: String) -> void:
 	_build()
 	_room_label.text = text
+
+func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Array, shown: bool) -> void:
+	_build()
+	_minimap.visible = shown
+	if shown:
+		_minimap.call("show_rooms", visited, kinds, current, cells)
+
+func show_prompt(text: String) -> void:
+	_build()
+	_prompt.text = text
+	_prompt.visible = not text.is_empty()
+
+func _on_scrap(scrap: int) -> void:
+	_scrap = scrap
+	_refresh()
+
+func _on_ability(progress: float, ready: bool) -> void:
+	_ability_progress = progress
+	_ability_ready = ready
+	_refresh()
+
+func _on_weapon(display_name: String, weapon_id: String) -> void:
+	_build()
+	_weapon_label.text = display_name.to_upper()
+	_gun.call("set_weapon", weapon_id)
 
 func _on_health(health: int, max_health: int) -> void:
 	_health = health
@@ -103,6 +151,16 @@ func _build() -> void:
 	dodge_row.add_child(_pip)
 	dodge_row.add_child(_caption("DODGE"))
 	vitals_col.add_child(dodge_row)
+	_ability_label = _caption("PULSE READY")
+	vitals_col.add_child(_ability_label)
+	var scrap_row := HBoxContainer.new()
+	scrap_row.add_theme_constant_override("separation", 8)
+	scrap_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrap_row.add_child(ScrapIcon.new())
+	_scrap_label = _caption("0")
+	_scrap_label.add_theme_color_override("font_color", AMBER)
+	scrap_row.add_child(_scrap_label)
+	vitals_col.add_child(scrap_row)
 	_room_label = _caption("ROOM")
 	_room_label.add_theme_color_override("font_color", DIM)
 	vitals_col.add_child(_room_label)
@@ -116,17 +174,37 @@ func _build() -> void:
 	weapon_row.add_theme_constant_override("separation", 10)
 	weapon_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weapon.add_child(weapon_row)
-	weapon_row.add_child(PistolIcon.new())
+	_gun = PistolIcon.new()
+	weapon_row.add_child(_gun)
 	var ammo_col := VBoxContainer.new()
 	ammo_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ammo_col.add_theme_constant_override("separation", 0)
 	weapon_row.add_child(ammo_col)
-	ammo_col.add_child(_caption("PISTOL"))
+	_weapon_label = _caption("PISTOL")
+	ammo_col.add_child(_weapon_label)
 	_ammo_label = Label.new()
 	_ammo_label.add_theme_font_override("font", FONT_BOLD)
 	_ammo_label.add_theme_font_size_override("font_size", 26)
 	_ammo_label.add_theme_color_override("font_color", AMBER)
 	ammo_col.add_child(_ammo_label)
+
+	_minimap = MinimapScript.new()
+	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_minimap.position = Vector2(-150, 16)
+	_minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	root.add_child(_minimap)
+
+	_prompt = Label.new()
+	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.position = Vector2(-180, -48)
+	_prompt.size = Vector2(360, 28)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_override("font", FONT_BOLD)
+	_prompt.add_theme_font_size_override("font_size", 16)
+	_prompt.add_theme_color_override("font_color", CYAN)
+	_prompt.visible = false
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_prompt)
 
 func _panel() -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -184,3 +262,8 @@ func _refresh() -> void:
 		_ammo_label.text = "RELOAD"
 	else:
 		_ammo_label.text = "%d / %d" % [_ammo, _mag]
+	_scrap_label.text = str(_scrap)
+	if _ability_ready:
+		_ability_label.text = "PULSE READY"
+	else:
+		_ability_label.text = "PULSE %d%%" % int(_ability_progress * 100.0)

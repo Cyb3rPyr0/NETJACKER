@@ -1,6 +1,8 @@
 extends CharacterBody3D
 ## One test-room drone. Hovers, strafes, and fires after a short charge.
 
+signal died
+
 const Scale := preload("res://scripts/render/world_scale.gd")
 const SHOT: PackedScene = preload("res://scenes/render/test_enemy_shot.tscn")
 const DRONE: String = "res://assets/sprites/drone/"
@@ -165,6 +167,7 @@ func _die() -> void:
 	if _glow != null:
 		_glow.visible = false
 	_set_lights(false)
+	died.emit()
 	await get_tree().create_timer(0.6).timeout
 	queue_free()
 

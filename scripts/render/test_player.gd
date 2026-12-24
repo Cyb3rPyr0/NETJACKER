@@ -5,6 +5,8 @@ extends CharacterBody3D
 signal dodge_charges_changed(charges: int)
 signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
 signal health_changed(health: int, max_health: int)
+signal died
+signal ability_changed(progress: float, ready: bool)
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const BASE_SPEED: float = 270.0
@@ -15,6 +17,12 @@ const DODGE_SPEED: float = 620.0
 const MAX_HEALTH: int = 6
 const DODGE_COUNT: int = 1
 const DODGE_REFRESH: float = 3.0
+const OIL_SLOW: float = 0.5
+const PULSE_COOLDOWN: float = 6.0
+const PULSE_DAMAGE: float = 2.0
+const PULSE_RADIUS: float = 100.0
+const PULSE_KNOCKBACK: float = 160.0
+const PulseScript := preload("res://scripts/render/test_pulse.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
@@ -26,6 +34,13 @@ var dodge_charges: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
+var ability_ready: bool = true
+
+var _oil_count: int = 0
+var _ability_charge: float = PULSE_COOLDOWN
+var _cooldown_mult: float = 1.0
+var _radius_mult: float = 1.0
+var _damage_mult: float = 1.0
 
 var _move_velocity: Vector2 = Vector2.ZERO
 var _knockback: Vector2 = Vector2.ZERO
@@ -60,6 +75,7 @@ const IDLE_FRAME_TIME: float = 0.55
 const DEATH_FRAME_TIME: float = 0.12
 
 func _ready() -> void:
+	add_to_group("player")
 	_camera = get_viewport().get_camera_3d()
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -99,13 +115,13 @@ func _physics_process(delta: float) -> void:
 		_update_sprite(delta, Vector2.ZERO)
 		return
 	_update_dodge_refresh(delta)
+	_update_ability(delta)
 	_update_aim()
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if Input.is_action_just_pressed("dodge"):
 		_try_dodge(input_dir)
 	if Input.is_action_just_pressed("ability"):
-		_pulse_left = PULSE_TIME
-		_anim_time = 0.0
+		_try_pulse()
 	if Input.is_action_just_pressed("interact"):
 		_interact_left = INTERACT_TIME
 		_anim_time = 0.0
@@ -130,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
 	else:
-		var target: Vector2 = input_dir * BASE_SPEED
+		var target: Vector2 = input_dir * BASE_SPEED * _oil_multiplier()
 		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
 		_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
@@ -175,6 +191,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		_death_time = 0.0
 		invulnerable = true
 		_paint_body(Color.WHITE)
+		died.emit()
 		return
 	if from_direction != Vector2.ZERO:
 		_knockback = from_direction.normalized() * KNOCKBACK_SPEED
@@ -282,3 +299,85 @@ func _update_dodge_refresh(delta: float) -> void:
 		_refresh_progress = 0.0
 		dodge_charges_changed.emit(dodge_charges)
 	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, DODGE_COUNT)
+
+func can_heal() -> bool:
+	return not dead and health < MAX_HEALTH
+
+func heal(amount: int) -> void:
+	if dead or amount <= 0:
+		return
+	health = mini(health + amount, MAX_HEALTH)
+	health_changed.emit(health, MAX_HEALTH)
+
+func revive() -> void:
+	health = MAX_HEALTH
+	dead = false
+	invulnerable = false
+	hit_invulnerable = false
+	_hit_invuln_left = 0.0
+	_hit_flash_left = 0.0
+	_knockback = Vector2.ZERO
+	_move_velocity = Vector2.ZERO
+	_dodge_time_left = 0.0
+	_refresh_progress = 0.0
+	_oil_count = 0
+	dodge_charges = DODGE_COUNT
+	_death_time = 0.0
+	_cooldown_mult = 1.0
+	_radius_mult = 1.0
+	_damage_mult = 1.0
+	ability_ready = true
+	_ability_charge = PULSE_COOLDOWN
+	_paint_body(Color.WHITE)
+	health_changed.emit(health, MAX_HEALTH)
+	dodge_charges_changed.emit(dodge_charges)
+	ability_changed.emit(1.0, true)
+
+func add_oil() -> void:
+	_oil_count += 1
+
+func remove_oil() -> void:
+	_oil_count = maxi(_oil_count - 1, 0)
+
+func equip_cybernetic(data: Resource) -> void:
+	if data == null:
+		return
+	_cooldown_mult *= float(data.get("ability_cooldown_multiplier"))
+	_radius_mult *= float(data.get("ability_radius_multiplier"))
+	_damage_mult *= float(data.get("ability_damage_multiplier"))
+	_cooldown_mult = maxf(_cooldown_mult, 0.15)
+	_radius_mult = maxf(_radius_mult, 0.25)
+	_damage_mult = maxf(_damage_mult, 0.25)
+	if ability_ready:
+		_ability_charge = _ability_cooldown()
+
+func _oil_multiplier() -> float:
+	return OIL_SLOW if _oil_count > 0 else 1.0
+
+func _ability_cooldown() -> float:
+	return maxf(PULSE_COOLDOWN * _cooldown_mult, 0.2)
+
+func _update_ability(delta: float) -> void:
+	if ability_ready:
+		return
+	_ability_charge = minf(_ability_charge + delta, _ability_cooldown())
+	if _ability_charge >= _ability_cooldown():
+		ability_ready = true
+	ability_changed.emit(_ability_charge / _ability_cooldown(), ability_ready)
+
+func _try_pulse() -> void:
+	if not ability_ready or dead:
+		return
+	ability_ready = false
+	_ability_charge = 0.0
+	_pulse_left = PULSE_TIME
+	_anim_time = 0.0
+	var pulse: Node3D = PulseScript.new() as Node3D
+	get_parent().add_child(pulse)
+	pulse.global_position = global_position
+	pulse.call("execute", {
+		"damage": PULSE_DAMAGE * _damage_mult,
+		"radius": Scale.metres(PULSE_RADIUS * _radius_mult),
+		"knockback": PULSE_KNOCKBACK,
+	})
+	ability_changed.emit(0.0, false)
