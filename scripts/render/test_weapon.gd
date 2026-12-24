@@ -4,6 +4,7 @@ extends Node3D
 signal ammo_changed(ammo: int, magazine_size: int)
 signal reload_started(duration: float)
 signal reload_finished
+signal shot_fired
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
@@ -23,6 +24,8 @@ func _ready() -> void:
 	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
 
 func _physics_process(delta: float) -> void:
+	if bool(_player.get("dead")):
+		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	if _reloading:
 		_reload_left -= delta
@@ -58,6 +61,7 @@ func _fire() -> void:
 	ammo -= 1
 	_cooldown = float(WEAPON.get("fire_interval"))
 	ammo_changed.emit(ammo, int(WEAPON.get("magazine_size")))
+	shot_fired.emit()
 
 func _start_reload() -> void:
 	if _reloading or ammo >= int(WEAPON.get("magazine_size")):
