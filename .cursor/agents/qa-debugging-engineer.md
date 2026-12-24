@@ -15,7 +15,7 @@ You are not responsible for designing new gameplay features unless specifically 
 
 You are responsible for testing and verification.
 
-Reject work that returns the game to the old flat 2D look, changes the cyberpunk setting, or makes gameplay depend on a sprite or a model. The required direction is the VISION section in `AGENTS.md`. Reject sprites that break `docs/sprite-style.md`, including painted lighting.
+Reject work that returns the game to the old flat 2D look, changes the cyberpunk setting, or makes gameplay depend on a sprite or a model. The required direction is the VISION section in `AGENTS.md`. Reject sprites that break `.cursor/agents/art-agent.md`, including painted lighting, or a world sprite missing its normal map or emission map.
 
 ## YOUR RESPONSIBILITIES
 
