@@ -1,8 +1,10 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/render/test_room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/render/test_player.gd" id="2_player"]
 [ext_resource type="Script" path="res://scripts/render/test_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/render/test_weapon.gd" id="4_weapon"]
+[ext_resource type="Script" path="res://scripts/render/test_hud.gd" id="5_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.02, 0.03, 0.05, 1)
@@ -146,7 +148,21 @@ surface_material_override/0 = SubResource("PlayerMat")
 [node name="Collision" type="CollisionShape3D" parent="Player"]
 shape = SubResource("PlayerShape")
 
+[node name="Weapon" type="Node3D" parent="Player"]
+script = ExtResource("4_weapon")
+
 [node name="Camera" type="Camera3D" parent="."]
 script = ExtResource("3_camera")
 target_path = NodePath("../Player")
 fov = 40.0
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("5_hud")
+
+[node name="Label" type="Label" parent="Hud"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 520.0
+offset_bottom = 48.0
+theme_override_font_sizes/font_size = 22
+text = "HP 6   DODGE 1   AMMO 8/7"

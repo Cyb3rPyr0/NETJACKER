@@ -1,11 +1,104 @@
 extends CharacterBody3D
-## Stand-in for the first 3D room. Movement only. No art, weapons, or combat.
+## Test-room player. Same movement, dodge, and health numbers as the 2D player.
+## Drawing stays on the mesh. This script does not load sprites.
 
-const SPEED: float = 6.0
+signal dodge_charges_changed(charges: int)
+signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
+signal health_changed(health: int, max_health: int)
 
-func _physics_process(_delta: float) -> void:
+const Scale := preload("res://scripts/render/world_scale.gd")
+const BASE_SPEED: float = 240.0
+const ACCELERATION: float = 2200.0
+const FRICTION: float = 2600.0
+const DODGE_DURATION: float = 0.2
+const DODGE_SPEED: float = 620.0
+const MAX_HEALTH: int = 6
+const DODGE_COUNT: int = 1
+const DODGE_REFRESH: float = 3.0
+
+var aim_direction: Vector2 = Vector2.RIGHT
+var health: int = MAX_HEALTH
+var dodge_charges: int = DODGE_COUNT
+var invulnerable: bool = false
+
+var _move_velocity: Vector2 = Vector2.ZERO
+var _dodge_time_left: float = 0.0
+var _dodge_direction: Vector2 = Vector2.ZERO
+var _refresh_progress: float = 0.0
+var _camera: Camera3D
+
+@onready var _body: MeshInstance3D = $Body
+
+func _ready() -> void:
+	_camera = get_viewport().get_camera_3d()
+	health_changed.emit(health, MAX_HEALTH)
+	dodge_charges_changed.emit(dodge_charges)
+
+func _physics_process(delta: float) -> void:
+	_update_dodge_refresh(delta)
+	_update_aim()
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = Vector3(input_dir.x, 0.0, input_dir.y) * SPEED
+	if Input.is_action_just_pressed("dodge"):
+		_try_dodge(input_dir)
+
+	if invulnerable:
+		_dodge_time_left -= delta
+		_move_velocity = _dodge_direction * DODGE_SPEED
+		if _dodge_time_left <= 0.0:
+			invulnerable = false
+	else:
+		var target: Vector2 = input_dir * BASE_SPEED
+		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
+		_move_velocity = _move_velocity.move_toward(target, rate * delta)
+
+	velocity = Vector3(Scale.metres(_move_velocity.x), 0.0, Scale.metres(_move_velocity.y))
 	move_and_slide()
-	if input_dir.length() > 0.1:
-		look_at(global_position + Vector3(input_dir.x, 0.0, input_dir.y), Vector3.UP)
+	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE
+
+	if aim_direction.length() > 0.1:
+		look_at(global_position + Vector3(aim_direction.x, 0.0, aim_direction.y), Vector3.UP)
+	_body.visible = true
+
+func _update_aim() -> void:
+	if _camera == null:
+		_camera = get_viewport().get_camera_3d()
+	if _camera == null:
+		return
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	var origin: Vector3 = _camera.project_ray_origin(mouse)
+	var ray: Vector3 = _camera.project_ray_normal(mouse)
+	if absf(ray.y) < 0.0001:
+		return
+	var hit_y: float = global_position.y
+	var distance: float = (hit_y - origin.y) / ray.y
+	if distance <= 0.0:
+		return
+	var point: Vector3 = origin + ray * distance
+	var flat: Vector2 = Vector2(point.x - global_position.x, point.z - global_position.z)
+	if flat.length() > 0.05:
+		aim_direction = flat.normalized()
+
+func _try_dodge(input_dir: Vector2) -> void:
+	if invulnerable or dodge_charges <= 0:
+		return
+	_dodge_direction = input_dir if input_dir != Vector2.ZERO else aim_direction
+	if _dodge_direction == Vector2.ZERO:
+		return
+	_dodge_direction = _dodge_direction.normalized()
+	_dodge_time_left = DODGE_DURATION
+	invulnerable = true
+	dodge_charges -= 1
+	_refresh_progress = 0.0
+	dodge_charges_changed.emit(dodge_charges)
+	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, DODGE_COUNT)
+
+func _update_dodge_refresh(delta: float) -> void:
+	if dodge_charges >= DODGE_COUNT:
+		_refresh_progress = 0.0
+		return
+	_refresh_progress = minf(_refresh_progress + delta / DODGE_REFRESH, 1.0)
+	if _refresh_progress >= 1.0:
+		dodge_charges += 1
+		_refresh_progress = 0.0
+		dodge_charges_changed.emit(dodge_charges)
+	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, DODGE_COUNT)

@@ -1,5 +1,6 @@
 extends Node3D
-## First visual test room. Floor, walls, light, and shadows only.
+## First visual test room. Floor, walls, light, shadows, and player systems.
 
 func _ready() -> void:
-	pass
+	var hud: CanvasLayer = $Hud
+	hud.bind($Player, $Player/Weapon)
