@@ -1,0 +1,152 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/render/test_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/render/test_player.gd" id="2_player"]
+[ext_resource type="Script" path="res://scripts/render/test_camera.gd" id="3_camera"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.02, 0.03, 0.05, 1)
+sky_horizon_color = Color(0.05, 0.04, 0.06, 1)
+ground_bottom_color = Color(0.01, 0.01, 0.02, 1)
+ground_horizon_color = Color(0.04, 0.03, 0.05, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.18, 0.16, 0.2, 1)
+ambient_light_energy = 0.35
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.35
+glow_bloom = 0.08
+
+[sub_resource type="StandardMaterial3D" id="FloorMat"]
+albedo_color = Color(0.12, 0.13, 0.15, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="WallMat"]
+albedo_color = Color(0.16, 0.12, 0.14, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="PlayerMat"]
+albedo_color = Color(0.15, 0.75, 0.82, 1)
+roughness = 0.45
+emission_enabled = true
+emission = Color(0.05, 0.35, 0.4, 1)
+emission_energy_multiplier = 0.4
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+size = Vector3(24, 0.2, 16)
+
+[sub_resource type="BoxMesh" id="WallLong"]
+size = Vector3(24.4, 3.2, 0.4)
+
+[sub_resource type="BoxMesh" id="WallShort"]
+size = Vector3(0.4, 3.2, 16)
+
+[sub_resource type="CapsuleMesh" id="BodyMesh"]
+radius = 0.35
+height = 1.6
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(24, 0.2, 16)
+
+[sub_resource type="BoxShape3D" id="WallLongShape"]
+size = Vector3(24.4, 3.2, 0.4)
+
+[sub_resource type="BoxShape3D" id="WallShortShape"]
+size = Vector3(0.4, 3.2, 16)
+
+[sub_resource type="CapsuleShape3D" id="PlayerShape"]
+radius = 0.35
+height = 1.6
+
+[node name="TestRoom" type="Node3D"]
+script = ExtResource("1_room")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 8, 0)
+light_color = Color(1, 0.82, 0.62, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_mode = 1
+
+[node name="FillLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.2, -4)
+light_color = Color(0.35, 0.7, 1, 1)
+light_energy = 1.6
+omni_range = 10.0
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("FloorMesh")
+surface_material_override/0 = SubResource("FloorMat")
+
+[node name="Collision" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("FloorShape")
+
+[node name="WallNorth" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="WallNorth"]
+mesh = SubResource("WallLong")
+surface_material_override/0 = SubResource("WallMat")
+
+[node name="Collision" type="CollisionShape3D" parent="WallNorth"]
+shape = SubResource("WallLongShape")
+
+[node name="WallSouth" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 8)
+
+[node name="Mesh" type="MeshInstance3D" parent="WallSouth"]
+mesh = SubResource("WallLong")
+surface_material_override/0 = SubResource("WallMat")
+
+[node name="Collision" type="CollisionShape3D" parent="WallSouth"]
+shape = SubResource("WallLongShape")
+
+[node name="WallWest" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.6, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="WallWest"]
+mesh = SubResource("WallShort")
+surface_material_override/0 = SubResource("WallMat")
+
+[node name="Collision" type="CollisionShape3D" parent="WallWest"]
+shape = SubResource("WallShortShape")
+
+[node name="WallEast" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.6, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="WallEast"]
+mesh = SubResource("WallShort")
+surface_material_override/0 = SubResource("WallMat")
+
+[node name="Collision" type="CollisionShape3D" parent="WallEast"]
+shape = SubResource("WallShortShape")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+script = ExtResource("2_player")
+
+[node name="Body" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("BodyMesh")
+surface_material_override/0 = SubResource("PlayerMat")
+
+[node name="Collision" type="CollisionShape3D" parent="Player"]
+shape = SubResource("PlayerShape")
+
+[node name="Camera" type="Camera3D" parent="."]
+script = ExtResource("3_camera")
+target_path = NodePath("../Player")
+fov = 40.0
