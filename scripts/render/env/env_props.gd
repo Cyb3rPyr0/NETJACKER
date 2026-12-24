@@ -28,12 +28,13 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spa
 		var swap: Vector3 = spots[i]
 		spots[i] = spots[j]
 		spots[j] = swap
-	var kinds := ["cabinet", "barrel", "crate", "pipe", "vent", "cabinet"]
+	var kinds := ["cabinet", "barrel", "crate", "pipe", "vent", "generator", "scrap", "cables"]
+	var count := rng.randi_range(4, 7)
 	var placed := 0
 	for at in spots:
-		if placed >= 6:
+		if placed >= count:
 			break
-		_place(root, kinds[placed], at, rng)
+		_place(root, kinds[rng.randi_range(0, kinds.size() - 1)], at, rng)
 		placed += 1
 
 static func _allowed(at: Vector3, outline: PackedVector2Array, doors: Array, spawn: Vector3) -> bool:
@@ -59,6 +60,12 @@ static func _place(root: Node3D, kind: String, at: Vector3, rng: RandomNumberGen
 			_pipe(root, at)
 		"vent":
 			_vent(root, at)
+		"generator":
+			_generator(root, at)
+		"scrap":
+			_scrap(root, at, rng)
+		"cables":
+			_cables(root, at)
 
 static func _cabinet(root: Node3D, at: Vector3, yaw: float) -> void:
 	_solid(root, at + Vector3(0, 0.85, 0), Vector3(0.9, 1.7, 0.55), yaw, EnvMaterials.paint(Color(0.22, 0.28, 0.34)))
@@ -97,6 +104,18 @@ static func _pipe(root: Node3D, at: Vector3) -> void:
 	mesh.position = at + Vector3(0, 0.12, 0)
 	mesh.rotation.z = PI * 0.5
 	root.add_child(mesh)
+
+static func _generator(root: Node3D, at: Vector3) -> void:
+	_solid(root, at + Vector3(0, 0.7, 0), Vector3(1.4, 1.4, 0.9), 0.0, EnvMaterials.paint(Color(0.25, 0.27, 0.3)))
+	_box(root, at + Vector3(0.4, 1.15, 0.46), Vector3(0.12, 0.12, 0.04), 0.0, EnvMaterials.glow(Color(1.0, 0.45, 0.12), 1.8))
+
+static func _scrap(root: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
+	for i in range(3):
+		var bit := at + Vector3(rng.randf_range(-0.4, 0.4), 0.12 + float(i) * 0.08, rng.randf_range(-0.3, 0.3))
+		_box(root, bit, Vector3(rng.randf_range(0.4, 0.9), 0.12, rng.randf_range(0.2, 0.5)), rng.randf_range(0, 1.2), EnvMaterials.rust())
+
+static func _cables(root: Node3D, at: Vector3) -> void:
+	_box(root, at + Vector3(0, 0.06, 0), Vector3(1.6, 0.08, 0.18), 0.4, EnvMaterials.paint(Color(0.08, 0.08, 0.09)))
 
 static func _vent(root: Node3D, at: Vector3) -> void:
 	_box(root, at + Vector3(0, 1.7, 0), Vector3(1.1, 0.7, 0.18), 0.0, EnvMaterials.trim())

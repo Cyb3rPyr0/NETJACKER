@@ -12,15 +12,19 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, wal
 	for i in range(outline.size()):
 		var a: Vector2 = outline[i]
 		var b: Vector2 = outline[(i + 1) % outline.size()]
-		_edge(root, a, b, doors, wall_mat, trim_mat)
+		_edge(root, a, b, outline, doors, wall_mat, trim_mat)
 		_pillar(root, a, trim_mat)
 
-static func _edge(root: Node3D, a: Vector2, b: Vector2, doors: Array, wall_mat: Material, trim_mat: Material) -> void:
+static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, wall_mat: Material, trim_mat: Material) -> void:
 	var delta := b - a
 	var length := delta.length()
 	if length < 0.05:
 		return
 	var dir := delta / length
+	var inward := Vector2(-dir.y, dir.x)
+	var mid := (a + b) * 0.5
+	if not Geometry2D.is_point_in_polygon(mid + inward * 0.3, outline):
+		inward = -inward
 	var gaps: Array = []
 	for door in doors:
 		var hit: Dictionary = _door_on_edge(a, b, door)
@@ -32,11 +36,11 @@ static func _edge(root: Node3D, a: Vector2, b: Vector2, doors: Array, wall_mat: 
 		var start: float = float(gap.t) - float(gap.half)
 		var end: float = float(gap.t) + float(gap.half)
 		if start > cursor + 0.05:
-			_run(root, a, dir, cursor, start, wall_mat, trim_mat)
+			_run(root, a, dir, inward, cursor, start, wall_mat, trim_mat)
 		_header(root, a, dir, start, end, wall_mat, trim_mat)
 		cursor = end
 	if length > cursor + 0.05:
-		_run(root, a, dir, cursor, length, wall_mat, trim_mat)
+		_run(root, a, dir, inward, cursor, length, wall_mat, trim_mat)
 
 static func _door_on_edge(a: Vector2, b: Vector2, door: Dictionary) -> Dictionary:
 	var pos: Vector2 = door.position
@@ -50,13 +54,26 @@ static func _door_on_edge(a: Vector2, b: Vector2, door: Dictionary) -> Dictionar
 		return {}
 	return {"t": t * ab.length(), "half": float(door.width) * 0.5}
 
-static func _run(root: Node3D, origin: Vector2, dir: Vector2, start: float, end: float, wall_mat: Material, trim_mat: Material) -> void:
-	var length := end - start
-	var mid := origin + dir * ((start + end) * 0.5)
-	var yaw := atan2(dir.x, dir.y)
-	_box(root, Vector3(mid.x, HEIGHT * 0.5, mid.y), Vector3(THICK, HEIGHT, length), yaw, wall_mat, true)
-	_box(root, Vector3(mid.x, 0.16, mid.y), Vector3(THICK + 0.16, 0.32, length), yaw, trim_mat, false)
-	_box(root, Vector3(mid.x, HEIGHT - 0.1, mid.y), Vector3(THICK + 0.12, 0.18, length), yaw, trim_mat, false)
+static func _run(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, wall_mat: Material, trim_mat: Material) -> void:
+	var panel: float = EnvMaterials.WALL_TILE_METRES
+	var cursor := start
+	var index := 0
+	while cursor < end - 0.05:
+		var next := minf(cursor + panel, end)
+		var length := next - cursor
+		var mid := origin + dir * ((cursor + next) * 0.5)
+		var yaw := atan2(dir.x, dir.y)
+		var mat: Material = wall_mat if index % 2 == 0 else EnvMaterials.wall_plate_b()
+		_box(root, Vector3(mid.x, HEIGHT * 0.5, mid.y), Vector3(THICK, HEIGHT, length), yaw, mat, true)
+		_box(root, Vector3(mid.x, 0.18, mid.y), Vector3(THICK + 0.18, 0.36, length), yaw, trim_mat, false)
+		_box(root, Vector3(mid.x, HEIGHT - 0.12, mid.y), Vector3(THICK + 0.14, 0.22, length), yaw, trim_mat, false)
+		var face := mid + inward * (THICK * 0.5 + 0.06)
+		_box(root, Vector3(face.x, 2.35, face.y), Vector3(0.12, 0.12, length), yaw, trim_mat, false)
+		if length > 1.2:
+			var rib := origin + dir * (cursor + 0.08) + inward * (THICK * 0.5 + 0.05)
+			_box(root, Vector3(rib.x, HEIGHT * 0.5, rib.y), Vector3(0.16, HEIGHT - 0.2, 0.16), yaw, trim_mat, false)
+		cursor = next
+		index += 1
 
 static func _header(root: Node3D, origin: Vector2, dir: Vector2, start: float, end: float, wall_mat: Material, trim_mat: Material) -> void:
 	var length := end - start
@@ -91,8 +108,8 @@ static func _box(root: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Mat
 	# BoxMesh UVs are 0-1. Scale them by the face size so metres stay consistent.
 	if mat is StandardMaterial3D:
 		var scaled: StandardMaterial3D = (mat as StandardMaterial3D).duplicate()
-		var u := maxf(size.x, size.z) / EnvMaterials.TILE_METRES
-		var v := size.y / EnvMaterials.TILE_METRES
+		var u := maxf(size.x, size.z) / EnvMaterials.WALL_TILE_METRES
+		var v := size.y / EnvMaterials.WALL_TILE_METRES
 		scaled.uv1_scale = Vector3(u, v, 1)
 		mesh.material_override = scaled
 	body.add_child(mesh)
