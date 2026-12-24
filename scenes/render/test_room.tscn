@@ -6,8 +6,8 @@
 [ext_resource type="Script" path="res://scripts/render/test_weapon.gd" id="4_weapon"]
 [ext_resource type="Script" path="res://scripts/render/test_hud.gd" id="5_hud"]
 [ext_resource type="PackedScene" path="res://scenes/render/test_spider.tscn" id="6_spider"]
-[ext_resource type="Texture2D" path="res://assets/sprites/scrapyard/floor_plate.png" id="7_floor"]
-[ext_resource type="Texture2D" path="res://assets/sprites/scrapyard/wall_north.png" id="8_wall"]
+[ext_resource type="Texture2D" path="res://assets/textures/floor_plate.png" id="7_floor"]
+[ext_resource type="Texture2D" path="res://assets/textures/wall_panel.png" id="8_wall"]
 [ext_resource type="Texture2D" path="res://assets/sprites/jack/idle_s.png" id="9_jack"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
@@ -34,13 +34,13 @@ glow_bloom = 0.08
 albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("7_floor")
 roughness = 0.85
-uv1_scale = Vector3(6, 4, 1)
+uv1_scale = Vector3(8, 5.333, 1)
 
 [sub_resource type="StandardMaterial3D" id="WallMat"]
 albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("8_wall")
 roughness = 0.7
-uv1_scale = Vector3(4, 1, 1)
+uv1_scale = Vector3(6, 1, 1)
 
 [sub_resource type="StandardMaterial3D" id="PlayerMat"]
 albedo_color = Color(0.15, 0.75, 0.82, 1)
