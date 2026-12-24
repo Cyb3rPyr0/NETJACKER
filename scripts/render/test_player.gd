@@ -27,7 +27,11 @@ var _dodge_direction: Vector2 = Vector2.ZERO
 var _refresh_progress: float = 0.0
 var _camera: Camera3D
 
-@onready var _body: MeshInstance3D = $Body
+const JACK: String = "res://assets/sprites/jack/"
+const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
+
+@onready var _body: Sprite3D = $Body
+var _anim_time: float = 0.0
 
 func _ready() -> void:
 	_camera = get_viewport().get_camera_3d()
@@ -55,9 +59,31 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE
 
-	if aim_direction.length() > 0.1:
-		look_at(global_position + Vector3(aim_direction.x, 0.0, aim_direction.y), Vector3.UP)
-	_body.visible = true
+	_update_sprite(delta, input_dir)
+
+func _update_sprite(delta: float, input_dir: Vector2) -> void:
+	var sector: int = int(round(aim_direction.angle() / (PI / 4.0))) % 8
+	if sector < 0:
+		sector += 8
+	var facing: String = SECTORS[sector]
+	var flip: bool = facing in ["w", "sw", "nw"]
+	if facing == "w":
+		facing = "e"
+	elif facing == "sw":
+		facing = "se"
+	elif facing == "nw":
+		facing = "ne"
+	var path: String = JACK + "idle_" + facing + ".png"
+	if invulnerable:
+		path = JACK + "dodge_" + facing + ".png"
+	elif input_dir != Vector2.ZERO:
+		_anim_time += delta
+		var frame: int = int(_anim_time * 10.0) % 4
+		path = JACK + "walk_" + facing + "_" + str(frame) + ".png"
+	else:
+		_anim_time = 0.0
+	_body.texture = load(path)
+	_body.flip_h = flip
 
 func take_damage(amount: int) -> void:
 	if invulnerable or amount <= 0:

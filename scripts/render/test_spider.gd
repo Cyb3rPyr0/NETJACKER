@@ -19,11 +19,11 @@ var _state: State = State.WALK
 var _timer: float = 0.0
 var _jump_dir: Vector3 = Vector3.RIGHT
 var _player: Node3D
-var _anim: AnimationPlayer
+var _sprite: Sprite3D
 
 func _ready() -> void:
-	_anim = _find_anim(self)
-	_play("walk")
+	_sprite = $Body
+	_show("stand")
 
 func _physics_process(delta: float) -> void:
 	if _state == State.DEAD:
@@ -44,7 +44,7 @@ func _physics_process(delta: float) -> void:
 				_state = State.RECOVER
 				_timer = RECOVER_TIME
 				velocity = Vector3.ZERO
-				_play("walk")
+				_show("stand")
 		State.RECOVER:
 			velocity = Vector3.ZERO
 			if _timer <= 0.0:
@@ -66,13 +66,13 @@ func _walk() -> void:
 		_state = State.CHARGE
 		_timer = CHARGE_TIME
 		velocity = Vector3.ZERO
-		_play("charge")
+		_show("crouch")
 		return
 	var drift: Vector3 = Vector3(sin(Time.get_ticks_msec() * 0.001), 0.0, cos(Time.get_ticks_msec() * 0.0013))
 	velocity = drift.normalized() * Scale.metres(WALK_SPEED)
 	if velocity.length() > 0.05:
 		look_at(global_position + velocity, Vector3.UP)
-	_play("walk")
+	_show("stand")
 
 func _start_jump() -> void:
 	_state = State.JUMP
@@ -83,38 +83,24 @@ func _start_jump() -> void:
 		if _jump_dir.length() < 0.01:
 			_jump_dir = Vector3.RIGHT
 		_jump_dir = _jump_dir.normalized()
-	_play("jump")
+	_show("bite")
 
 func _die() -> void:
 	_state = State.DEAD
 	velocity = Vector3.ZERO
-	_play("death")
+	_show("crouch")
+	if _sprite != null:
+		_sprite.modulate = Color(0.3, 0.3, 0.3, 1)
 	died.emit()
 	await get_tree().create_timer(0.8).timeout
 	queue_free()
 
-func _play(anim_name: String) -> void:
-	if _anim == null:
+func _show(pose: String) -> void:
+	if _sprite == null:
 		return
-	var found: String = _match_anim(anim_name)
-	if found.is_empty():
-		return
-	if _anim.current_animation != found:
-		_anim.play(found)
-
-func _match_anim(anim_name: String) -> String:
-	if _anim.has_animation(anim_name):
-		return anim_name
-	for candidate in _anim.get_animation_list():
-		if anim_name in candidate.to_lower():
-			return candidate
-	return ""
-
-func _find_anim(node: Node) -> AnimationPlayer:
-	if node is AnimationPlayer:
-		return node as AnimationPlayer
-	for child in node.get_children():
-		var found: AnimationPlayer = _find_anim(child)
-		if found != null:
-			return found
-	return null
+	var path: String = "res://assets/sprites/spider_stand.png"
+	if pose == "crouch":
+		path = "res://assets/sprites/spider_crouch.png"
+	elif pose == "bite":
+		path = "res://assets/sprites/spider_bite.png"
+	_sprite.texture = load(path)
