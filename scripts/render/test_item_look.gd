@@ -17,9 +17,9 @@ static func build(kind: String, weapon_id: String = "") -> Node3D:
 	var pixel: float = 0.0158
 	match sprite_name:
 		"heart":
-			pixel = 0.0196
+			pixel = 0.0162
 		"half_heart":
-			pixel = 0.0191
+			pixel = 0.0158
 		"chip":
 			pixel = 0.014
 		"pistol", "repeater", "rivet":
