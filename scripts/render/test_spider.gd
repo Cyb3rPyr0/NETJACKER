@@ -4,7 +4,14 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
-const HIT_RANGE: float = 1.05
+const PLAYER_REACH: float = 1.25
+const REACH := {
+	"s": 1.05,
+	"se": 1.15,
+	"e": 1.28,
+	"ne": 1.06,
+	"n": 1.08,
+}
 const WALK_SPEED: float = 60.0
 const CHARGE_TIME: float = 0.55
 const JUMP_SPEED: float = 460.0
@@ -36,6 +43,9 @@ var _warn: MeshInstance3D
 var _warn_mat: StandardMaterial3D
 var _mark: MeshInstance3D
 var _mark_mat: StandardMaterial3D
+var _brightness: float = 0.94
+var _look: Label
+var _tint: Color = Color.WHITE
 
 const SPIDER: String = "res://assets/sprites/spider/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
@@ -65,7 +75,9 @@ func _ready() -> void:
 	_sprite.add_child(_glow)
 	_build_lights()
 	_build_warning()
+	_build_look_readout()
 	_show_facing()
+	_paint(Color.WHITE)
 
 func _build_warning() -> void:
 	_warn_mat = _glow_mat(Color(1.0, 0.45, 0.12, 0.0))
@@ -124,11 +136,50 @@ func _show_facing() -> void:
 		_glow.texture = load(SPIDER + "walk_" + facing + "_e.png")
 		_glow.flip_h = flip
 
+func _build_look_readout() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_look = Label.new()
+	_look.position = Vector2(16, 688)
+	_look.add_theme_font_size_override("font_size", 14)
+	_look.add_theme_color_override("font_color", Color(0.75, 0.78, 0.72))
+	layer.add_child(_look)
+	_refresh_look()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed:
+		return
+	var key := event as InputEventKey
+	match key.physical_keycode:
+		KEY_BRACKETLEFT:
+			_brightness = clampf(_brightness - 0.04, 0.35, 1.4)
+		KEY_BRACKETRIGHT:
+			_brightness = clampf(_brightness + 0.04, 0.35, 1.4)
+		KEY_SEMICOLON:
+			_metal.metallic = clampf(_metal.metallic - 0.05, 0.0, 1.0)
+		KEY_APOSTROPHE:
+			_metal.metallic = clampf(_metal.metallic + 0.05, 0.0, 1.0)
+		KEY_0:
+			_brightness = 0.94
+			_metal.metallic = 0.18
+		_:
+			return
+	_paint(_tint)
+	_refresh_look()
+	get_viewport().set_input_as_handled()
+
+func _refresh_look() -> void:
+	if _look == null or _metal == null:
+		return
+	_look.text = "bright %.2f  metal %.2f    [ ] brightness    ; ' metal    0 reset" % [_brightness, _metal.metallic]
+
 func _paint(color: Color) -> void:
+	_tint = color
 	if _sprite != null:
-		_sprite.modulate = color
+		_sprite.modulate = Color.WHITE
 	if _metal != null:
-		_metal.albedo_color = color * Color(0.62, 0.62, 0.64)
+		_metal.albedo_color = color * Color(_brightness, _brightness, minf(_brightness + 0.02, 1.4))
 
 func _aim(dir: Vector3) -> void:
 	var flat := Vector2(dir.x, dir.z)
@@ -245,11 +296,24 @@ func _physics_process(delta: float) -> void:
 	_knockback = _knockback.move_toward(Vector3.ZERO, Scale.metres(KNOCKBACK_DECAY) * delta)
 	velocity = move + _knockback
 	move_and_slide()
-	if _state == State.JUMP and not _hit_player and _player != null and global_position.distance_to(_player.global_position) <= HIT_RANGE:
-		if _player.has_method("take_damage"):
-			var away := _player.global_position - global_position
-			_player.take_damage(HIT_DAMAGE, Vector2(away.x, away.z))
-			_hit_player = true
+	_touch_player()
+
+func _contact_reach() -> float:
+	var reach: float = float(REACH.get(_draw_facing, 1.1))
+	if _sprite != null:
+		reach *= maxf(_sprite.scale.x, _sprite.scale.y)
+	return reach + PLAYER_REACH
+
+func _touch_player() -> void:
+	if _player == null or not _player.has_method("take_damage"):
+		return
+	var away := _player.global_position - global_position
+	away.y = 0.0
+	if away.length() > _contact_reach():
+		return
+	_player.take_damage(HIT_DAMAGE, Vector2(away.x, away.z))
+	if _state == State.JUMP:
+		_hit_player = true
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _state == State.DEAD or amount <= 0.0:
@@ -273,7 +337,7 @@ func _walk() -> Vector3:
 	return move
 
 func _jump_reach() -> float:
-	return Scale.metres(JUMP_SPEED * JUMP_TIME) + HIT_RANGE
+	return Scale.metres(JUMP_SPEED * JUMP_TIME) + _contact_reach()
 
 func _in_jump_range() -> bool:
 	if _player == null:
