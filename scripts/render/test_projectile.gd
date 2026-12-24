@@ -2,6 +2,7 @@ extends Area3D
 ## Test-room bullet. Uses the pistol speed and range, converted into metres.
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 
 var direction: Vector3 = Vector3.RIGHT
 var speed: float = 700.0
@@ -34,4 +35,6 @@ func _on_body_entered(body: Node) -> void:
 	if body.has_method("take_damage"):
 		var push := Vector2(direction.x, direction.z)
 		body.call("take_damage", damage, push, knockback)
+	if body.is_in_group("enemy") or ShotFx.is_metal_wall(body):
+		ShotFx.sparks(get_parent(), global_position, direction)
 	queue_free()

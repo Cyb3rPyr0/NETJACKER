@@ -9,6 +9,7 @@ signal weapon_changed(display_name: String, weapon_id: String)
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const MUZZLE: float = 36.0
@@ -77,6 +78,7 @@ func _fire() -> void:
 	_cooldown = float(weapon.get("fire_interval"))
 	ammo_changed.emit(ammo, int(weapon.get("magazine_size")))
 	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
+	ShotFx.muzzle(room, shot.global_position, Vector3(aim.x, 0.0, aim.y))
 	shot_fired.emit()
 
 func _start_reload() -> void:

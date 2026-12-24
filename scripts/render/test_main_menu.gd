@@ -1,5 +1,5 @@
 extends CanvasLayer
-## 3D test title screen. START RUN opens the lounge. HIGH SCORES is not built yet.
+## 3D test title screen. START RUN opens the lounge.
 
 signal start_requested
 signal quit_requested
@@ -47,7 +47,6 @@ func _ready() -> void:
 	_start = _button("START RUN", func() -> void: start_requested.emit())
 	col.add_child(_start)
 	col.add_child(_button("OPTIONS", _show_options))
-	col.add_child(_button("HIGH SCORES", _show_soon.bind("HIGH SCORES")))
 	col.add_child(_button("QUIT", func() -> void: quit_requested.emit()))
 	_note = _label("", FONT, 14, DIM)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -82,9 +81,6 @@ func _button(text: String, callback: Callable) -> Button:
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
-
-func _show_soon(which: String) -> void:
-	_note.text = which + "  ·  NOT READY YET"
 
 func _show_options() -> void:
 	_options_open = true
