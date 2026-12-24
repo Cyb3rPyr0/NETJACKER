@@ -2,8 +2,7 @@ extends Area3D
 ## Floor pickup in the test room. Scrap is taken on touch. Health stays until the player can heal.
 ## Item rewards wait for interact.
 
-const HEART: Texture2D = preload("res://assets/sprites/heart.png")
-const SCRAP_TEX: Texture2D = preload("res://assets/sprites/scrapyard/scrap_pile.png")
+const Look := preload("res://scripts/render/test_item_look.gd")
 
 var kind: String = "scrap"
 var amount: int = 1
@@ -32,22 +31,19 @@ func _ready() -> void:
 	shape.shape = sphere
 	shape.position = Vector3(0, 0.4, 0)
 	add_child(shape)
-	var sprite := Sprite3D.new()
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.shaded = false
-	sprite.pixel_size = 0.02
-	sprite.position = Vector3(0, 0.45, 0)
+	var look_kind: String = "scrap"
+	var weapon_id: String = ""
 	if kind == "health":
-		sprite.texture = HEART
-		sprite.modulate = Color(1, 0.35, 0.45) if amount < 2 else Color(1, 0.2, 0.35)
-		sprite.pixel_size = 0.035 if amount < 2 else 0.045
+		look_kind = "half" if amount < 2 else "heart"
 	elif kind == "item":
-		sprite.texture = preload("res://assets/sprites/pistol.png")
-		sprite.modulate = Color(0.45, 0.95, 1.0) if str(item.get("kind", "")) == "cybernetic" else Color(1.0, 0.75, 0.35)
-	else:
-		sprite.texture = SCRAP_TEX
-		sprite.pixel_size = 0.012
-	add_child(sprite)
+		look_kind = "cyber" if str(item.get("kind", "")) == "cybernetic" else "weapon"
+		var data: Resource = item.get("data") as Resource
+		if data != null:
+			weapon_id = data.resource_path.get_file().get_basename()
+	var look: Node3D = Look.build(look_kind, weapon_id)
+	look.position = Vector3(0, 0.4, 0)
+	look.scale = Vector3(1.8, 1.8, 1.8)
+	add_child(look)
 
 func _physics_process(_delta: float) -> void:
 	if taken or not _player_inside:

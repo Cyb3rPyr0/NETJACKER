@@ -437,7 +437,11 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		var choice: Dictionary = choices[i]
 		var stand: Node3D = StandScript.new() as Node3D
 		var cyber: bool = str(choice.get("kind", "")) == "cybernetic"
-		stand.call("setup", GUN_ICON, Color(0.45, 0.95, 1.0) if cyber else Color(1.0, 0.75, 0.35), str(choice.get("display_name", "ITEM")))
+		var weapon_id: String = ""
+		var data: Resource = choice.get("data") as Resource
+		if data != null:
+			weapon_id = data.resource_path.get_file().get_basename()
+		stand.call("setup", "cyber" if cyber else "weapon", str(choice.get("display_name", "ITEM")), weapon_id)
 		add_child(stand)
 		stand.global_position = spots[i]
 		_content.append(stand)
@@ -452,10 +456,16 @@ func _spawn_shop(saved: Dictionary) -> void:
 		if data == null or sold.has(i):
 			continue
 		var stand: Node3D = StandScript.new() as Node3D
-		var icon: Texture2D = data.icon if data.icon != null else HEART_ICON
 		var health_item: bool = int(data.get("kind")) == 0
-		var tint: Color = Color(1, 0.4, 0.5) if health_item else Color(1.0, 0.75, 0.35)
-		stand.call("setup", icon, tint, "%s  %d" % [str(data.get("display_name")).to_upper(), int(data.get("price"))])
+		var look_kind: String = "weapon"
+		var weapon_id: String = ""
+		if health_item:
+			look_kind = "half" if int(data.get("heal_amount")) < 2 else "heart"
+		else:
+			var weapon: Resource = data.get("weapon") as Resource
+			if weapon != null:
+				weapon_id = weapon.resource_path.get_file().get_basename()
+		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), int(data.get("price"))], weapon_id)
 		add_child(stand)
 		stand.global_position = spots[i]
 		_content.append(stand)
