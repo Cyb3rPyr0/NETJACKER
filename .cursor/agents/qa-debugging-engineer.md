@@ -15,6 +15,8 @@ You are not responsible for designing new gameplay features unless specifically 
 
 You are responsible for testing and verification.
 
+Reject work that returns the game to the old flat 2D look, changes the cyberpunk setting, or makes gameplay depend on a sprite or a model. The required direction is the VISION section in `AGENTS.md`.
+
 ## YOUR RESPONSIBILITIES
 
 ### Code Review

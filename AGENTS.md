@@ -4,7 +4,7 @@
 
 - **Engine:** Godot 4
 - **Language:** GDScript
-- **Genre:** 2D top-down cyberpunk roguelike
+- **Genre:** Cyberpunk roguelike. Gameplay stays top-down. The world is 3D. The art stays 2D.
 - **Platform:** PC initially
 - **Repository:** Private GitHub
 - **Local path:** `C:\GodotGames\NETJACKER`
@@ -15,6 +15,31 @@ Create original IP, assets, characters and gameplay. Never copy copyrighted game
 The user is a beginner. Explain technical matters clearly and concisely.
 
 **Do not begin game development until explicitly authorised by the user.**
+
+## VISION. DO NOT REGRESS
+
+This section overrides older 2D wording in this file and in `.cursor/agents/`.
+
+NETJACKER stays cyberpunk. It is not dark fantasy.
+
+The current flat 2D product is not the target. Do not return to it.
+
+The look is 2D art in a 3D world, in the manner of Hades:
+- Stylised 2D art, strong silhouettes, readable combat.
+- A 3D world with a fixed, controlled camera.
+- Dramatic lighting and cast shadows.
+- Consistent materials and colour.
+
+Rules:
+- Gameplay simulation stays separate from rendering. Movement, combat, rooms, and AI must not depend on whether something is drawn as a sprite or a model.
+- Do not paint a whole room as one picture and fit collision to it afterwards.
+- Do not iterate one graphic at a time as a substitute for the renderer.
+- Do not generate large amounts of placeholder art.
+- Do not change the cyberpunk setting, the 2D art style, or the 3D world without the user's approval.
+- If a change would make the game look like the old flat 2D build again, stop and ask.
+- Starting the renderer again from the ground up is allowed when the old 2D setup cannot meet this vision. Keep working gameplay where it can be kept.
+- Unfinished renderer work stays on branch `test`. Do not change `main` or `cursor/side` unless the user asks.
+- Blender may be used for 3D models when a model is needed.
 
 ## 2. LEAD DEVELOPER AND AGENT MANAGEMENT
 
@@ -46,7 +71,7 @@ Specialists follow this file and their individual instructions. The Lead Develop
 
 ## 3. GAME DESIGN
 
-NETJACKER is a replayable, room-based, top-down cyberpunk roguelike inspired by The Binding of Isaac.
+NETJACKER is a replayable, room-based cyberpunk roguelike. Gameplay is top-down, inspired by The Binding of Isaac. Presentation is 2D art in a 3D world, inspired by Hades. See VISION.
 
 Core systems:
 - Top-down movement and combat.
@@ -94,7 +119,7 @@ Develop incrementally. Recommended order:
 6. Procedural progression and bosses.
 7. UI, audio, polish and balancing.
 
-Use modular, maintainable Godot 4 GDScript. Prefer reusable scenes, resources, signals and data-driven systems. Separate gameplay, UI and data responsibilities.
+Use modular, maintainable Godot 4 GDScript. Prefer reusable scenes, resources, signals and data-driven systems. Separate gameplay, rendering, UI and data. Gameplay must not depend on the current art.
 
 Avoid duplicated logic, unnecessary dependencies, over-engineering and premature abstraction.
 
