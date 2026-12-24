@@ -1,28 +1,65 @@
 extends CanvasLayer
-## Small readout for the test room. Not the full game HUD.
+## Test-room readout, drawn as a cyberpunk terminal.
 
-@onready var _label: Label = $Label
+const HeartIcon := preload("res://scripts/ui/heart_icon.gd")
+const DodgePip := preload("res://scripts/ui/dodge_pip.gd")
+const PistolIcon := preload("res://scripts/render/test_pistol_icon.gd")
+const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
+const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 
-var _ammo: int = 0
-var _mag: int = 7
-var _dodge: int = 1
+const CYAN: Color = Color(0.15, 0.95, 0.9, 1)
+const AMBER: Color = Color(1.0, 0.72, 0.22, 1)
+const DIM: Color = Color(0.45, 0.72, 0.7, 1)
+const PANEL: Color = Color(0.02, 0.04, 0.05, 0.88)
+
 var _health: int = 6
+var _max_health: int = 6
+var _dodge: int = 1
+var _dodge_progress: float = 1.0
+var _ammo: int = 7
+var _mag: int = 7
+var _reloading: bool = false
+
+var _hearts: Array[Control] = []
+var _heart_box: HBoxContainer
+var _pip: Control
+var _ammo_label: Label
+var _room_label: Label
+var _built: bool = false
+
+func _ready() -> void:
+	_build()
 
 func bind(player: Node, weapon: Node) -> void:
+	_build()
 	player.health_changed.connect(_on_health)
 	player.dodge_charges_changed.connect(_on_dodge)
+	player.dodge_refresh_changed.connect(_on_dodge_refresh)
 	weapon.ammo_changed.connect(_on_ammo)
+	weapon.reload_started.connect(_on_reload_started)
+	weapon.reload_finished.connect(_on_reload_finished)
 	_health = int(player.get("health"))
+	_max_health = int(player.get("MAX_HEALTH"))
 	_dodge = int(player.get("dodge_charges"))
 	_ammo = int(weapon.get("ammo"))
 	_refresh()
 
-func _on_health(health: int, _max_health: int) -> void:
+func set_room(text: String) -> void:
+	_build()
+	_room_label.text = text
+
+func _on_health(health: int, max_health: int) -> void:
 	_health = health
+	_max_health = max_health
 	_refresh()
 
 func _on_dodge(charges: int) -> void:
 	_dodge = charges
+	_refresh()
+
+func _on_dodge_refresh(progress: float, charges: int, _max_charges: int) -> void:
+	_dodge = charges
+	_dodge_progress = progress
 	_refresh()
 
 func _on_ammo(ammo: int, magazine_size: int) -> void:
@@ -30,5 +67,120 @@ func _on_ammo(ammo: int, magazine_size: int) -> void:
 	_mag = magazine_size
 	_refresh()
 
+func _on_reload_started(_duration: float) -> void:
+	_reloading = true
+	_refresh()
+
+func _on_reload_finished() -> void:
+	_reloading = false
+	_refresh()
+
+func _build() -> void:
+	if _built:
+		return
+	_built = true
+	var old: Label = get_node_or_null("Label") as Label
+	if old != null:
+		old.visible = false
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	var vitals := _panel()
+	vitals.position = Vector2(18, 16)
+	root.add_child(vitals)
+	var vitals_col := _column(vitals)
+	vitals_col.add_child(_caption("NETJACKER // VITALS"))
+	_heart_box = HBoxContainer.new()
+	_heart_box.add_theme_constant_override("separation", 4)
+	_heart_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals_col.add_child(_heart_box)
+	var dodge_row := HBoxContainer.new()
+	dodge_row.add_theme_constant_override("separation", 8)
+	dodge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pip = DodgePip.new()
+	dodge_row.add_child(_pip)
+	dodge_row.add_child(_caption("DODGE"))
+	vitals_col.add_child(dodge_row)
+	_room_label = _caption("ROOM")
+	_room_label.add_theme_color_override("font_color", DIM)
+	vitals_col.add_child(_room_label)
+
+	var weapon := _panel()
+	weapon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	weapon.position = Vector2(18, -92)
+	weapon.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(weapon)
+	var weapon_row := HBoxContainer.new()
+	weapon_row.add_theme_constant_override("separation", 10)
+	weapon_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weapon.add_child(weapon_row)
+	weapon_row.add_child(PistolIcon.new())
+	var ammo_col := VBoxContainer.new()
+	ammo_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ammo_col.add_theme_constant_override("separation", 0)
+	weapon_row.add_child(ammo_col)
+	ammo_col.add_child(_caption("PISTOL"))
+	_ammo_label = Label.new()
+	_ammo_label.add_theme_font_override("font", FONT_BOLD)
+	_ammo_label.add_theme_font_size_override("font_size", 26)
+	_ammo_label.add_theme_color_override("font_color", AMBER)
+	ammo_col.add_child(_ammo_label)
+
+func _panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = PANEL
+	style.border_color = CYAN
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(0)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
+
+func _column(panel: PanelContainer) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 6)
+	panel.add_child(col)
+	return col
+
+func _caption(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_override("font", FONT)
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", CYAN)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
 func _refresh() -> void:
-	_label.text = "HP %d   DODGE %d   AMMO %d/%d" % [_health, _dodge, _ammo, _mag]
+	if not _built:
+		return
+	var count: int = ceili(_max_health / 2.0)
+	if _hearts.size() != count:
+		for heart in _hearts:
+			heart.queue_free()
+		_hearts.clear()
+		for i in count:
+			var heart: Control = HeartIcon.new()
+			_heart_box.add_child(heart)
+			_hearts.append(heart)
+	for i in count:
+		_hearts[i].set("state", clampi(_health - i * 2, 0, 2))
+	if _dodge > 0:
+		_pip.set("state", 2)
+	elif _dodge_progress > 0.0:
+		_pip.set("state", 1)
+		_pip.set("progress", _dodge_progress)
+	else:
+		_pip.set("state", 0)
+	if _reloading:
+		_ammo_label.text = "RELOAD"
+	else:
+		_ammo_label.text = "%d / %d" % [_ammo, _mag]

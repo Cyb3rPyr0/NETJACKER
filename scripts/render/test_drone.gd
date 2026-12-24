@@ -22,7 +22,8 @@ var _player: Node3D
 var _sprite: Sprite3D
 var _metal: StandardMaterial3D
 var _glow: Sprite3D
-var _lamp: OmniLight3D
+var _eye_light: SpotLight3D
+var _lamp_lights: Array[OmniLight3D] = []
 var _draw_facing: String = "s"
 var _flip: bool = false
 var _face: Vector2 = Vector2(0.0, 1.0)
@@ -61,13 +62,7 @@ func _ready() -> void:
 	_glow.modulate = Color(1.15, 1.05, 0.95)
 	_glow.layers = 2
 	_sprite.add_child(_glow)
-	_lamp = OmniLight3D.new()
-	_lamp.light_color = Color(1.0, 0.55, 0.16)
-	_lamp.light_energy = 0.8
-	_lamp.omni_range = 1.6
-	_lamp.shadow_enabled = false
-	_lamp.light_cull_mask = 1
-	add_child(_lamp)
+	_build_lights()
 	_fire_timer = randf_range(0.7, FIRE_INTERVAL)
 	_hover_time = randf() * TAU
 	_show_facing()
@@ -75,8 +70,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_face_camera()
-	if _lamp != null and _sprite != null:
-		_lamp.global_position = _sprite.global_position + Vector3(0.0, 0.05, 0.0)
+	_place_lights()
 
 func _physics_process(delta: float) -> void:
 	if _dead:
@@ -170,8 +164,7 @@ func _die() -> void:
 	_paint(Color(0.3, 0.3, 0.3))
 	if _glow != null:
 		_glow.visible = false
-	if _lamp != null:
-		_lamp.visible = false
+	_set_lights(false)
 	await get_tree().create_timer(0.6).timeout
 	queue_free()
 
@@ -205,6 +198,70 @@ func _show_facing() -> void:
 	if _glow != null:
 		_glow.texture = load(DRONE + facing + "_e.png")
 		_glow.flip_h = flip
+
+const GLOW := Color(1.0, 0.55, 0.16)
+const EYE := {
+	"s": Vector2(80, 76),
+	"se": Vector2(120, 88),
+	"e": Vector2(128, 86),
+	"ne": Vector2(124, 72),
+	"n": Vector2(135, 84),
+}
+const LAMPS := {
+	"s": [Vector2(17, 88), Vector2(142, 88), Vector2(37, 107), Vector2(123, 105)],
+	"se": [Vector2(15, 98), Vector2(76, 135)],
+	"e": [Vector2(14, 98), Vector2(79, 133)],
+	"ne": [Vector2(14, 113), Vector2(83, 134)],
+	"n": [Vector2(17, 84), Vector2(23, 134), Vector2(129, 134)],
+}
+
+func _build_lights() -> void:
+	_eye_light = SpotLight3D.new()
+	_eye_light.light_color = GLOW
+	_eye_light.light_energy = 1.6
+	_eye_light.spot_range = 3.4
+	_eye_light.spot_angle = 38.0
+	_eye_light.shadow_enabled = false
+	_eye_light.light_cull_mask = 1
+	add_child(_eye_light)
+	for i in range(4):
+		var lamp := OmniLight3D.new()
+		lamp.light_color = GLOW
+		lamp.light_energy = 0.35
+		lamp.omni_range = 0.42
+		lamp.shadow_enabled = false
+		lamp.light_cull_mask = 1
+		add_child(lamp)
+		_lamp_lights.append(lamp)
+
+func _pixel_world(pixel: Vector2) -> Vector3:
+	var tex: Vector2 = _sprite.texture.get_size()
+	var local := Vector3((pixel.x - tex.x * 0.5) * _sprite.pixel_size, (tex.y * 0.5 - pixel.y) * _sprite.pixel_size, 0.03)
+	if _flip:
+		local.x = -local.x
+	return _sprite.global_transform * local
+
+func _place_lights() -> void:
+	if _sprite == null or _eye_light == null or _dead or _sprite.texture == null:
+		return
+	var eye_at: Vector3 = _pixel_world(EYE.get(_draw_facing, Vector2(80, 76)))
+	_eye_light.global_position = eye_at
+	var aim := eye_at + Vector3(_face.x, -0.28, _face.y)
+	if eye_at.distance_to(aim) > 0.01:
+		_eye_light.look_at(aim, Vector3.UP)
+	var lamps: Array = LAMPS.get(_draw_facing, [])
+	for i in range(_lamp_lights.size()):
+		if i >= lamps.size():
+			_lamp_lights[i].visible = false
+			continue
+		_lamp_lights[i].visible = true
+		_lamp_lights[i].global_position = _pixel_world(lamps[i]) + Vector3(0, 0.02, 0)
+
+func _set_lights(on: bool) -> void:
+	if _eye_light != null:
+		_eye_light.visible = on
+	for lamp in _lamp_lights:
+		lamp.visible = on
 
 func _face_camera() -> void:
 	if _sprite == null:

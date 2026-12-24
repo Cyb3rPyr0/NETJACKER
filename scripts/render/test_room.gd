@@ -9,7 +9,6 @@ const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
 
 var _player: Node3D
-var _label: Label
 var _layout: Resource
 var _cell: Vector2i = Vector2i.ZERO
 var _doors: Array = []
@@ -23,10 +22,6 @@ func _ready() -> void:
 	var hud: CanvasLayer = $Hud
 	hud.bind($Player, $Player/Weapon)
 	_player = $Player
-	_label = Label.new()
-	_label.position = Vector2(24, 48)
-	_label.add_theme_font_size_override("font_size", 18)
-	hud.add_child(_label)
 	_run_seed = int(Time.get_unix_time_from_system())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed
@@ -54,7 +49,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_locked = not _cleared.has(_cell) and _room_has_fight()
 	if _locked:
 		_spawn_enemies(spec.outline, int(spec.seed))
-	_label.text = "seed %d   room %d,%d" % [_run_seed, _cell.x, _cell.y]
+	$Hud.set_room("ROOM %d,%d" % [_cell.x, _cell.y])
 
 func _room_spec(cell: Vector2i) -> Dictionary:
 	var seed_value := _seed_for(cell)
