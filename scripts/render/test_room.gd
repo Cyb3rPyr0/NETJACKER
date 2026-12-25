@@ -518,6 +518,8 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
 	Run.kills += 1
+	if _player != null and _player.has_method("note_kill"):
+		_player.call("note_kill")
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
@@ -525,6 +527,8 @@ func _on_enemy_died(enemy: Node3D) -> void:
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
 		if Run.rng.randf() < 0.45:
 			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
+		if Run.rng.randf() < 0.35:
+			_spawn_pickup(enemy.global_position + Vector3(-0.2, 0, 0.4), "ammo", 1)
 	if Run.rng.randf() < 0.22:
 		_spawn_pickup(enemy.global_position + Vector3(0.2, 0, -0.4), "key", 1)
 
@@ -975,6 +979,8 @@ func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
 	var drops: Array = BREAK_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(at, _drop_kind(drop), int(drop.get("amount", 1)))
+	if Run.rng.randf() < 0.18:
+		_spawn_pickup(at + Vector3(0.4, 0, 0), "ammo", 1)
 
 func _spawn_item_room(saved: Dictionary) -> void:
 	var choices: Array = saved.get("choices", [])
@@ -1218,7 +1224,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	add_child(pickup)
 	pickup.global_position = Vector3(at.x, 0, at.z)
 	_content.append(pickup)
-	if kind in ["key", "battery", "container"]:
+	if kind in ["key", "battery", "container", "shield", "ammo"]:
 		_flash(kind.to_upper())
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:

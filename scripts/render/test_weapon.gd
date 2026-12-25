@@ -54,6 +54,18 @@ func refresh_ammo_cap() -> void:
 	ammo = mini(ammo, _capacity())
 	ammo_changed.emit(ammo, _capacity())
 
+func fill_magazine() -> bool:
+	if ammo >= _capacity():
+		return false
+	var was_reloading: bool = _reloading
+	_reloading = false
+	_reload_left = 0.0
+	ammo = _capacity()
+	ammo_changed.emit(ammo, _capacity())
+	if was_reloading:
+		reload_finished.emit()
+	return true
+
 func _chamber() -> int:
 	return int(weapon.get("chamber_bonus"))
 

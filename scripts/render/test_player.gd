@@ -7,6 +7,7 @@ signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
 signal health_changed(health: int, max_health: int)
 signal died
 signal ability_changed(progress: float, ready: bool)
+signal shield_changed(active: bool)
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const BASE_SPEED: float = 270.0
@@ -37,6 +38,8 @@ var homing_shots: bool = false
 var pierce_shots: bool = false
 var shop_discount: float = 0.0
 var shielded: bool = false
+var kill_heal_every: int = 0
+var _kill_heal_count: int = 0
 var _dodge_hits: Dictionary = {}
 var fire_interval_mult: float = 1.0
 var magazine_delta: int = 0
@@ -202,6 +205,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		return
 	if shielded:
 		shielded = false
+		shield_changed.emit(false)
 		hit_invulnerable = true
 		_hit_invuln_left = 0.4
 		return
@@ -353,6 +357,8 @@ func revive() -> void:
 	pierce_shots = false
 	shop_discount = 0.0
 	shielded = false
+	kill_heal_every = 0
+	_kill_heal_count = 0
 	_dodge_hits.clear()
 	fire_interval_mult = 1.0
 	magazine_delta = 0
@@ -380,6 +386,7 @@ func revive() -> void:
 	_ability_charge = PULSE_COOLDOWN
 	_paint_body(Color.WHITE)
 	health_changed.emit(health, max_health)
+	shield_changed.emit(false)
 	dodge_charges_changed.emit(dodge_charges)
 	ability_changed.emit(1.0, true)
 
@@ -408,6 +415,9 @@ func equip_chip(data: Resource) -> void:
 		dodge_charges_changed.emit(dodge_charges)
 	magazine_delta += int(data.get("magazine_delta"))
 	_pulse_chip_mult *= float(data.get("pulse_cooldown_multiplier"))
+	var heal_every: int = int(data.get("kill_heal_every"))
+	if heal_every > 0:
+		kill_heal_every = heal_every if kill_heal_every <= 0 else mini(kill_heal_every, heal_every)
 	Run.add_chip(data)
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null and weapon.has_method("refresh_ammo_cap"):
@@ -422,6 +432,30 @@ func add_heart_container() -> bool:
 	health_changed.emit(health, max_health)
 	return true
 
+
+func grant_shield() -> bool:
+	if dead or shielded:
+		return false
+	shielded = true
+	shield_changed.emit(true)
+	return true
+
+func fill_magazine() -> bool:
+	if dead:
+		return false
+	var weapon: Node = get_node_or_null("Weapon")
+	if weapon == null or not weapon.has_method("fill_magazine"):
+		return false
+	return bool(weapon.call("fill_magazine"))
+
+func note_kill() -> void:
+	if dead or kill_heal_every <= 0:
+		return
+	_kill_heal_count += 1
+	if _kill_heal_count < kill_heal_every:
+		return
+	_kill_heal_count = 0
+	heal(1)
 
 func fill_pulse() -> bool:
 	if dead or ability_ready:

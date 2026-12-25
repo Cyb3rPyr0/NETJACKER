@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "leech_coil"
+display_name = "Leech Coil"
+description = "Every 4 kills restores half a heart. Guns hit softer."
+gun_damage_multiplier = 0.9
+kill_heal_every = 4

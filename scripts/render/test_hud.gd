@@ -17,6 +17,8 @@ const DIM: Color = Color(0.45, 0.72, 0.7, 1)
 
 var _health: int = 6
 var _max_health: int = 6
+var _shield: bool = false
+var _shield_label: Label
 var _dodge: int = 1
 var _dodge_max: int = 1
 var _dodge_caption: Label
@@ -61,6 +63,9 @@ func bind(player: Node, weapon: Node) -> void:
 	_build()
 	_player = player as Node3D
 	player.health_changed.connect(_on_health)
+	if player.has_signal("shield_changed"):
+		player.shield_changed.connect(_on_shield)
+		_shield = bool(player.get("shielded"))
 	player.dodge_charges_changed.connect(_on_dodge)
 	player.dodge_refresh_changed.connect(_on_dodge_refresh)
 	weapon.ammo_changed.connect(_on_ammo)
@@ -172,6 +177,10 @@ func _on_health(health: int, max_health: int) -> void:
 	_max_health = max_health
 	_refresh()
 
+func _on_shield(active: bool) -> void:
+	_shield = active
+	_refresh()
+
 func _on_dodge(charges: int) -> void:
 	_dodge = charges
 	_refresh()
@@ -250,6 +259,9 @@ func _build() -> void:
 	_heart_box.add_theme_constant_override("separation", 3)
 	_heart_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vitals_col.add_child(_heart_box)
+	_shield_label = _caption("SHIELD")
+	_shield_label.visible = false
+	vitals_col.add_child(_shield_label)
 	var scrap_row := HBoxContainer.new()
 	scrap_row.add_theme_constant_override("separation", 8)
 	scrap_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -421,6 +433,8 @@ func _refresh() -> void:
 			_hearts.append(heart)
 	for i in count:
 		_hearts[i].set("state", clampi(_health - i * 2, 0, 2))
+	if _shield_label != null:
+		_shield_label.visible = _shield
 	if _dodge > 0:
 		_pip.set("state", 2)
 	elif _dodge_progress > 0.0:
