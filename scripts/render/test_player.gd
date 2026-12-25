@@ -33,6 +33,9 @@ var aim_direction: Vector2 = Vector2.RIGHT
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
+var homing_shots: bool = false
+var shielded: bool = false
+var _dodge_hits: Dictionary = {}
 var fire_interval_mult: float = 1.0
 var magazine_delta: int = 0
 var _speed_mult: float = 1.0
@@ -152,6 +155,7 @@ func _physics_process(delta: float) -> void:
 		_dodge_time_left -= delta
 		_move_velocity = _dodge_direction * DODGE_SPEED
 		_knockback = Vector2.ZERO
+		_dodge_strike()
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
 	else:
@@ -192,6 +196,11 @@ func _update_sprite(delta: float, input_dir: Vector2) -> void:
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
 	if dead or invulnerable or hit_invulnerable or amount <= 0:
+		return
+	if shielded:
+		shielded = false
+		hit_invulnerable = true
+		_hit_invuln_left = 0.4
 		return
 	health = maxi(health - amount, 0)
 	health_changed.emit(health, max_health)
@@ -286,9 +295,22 @@ func _update_aim() -> void:
 	if flat.length() > 0.05:
 		aim_direction = flat.normalized()
 
+func _dodge_strike() -> void:
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var body := node as Node3D
+		if body == null or _dodge_hits.has(body):
+			continue
+		var dist: float = Vector2(body.global_position.x - global_position.x, body.global_position.z - global_position.z).length()
+		if dist > 1.15 or not body.has_method("take_damage"):
+			continue
+		_dodge_hits[body] = true
+		body.call("take_damage", 1.0, _dodge_direction, 40.0)
+
+
 func _try_dodge(input_dir: Vector2) -> void:
 	if invulnerable or dodge_charges <= 0:
 		return
+	_dodge_hits.clear()
 	_dodge_direction = input_dir if input_dir != Vector2.ZERO else aim_direction
 	if _dodge_direction == Vector2.ZERO:
 		return
@@ -324,6 +346,9 @@ func revive() -> void:
 	max_health = MAX_HEALTH
 	health = max_health
 	gun_damage_mult = 1.0
+	homing_shots = false
+	shielded = false
+	_dodge_hits.clear()
 	fire_interval_mult = 1.0
 	magazine_delta = 0
 	_speed_mult = 1.0
@@ -365,6 +390,8 @@ func equip_chip(data: Resource) -> void:
 	_dodge_refresh_mult *= float(data.get("dodge_refresh_multiplier"))
 	gun_damage_mult *= float(data.get("gun_damage_multiplier"))
 	fire_interval_mult *= float(data.get("fire_interval_multiplier"))
+	if bool(data.get("homing")):
+		homing_shots = true
 	magazine_delta += int(data.get("magazine_delta"))
 	_pulse_chip_mult *= float(data.get("pulse_cooldown_multiplier"))
 	Run.add_chip(data)

@@ -12,6 +12,7 @@ var _travelled: float = 0.0
 var _hit: bool = false
 
 func _ready() -> void:
+	add_to_group("enemy_shot")
 	body_entered.connect(_on_body_entered)
 	monitoring = true
 

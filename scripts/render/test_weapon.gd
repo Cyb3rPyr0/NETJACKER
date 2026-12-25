@@ -101,8 +101,11 @@ func _fire() -> void:
 	shot.set("speed", float(weapon.get("bullet_speed")))
 	shot.set("max_range", float(weapon.get("bullet_range")))
 	var damage_mult: float = float(_player.get("gun_damage_mult")) if _player != null else 1.0
+	if _player != null and int(_player.get("health")) <= 2:
+		damage_mult *= 1.25
 	var interval_mult: float = float(_player.get("fire_interval_mult")) if _player != null else 1.0
 	shot.set("damage", float(weapon.get("damage")) * damage_mult)
+	shot.set("homing", bool(_player.get("homing_shots")))
 	shot.set("knockback", float(weapon.get("knockback")))
 	ammo -= 1
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult
@@ -116,6 +119,8 @@ func _swing(aim: Vector2) -> void:
 	var reach: float = Scale.metres(float(weapon.get("bullet_range")))
 	var damage_mult: float = float(_player.get("gun_damage_mult"))
 	var interval_mult: float = float(_player.get("fire_interval_mult"))
+	if int(_player.get("health")) <= 2:
+		damage_mult *= 1.25
 	var damage: float = float(weapon.get("damage")) * damage_mult
 	var knockback: float = float(weapon.get("knockback"))
 	for node in get_tree().get_nodes_in_group("enemy"):

@@ -11,3 +11,4 @@ extends Resource
 @export var fire_interval_multiplier: float = 1.0
 @export var magazine_delta: int = 0
 @export var pulse_cooldown_multiplier: float = 1.0
+@export var homing: bool = false

@@ -54,6 +54,7 @@ var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
 var _music: Node
 var _run_started_msec: int = 0
+var _fight_started_msec: int = 0
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
@@ -303,6 +304,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
 	if _locked:
+		_fight_started_msec = Time.get_ticks_msec()
 		_spawn_enemies(spec.outline, int(spec.seed))
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
 	$Hud.set_room("%s %d,%d" % [kind.to_upper(), _cell.x, _cell.y])
@@ -433,7 +435,7 @@ func _room_has_fight() -> bool:
 	if _cell == _layout.start_cell:
 		return false
 	var kind: String = _kind_for(_cell)
-	return kind != "item" and kind != "shop" and kind != "cache"
+	return kind != "item" and kind != "shop" and kind != "cache" and kind != "curse"
 
 func _kind_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -650,12 +652,17 @@ func _on_room_cleared() -> void:
 			_spawn_pickup(Vector3(0, 0, 0), "scrap", 4)
 			if Run.rng.randf() < 0.35:
 				_spawn_pickup(Vector3(0.8, 0, 0), "container", 1)
+			elif Run.rng.randf() < 0.4:
+				_spawn_pickup(Vector3(0.8, 0, 0), "shield", 1)
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
 	if kind != "combat" or bool(saved.get("rewarded", false)):
 		return
 	saved["rewarded"] = true
+	if _fight_started_msec > 0 and Time.get_ticks_msec() - _fight_started_msec <= 20000:
+		_spawn_pickup(Vector3(0.6, 0, 0.6), "scrap", 2)
+		_flash("FAST CLEAR")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
@@ -675,10 +682,13 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_shop(saved)
 	elif kind == "cache":
 		_spawn_cache(saved)
-	if kind != "shop" and kind != "item" and kind != "cache":
+	elif kind == "curse":
+		_spawn_curse(saved)
+	if kind != "shop" and kind != "item" and kind != "cache" and kind != "curse":
 		_spawn_breakables(outline, rng, saved)
 		_spawn_secret(outline, seed_value, saved)
 		_spawn_hazards(outline, seed_value)
+		_spawn_mimic(outline, seed_value, saved)
 	_restore_pickups(saved)
 	_restore_slicks(saved)
 	_state[_cell] = saved
@@ -766,6 +776,16 @@ func _is_boss_shop() -> bool:
 	return false
 
 
+func _spawn_curse(saved: Dictionary) -> void:
+	if bool(saved.get("rewarded", false)):
+		return
+	saved["rewarded"] = true
+	_player.call("take_damage", 1, Vector2.ZERO)
+	_spawn_pickup(Vector3(0, 0, 0), "scrap", 4)
+	_flash("CURSED")
+	_state[_cell] = saved
+
+
 func _spawn_cache(saved: Dictionary) -> void:
 	if bool(saved.get("rewarded", false)):
 		return
@@ -807,6 +827,37 @@ func _spawn_hazards(outline: PackedVector2Array, seed_value: int) -> void:
 		add_child(plate)
 		plate.global_position = _enemy_spot(outline, rng, spots)
 		_content.append(plate)
+
+
+func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionary) -> void:
+	if seed_value % 4 != 0:
+		return
+	var broken: Array = saved.get("broken", [])
+	if broken.has("mimic"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 11
+	var spots: Array[Vector3] = []
+	var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
+	prop.name = "Mimic"
+	prop.call("setup", "mimic", "mimic")
+	add_child(prop)
+	prop.global_position = _enemy_spot(outline, rng, spots)
+	prop.smashed.connect(_on_smashed.bind("mimic"))
+	_content.append(prop)
+
+
+func reveal_mimic(at: Vector3) -> void:
+	var enemy: Node3D = SPIDER_SCENE.instantiate() as Node3D
+	enemy.name = "MimicSpider"
+	add_child(enemy)
+	enemy.global_position = at
+	if enemy.has_signal("died"):
+		enemy.died.connect(_on_enemy_died.bind(enemy))
+	_enemies.append(enemy)
+	_locked = true
+	_cleared.erase(_cell)
+	_flash("MIMIC")
 
 
 func spawn_secret_loot(at: Vector3) -> void:
@@ -1135,6 +1186,8 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	add_child(pickup)
 	pickup.global_position = Vector3(at.x, 0, at.z)
 	_content.append(pickup)
+	if kind in ["key", "battery", "container"]:
+		_flash(kind.to_upper())
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
