@@ -61,6 +61,8 @@ func bind(player: Node, weapon: Node) -> void:
 		Run.scrap_changed.connect(_on_scrap)
 	if not Run.cybernetics_changed.is_connected(_on_cybernetics):
 		Run.cybernetics_changed.connect(_on_cybernetics)
+	if not Run.keys_changed.is_connected(_on_keys):
+		Run.keys_changed.connect(_on_keys)
 	_scrap = Run.scrap
 	_on_cybernetics()
 	var held: Resource = weapon.get("weapon") as Resource
@@ -104,6 +106,9 @@ func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
 	_refresh()
 
+func _on_keys(_keys: int) -> void:
+	_on_cybernetics()
+
 func _on_cybernetics() -> void:
 	_build()
 	var names: PackedStringArray = PackedStringArray()
@@ -113,6 +118,14 @@ func _on_cybernetics() -> void:
 		var title: String = str(cyber.get("display_name"))
 		if not title.is_empty():
 			names.append(title.to_upper())
+	for chip in Run.chips:
+		if chip == null:
+			continue
+		var chip_name: String = str(chip.get("display_name"))
+		if not chip_name.is_empty():
+			names.append(chip_name.to_upper())
+	if Run.keys > 0:
+		names.append("KEYS %d" % Run.keys)
 	if _cyber_label != null:
 		_cyber_label.text = "  ".join(names)
 		_cyber_label.visible = not names.is_empty()

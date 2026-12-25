@@ -21,6 +21,7 @@ const HOVER: float = 1.15
 const KNOCKBACK_DECAY: float = 900.0
 
 var health: float = MAX_HEALTH
+var elite: bool = false
 var _player: Node3D
 var _sprite: Sprite3D
 var _metal: StandardMaterial3D
@@ -148,6 +149,14 @@ func _shoot() -> void:
 	shot.set("direction", aim)
 	shot.set("speed", BULLET_SPEED)
 	shot.set("damage", BULLET_DAMAGE)
+
+func make_elite() -> void:
+	elite = true
+	health = 4.0
+	if _sprite != null:
+		_sprite.scale = Vector3(1.2, 1.2, 1.2)
+	_paint(Color(1.3, 0.9, 0.55))
+
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _dead or amount <= 0.0:

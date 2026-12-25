@@ -25,6 +25,8 @@ const HIT_DAMAGE: int = 1
 enum State { WALK, CHARGE, JUMP, RECOVER, DEAD }
 
 var health: float = MAX_HEALTH
+var elite: bool = false
+var hit_damage: int = HIT_DAMAGE
 var _state: State = State.WALK
 var _timer: float = 0.0
 var _jump_dir: Vector3 = Vector3.RIGHT
@@ -313,9 +315,27 @@ func _touch_player() -> void:
 	away.y = 0.0
 	if away.length() > _contact_reach():
 		return
-	_player.take_damage(HIT_DAMAGE, Vector2(away.x, away.z))
+	_player.take_damage(hit_damage, Vector2(away.x, away.z))
 	if _state == State.JUMP:
 		_hit_player = true
+
+func make_elite() -> void:
+	elite = true
+	health = 5.0
+	hit_damage = 2
+	if _sprite != null:
+		_sprite.scale = Vector3(1.22, 1.22, 1.22)
+	_paint(Color(1.35, 0.85, 0.55))
+
+
+func make_miniboss() -> void:
+	elite = true
+	health = 8.0
+	hit_damage = 2
+	if _sprite != null:
+		_sprite.scale = Vector3(1.4, 1.4, 1.4)
+	_paint(Color(1.45, 0.55, 0.4))
+
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _state == State.DEAD or amount <= 0.0:

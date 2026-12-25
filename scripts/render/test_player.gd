@@ -31,6 +31,14 @@ const HIT_FLASH_TIME: float = 0.18
 
 var aim_direction: Vector2 = Vector2.RIGHT
 var health: int = MAX_HEALTH
+var max_health: int = MAX_HEALTH
+var gun_damage_mult: float = 1.0
+var fire_interval_mult: float = 1.0
+var magazine_delta: int = 0
+var _speed_mult: float = 1.0
+var _dodge_refresh_mult: float = 1.0
+var _pulse_chip_mult: float = 1.0
+var _chain_pulse: bool = false
 var dodge_charges: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
@@ -106,7 +114,7 @@ func _ready() -> void:
 		weapon.shot_fired.connect(_on_shot_fired)
 		weapon.reload_started.connect(_on_reload_started)
 		weapon.reload_finished.connect(_on_reload_finished)
-	health_changed.emit(health, MAX_HEALTH)
+	health_changed.emit(health, max_health)
 	dodge_charges_changed.emit(dodge_charges)
 
 func _physics_process(delta: float) -> void:
@@ -147,7 +155,7 @@ func _physics_process(delta: float) -> void:
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
 	else:
-		var target: Vector2 = input_dir * BASE_SPEED * _oil_multiplier()
+		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * _oil_multiplier()
 		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
 		_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
@@ -186,7 +194,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	if dead or invulnerable or hit_invulnerable or amount <= 0:
 		return
 	health = maxi(health - amount, 0)
-	health_changed.emit(health, MAX_HEALTH)
+	health_changed.emit(health, max_health)
 	if health <= 0:
 		dead = true
 		_death_time = 0.0
@@ -296,7 +304,7 @@ func _update_dodge_refresh(delta: float) -> void:
 	if dodge_charges >= DODGE_COUNT:
 		_refresh_progress = 0.0
 		return
-	_refresh_progress = minf(_refresh_progress + delta / DODGE_REFRESH, 1.0)
+	_refresh_progress = minf(_refresh_progress + delta / (DODGE_REFRESH * _dodge_refresh_mult), 1.0)
 	if _refresh_progress >= 1.0:
 		dodge_charges += 1
 		_refresh_progress = 0.0
@@ -304,16 +312,24 @@ func _update_dodge_refresh(delta: float) -> void:
 	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, DODGE_COUNT)
 
 func can_heal() -> bool:
-	return not dead and health < MAX_HEALTH
+	return not dead and health < max_health
 
 func heal(amount: int) -> void:
 	if dead or amount <= 0:
 		return
-	health = mini(health + amount, MAX_HEALTH)
-	health_changed.emit(health, MAX_HEALTH)
+	health = mini(health + amount, max_health)
+	health_changed.emit(health, max_health)
 
 func revive() -> void:
-	health = MAX_HEALTH
+	max_health = MAX_HEALTH
+	health = max_health
+	gun_damage_mult = 1.0
+	fire_interval_mult = 1.0
+	magazine_delta = 0
+	_speed_mult = 1.0
+	_dodge_refresh_mult = 1.0
+	_pulse_chip_mult = 1.0
+	_chain_pulse = false
 	dead = false
 	invulnerable = false
 	hit_invulnerable = false
@@ -332,7 +348,7 @@ func revive() -> void:
 	ability_ready = true
 	_ability_charge = PULSE_COOLDOWN
 	_paint_body(Color.WHITE)
-	health_changed.emit(health, MAX_HEALTH)
+	health_changed.emit(health, max_health)
 	dodge_charges_changed.emit(dodge_charges)
 	ability_changed.emit(1.0, true)
 
@@ -342,9 +358,44 @@ func add_oil() -> void:
 func remove_oil() -> void:
 	_oil_count = maxi(_oil_count - 1, 0)
 
+func equip_chip(data: Resource) -> void:
+	if data == null or Run.has_chip(str(data.get("id"))):
+		return
+	_speed_mult *= float(data.get("speed_multiplier"))
+	_dodge_refresh_mult *= float(data.get("dodge_refresh_multiplier"))
+	gun_damage_mult *= float(data.get("gun_damage_multiplier"))
+	fire_interval_mult *= float(data.get("fire_interval_multiplier"))
+	magazine_delta += int(data.get("magazine_delta"))
+	_pulse_chip_mult *= float(data.get("pulse_cooldown_multiplier"))
+	Run.add_chip(data)
+	var weapon: Node = get_node_or_null("Weapon")
+	if weapon != null and weapon.has_method("refresh_ammo_cap"):
+		weapon.call("refresh_ammo_cap")
+
+
+func add_heart_container() -> bool:
+	if dead or max_health >= 12:
+		return false
+	max_health += 2
+	health = mini(health + 2, max_health)
+	health_changed.emit(health, max_health)
+	return true
+
+
+func fill_pulse() -> bool:
+	if dead or ability_ready:
+		return false
+	ability_ready = true
+	_ability_charge = _ability_cooldown()
+	ability_changed.emit(1.0, true)
+	return true
+
+
 func equip_cybernetic(data: Resource) -> void:
 	if data == null:
 		return
+	if bool(data.get("chain_pulse")):
+		_chain_pulse = true
 	_cooldown_mult *= float(data.get("ability_cooldown_multiplier"))
 	_radius_mult *= float(data.get("ability_radius_multiplier"))
 	_damage_mult *= float(data.get("ability_damage_multiplier"))
@@ -358,7 +409,7 @@ func _oil_multiplier() -> float:
 	return OIL_SLOW if _oil_count > 0 else 1.0
 
 func _ability_cooldown() -> float:
-	return maxf(PULSE_COOLDOWN * _cooldown_mult, 0.2)
+	return maxf(PULSE_COOLDOWN * _cooldown_mult * _pulse_chip_mult, 0.2)
 
 func _update_ability(delta: float) -> void:
 	if ability_ready:
@@ -382,5 +433,6 @@ func _try_pulse() -> void:
 		"damage": PULSE_DAMAGE * _damage_mult,
 		"radius": Scale.metres(PULSE_RADIUS * _radius_mult),
 		"knockback": PULSE_KNOCKBACK,
+		"chain": _chain_pulse,
 	})
 	ability_changed.emit(0.0, false)

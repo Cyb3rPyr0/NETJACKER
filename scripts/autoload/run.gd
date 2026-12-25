@@ -3,6 +3,7 @@ extends Node
 
 signal scrap_changed(scrap: int)
 signal cybernetics_changed
+signal keys_changed(keys: int)
 
 var scrap: int = 0
 ## Scrap picked up this run, including scrap later spent.
@@ -11,6 +12,9 @@ var scrap_earned: int = 0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Cybernetics taken this run. AbilityController reads this list when it is present.
 var cybernetics: Array[Resource] = []
+## Keys found this run. A cache door spends one.
+var keys: int = 0
+var chips: Array[Resource] = []
 
 
 func _ready() -> void:
@@ -49,10 +53,43 @@ func spend_scrap(amount: int) -> bool:
 	return true
 
 
+func add_key() -> void:
+	keys += 1
+	keys_changed.emit(keys)
+
+
+func spend_key() -> bool:
+	if keys <= 0:
+		return false
+	keys -= 1
+	keys_changed.emit(keys)
+	return true
+
+
+func add_chip(data: Resource) -> void:
+	if data == null:
+		return
+	for owned: Resource in chips:
+		if owned == data or (not owned.resource_path.is_empty() and owned.resource_path == data.resource_path):
+			return
+	chips.append(data)
+	cybernetics_changed.emit()
+
+
+func has_chip(id: String) -> bool:
+	for owned: Resource in chips:
+		if owned != null and str(owned.get("id")) == id:
+			return true
+	return false
+
+
 ## Clears everything for a fresh run.
 func reset() -> void:
 	scrap = 0
 	scrap_earned = 0
+	keys = 0
 	cybernetics.clear()
+	chips.clear()
 	scrap_changed.emit(scrap)
+	keys_changed.emit(keys)
 	cybernetics_changed.emit()

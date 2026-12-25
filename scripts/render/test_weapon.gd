@@ -44,7 +44,15 @@ func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 			room.call("drop_weapon", previous, _player.global_position)
 
 func _magazine() -> int:
-	return int(weapon.get("magazine_size"))
+	var size: int = int(weapon.get("magazine_size"))
+	if _player != null:
+		size += int(_player.get("magazine_delta"))
+	return maxi(size, 1)
+
+
+func refresh_ammo_cap() -> void:
+	ammo = mini(ammo, _capacity())
+	ammo_changed.emit(ammo, _capacity())
 
 func _chamber() -> int:
 	return int(weapon.get("chamber_bonus"))
@@ -81,6 +89,9 @@ func _fire() -> void:
 	var aim: Vector2 = _player.get("aim_direction") as Vector2
 	if aim == Vector2.ZERO:
 		aim = Vector2.RIGHT
+	if bool(weapon.get("melee")):
+		_swing(aim)
+		return
 	var shot: Area3D = PROJECTILE.instantiate() as Area3D
 	var room: Node = _player.get_parent()
 	room.add_child(shot)
@@ -89,14 +100,48 @@ func _fire() -> void:
 	shot.set("direction", Vector3(aim.x, 0.0, aim.y).normalized())
 	shot.set("speed", float(weapon.get("bullet_speed")))
 	shot.set("max_range", float(weapon.get("bullet_range")))
-	shot.set("damage", float(weapon.get("damage")))
+	var damage_mult: float = float(_player.get("gun_damage_mult")) if _player != null else 1.0
+	var interval_mult: float = float(_player.get("fire_interval_mult")) if _player != null else 1.0
+	shot.set("damage", float(weapon.get("damage")) * damage_mult)
 	shot.set("knockback", float(weapon.get("knockback")))
 	ammo -= 1
-	_cooldown = float(weapon.get("fire_interval"))
+	_cooldown = float(weapon.get("fire_interval")) * interval_mult
 	ammo_changed.emit(ammo, _capacity())
 	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
 	ShotFx.muzzle(room, shot.global_position, Vector3(aim.x, 0.0, aim.y))
 	shot_fired.emit()
+
+func _swing(aim: Vector2) -> void:
+	var room: Node = _player.get_parent()
+	var reach: float = Scale.metres(float(weapon.get("bullet_range")))
+	var damage_mult: float = float(_player.get("gun_damage_mult"))
+	var interval_mult: float = float(_player.get("fire_interval_mult"))
+	var damage: float = float(weapon.get("damage")) * damage_mult
+	var knockback: float = float(weapon.get("knockback"))
+	for node in get_tree().get_nodes_in_group("enemy"):
+		_swing_hit(node, aim, reach, damage, knockback)
+	for node in get_tree().get_nodes_in_group("breakable"):
+		_swing_hit(node, aim, reach, damage, knockback)
+	ammo -= 1
+	_cooldown = float(weapon.get("fire_interval")) * interval_mult
+	ammo_changed.emit(ammo, _capacity())
+	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
+	shot_fired.emit()
+	if room != null:
+		ShotFx.muzzle(room, _player.global_position + Vector3(aim.x, 0.7, aim.y), Vector3(aim.x, 0.0, aim.y))
+
+
+func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback: float) -> void:
+	var body := node as Node3D
+	if body == null or not body.has_method("take_damage"):
+		return
+	var offset := Vector2(body.global_position.x - _player.global_position.x, body.global_position.z - _player.global_position.z)
+	if offset.length() > reach or offset.length() < 0.01:
+		return
+	if offset.normalized().dot(aim) < 0.35:
+		return
+	body.call("take_damage", damage, aim, knockback)
+
 
 func _start_reload() -> void:
 	if _reloading:

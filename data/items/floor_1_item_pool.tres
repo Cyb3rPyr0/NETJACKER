@@ -1,12 +1,13 @@
-[gd_resource type="Resource" script_class="ItemPool" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="ItemPool" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/item_pool.gd" id="1_pool"]
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="2_weapon"]
 [ext_resource type="Resource" path="res://data/weapons/pistol.tres" id="3_pistol"]
 [ext_resource type="Resource" path="res://data/weapons/repeater.tres" id="4_repeater"]
 [ext_resource type="Resource" path="res://data/weapons/rivet.tres" id="5_rivet"]
+[ext_resource type="Resource" path="res://data/weapons/arc_blade.tres" id="6_blade"]
 
 [resource]
 script = ExtResource("1_pool")
-weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("4_repeater"), ExtResource("5_rivet")])
+weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("4_repeater"), ExtResource("5_rivet"), ExtResource("6_blade")])
 cybernetics = Array[Resource]([])

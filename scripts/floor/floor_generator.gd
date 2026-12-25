@@ -103,7 +103,41 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)
 	layout.set("room_shapes", shapes)
+	_assign_specials(rng, layout, start, occupied)
 	return layout
+
+
+## Turns spare combat rooms into a random shop, a challenge, a cache, or a miniboss.
+## At least one ordinary fight stays when the floor has room for it.
+static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary) -> void:
+	var cells: Array = layout.get("cells")
+	var kinds: Array = layout.get("room_kinds")
+	var combat: Array[int] = []
+	for i in range(cells.size()):
+		if str(kinds[i]) == "combat" and cells[i] != start:
+			combat.append(i)
+	if combat.size() >= 2 and rng.randf() < 0.5:
+		var shop_at: int = combat[rng.randi_range(0, combat.size() - 1)]
+		kinds[shop_at] = "shop"
+		combat.erase(shop_at)
+	var dead: Array[int] = []
+	for index in combat:
+		if _degree(cells[index], occupied) == 1:
+			dead.append(index)
+	if not dead.is_empty() and combat.size() >= 2:
+		var challenge_at: int = dead[rng.randi_range(0, dead.size() - 1)]
+		kinds[challenge_at] = "challenge"
+		combat.erase(challenge_at)
+		dead.erase(challenge_at)
+	if not dead.is_empty() and combat.size() >= 2:
+		var cache_at: int = dead[rng.randi_range(0, dead.size() - 1)]
+		kinds[cache_at] = "cache"
+		combat.erase(cache_at)
+		dead.erase(cache_at)
+	if combat.size() >= 2:
+		var mini_at: int = combat[rng.randi_range(0, combat.size() - 1)]
+		kinds[mini_at] = "miniboss"
+	layout.set("room_kinds", kinds)
 
 
 static func _fallback(rng: RandomNumberGenerator) -> Resource:

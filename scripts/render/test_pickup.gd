@@ -37,15 +37,22 @@ func _ready() -> void:
 	if kind == "health":
 		look_kind = "half" if amount < 2 else "heart"
 	elif kind == "item":
-		look_kind = "cyber" if str(item.get("kind", "")) == "cybernetic" else "weapon"
+		var item_kind: String = str(item.get("kind", ""))
+		look_kind = "weapon"
+		if item_kind == "cybernetic" or item_kind == "chip":
+			look_kind = "chip"
 		var data: Resource = item.get("data") as Resource
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
+	elif kind in ["key", "battery", "container"]:
+		look_kind = kind
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
 	add_child(look)
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if kind == "scrap" and not taken:
+		_magnet(delta)
 	if taken or not _player_inside:
 		return
 	if require_interact:
@@ -79,6 +86,14 @@ func _try_take(body: Node) -> void:
 	elif kind == "item":
 		if not _grant(body):
 			return
+	elif kind == "key":
+		Run.add_key()
+	elif kind == "battery":
+		if not body.has_method("fill_pulse") or not body.fill_pulse():
+			return
+	elif kind == "container":
+		if not body.has_method("add_heart_container") or not body.add_heart_container():
+			return
 	else:
 		Run.add_scrap(amount)
 	taken = true
@@ -97,6 +112,13 @@ func _grant(body: Node) -> bool:
 			return false
 		weapon.call("set_weapon", data, true)
 		return true
+	if str(item.get("kind", "")) == "chip":
+		if data == null or not body.has_method("equip_chip"):
+			return false
+		if Run.has_chip(str(data.get("id"))):
+			return false
+		body.call("equip_chip", data)
+		return true
 	if str(item.get("kind", "")) == "cybernetic":
 		if data == null or not body.has_method("equip_cybernetic"):
 			return false
@@ -104,3 +126,16 @@ func _grant(body: Node) -> bool:
 		Run.add_cybernetic(data)
 		return true
 	return false
+
+func _magnet(delta: float) -> void:
+	var player: Node3D = _player() as Node3D
+	if player == null:
+		return
+	var offset := Vector3(player.global_position.x - global_position.x, 0.0, player.global_position.z - global_position.z)
+	var dist: float = offset.length()
+	if dist > 2.4 or dist < 0.05:
+		return
+	global_position += offset.normalized() * minf(dist, 4.5 * delta)
+	if dist < 0.7:
+		_player_inside = true
+		_try_take(player)

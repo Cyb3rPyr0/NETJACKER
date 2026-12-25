@@ -16,7 +16,7 @@ func setup(prop_kind: String, id: String) -> void:
 	kind = prop_kind
 	prop_id = id
 	always_scrap = prop_kind == "scrap"
-	health = 3.0 if prop_kind == "barrel" else 2.0
+	health = 3.0 if prop_kind == "barrel" or prop_kind == "secret" else 2.0
 
 func _ready() -> void:
 	collision_layer = 1
@@ -29,7 +29,15 @@ func _ready() -> void:
 	shape.position = Vector3(0, 0.4, 0)
 	add_child(shape)
 	var Prop := preload("res://scripts/render/test_prop_sprite.gd")
-	var sprite: Sprite3D = Prop.make("barrel" if kind == "barrel" else "crate", 0.0122 if kind == "barrel" else 0.0105, 0.85)
+	var sprite_name: String = "crate"
+	var pixel: float = 0.0105
+	if kind == "barrel":
+		sprite_name = "barrel"
+		pixel = 0.0122
+	elif kind == "secret":
+		sprite_name = "cabinet"
+		pixel = 0.0123
+	var sprite: Sprite3D = Prop.make(sprite_name, pixel, 0.85)
 	add_child(sprite)
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
@@ -43,6 +51,11 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float 
 	var oil: bool = kind == "barrel"
 	smashed.emit(at, oil)
 	var room: Node = get_parent()
-	if room != null and room.has_method("spawn_break_drop"):
+	if kind == "secret":
+		if room != null and room.has_method("spawn_secret_loot"):
+			room.call("spawn_secret_loot", at)
+	elif room != null and room.has_method("spawn_break_drop"):
 		room.call("spawn_break_drop", at, always_scrap)
+	if oil and room != null and room.has_method("barrel_blast"):
+		room.call("barrel_blast", at)
 	queue_free()

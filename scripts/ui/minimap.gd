@@ -149,4 +149,8 @@ func _color_for(cell: Vector2i) -> Color:
 		return BOSS
 	if kind == "item":
 		return ITEM
+	if kind == "challenge" or kind == "miniboss":
+		return Color(0.55, 0.28, 0.16, 1.0)
+	if kind == "cache":
+		return Color(0.42, 0.38, 0.16, 1.0)
 	return ROOM

@@ -15,6 +15,9 @@ const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
+const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tscn")
+const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
+const HazardScript := preload("res://scripts/render/test_hazard.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
@@ -430,7 +433,7 @@ func _room_has_fight() -> bool:
 	if _cell == _layout.start_cell:
 		return false
 	var kind: String = _kind_for(_cell)
-	return kind != "item" and kind != "shop"
+	return kind != "item" and kind != "shop" and kind != "cache"
 
 func _kind_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -450,11 +453,32 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 17
 	var spots: Array[Vector3] = []
-	if _kind_for(_cell) == "boss":
+	var kind: String = _kind_for(_cell)
+	if kind == "boss":
 		_spawn_boss(outline, rng, spots)
 		return
-	_spawn_group(SPIDER_SCENE, "Spider", SPIDER_COUNT, outline, rng, spots)
-	_spawn_group(DRONE_SCENE, "Drone", DRONE_COUNT, outline, rng, spots)
+	if kind == "miniboss":
+		_spawn_group(SPIDER_SCENE, "Spider", 1, outline, rng, spots)
+		if not _enemies.is_empty() and _enemies[0].has_method("make_miniboss"):
+			_enemies[0].call("make_miniboss")
+		return
+	var spiders: int = SPIDER_COUNT + (2 if kind == "challenge" else 0)
+	var drones: int = DRONE_COUNT + (1 if kind == "challenge" else 0)
+	_spawn_group(SPIDER_SCENE, "Spider", spiders, outline, rng, spots)
+	_spawn_group(DRONE_SCENE, "Drone", drones, outline, rng, spots)
+	if rng.randf() < 0.55:
+		_spawn_group(CHARGER_SCENE, "Charger", 1, outline, rng, spots)
+	elif rng.randf() < 0.7:
+		_spawn_group(SHOOTER_SCENE, "Shooter", 1, outline, rng, spots)
+	if kind == "challenge" or rng.randf() < 0.34:
+		_make_one_elite()
+
+func _make_one_elite() -> void:
+	for enemy in _enemies:
+		if enemy != null and enemy.has_method("make_elite"):
+			enemy.call("make_elite")
+			return
+
 
 func _spawn_boss(outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	var enemy: Node3D = BOSS_SCENE.instantiate() as Node3D
@@ -479,6 +503,12 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
+	if bool(enemy.get("elite")):
+		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
+		if Run.rng.randf() < 0.45:
+			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
+	if Run.rng.randf() < 0.22:
+		_spawn_pickup(enemy.global_position + Vector3(0.2, 0, -0.4), "key", 1)
 
 func _drop_kind(drop: Dictionary) -> String:
 	var scene: PackedScene = drop.get("scene") as PackedScene
@@ -581,6 +611,9 @@ func _physics_process(delta: float) -> void:
 				_start_floor()
 				return
 			if _has_room(_cell + door.dir):
+				if not _can_enter(_cell + door.dir):
+					_player.global_position -= door.outward * 0.8
+					return
 				_cell += door.dir
 				_enter_room(-door.dir)
 				return
@@ -602,6 +635,24 @@ func _on_room_cleared() -> void:
 				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
 		_state[_cell] = saved
 		return
+	if kind == "challenge":
+		if not bool(saved.get("challenge_drop", false)):
+			saved["challenge_drop"] = true
+			var prize: Array = POOL.pick_choices(1, Run.rng)
+			if not prize.is_empty():
+				_spawn_item(Vector3(0, 0, 0), prize[0])
+		_maybe_cache_key()
+		_state[_cell] = saved
+		return
+	if kind == "miniboss":
+		if not bool(saved.get("rewarded", false)):
+			saved["rewarded"] = true
+			_spawn_pickup(Vector3(0, 0, 0), "scrap", 4)
+			if Run.rng.randf() < 0.35:
+				_spawn_pickup(Vector3(0.8, 0, 0), "container", 1)
+		_maybe_cache_key()
+		_state[_cell] = saved
+		return
 	if kind != "combat" or bool(saved.get("rewarded", false)):
 		return
 	saved["rewarded"] = true
@@ -609,6 +660,9 @@ func _on_room_cleared() -> void:
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
 		_spawn_pickup(Vector3(0, 0, 0), drop_kind, int(roll.get("amount", 1)))
+	if Run.rng.randf() < 0.08:
+		_spawn_pickup(Vector3(-0.8, 0, 0), "container", 1)
+	_maybe_cache_key()
 	_state[_cell] = saved
 
 func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: String) -> void:
@@ -619,15 +673,19 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_item_room(saved)
 	elif kind == "shop":
 		_spawn_shop(saved)
-	if kind != "shop" and kind != "item":
+	elif kind == "cache":
+		_spawn_cache(saved)
+	if kind != "shop" and kind != "item" and kind != "cache":
 		_spawn_breakables(outline, rng, saved)
+		_spawn_secret(outline, seed_value, saved)
+		_spawn_hazards(outline, seed_value)
 	_restore_pickups(saved)
 	_restore_slicks(saved)
 	_state[_cell] = saved
 
 func _room_state() -> Dictionary:
 	if not _state.has(_cell):
-		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false}
+		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
 
 func _spawn_breakables(outline: PackedVector2Array, rng: RandomNumberGenerator, saved: Dictionary) -> void:
@@ -660,6 +718,180 @@ func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
 		_spawn_slick(at)
 	_state[_cell] = saved
 
+func _can_enter(cell: Vector2i) -> bool:
+	if _kind_for(cell) != "cache":
+		return true
+	var saved: Dictionary = _state.get(cell, {})
+	if bool(saved.get("opened", false)):
+		return true
+	if not Run.spend_key():
+		_flash("NEED A KEY")
+		return false
+	saved["opened"] = true
+	saved["broken"] = saved.get("broken", [])
+	saved["pickups"] = saved.get("pickups", [])
+	saved["slicks"] = saved.get("slicks", [])
+	saved["sold"] = saved.get("sold", [])
+	_state[cell] = saved
+	return true
+
+
+func _maybe_cache_key() -> void:
+	if Run.keys > 0 or not _cache_locked():
+		return
+	_spawn_pickup(_player.global_position + Vector3(0.6, 0, 0), "key", 1)
+
+
+func _cache_locked() -> bool:
+	for cell in _kinds.keys():
+		if str(_kinds[cell]) != "cache":
+			continue
+		var saved: Dictionary = _state.get(cell, {})
+		if not bool(saved.get("opened", false)):
+			return true
+	return false
+
+
+func _floor_has(kind: String) -> bool:
+	for value in _kinds.values():
+		if str(value) == kind:
+			return true
+	return false
+
+
+func _is_boss_shop() -> bool:
+	for dir in DOOR_DIRS:
+		if _has_room(_cell + dir) and _kind_for(_cell + dir) == "boss":
+			return true
+	return false
+
+
+func _spawn_cache(saved: Dictionary) -> void:
+	if bool(saved.get("rewarded", false)):
+		return
+	saved["rewarded"] = true
+	_spawn_pickup(Vector3(-0.8, 0, 0), "scrap", 5)
+	var prize: Array = POOL.pick_choices(1, Run.rng)
+	if not prize.is_empty():
+		_spawn_item(Vector3(0.8, 0, 0), prize[0])
+	_state[_cell] = saved
+
+
+func _spawn_secret(outline: PackedVector2Array, seed_value: int, saved: Dictionary) -> void:
+	if seed_value % 3 != 0:
+		return
+	var broken: Array = saved.get("broken", [])
+	if broken.has("secret"):
+		return
+	var bounds := _outline_bounds(outline)
+	var at := Vector3(bounds.position.x + 1.6, 0.0, bounds.position.y + 1.6)
+	if not _inside(outline, Vector2(at.x, at.z)):
+		at = Vector3(0, 0, bounds.position.y + 1.8)
+	var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
+	prop.name = "Secret"
+	prop.call("setup", "secret", "secret")
+	add_child(prop)
+	prop.global_position = at
+	prop.smashed.connect(_on_smashed.bind("secret"))
+	_content.append(prop)
+
+
+func _spawn_hazards(outline: PackedVector2Array, seed_value: int) -> void:
+	if seed_value % 2 != 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 3
+	var spots: Array[Vector3] = []
+	for i in range(2):
+		var plate: Area3D = HazardScript.new() as Area3D
+		add_child(plate)
+		plate.global_position = _enemy_spot(outline, rng, spots)
+		_content.append(plate)
+
+
+func spawn_secret_loot(at: Vector3) -> void:
+	_spawn_pickup(at, "scrap", 4)
+	if Run.rng.randf() < 0.5:
+		_spawn_pickup(at + Vector3(0.5, 0, 0), "health", 1)
+
+
+func barrel_blast(at: Vector3) -> void:
+	var origin := Vector2(at.x, at.z)
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var body := node as Node3D
+		if body == null:
+			continue
+		if origin.distance_to(Vector2(body.global_position.x, body.global_position.z)) <= 2.2 and body.has_method("take_damage"):
+			body.call("take_damage", 2.0, Vector2.RIGHT, 80.0)
+	if _player != null and origin.distance_to(Vector2(_player.global_position.x, _player.global_position.z)) <= 2.0:
+		_player.call("take_damage", 2, Vector2.ZERO)
+
+
+func _reroll_choices() -> void:
+	var saved: Dictionary = _room_state()
+	if int(saved.get("taken", -1)) >= 0:
+		return
+	if not Run.spend_scrap(3):
+		_flash("NEED 3 SCRAP")
+		return
+	saved["choices"] = POOL.pick_choices(2, Run.rng)
+	_state[_cell] = saved
+	for stand in _stands:
+		var node: Node = stand.get("node") as Node
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	_stands.clear()
+	_spawn_item_room(saved)
+	_flash("REROLLED")
+
+
+func _spawn_market(saved: Dictionary) -> void:
+	if bool(saved.get("market_sold", false)):
+		return
+	var choice: Dictionary = saved.get("market", {})
+	if choice.is_empty():
+		var picks: Array = POOL.pick_choices(1, Run.rng)
+		if picks.is_empty():
+			return
+		choice = picks[0]
+		saved["market"] = choice
+		_state[_cell] = saved
+	var stand: Node3D = StandScript.new() as Node3D
+	var look: String = "chip" if str(choice.get("kind", "")) != "weapon" else "weapon"
+	var weapon_id: String = ""
+	var data: Resource = choice.get("data") as Resource
+	if data != null:
+		weapon_id = data.resource_path.get_file().get_basename()
+	stand.call("setup", look, "%s  1 HEART" % str(choice.get("display_name", "ITEM")).to_upper(), weapon_id)
+	add_child(stand)
+	stand.global_position = Vector3(0, 0, 2.6)
+	_content.append(stand)
+	_stands.append({"node": stand, "kind": "market", "choice": choice})
+
+
+func _buy_market(stand: Dictionary) -> void:
+	if int(_player.get("health")) <= 2:
+		_flash("NEED MORE HEALTH")
+		return
+	var choice: Dictionary = stand.get("choice", {})
+	var pickup: Area3D = PickupScript.new() as Area3D
+	pickup.call("setup", "item", 1, true, choice)
+	if not pickup.call("_grant", _player):
+		pickup.free()
+		_flash("CAN'T TAKE")
+		return
+	pickup.free()
+	_player.call("take_damage", 2, Vector2.ZERO)
+	var saved: Dictionary = _room_state()
+	saved["market_sold"] = true
+	_state[_cell] = saved
+	var node: Node = stand.get("node") as Node
+	if node != null:
+		node.queue_free()
+	_stands.erase(stand)
+	_flash("BOUGHT %s" % str(choice.get("display_name", "ITEM")).to_upper())
+
+
 func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
 	if always_scrap:
 		_spawn_pickup(at, "scrap", Run.rng.randi_range(2, 4))
@@ -690,6 +922,13 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		stand.global_position = spots[i]
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice})
+	if taken < 0:
+		var reroll: Node3D = StandScript.new() as Node3D
+		reroll.call("setup", "chip", "REROLL  3", "")
+		add_child(reroll)
+		reroll.global_position = Vector3(0, 0, 2.4)
+		_content.append(reroll)
+		_stands.append({"node": reroll, "kind": "reroll"})
 
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
@@ -719,6 +958,8 @@ func _spawn_shop(saved: Dictionary) -> void:
 		stand.global_position = spots[i]
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
+	if _is_boss_shop():
+		_spawn_market(saved)
 
 func _update_stands() -> void:
 	var best: Dictionary = {}
@@ -743,8 +984,11 @@ func _update_stands() -> void:
 func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var text: String = "E  %s" % str(node.get("label_text"))
 	var detail: String = ""
-	if str(stand.get("kind", "")) == "item":
+	var stand_kind: String = str(stand.get("kind", ""))
+	if stand_kind == "item" or stand_kind == "market":
 		detail = str(stand.get("choice", {}).get("description", ""))
+	elif stand_kind == "reroll":
+		detail = "Replace both choices."
 	else:
 		var data: Resource = stand.get("data") as Resource
 		if data != null:
@@ -774,8 +1018,13 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if str(stand.get("kind", "")) == "shop":
+	var stand_kind: String = str(stand.get("kind", ""))
+	if stand_kind == "shop":
 		_buy(stand)
+	elif stand_kind == "reroll":
+		_reroll_choices()
+	elif stand_kind == "market":
+		_buy_market(stand)
 	else:
 		_take_choice(stand)
 
