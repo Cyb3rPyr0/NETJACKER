@@ -29,6 +29,7 @@ var _reload_elapsed: float = 0.0
 var _reload_icon: Control
 var _player: Node3D
 var _status_label: Label
+var _vitals: Control
 
 var _hearts: Array[Control] = []
 var _heart_box: HBoxContainer
@@ -98,6 +99,8 @@ func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Ar
 	_minimap.visible = shown
 	if shown:
 		_minimap.call("show_rooms", visited, kinds, current, cells)
+	_place_vitals()
+	_place_vitals.call_deferred()
 
 func show_prompt(text: String) -> void:
 	_build()
@@ -236,9 +239,12 @@ func _build() -> void:
 	add_child(root)
 
 	var vitals := _panel()
+	_vitals = vitals
 	vitals.position = Vector2(16, 14)
 	root.add_child(vitals)
 	var vitals_col := _column(vitals)
+	_ability_label = _caption("PULSE READY")
+	vitals_col.add_child(_ability_label)
 	_heart_box = HBoxContainer.new()
 	_heart_box.add_theme_constant_override("separation", 3)
 	_heart_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -288,7 +294,8 @@ func _build() -> void:
 	dodge_col.add_child(_pip)
 	_dodge_caption = _caption("DODGE 1/1")
 	_dodge_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dodge_caption.custom_minimum_size = Vector2(72, 0)
+	_dodge_caption.custom_minimum_size = Vector2(96, 0)
+	_dodge_caption.clip_text = false
 	dodge_col.add_child(_dodge_caption)
 
 	var status := _panel()
@@ -305,7 +312,6 @@ func _build() -> void:
 	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status.add_child(_status_label)
 	_room_label = _caption("ROOM")
-	_ability_label = _caption("PULSE READY")
 	_cyber_label = _caption("")
 	_cyber_label.visible = false
 
@@ -317,10 +323,9 @@ func _build() -> void:
 	set_process(false)
 
 	_minimap = MinimapScript.new()
-	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_minimap.position = Vector2(-158, 16)
-	_minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_minimap.position = Vector2(16, 14)
 	root.add_child(_minimap)
+	_place_vitals()
 
 	_prompt_panel = _panel()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -425,8 +430,10 @@ func _refresh() -> void:
 	_scrap_label.text = str(_scrap)
 	if _ability_ready:
 		_ability_label.text = "PULSE READY"
+		_ability_label.add_theme_color_override("font_color", CYAN)
 	else:
 		_ability_label.text = "PULSE %d%%" % int(_ability_progress * 100.0)
+		_ability_label.add_theme_color_override("font_color", DIM)
 	_refresh_status()
 
 func _refresh_status() -> void:
@@ -435,8 +442,16 @@ func _refresh_status() -> void:
 	var lines: PackedStringArray = PackedStringArray()
 	if _room_label != null and not _room_label.text.is_empty():
 		lines.append(_room_label.text)
-	if _ability_label != null:
-		lines.append(_ability_label.text)
 	if _cyber_label != null and _cyber_label.visible:
 		lines.append(_cyber_label.text)
 	_status_label.text = "\n".join(lines)
+	_status_label.get_parent().visible = not _status_label.text.is_empty()
+
+func _place_vitals() -> void:
+	if _vitals == null:
+		return
+	if _minimap != null and _minimap.visible:
+		var map_w: float = maxf(_minimap.size.x, _minimap.custom_minimum_size.x)
+		_vitals.position = Vector2(24.0 + map_w, 14.0)
+	else:
+		_vitals.position = Vector2(16, 14)

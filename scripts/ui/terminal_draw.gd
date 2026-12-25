@@ -12,8 +12,28 @@ const DIM: Color = Color(0.42, 0.62, 0.60, 1)
 const PINK: Color = Color(0.96, 0.22, 0.48, 1)
 
 
+const PANEL_TEX: Texture2D = preload("res://assets/ui/terminal_panel.png")
+
+static func panel_style() -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = PANEL_TEX
+	style.texture_margin_left = 14
+	style.texture_margin_top = 14
+	style.texture_margin_right = 14
+	style.texture_margin_bottom = 14
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 16
+	style.content_margin_bottom = 14
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return style
+
 static func panel(item: CanvasItem, size: Vector2, accent: Color = CYAN) -> void:
 	if size.x < 8.0 or size.y < 8.0:
+		return
+	if PANEL_TEX != null:
+		item.draw_style_box(panel_style(), Rect2(Vector2.ZERO, size))
 		return
 	var r := Rect2(Vector2.ZERO, size)
 	item.draw_rect(r, LINE, true)

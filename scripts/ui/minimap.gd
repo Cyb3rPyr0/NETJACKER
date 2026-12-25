@@ -1,6 +1,6 @@
 class_name Minimap
 extends Control
-## Top-right floor map. Draws only rooms the player has entered, placed on the
+## Top-left floor map. Draws only rooms the player has entered, placed on the
 ## real floor grid so branches and door links match the floor.
 
 const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
