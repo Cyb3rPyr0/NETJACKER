@@ -17,6 +17,8 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
 const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tscn")
 const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
+const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
+const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
 const HazardScript := preload("res://scripts/render/test_hazard.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
@@ -482,6 +484,10 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		_spawn_group(CHARGER_SCENE, "Charger", 1, outline, rng, spots)
 	elif rng.randf() < 0.7:
 		_spawn_group(SHOOTER_SCENE, "Shooter", 1, outline, rng, spots)
+	if rng.randf() < 0.4:
+		_spawn_group(BEETLE_SCENE, "Beetle", 1, outline, rng, spots)
+	if rng.randf() < 0.35:
+		_spawn_group(LASER_SCENE, "Laser", 1, outline, rng, spots)
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
