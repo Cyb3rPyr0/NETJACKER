@@ -14,3 +14,4 @@ extends Resource
 @export var homing: bool = false
 @export var pierce: bool = false
 @export var shop_discount: float = 0.0
+@export var dodge_bonus: int = 0

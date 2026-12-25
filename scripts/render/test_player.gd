@@ -45,6 +45,7 @@ var _dodge_refresh_mult: float = 1.0
 var _pulse_chip_mult: float = 1.0
 var _chain_pulse: bool = false
 var dodge_charges: int = DODGE_COUNT
+var dodge_max: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
@@ -322,10 +323,10 @@ func _try_dodge(input_dir: Vector2) -> void:
 	dodge_charges -= 1
 	_refresh_progress = 0.0
 	dodge_charges_changed.emit(dodge_charges)
-	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, DODGE_COUNT)
+	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, dodge_max)
 
 func _update_dodge_refresh(delta: float) -> void:
-	if dodge_charges >= DODGE_COUNT:
+	if dodge_charges >= dodge_max:
 		_refresh_progress = 0.0
 		return
 	_refresh_progress = minf(_refresh_progress + delta / (DODGE_REFRESH * _dodge_refresh_mult), 1.0)
@@ -333,7 +334,7 @@ func _update_dodge_refresh(delta: float) -> void:
 		dodge_charges += 1
 		_refresh_progress = 0.0
 		dodge_charges_changed.emit(dodge_charges)
-	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, DODGE_COUNT)
+	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, dodge_max)
 
 func can_heal() -> bool:
 	return not dead and health < max_health
@@ -369,7 +370,8 @@ func revive() -> void:
 	_dodge_time_left = 0.0
 	_refresh_progress = 0.0
 	_oil_count = 0
-	dodge_charges = DODGE_COUNT
+	dodge_max = DODGE_COUNT
+	dodge_charges = dodge_max
 	_death_time = 0.0
 	_cooldown_mult = 1.0
 	_radius_mult = 1.0
@@ -399,6 +401,11 @@ func equip_chip(data: Resource) -> void:
 	if bool(data.get("pierce")):
 		pierce_shots = true
 	shop_discount = maxf(shop_discount, float(data.get("shop_discount")))
+	var bonus: int = int(data.get("dodge_bonus"))
+	if bonus > 0:
+		dodge_max += bonus
+		dodge_charges += bonus
+		dodge_charges_changed.emit(dodge_charges)
 	magazine_delta += int(data.get("magazine_delta"))
 	_pulse_chip_mult *= float(data.get("pulse_cooldown_multiplier"))
 	Run.add_chip(data)

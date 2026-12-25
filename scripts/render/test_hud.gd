@@ -17,6 +17,8 @@ const DIM: Color = Color(0.45, 0.72, 0.7, 1)
 var _health: int = 6
 var _max_health: int = 6
 var _dodge: int = 1
+var _dodge_max: int = 1
+var _dodge_caption: Label
 var _dodge_progress: float = 1.0
 var _ammo: int = 7
 var _mag: int = 7
@@ -75,6 +77,7 @@ func bind(player: Node, weapon: Node) -> void:
 	_health = int(player.get("health"))
 	_max_health = int(player.get("MAX_HEALTH"))
 	_dodge = int(player.get("dodge_charges"))
+	_dodge_max = int(player.get("dodge_max"))
 	_ammo = int(weapon.get("ammo"))
 	_refresh()
 
@@ -160,8 +163,9 @@ func _on_dodge(charges: int) -> void:
 	_dodge = charges
 	_refresh()
 
-func _on_dodge_refresh(progress: float, charges: int, _max_charges: int) -> void:
+func _on_dodge_refresh(progress: float, charges: int, max_charges: int) -> void:
 	_dodge = charges
+	_dodge_max = max_charges
 	_dodge_progress = progress
 	_refresh()
 
@@ -204,7 +208,8 @@ func _build() -> void:
 	dodge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pip = DodgePip.new()
 	dodge_row.add_child(_pip)
-	dodge_row.add_child(_caption("DODGE"))
+	_dodge_caption = _caption("DODGE")
+	dodge_row.add_child(_dodge_caption)
 	vitals_col.add_child(dodge_row)
 	_ability_label = _caption("PULSE READY")
 	vitals_col.add_child(_ability_label)
@@ -345,6 +350,8 @@ func _refresh() -> void:
 		_pip.set("progress", _dodge_progress)
 	else:
 		_pip.set("state", 0)
+	if _dodge_caption != null:
+		_dodge_caption.text = "DODGE %d/%d" % [_dodge, _dodge_max]
 	if _reloading:
 		_ammo_label.text = "RELOAD"
 	else:
