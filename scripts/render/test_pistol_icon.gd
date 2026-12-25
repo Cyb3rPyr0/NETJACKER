@@ -24,6 +24,8 @@ func _draw() -> void:
 		_repeater()
 	elif weapon_id == "rivet":
 		_rivet()
+	elif weapon_id == "arc_blade":
+		_blade()
 	else:
 		_pistol()
 
@@ -46,6 +48,14 @@ func _repeater() -> void:
 	draw_rect(Rect2(11, 14, 5, 10), METAL)
 	draw_rect(Rect2(18, 13, 10, 5), DARK)
 	draw_circle(Vector2(30, 7), 1.6, SIGHT)
+
+func _blade() -> void:
+	draw_rect(Rect2(4, 12, 28, 4), DARK)
+	draw_rect(Rect2(5, 13, 26, 2), METAL)
+	draw_colored_polygon(PackedVector2Array([Vector2(30, 10), Vector2(44, 14), Vector2(30, 18)]), EDGE)
+	draw_rect(Rect2(2, 10, 6, 8), DARK)
+	draw_rect(Rect2(3, 11, 4, 6), SIGHT)
+
 
 func _rivet() -> void:
 	draw_rect(Rect2(2, 5, 24, 10), DARK)

@@ -7,6 +7,7 @@ const PistolIcon := preload("res://scripts/render/test_pistol_icon.gd")
 const ScrapIcon := preload("res://scripts/ui/scrap_icon.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
+const ReloadIcon := preload("res://scripts/ui/reload_icon.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 
@@ -23,6 +24,11 @@ var _dodge_progress: float = 1.0
 var _ammo: int = 7
 var _mag: int = 7
 var _reloading: bool = false
+var _reload_duration: float = 1.0
+var _reload_elapsed: float = 0.0
+var _reload_icon: Control
+var _player: Node3D
+var _status_label: Label
 
 var _hearts: Array[Control] = []
 var _heart_box: HBoxContainer
@@ -51,6 +57,7 @@ func _ready() -> void:
 
 func bind(player: Node, weapon: Node) -> void:
 	_build()
+	_player = player as Node3D
 	player.health_changed.connect(_on_health)
 	player.dodge_charges_changed.connect(_on_dodge)
 	player.dodge_refresh_changed.connect(_on_dodge_refresh)
@@ -84,6 +91,7 @@ func bind(player: Node, weapon: Node) -> void:
 func set_room(text: String) -> void:
 	_build()
 	_room_label.text = text
+	_refresh_status()
 
 func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Array, shown: bool) -> void:
 	_build()
@@ -142,6 +150,7 @@ func _on_cybernetics() -> void:
 	if _cyber_label != null:
 		_cyber_label.text = "  ".join(names)
 		_cyber_label.visible = not names.is_empty()
+	_refresh_status()
 	_refresh()
 
 func _on_ability(progress: float, ready: bool) -> void:
@@ -174,13 +183,45 @@ func _on_ammo(ammo: int, magazine_size: int) -> void:
 	_mag = magazine_size
 	_refresh()
 
-func _on_reload_started(_duration: float) -> void:
+func _on_reload_started(duration: float) -> void:
 	_reloading = true
+	_reload_duration = maxf(duration, 0.05)
+	_reload_elapsed = 0.0
+	if _reload_icon != null:
+		_reload_icon.visible = true
+		_reload_icon.set("progress", 0.0)
+	set_process(true)
 	_refresh()
 
 func _on_reload_finished() -> void:
 	_reloading = false
+	if _reload_icon != null:
+		_reload_icon.visible = false
+		_reload_icon.set("progress", 0.0)
+	set_process(false)
 	_refresh()
+
+func _process(delta: float) -> void:
+	if not _reloading or _reload_icon == null:
+		return
+	_reload_elapsed += delta
+	_reload_icon.set("progress", clampf(_reload_elapsed / _reload_duration, 0.0, 1.0))
+	_place_reload_icon()
+
+func _place_reload_icon() -> void:
+	if _reload_icon == null or _player == null or not is_instance_valid(_player):
+		return
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var head: Vector3 = _player.global_position + Vector3(0.0, 1.55, 0.0)
+	if camera.is_position_behind(head):
+		_reload_icon.visible = false
+		return
+	_reload_icon.visible = true
+	var screen: Vector2 = camera.unproject_position(head)
+	_reload_icon.size = Vector2(22, 22)
+	_reload_icon.position = screen + Vector2(10, -24)
 
 func _build() -> void:
 	if _built:
@@ -195,47 +236,34 @@ func _build() -> void:
 	add_child(root)
 
 	var vitals := _panel()
-	vitals.position = Vector2(18, 16)
+	vitals.position = Vector2(16, 14)
 	root.add_child(vitals)
 	var vitals_col := _column(vitals)
-	vitals_col.add_child(_caption("NETJACKER // VITALS"))
 	_heart_box = HBoxContainer.new()
-	_heart_box.add_theme_constant_override("separation", 4)
+	_heart_box.add_theme_constant_override("separation", 3)
 	_heart_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vitals_col.add_child(_heart_box)
-	var dodge_row := HBoxContainer.new()
-	dodge_row.add_theme_constant_override("separation", 8)
-	dodge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pip = DodgePip.new()
-	dodge_row.add_child(_pip)
-	_dodge_caption = _caption("DODGE")
-	dodge_row.add_child(_dodge_caption)
-	vitals_col.add_child(dodge_row)
-	_ability_label = _caption("PULSE READY")
-	vitals_col.add_child(_ability_label)
-	_cyber_label = _caption("")
-	_cyber_label.add_theme_color_override("font_color", AMBER)
-	_cyber_label.visible = false
-	vitals_col.add_child(_cyber_label)
 	var scrap_row := HBoxContainer.new()
 	scrap_row.add_theme_constant_override("separation", 8)
 	scrap_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scrap_row.add_child(ScrapIcon.new())
-	_scrap_label = _caption("0")
+	_scrap_label = Label.new()
+	_scrap_label.text = "0"
+	_scrap_label.add_theme_font_override("font", FONT_BOLD)
+	_scrap_label.add_theme_font_size_override("font_size", 20)
 	_scrap_label.add_theme_color_override("font_color", AMBER)
+	_scrap_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scrap_row.add_child(_scrap_label)
 	vitals_col.add_child(scrap_row)
-	_room_label = _caption("ROOM")
-	_room_label.add_theme_color_override("font_color", DIM)
-	vitals_col.add_child(_room_label)
 
 	var weapon := _panel()
 	weapon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	weapon.position = Vector2(18, -108)
+	weapon.position = Vector2(16, -108)
 	weapon.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(weapon)
 	var weapon_row := HBoxContainer.new()
-	weapon_row.add_theme_constant_override("separation", 10)
+	weapon_row.add_theme_constant_override("separation", 12)
+	weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	weapon_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weapon.add_child(weapon_row)
 	_gun = PistolIcon.new()
@@ -251,6 +279,42 @@ func _build() -> void:
 	_ammo_label.add_theme_font_size_override("font_size", 26)
 	_ammo_label.add_theme_color_override("font_color", AMBER)
 	ammo_col.add_child(_ammo_label)
+	var dodge_col := VBoxContainer.new()
+	dodge_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dodge_col.add_theme_constant_override("separation", 2)
+	dodge_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	weapon_row.add_child(dodge_col)
+	_pip = DodgePip.new()
+	dodge_col.add_child(_pip)
+	_dodge_caption = _caption("DODGE 1/1")
+	_dodge_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dodge_caption.custom_minimum_size = Vector2(72, 0)
+	dodge_col.add_child(_dodge_caption)
+
+	var status := _panel()
+	status.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	status.position = Vector2(-246, 148)
+	status.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	status.custom_minimum_size = Vector2(230, 52)
+	root.add_child(status)
+	_status_label = Label.new()
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.add_theme_font_override("font", FONT)
+	_status_label.add_theme_font_size_override("font_size", 13)
+	_status_label.add_theme_color_override("font_color", CYAN)
+	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.add_child(_status_label)
+	_room_label = _caption("ROOM")
+	_ability_label = _caption("PULSE READY")
+	_cyber_label = _caption("")
+	_cyber_label.visible = false
+
+	_reload_icon = ReloadIcon.new()
+	_reload_icon.name = "ReloadIcon"
+	_reload_icon.visible = false
+	_reload_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_reload_icon)
+	set_process(false)
 
 	_minimap = MinimapScript.new()
 	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -354,12 +418,25 @@ func _refresh() -> void:
 		_dodge_caption.text = "DODGE %d/%d" % [_dodge, _dodge_max]
 	if _reloading:
 		_ammo_label.text = "RELOAD"
+		_ammo_label.add_theme_color_override("font_color", CYAN)
 	else:
 		_ammo_label.text = "%d / %d" % [_ammo, _mag]
+		_ammo_label.add_theme_color_override("font_color", AMBER)
 	_scrap_label.text = str(_scrap)
 	if _ability_ready:
 		_ability_label.text = "PULSE READY"
-		_ability_label.add_theme_color_override("font_color", CYAN)
 	else:
 		_ability_label.text = "PULSE %d%%" % int(_ability_progress * 100.0)
-		_ability_label.add_theme_color_override("font_color", DIM)
+	_refresh_status()
+
+func _refresh_status() -> void:
+	if _status_label == null:
+		return
+	var lines: PackedStringArray = PackedStringArray()
+	if _room_label != null and not _room_label.text.is_empty():
+		lines.append(_room_label.text)
+	if _ability_label != null:
+		lines.append(_ability_label.text)
+	if _cyber_label != null and _cyber_label.visible:
+		lines.append(_cyber_label.text)
+	_status_label.text = "\n".join(lines)

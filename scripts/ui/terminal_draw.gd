@@ -17,16 +17,23 @@ static func panel(item: CanvasItem, size: Vector2, accent: Color = CYAN) -> void
 		return
 	var r := Rect2(Vector2.ZERO, size)
 	item.draw_rect(r, LINE, true)
-	item.draw_rect(r.grow(-2.0), METAL, true)
+	item.draw_rect(r.grow(-2.0), Color(0.06, 0.065, 0.075, 0.96), true)
+	item.draw_rect(r.grow(-4.0), METAL, true)
+	item.draw_rect(Rect2(6.0, 6.0, size.x - 12.0, size.y - 12.0), METAL_INNER, true)
 	item.draw_rect(r.grow(-2.0), accent, false, 1.0)
 	item.draw_rect(r.grow(-5.0), SEAM, false, 1.0)
 	_corners(item, size, accent)
 	_rivets(item, size)
-	item.draw_rect(Rect2(12.0, 3.0, minf(18.0, size.x - 24.0), 2.0), AMBER, true)
+	item.draw_rect(Rect2(14.0, 4.0, minf(22.0, size.x - 28.0), 2.0), AMBER, true)
+	item.draw_rect(Rect2(size.x - 28.0, 4.0, 12.0, 2.0), accent, true)
+	var y: float = 16.0
+	while y < size.y - 10.0:
+		item.draw_line(Vector2(8.0, y), Vector2(size.x - 8.0, y), Color(0.15, 0.95, 0.90, 0.05), 1.0)
+		y += 4.0
 	if size.y >= 28.0:
-		item.draw_line(Vector2(6.0, 10.0), Vector2(size.x - 6.0, 10.0), SEAM, 1.0)
+		item.draw_line(Vector2(8.0, 11.0), Vector2(size.x - 8.0, 11.0), SEAM, 1.0)
 	if size.y >= 36.0:
-		item.draw_line(Vector2(6.0, size.y - 8.0), Vector2(size.x - 6.0, size.y - 8.0), SEAM, 1.0)
+		item.draw_line(Vector2(8.0, size.y - 8.0), Vector2(size.x - 8.0, size.y - 8.0), SEAM, 1.0)
 
 
 static func plate(item: CanvasItem, rect: Rect2, fill: Color, edge: Color = LINE) -> void:
