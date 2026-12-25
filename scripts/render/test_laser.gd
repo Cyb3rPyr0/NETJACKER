@@ -19,9 +19,9 @@ const GLOW := Color(1.0, 0.55, 0.16)
 const MUZZLE_HEIGHT: float = 0.85
 const MUZZLE_REACH: float = 0.46
 const BEAM_COUNT: int = 9
-const BEAM_WIDTH: float = 0.36
-const AIM_WIDTH: float = 0.11
-const HIT_RADIUS: float = 0.78
+const BEAM_WIDTH: float = 0.12
+const AIM_WIDTH: float = 0.04
+const HIT_RADIUS: float = 0.38
 const BEAM_LIGHTS: int = 16
 
 var health: float = MAX_HEALTH
@@ -459,14 +459,18 @@ func _hide_fx() -> void:
 func _try_beam_hit() -> void:
 	if _hit_player or _player == null or not is_instance_valid(_player):
 		return
-	var origin: Vector3 = _muzzle()
 	var aim: Vector3 = _aim_dir()
 	var point: Vector3 = _player.global_position + Vector3(0.0, 0.6, 0.0)
-	var along: float = (point - origin).dot(aim)
-	if along < 0.2 or along > BEAM_RANGE:
-		return
-	var closest: Vector3 = origin + aim * along
-	if closest.distance_to(point) > HIT_RADIUS:
+	var hit: bool = false
+	for origin in _barrels():
+		var along: float = (point - origin).dot(aim)
+		if along < 0.2 or along > BEAM_RANGE:
+			continue
+		var closest: Vector3 = origin + aim * along
+		if closest.distance_to(point) <= HIT_RADIUS:
+			hit = true
+			break
+	if not hit:
 		return
 	_hit_player = true
 	if _player.has_method("take_damage"):
