@@ -493,6 +493,8 @@ func _spawn_boss(outline: PackedVector2Array, rng: RandomNumberGenerator, spots:
 	add_child(enemy)
 	enemy.global_position = _enemy_spot(outline, rng, spots)
 	_enemies.append(enemy)
+	if enemy.has_signal("died"):
+		enemy.died.connect(_on_enemy_died.bind(enemy))
 	if enemy.has_signal("health_changed"):
 		enemy.health_changed.connect(_on_boss_health)
 		$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("MAX_HEALTH")))
