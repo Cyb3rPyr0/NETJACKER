@@ -1,13 +1,13 @@
 class_name Minimap
 extends Control
-## Top-left floor map. Draws only rooms the player has entered, placed on the
-## real floor grid so branches and door links match the floor.
+## Top-right floor map. Visited rooms are filled squares. Rooms linked to the
+## current room show as empty outlines. No panel behind the squares.
 
 const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
 
 const CELL: float = 22.0
 const GAP: float = 6.0
-const PAD: float = 12.0
+const PAD: float = 2.0
 const LINK: float = 4.0
 
 const ROOM: Color = Color(0.18, 0.32, 0.34, 1.0)
@@ -59,8 +59,7 @@ func _fit() -> void:
 
 
 func _draw() -> void:
-	TerminalDrawScript.panel(self, size, TerminalDrawScript.CYAN)
-	if _visited.is_empty():
+	if _visited.is_empty() and not _floor_cells.has(_current):
 		return
 	var bounds: Rect2i = _layout_bounds()
 	for cell: Variant in _visited.keys():
@@ -76,6 +75,12 @@ func _draw() -> void:
 			_draw_reward_mark(rect)
 		elif kind == "shop":
 			_draw_shop_icon(rect)
+	for next: Vector2i in _neighbors(_current):
+		if _visited.has(next):
+			continue
+		var rect: Rect2 = _cell_rect(next, bounds)
+		draw_rect(rect, TerminalDrawScript.CYAN, false, 1.5)
+		_draw_links(next, bounds)
 
 
 func _draw_links(cell: Vector2i, bounds: Rect2i) -> void:
@@ -90,13 +95,25 @@ func _draw_links(cell: Vector2i, bounds: Rect2i) -> void:
 		draw_rect(Rect2(mid_x, origin.y + CELL, LINK, GAP), LINK_COLOR, true)
 
 
-## A link is drawn only when both rooms were visited and they share a floor edge.
+## A link is drawn when both rooms are on the map and they share a floor edge.
 func _linked(from_cell: Vector2i, to_cell: Vector2i) -> bool:
-	if not _visited.has(from_cell) or not _visited.has(to_cell):
+	if not _on_map(from_cell) or not _on_map(to_cell):
 		return false
 	if _floor_cells.is_empty():
 		return true
 	return _floor_cells.has(from_cell) and _floor_cells.has(to_cell)
+
+func _on_map(cell: Vector2i) -> bool:
+	return _visited.has(cell) or _neighbors(_current).has(cell)
+
+func _neighbors(cell: Vector2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var steps: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	for step: Vector2i in steps:
+		var next: Vector2i = cell + step
+		if _floor_cells.is_empty() or _floor_cells.has(next):
+			found.append(next)
+	return found
 
 
 ## Amber mark, so the reward room stays obvious on the map.
@@ -119,7 +136,7 @@ func _cell_rect(cell: Vector2i, bounds: Rect2i) -> Rect2:
 	return Rect2(x, y, CELL, CELL)
 
 
-## Uses the whole floor so a visited room stays in its real slot as the map grows.
+## Uses the whole floor so a room stays in its real slot as the map grows.
 func _layout_bounds() -> Rect2i:
 	var source: Dictionary = _floor_cells if not _floor_cells.is_empty() else _visited
 	if source.is_empty():

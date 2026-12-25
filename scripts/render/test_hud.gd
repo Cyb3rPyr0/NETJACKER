@@ -99,8 +99,8 @@ func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Ar
 	_minimap.visible = shown
 	if shown:
 		_minimap.call("show_rooms", visited, kinds, current, cells)
-	_place_vitals()
-	_place_vitals.call_deferred()
+	_place_minimap()
+	_place_minimap.call_deferred()
 
 func show_prompt(text: String) -> void:
 	_build()
@@ -299,9 +299,10 @@ func _build() -> void:
 	dodge_col.add_child(_dodge_caption)
 
 	var status := _panel()
-	status.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	status.position = Vector2(-246, 148)
+	status.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	status.position = Vector2(-246, -78)
 	status.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	status.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	status.custom_minimum_size = Vector2(230, 52)
 	root.add_child(status)
 	_status_label = Label.new()
@@ -323,9 +324,13 @@ func _build() -> void:
 	set_process(false)
 
 	_minimap = MinimapScript.new()
-	_minimap.position = Vector2(16, 14)
+	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_minimap)
-	_place_vitals()
+	if not root.resized.is_connected(_place_minimap):
+		root.resized.connect(_place_minimap)
+	_place_minimap()
+	_vitals.position = Vector2(16, 14)
 
 	_prompt_panel = _panel()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -447,11 +452,13 @@ func _refresh_status() -> void:
 	_status_label.text = "\n".join(lines)
 	_status_label.get_parent().visible = not _status_label.text.is_empty()
 
-func _place_vitals() -> void:
-	if _vitals == null:
+func _place_minimap() -> void:
+	if _minimap == null:
 		return
-	if _minimap != null and _minimap.visible:
-		var map_w: float = maxf(_minimap.size.x, _minimap.custom_minimum_size.x)
-		_vitals.position = Vector2(24.0 + map_w, 14.0)
-	else:
+	var root: Control = _minimap.get_parent() as Control
+	if root == null:
+		return
+	var map_w: float = maxf(_minimap.size.x, _minimap.custom_minimum_size.x)
+	_minimap.position = Vector2(root.size.x - map_w - 16.0, 14.0)
+	if _vitals != null:
 		_vitals.position = Vector2(16, 14)

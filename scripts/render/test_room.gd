@@ -610,6 +610,7 @@ func _physics_process(delta: float) -> void:
 		_locked = false
 		_cleared[_cell] = true
 		_on_room_cleared()
+		_refresh_map()
 	_update_stands()
 	for door in _doors:
 		var near: bool = (not _locked) and _player.global_position.distance_to(door.at) < 1.6
@@ -1274,4 +1275,5 @@ func _refresh_map() -> void:
 	for cell in _layout.cells:
 		cells.append(cell)
 	var visited: Array = _visited.keys()
-	$Hud.set_minimap(visited, _kinds, _cell, cells, true)
+	var shown: bool = not _in_lounge and not _locked
+	$Hud.set_minimap(visited, _kinds, _cell, cells, shown)
