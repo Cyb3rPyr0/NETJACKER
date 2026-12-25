@@ -10,6 +10,8 @@ var max_range: float = 700.0
 var damage: float = 1.0
 var knockback: float = 120.0
 var homing: bool = false
+var pierce: int = 0
+var _struck: Array[Node] = []
 
 var _travelled: float = 0.0
 var _hit: bool = false
@@ -64,14 +66,18 @@ func _shoot_down() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if _hit or body == get_parent():
+	if _hit or body == get_parent() or _struck.has(body):
 		return
 	if body.name == "Player" or body.name == "Floor":
 		return
-	_hit = true
 	if body.has_method("take_damage"):
 		var push := Vector2(direction.x, direction.z)
 		body.call("take_damage", damage, push, knockback)
 	if body.is_in_group("enemy") or ShotFx.is_metal_wall(body):
 		ShotFx.sparks(get_parent(), global_position, direction)
+	if pierce > 0 and body.is_in_group("enemy"):
+		pierce -= 1
+		_struck.append(body)
+		return
+	_hit = true
 	queue_free()

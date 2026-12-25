@@ -12,3 +12,5 @@ extends Resource
 @export var magazine_delta: int = 0
 @export var pulse_cooldown_multiplier: float = 1.0
 @export var homing: bool = false
+@export var pierce: bool = false
+@export var shop_discount: float = 0.0

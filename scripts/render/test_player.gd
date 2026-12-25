@@ -34,6 +34,8 @@ var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
 var homing_shots: bool = false
+var pierce_shots: bool = false
+var shop_discount: float = 0.0
 var shielded: bool = false
 var _dodge_hits: Dictionary = {}
 var fire_interval_mult: float = 1.0
@@ -347,6 +349,8 @@ func revive() -> void:
 	health = max_health
 	gun_damage_mult = 1.0
 	homing_shots = false
+	pierce_shots = false
+	shop_discount = 0.0
 	shielded = false
 	_dodge_hits.clear()
 	fire_interval_mult = 1.0
@@ -392,6 +396,9 @@ func equip_chip(data: Resource) -> void:
 	fire_interval_mult *= float(data.get("fire_interval_multiplier"))
 	if bool(data.get("homing")):
 		homing_shots = true
+	if bool(data.get("pierce")):
+		pierce_shots = true
+	shop_discount = maxf(shop_discount, float(data.get("shop_discount")))
 	magazine_delta += int(data.get("magazine_delta"))
 	_pulse_chip_mult *= float(data.get("pulse_cooldown_multiplier"))
 	Run.add_chip(data)

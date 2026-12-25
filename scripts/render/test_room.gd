@@ -445,7 +445,12 @@ func _kind_for(cell: Vector2i) -> String:
 			return str(kinds[i])
 	return "combat"
 
+func _on_boss_health(health: float, max_health: float) -> void:
+	$Hud.call("set_boss", health, max_health)
+
+
 func _clear_enemies() -> void:
+	$Hud.call("set_boss", 0.0, 0.0)
 	for enemy in _enemies:
 		if is_instance_valid(enemy):
 			enemy.free()
@@ -488,6 +493,9 @@ func _spawn_boss(outline: PackedVector2Array, rng: RandomNumberGenerator, spots:
 	add_child(enemy)
 	enemy.global_position = _enemy_spot(outline, rng, spots)
 	_enemies.append(enemy)
+	if enemy.has_signal("health_changed"):
+		enemy.health_changed.connect(_on_boss_health)
+		$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("MAX_HEALTH")))
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	for i in range(count):
@@ -1004,7 +1012,7 @@ func _spawn_shop(saved: Dictionary) -> void:
 			var weapon: Resource = data.get("weapon") as Resource
 			if weapon != null:
 				weapon_id = weapon.resource_path.get_file().get_basename()
-		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), int(data.get("price"))], weapon_id)
+		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), _shop_price(int(data.get("price")))], weapon_id)
 		add_child(stand)
 		stand.global_position = spots[i]
 		_content.append(stand)
@@ -1079,6 +1087,13 @@ func _use_stand(stand: Dictionary) -> void:
 	else:
 		_take_choice(stand)
 
+func _shop_price(price: int) -> int:
+	var discount: float = float(_player.get("shop_discount"))
+	if discount <= 0.0:
+		return price
+	return maxi(1, int(round(float(price) * (1.0 - discount))))
+
+
 func _buy(stand: Dictionary) -> void:
 	var data: Resource = stand.get("data") as Resource
 	var index: int = int(stand.get("index", -1))
@@ -1086,7 +1101,7 @@ func _buy(stand: Dictionary) -> void:
 		return
 	var kind_id: int = int(data.get("kind"))
 	var health_item: bool = kind_id == 0
-	var price: int = int(data.get("price"))
+	var price: int = _shop_price(int(data.get("price")))
 	if health_item and not _player.can_heal():
 		_flash("HEALTH FULL")
 		return

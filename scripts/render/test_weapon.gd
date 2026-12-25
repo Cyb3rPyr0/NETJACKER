@@ -106,6 +106,7 @@ func _fire() -> void:
 	var interval_mult: float = float(_player.get("fire_interval_mult")) if _player != null else 1.0
 	shot.set("damage", float(weapon.get("damage")) * damage_mult)
 	shot.set("homing", bool(_player.get("homing_shots")))
+	shot.set("pierce", 1 if bool(_player.get("pierce_shots")) else 0)
 	shot.set("knockback", float(weapon.get("knockback")))
 	ammo -= 1
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult

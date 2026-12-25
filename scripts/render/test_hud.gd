@@ -36,6 +36,8 @@ var _prompt: Label
 var _prompt_panel: Control
 var _summary: Label
 var _summary_panel: Control
+var _boss_label: Label
+var _boss_panel: Control
 var _minimap: Control
 var _scrap: int = 0
 var _ability_progress: float = 1.0
@@ -101,6 +103,14 @@ func show_summary(text: String) -> void:
 func hide_summary() -> void:
 	_build()
 	_summary_panel.visible = false
+
+func set_boss(health: float, max_health: float) -> void:
+	_build()
+	if max_health <= 0.0 or health <= 0.0:
+		_boss_panel.visible = false
+		return
+	_boss_panel.visible = true
+	_boss_label.text = "BOSS %d / %d" % [ceili(health), int(max_health)]
 
 func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
@@ -276,6 +286,22 @@ func _build() -> void:
 	_summary.add_theme_color_override("font_color", AMBER)
 	_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_summary_panel.add_child(_summary)
+
+	_boss_panel = _panel()
+	_boss_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_panel.position = Vector2(-140, 16)
+	_boss_panel.custom_minimum_size = Vector2(280, 36)
+	_boss_panel.visible = false
+	root.add_child(_boss_panel)
+	_boss_label = Label.new()
+	_boss_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_boss_label.add_theme_font_override("font", FONT_BOLD)
+	_boss_label.add_theme_font_size_override("font_size", 16)
+	_boss_label.add_theme_color_override("font_color", AMBER)
+	_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_panel.add_child(_boss_label)
 
 func _panel() -> PanelContainer:
 	var panel: PanelContainer = TerminalPanel.new()
