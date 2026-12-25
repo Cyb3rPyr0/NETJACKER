@@ -29,8 +29,8 @@ func _ready() -> void:
 	_light = OmniLight3D.new()
 	_light.name = "ShotLight"
 	_light.light_color = GLOW
-	_light.light_energy = 1.15
-	_light.omni_range = 2.3
+	_light.light_energy = 0.82
+	_light.omni_range = 1.9
 	_light.shadow_enabled = false
 	add_child(_light)
 	_trail = GPUParticles3D.new()
@@ -83,7 +83,7 @@ func _animate() -> void:
 	var width: float = 0.7 + 0.45 * pulse
 	_mesh.scale = Vector3(width, width, stretch)
 	_mat.emission_energy_multiplier = 2.1 + 1.6 * pulse
-	_light.light_energy = 0.95 + 0.4 * pulse
+	_light.light_energy = 0.68 + 0.28 * pulse
 	_streak.scale = Vector3(0.85 + 0.3 * pulse, 0.85 + 0.3 * pulse, 4.2 + 1.8 * pulse)
 	_streak.global_position = global_position - aim * (0.28 + 0.08 * pulse)
 	if _streak.global_position.distance_to(ahead) > 0.01:
