@@ -55,12 +55,15 @@ var _floor_clear_left: float = -1.0
 var _music: Node
 var _run_started_msec: int = 0
 var _fight_started_msec: int = 0
+var _fight_hurt: bool = false
+var _fight_health: int = 0
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
 	hud.bind($Player, $Player/Weapon)
 	_player = $Player
 	_player.died.connect(_on_died)
+	_player.health_changed.connect(_on_player_health)
 	_pause = PauseScript.new()
 	_pause.name = "Pause"
 	add_child(_pause)
@@ -305,6 +308,8 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_locked = not _cleared.has(_cell) and _room_has_fight()
 	if _locked:
 		_fight_started_msec = Time.get_ticks_msec()
+		_fight_hurt = false
+		_fight_health = int(_player.get("health"))
 		_spawn_enemies(spec.outline, int(spec.seed))
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
 	$Hud.set_room("%s %d,%d" % [kind.to_upper(), _cell.x, _cell.y])
@@ -631,6 +636,11 @@ func _physics_process(delta: float) -> void:
 				_enter_room(-door.dir)
 				return
 
+func _on_player_health(health: int, _max_health: int) -> void:
+	if _fight_started_msec > 0 and health < _fight_health:
+		_fight_hurt = true
+	_fight_health = health
+
 func _on_died() -> void:
 	if _on_main_menu:
 		return
@@ -674,6 +684,9 @@ func _on_room_cleared() -> void:
 	if _fight_started_msec > 0 and Time.get_ticks_msec() - _fight_started_msec <= 20000:
 		_spawn_pickup(Vector3(0.6, 0, 0.6), "scrap", 2)
 		_flash("FAST CLEAR")
+	if _fight_started_msec > 0 and not _fight_hurt:
+		_spawn_pickup(Vector3(-0.6, 0, 0.6), "scrap", 2)
+		_flash("CLEAN CLEAR")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
