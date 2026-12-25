@@ -37,6 +37,9 @@ func _ready() -> void:
 	elif kind == "secret":
 		sprite_name = "cabinet"
 		pixel = 0.0123
+	elif kind == "mimic":
+		sprite_name = "crate"
+		pixel = 0.0105
 	var sprite: Sprite3D = Prop.make(sprite_name, pixel, 0.85)
 	add_child(sprite)
 
@@ -51,7 +54,10 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float 
 	var oil: bool = kind == "barrel"
 	smashed.emit(at, oil)
 	var room: Node = get_parent()
-	if kind == "secret":
+	if kind == "mimic":
+		if room != null and room.has_method("reveal_mimic"):
+			room.call("reveal_mimic", at)
+	elif kind == "secret":
 		if room != null and room.has_method("spawn_secret_loot"):
 			room.call("spawn_secret_loot", at)
 	elif room != null and room.has_method("spawn_break_drop"):

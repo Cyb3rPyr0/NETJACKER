@@ -125,18 +125,40 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 		if _degree(cells[index], occupied) == 1:
 			dead.append(index)
 	if not dead.is_empty() and combat.size() >= 2:
-		var challenge_at: int = dead[rng.randi_range(0, dead.size() - 1)]
-		kinds[challenge_at] = "challenge"
-		combat.erase(challenge_at)
-		dead.erase(challenge_at)
-	if not dead.is_empty() and combat.size() >= 2:
 		var cache_at: int = dead[rng.randi_range(0, dead.size() - 1)]
 		kinds[cache_at] = "cache"
 		combat.erase(cache_at)
 		dead.erase(cache_at)
+	if combat.size() >= 2 and rng.randf() < 0.55:
+		var challenge_at: int = combat[rng.randi_range(0, combat.size() - 1)]
+		if not dead.is_empty():
+			challenge_at = dead[rng.randi_range(0, dead.size() - 1)]
+		kinds[challenge_at] = "challenge"
+		combat.erase(challenge_at)
+		dead.erase(challenge_at)
 	if combat.size() >= 2:
 		var mini_at: int = combat[rng.randi_range(0, combat.size() - 1)]
 		kinds[mini_at] = "miniboss"
+		combat.erase(mini_at)
+	if combat.size() >= 2 and rng.randf() < 0.45:
+		dead.clear()
+		for index in combat:
+			if _degree(cells[index], occupied) == 1:
+				dead.append(index)
+		var curse_at: int = combat[rng.randi_range(0, combat.size() - 1)]
+		if not dead.is_empty():
+			curse_at = dead[rng.randi_range(0, dead.size() - 1)]
+		kinds[curse_at] = "curse"
+	if not kinds.has("cache"):
+		var fights: int = 0
+		for kind in kinds:
+			if str(kind) in ["combat", "challenge", "miniboss"]:
+				fights += 1
+		if fights >= 2:
+			for i in range(cells.size()):
+				if str(kinds[i]) == "combat" and cells[i] != start and _degree(cells[i], occupied) == 1:
+					kinds[i] = "cache"
+					break
 	layout.set("room_kinds", kinds)
 
 

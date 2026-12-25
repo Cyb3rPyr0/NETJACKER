@@ -153,4 +153,6 @@ func _color_for(cell: Vector2i) -> Color:
 		return Color(0.55, 0.28, 0.16, 1.0)
 	if kind == "cache":
 		return Color(0.42, 0.38, 0.16, 1.0)
+	if kind == "curse":
+		return Color(0.42, 0.16, 0.38, 1.0)
 	return ROOM
