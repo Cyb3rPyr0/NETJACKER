@@ -15,6 +15,7 @@ var cybernetics: Array[Resource] = []
 ## Keys found this run. A cache door spends one.
 var keys: int = 0
 var chips: Array[Resource] = []
+var kills: int = 0
 
 
 func _ready() -> void:
@@ -90,6 +91,7 @@ func reset() -> void:
 	keys = 0
 	cybernetics.clear()
 	chips.clear()
+	kills = 0
 	scrap_changed.emit(scrap)
 	keys_changed.emit(keys)
 	cybernetics_changed.emit()

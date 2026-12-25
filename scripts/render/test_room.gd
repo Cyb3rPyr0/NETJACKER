@@ -510,6 +510,7 @@ func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: Packe
 func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
+	Run.kills += 1
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
@@ -1188,7 +1189,7 @@ func _show_run_summary(title: String) -> void:
 	var seconds: int = 0
 	if _run_started_msec > 0:
 		seconds = int((Time.get_ticks_msec() - _run_started_msec) / 1000)
-	$Hud.show_summary("%s\nROOMS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.scrap_earned, seconds / 60, seconds % 60])
+	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
 
 
 func _flash(text: String) -> void:
