@@ -30,6 +30,7 @@ var _reload_icon: Control
 var _player: Node3D
 var _status_label: Label
 var _vitals: Control
+var _weapon_panel: Control
 
 var _hearts: Array[Control] = []
 var _heart_box: HBoxContainer
@@ -263,10 +264,13 @@ func _build() -> void:
 	vitals_col.add_child(scrap_row)
 
 	var weapon := _panel()
-	weapon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	weapon.position = Vector2(16, -108)
-	weapon.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_weapon_panel = weapon
+	weapon.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	root.add_child(weapon)
+	if not root.resized.is_connected(_place_weapon):
+		root.resized.connect(_place_weapon)
+	_place_weapon()
+	_place_weapon.call_deferred()
 	var weapon_row := HBoxContainer.new()
 	weapon_row.add_theme_constant_override("separation", 12)
 	weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -440,17 +444,26 @@ func _refresh() -> void:
 		_ability_label.text = "PULSE %d%%" % int(_ability_progress * 100.0)
 		_ability_label.add_theme_color_override("font_color", DIM)
 	_refresh_status()
+	_place_weapon()
 
 func _refresh_status() -> void:
 	if _status_label == null:
 		return
 	var lines: PackedStringArray = PackedStringArray()
-	if _room_label != null and not _room_label.text.is_empty():
-		lines.append(_room_label.text)
 	if _cyber_label != null and _cyber_label.visible:
 		lines.append(_cyber_label.text)
 	_status_label.text = "\n".join(lines)
 	_status_label.get_parent().visible = not _status_label.text.is_empty()
+
+func _place_weapon() -> void:
+	if _weapon_panel == null:
+		return
+	var root: Control = _weapon_panel.get_parent() as Control
+	if root == null:
+		return
+	var panel_h: float = maxf(_weapon_panel.size.y, _weapon_panel.get_combined_minimum_size().y)
+	var view_h: float = get_viewport().get_visible_rect().size.y
+	_weapon_panel.position = Vector2(8.0, view_h - panel_h - 8.0)
 
 func _place_minimap() -> void:
 	if _minimap == null:
