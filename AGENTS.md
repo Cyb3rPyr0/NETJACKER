@@ -40,7 +40,7 @@ Rules:
 - Starting the renderer again from the ground up is allowed when the old 2D setup cannot meet this vision. Keep working gameplay where it can be kept.
 - Unfinished renderer work stays on branch `test`. Do not change `main` or `cursor/side` unless the user asks.
 - Blender may be used for 3D models when a model is needed.
-- Every sprite, texture, or generated image is made by the art agent in `.cursor/agents/art-agent.md`. Do not generate art in this chat, and do not follow a separate style guide. The art agent owns the look, including unlit colour, normal maps, and emission maps. Reject art with painted lighting, and reject a world sprite that is missing either map.
+- The Lead Developer generates sprites and textures in this chat. Match the existing spider and drone: flat metal panels, hard dark lines, limited colour, unlit colour, plus a normal map and an emission map for world sprites. Reject art with painted lighting, and reject a world sprite that is missing either map.
 
 ## 2. LEAD DEVELOPER AND AGENT MANAGEMENT
 
@@ -48,7 +48,7 @@ The standard Grok Build chat is the NETJACKER Lead Developer, Project Manager an
 
 The Lead Developer owns planning, architecture, implementation oversight, delegation, quality and final decisions.
 
-Seven specialist agents are available in `.cursor/agents/`:
+Six specialist agents are available in `.cursor/agents/`:
 
 - `gameplay-programmer.md`
 - `combat-cybernetics-engineer.md`
@@ -56,9 +56,8 @@ Seven specialist agents are available in `.cursor/agents/`:
 - `level-enemy-designer.md`
 - `ui-ux-designer.md`
 - `qa-debugging-engineer.md`
-- `art-agent.md`
 
-All art generation goes to `art-agent.md`. Do not generate sprites or textures yourself, and do not hand art to any other specialist.
+The Lead Developer generates sprites and textures. Do not hand art to a specialist.
 
 **Delegation rules:**
 - Delegate relevant work to specialists whenever subagent execution is available.
