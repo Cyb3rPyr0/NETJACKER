@@ -22,6 +22,7 @@ func list_items() -> Array[Dictionary]:
 		items.append({
 			"kind": "weapon",
 			"display_name": weapon.display_name,
+			"description": _weapon_text(weapon),
 			"data": weapon,
 			"icon": WEAPON_ICON,
 		})
@@ -31,9 +32,13 @@ func list_items() -> Array[Dictionary]:
 		var title: String = str(cyber.get("display_name"))
 		if title.is_empty():
 			title = "Cybernetic"
+		var detail: String = str(cyber.get("description"))
+		if detail.is_empty():
+			detail = str(cyber.get("buff_text"))
 		items.append({
 			"kind": "cybernetic",
 			"display_name": title,
+			"description": detail,
 			"data": cyber,
 			"icon": WEAPON_ICON,
 		})
@@ -52,6 +57,14 @@ func pick_choices(count: int, rng: RandomNumberGenerator = null) -> Array[Dictio
 	for i: int in take:
 		choices.append(items[i])
 	return choices
+
+
+func _weapon_text(weapon: WeaponData) -> String:
+	if weapon == null:
+		return ""
+	if bool(weapon.get("melee")):
+		return "Melee swing. Damage %.0f." % weapon.damage
+	return "Damage %.0f. Fires every %.2fs." % [weapon.damage, weapon.fire_interval]
 
 
 func _all_cybernetics() -> Array[Resource]:

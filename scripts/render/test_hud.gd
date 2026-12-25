@@ -34,6 +34,8 @@ var _ability_label: Label
 var _cyber_label: Label
 var _prompt: Label
 var _prompt_panel: Control
+var _summary: Label
+var _summary_panel: Control
 var _minimap: Control
 var _scrap: int = 0
 var _ability_progress: float = 1.0
@@ -88,6 +90,15 @@ func show_prompt(text: String) -> void:
 	var shown: bool = not text.is_empty()
 	_prompt.visible = shown
 	_prompt_panel.visible = shown
+
+func show_summary(text: String) -> void:
+	_build()
+	_summary.text = text
+	_summary_panel.visible = not text.is_empty()
+
+func hide_summary() -> void:
+	_build()
+	_summary_panel.visible = false
 
 func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
@@ -221,20 +232,37 @@ func _build() -> void:
 
 	_prompt_panel = _panel()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.position = Vector2(-196, -62)
-	_prompt_panel.custom_minimum_size = Vector2(392, 44)
+	_prompt_panel.position = Vector2(-260, -88)
+	_prompt_panel.custom_minimum_size = Vector2(520, 72)
 	_prompt_panel.visible = false
 	root.add_child(_prompt_panel)
 	_prompt = Label.new()
 	_prompt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.add_theme_font_override("font", FONT_BOLD)
 	_prompt.add_theme_font_size_override("font_size", 16)
 	_prompt.add_theme_color_override("font_color", CYAN)
 	_prompt.visible = false
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_child(_prompt)
+
+	_summary_panel = _panel()
+	_summary_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_summary_panel.position = Vector2(-180, -70)
+	_summary_panel.custom_minimum_size = Vector2(360, 140)
+	_summary_panel.visible = false
+	root.add_child(_summary_panel)
+	_summary = Label.new()
+	_summary.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_summary.add_theme_font_override("font", FONT_BOLD)
+	_summary.add_theme_font_size_override("font_size", 18)
+	_summary.add_theme_color_override("font_color", AMBER)
+	_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_summary_panel.add_child(_summary)
 
 func _panel() -> PanelContainer:
 	var panel: PanelContainer = TerminalPanel.new()

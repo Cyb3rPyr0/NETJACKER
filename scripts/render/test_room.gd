@@ -50,6 +50,7 @@ var _prompt_left: float = 0.0
 var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
 var _music: Node
+var _run_started_msec: int = 0
 
 func _ready() -> void:
 	var hud: CanvasLayer = $Hud
@@ -131,6 +132,8 @@ func _enter_lounge() -> void:
 	_pause.set("in_lounge", true)
 	_floor_clear_left = -1.0
 	_stop_music()
+	_pause.set("run_seed", 0)
+	$Hud.hide_summary()
 	_build_lounge()
 
 func _build_lounge() -> void:
@@ -269,6 +272,9 @@ func _start_floor() -> void:
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
 	_play_floor_music()
+	_run_started_msec = Time.get_ticks_msec()
+	_pause.set("run_seed", _run_seed)
+	$Hud.hide_summary()
 	_enter_room(Vector2i(0, 1))
 
 func _enter_room(from_dir: Vector2i) -> void:
@@ -582,7 +588,8 @@ func _physics_process(delta: float) -> void:
 func _on_died() -> void:
 	if _on_main_menu:
 		return
-	_death_left = 1.2
+	_show_run_summary("DEAD")
+	_death_left = 2.6
 
 func _on_room_cleared() -> void:
 	var kind: String = _kind_for(_cell)
@@ -729,9 +736,42 @@ func _update_stands() -> void:
 			$Hud.show_prompt("")
 		return
 	var node: Node3D = best.get("node") as Node3D
-	$Hud.show_prompt("E  %s" % str(node.get("label_text")))
+	$Hud.show_prompt(_stand_prompt(best, node))
 	if Input.is_action_just_pressed("interact"):
 		_use_stand(best)
+
+func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
+	var text: String = "E  %s" % str(node.get("label_text"))
+	var detail: String = ""
+	if str(stand.get("kind", "")) == "item":
+		detail = str(stand.get("choice", {}).get("description", ""))
+	else:
+		var data: Resource = stand.get("data") as Resource
+		if data != null:
+			var weapon: Resource = data.get("weapon") as Resource
+			var cyber: Resource = data.get("cybernetic") as Resource
+			if weapon != null:
+				detail = POOL._weapon_text(weapon)
+			elif cyber != null:
+				detail = str(cyber.get("description"))
+			elif int(data.get("kind")) == 0:
+				detail = "Restores %d half-hearts." % int(data.get("heal_amount"))
+	if detail.is_empty():
+		return text
+	return "%s\n%s" % [text, detail]
+
+
+func drop_weapon(data: Resource, at: Vector3) -> void:
+	if data == null or _in_lounge or _layout == null:
+		return
+	var choice: Dictionary = {
+		"kind": "weapon",
+		"display_name": str(data.get("display_name")),
+		"description": POOL._weapon_text(data),
+		"data": data,
+	}
+	_spawn_item(at + Vector3(0.8, 0, 0.4), choice)
+
 
 func _use_stand(stand: Dictionary) -> void:
 	if str(stand.get("kind", "")) == "shop":
@@ -762,7 +802,7 @@ func _buy(stand: Dictionary) -> void:
 		_player.heal(int(data.get("heal_amount")))
 		granted = true
 	elif kind_id == 1 and data.get("weapon") != null:
-		$Player/Weapon.call("set_weapon", data.get("weapon"))
+		$Player/Weapon.call("set_weapon", data.get("weapon"), true)
 		granted = true
 	elif kind_id == 2 and cyber != null and _player.has_method("equip_cybernetic"):
 		_player.call("equip_cybernetic", cyber)
@@ -810,8 +850,8 @@ func on_item_taken(_item: Dictionary) -> void:
 		return
 	if _floor_clear_left >= 0.0:
 		return
-	_flash("FLOOR CLEAR")
-	_floor_clear_left = 1.6
+	_show_run_summary("FLOOR CLEAR")
+	_floor_clear_left = 2.8
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -828,6 +868,13 @@ func _play_floor_music() -> void:
 func _stop_music() -> void:
 	if _music != null:
 		_music.call("stop_music")
+
+func _show_run_summary(title: String) -> void:
+	var seconds: int = 0
+	if _run_started_msec > 0:
+		seconds = int((Time.get_ticks_msec() - _run_started_msec) / 1000)
+	$Hud.show_summary("%s\nROOMS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.scrap_earned, seconds / 60, seconds % 60])
+
 
 func _flash(text: String) -> void:
 	_prompt_left = 1.4

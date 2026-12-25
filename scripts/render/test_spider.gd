@@ -20,7 +20,7 @@ const JUMP_TIME: float = 0.32
 const RECOVER_TIME: float = 0.5
 const MAX_HEALTH: float = 2.0
 const KNOCKBACK_DECAY: float = 900.0
-const HIT_DAMAGE: int = 2
+const HIT_DAMAGE: int = 1
 
 enum State { WALK, CHARGE, JUMP, RECOVER, DEAD }
 

@@ -3,6 +3,8 @@ extends Resource
 ## Data for one weapon. Create new weapons as .tres files in data/weapons/.
 
 @export var display_name: String = "Pistol"
+## When true, the weapon swings in front of the player instead of firing a bullet.
+@export var melee: bool = false
 @export var damage: float = 1.0
 ## Rounds in a full magazine.
 @export var magazine_size: int = 7

@@ -95,7 +95,7 @@ func _grant(body: Node) -> bool:
 		var weapon: Node = body.get_node_or_null("Weapon")
 		if weapon == null or not weapon.has_method("set_weapon") or data == null:
 			return false
-		weapon.call("set_weapon", data)
+		weapon.call("set_weapon", data, true)
 		return true
 	if str(item.get("kind", "")) == "cybernetic":
 		if data == null or not body.has_method("equip_cybernetic"):

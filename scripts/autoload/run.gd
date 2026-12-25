@@ -5,6 +5,8 @@ signal scrap_changed(scrap: int)
 signal cybernetics_changed
 
 var scrap: int = 0
+## Scrap picked up this run, including scrap later spent.
+var scrap_earned: int = 0
 ## Shared RNG for room rewards and item choices. Seed it before a run for repeatable tests.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Cybernetics taken this run. AbilityController reads this list when it is present.
@@ -22,6 +24,8 @@ func set_run_seed(value: int) -> void:
 
 func add_scrap(amount: int) -> void:
 	scrap += amount
+	if amount > 0:
+		scrap_earned += amount
 	scrap_changed.emit(scrap)
 
 
@@ -48,6 +52,7 @@ func spend_scrap(amount: int) -> bool:
 ## Clears everything for a fresh run.
 func reset() -> void:
 	scrap = 0
+	scrap_earned = 0
 	cybernetics.clear()
 	scrap_changed.emit(scrap)
 	cybernetics_changed.emit()

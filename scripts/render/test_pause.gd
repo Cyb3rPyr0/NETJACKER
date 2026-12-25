@@ -15,6 +15,8 @@ var allow_pause: bool = true
 var in_lounge: bool = false
 
 var _lounge_button: Button
+var _seed_label: Label
+var run_seed: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -41,6 +43,12 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", CYAN)
 	col.add_child(title)
+	_seed_label = Label.new()
+	_seed_label.add_theme_font_override("font", FONT)
+	_seed_label.add_theme_font_size_override("font_size", 14)
+	_seed_label.add_theme_color_override("font_color", CYAN)
+	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_seed_label)
 	col.add_child(_button("RESUME", resume))
 	_lounge_button = _button("BACK TO LOUNGE", _lounge)
 	col.add_child(_lounge_button)
@@ -74,6 +82,9 @@ func pause() -> void:
 	get_tree().paused = true
 	visible = true
 	_lounge_button.visible = not in_lounge
+	if _seed_label != null:
+		_seed_label.visible = not in_lounge and run_seed != 0
+		_seed_label.text = "SEED %d" % run_seed
 
 func resume() -> void:
 	get_tree().paused = false

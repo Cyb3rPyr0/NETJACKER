@@ -28,14 +28,20 @@ var _reload_target: int = 0
 func _ready() -> void:
 	set_weapon(PISTOL)
 
-func set_weapon(data: Resource) -> void:
+func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	if data == null:
 		return
+	var previous: Resource = weapon
+	var changed: bool = previous != null and previous.resource_path != data.resource_path
 	weapon = data
 	_reloading = false
 	ammo = int(weapon.get("magazine_size"))
 	ammo_changed.emit(ammo, _capacity())
 	weapon_changed.emit(str(weapon.get("display_name")), _weapon_id())
+	if drop_previous and changed:
+		var room: Node = _player.get_parent() if _player != null else null
+		if room != null and room.has_method("drop_weapon"):
+			room.call("drop_weapon", previous, _player.global_position)
 
 func _magazine() -> int:
 	return int(weapon.get("magazine_size"))
