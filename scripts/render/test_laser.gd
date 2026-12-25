@@ -18,7 +18,11 @@ const KEEP: float = 6.0
 const GLOW := Color(1.0, 0.55, 0.16)
 const MUZZLE_HEIGHT: float = 0.85
 const MUZZLE_REACH: float = 0.46
-const BEAM_LIGHTS: int = 4
+const BEAM_COUNT: int = 9
+const BEAM_WIDTH: float = 0.36
+const AIM_WIDTH: float = 0.11
+const HIT_RADIUS: float = 0.78
+const BEAM_LIGHTS: int = 16
 
 var health: float = MAX_HEALTH
 var elite: bool = false
@@ -33,32 +37,21 @@ var _metal: StandardMaterial3D
 var _glow: Sprite3D
 var _face: Vector2 = Vector2(0.0, 1.0)
 var _shown: String = ""
-var _beam: MeshInstance3D
+var _beams: Array[MeshInstance3D] = []
 var _hit_player: bool = false
 var _pull: GPUParticles3D
 var _charge_light: OmniLight3D
 var _beam_spot: SpotLight3D
 var _beam_lights: Array[OmniLight3D] = []
 var _pulling: bool = false
+var _barrel_pixels: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("enemy")
 	_sprite = $Body
 	_paint_body()
 	_show_facing()
-	_beam = MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.08, 0.08, 1.0)
-	_beam.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.55, 0.15, 1)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.45, 0.1, 1)
-	mat.emission_energy_multiplier = 3.0
-	_beam.material_override = mat
-	_beam.visible = false
-	add_child(_beam)
+	_build_beams()
 	_build_fx()
 	_player = get_tree().get_first_node_in_group("player") as Node3D
 	_fire_timer = randf_range(0.8, FIRE_INTERVAL)
@@ -123,11 +116,11 @@ func _physics_process(delta: float) -> void:
 		_player = get_tree().get_first_node_in_group("player") as Node3D
 	if _beam_left > 0.0:
 		_beam_left -= delta
-		_show_beam(0.12)
+		_show_beam(BEAM_WIDTH)
 		_show_beam_light()
 		_try_beam_hit()
 		if _beam_left <= 0.0:
-			_beam.visible = false
+			_hide_beams()
 			_hide_fx()
 			_fire_timer = FIRE_INTERVAL
 		velocity = Vector3.ZERO
@@ -137,7 +130,7 @@ func _physics_process(delta: float) -> void:
 	if _charge_left > 0.0:
 		_charge_left -= delta
 		_lock_aim()
-		_show_beam(0.04)
+		_show_beam(AIM_WIDTH)
 		_show_charge()
 		if _charge_left <= 0.0:
 			_beam_left = BEAM_TIME
@@ -175,13 +168,41 @@ func _lock_aim() -> void:
 	if aim.length() >= 0.05:
 		_aim = aim.normalized()
 
+func _build_beams() -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.08, 0.08, 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.62, 0.18, 1)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.5, 0.12, 1)
+	mat.emission_energy_multiplier = 4.2
+	for i in range(BEAM_COUNT):
+		var beam := MeshInstance3D.new()
+		beam.name = "Beam%d" % i
+		beam.mesh = mesh
+		beam.material_override = mat
+		beam.visible = false
+		add_child(beam)
+		_beams.append(beam)
+
 func _show_beam(width: float) -> void:
 	var length: float = BEAM_RANGE
-	_beam.visible = true
-	_beam.scale = Vector3(width / 0.08, width / 0.08, length)
-	var origin: Vector3 = global_position + Vector3(0.0, 0.85, 0.0)
-	_beam.global_position = origin + _aim * (length * 0.5)
-	_beam.look_at(origin + _aim * length, Vector3.UP)
+	var aim: Vector3 = _aim_dir()
+	var barrels: Array[Vector3] = _barrels()
+	for i in range(_beams.size()):
+		var beam: MeshInstance3D = _beams[i]
+		var origin: Vector3 = barrels[i] if i < barrels.size() else _muzzle()
+		beam.visible = true
+		beam.scale = Vector3(width / 0.08, width / 0.08, length)
+		beam.global_position = origin + aim * (length * 0.5)
+		var tip: Vector3 = origin + aim * length
+		if beam.global_position.distance_to(tip) > 0.01:
+			beam.look_at(tip, Vector3.UP)
+
+func _hide_beams() -> void:
+	for beam in _beams:
+		beam.visible = false
 
 func _build_fx() -> void:
 	_pull = GPUParticles3D.new()
@@ -208,8 +229,8 @@ func _build_fx() -> void:
 	_beam_spot.name = "BeamSpot"
 	_beam_spot.light_color = GLOW
 	_beam_spot.light_energy = 0.0
-	_beam_spot.spot_range = 10.0
-	_beam_spot.spot_angle = 32.0
+	_beam_spot.spot_range = 11.0
+	_beam_spot.spot_angle = 22.0
 	_beam_spot.shadow_enabled = false
 	_beam_spot.visible = false
 	add_child(_beam_spot)
@@ -218,7 +239,7 @@ func _build_fx() -> void:
 		lamp.name = "BeamLight%d" % i
 		lamp.light_color = GLOW
 		lamp.light_energy = 0.0
-		lamp.omni_range = 3.2
+		lamp.omni_range = 1.7
 		lamp.shadow_enabled = false
 		lamp.visible = false
 		add_child(lamp)
@@ -287,7 +308,104 @@ func _aim_dir() -> Vector3:
 	return aim.normalized()
 
 func _muzzle() -> Vector3:
-	return global_position + Vector3(0.0, MUZZLE_HEIGHT, 0.0) + _aim_dir() * MUZZLE_REACH
+	var barrels: Array[Vector3] = _barrels()
+	if barrels.is_empty():
+		return global_position + Vector3(0.0, MUZZLE_HEIGHT, 0.0) + _aim_dir() * MUZZLE_REACH
+	var center := Vector3.ZERO
+	for barrel in barrels:
+		center += barrel
+	return center / float(barrels.size())
+
+func _barrels() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	var pixels: Array[Vector2] = _glow_pixels()
+	if pixels.size() == BEAM_COUNT:
+		for pixel in pixels:
+			points.append(_pixel_world(pixel))
+		return points
+	return _fallback_barrels()
+
+func _glow_pixels() -> Array[Vector2]:
+	var empty: Array[Vector2] = []
+	if _glow == null or _glow.texture == null:
+		return empty
+	var key: String = _glow.texture.resource_path
+	if _barrel_pixels.has(key):
+		return _barrel_pixels[key]
+	var image: Image = _glow.texture.get_image()
+	if image == null:
+		return empty
+	var found: Array[Vector2] = _find_glows(image)
+	_barrel_pixels[key] = found
+	return found
+
+func _find_glows(image: Image) -> Array[Vector2]:
+	var width: int = image.get_width()
+	var height: int = image.get_height()
+	var seen := PackedByteArray()
+	seen.resize(width * height)
+	var blobs: Array[Vector2] = []
+	for y in range(height):
+		for x in range(width):
+			var index: int = y * width + x
+			if seen[index] == 1:
+				continue
+			var color: Color = image.get_pixel(x, y)
+			if color.a < 0.16 or color.r < 0.31:
+				continue
+			var stack: Array[Vector2i] = [Vector2i(x, y)]
+			seen[index] = 1
+			var sum := Vector2.ZERO
+			var count: int = 0
+			while not stack.is_empty():
+				var cell: Vector2i = stack.pop_back()
+				sum += Vector2(cell)
+				count += 1
+				for step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var next: Vector2i = cell + step
+					if next.x < 0 or next.y < 0 or next.x >= width or next.y >= height:
+						continue
+					var next_index: int = next.y * width + next.x
+					if seen[next_index] == 1:
+						continue
+					var next_color: Color = image.get_pixel(next.x, next.y)
+					if next_color.a < 0.16 or next_color.r < 0.31:
+						continue
+					seen[next_index] = 1
+					stack.append(next)
+			if count >= 4:
+				blobs.append(sum / float(count))
+	blobs.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y or (is_equal_approx(a.y, b.y) and a.x < b.x))
+	return blobs
+
+func _pixel_world(pixel: Vector2) -> Vector3:
+	var texture: Texture2D = _glow.texture
+	var size: Vector2 = texture.get_size()
+	var local_x: float = (pixel.x - size.x * 0.5) * _sprite.pixel_size * _sprite.scale.x
+	var local_y: float = (size.y * 0.5 - pixel.y) * _sprite.pixel_size * _sprite.scale.y
+	if _glow.flip_h:
+		local_x = -local_x
+	var right := Vector3.RIGHT
+	var up := Vector3.UP
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		right = cam.global_transform.basis.x
+		up = cam.global_transform.basis.y
+	return _sprite.global_position + right * local_x + up * local_y
+
+func _fallback_barrels() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	var aim: Vector3 = _aim_dir()
+	var right: Vector3 = aim.cross(Vector3.UP)
+	if right.length() < 0.05:
+		right = Vector3.RIGHT
+	else:
+		right = right.normalized()
+	var center: Vector3 = global_position + Vector3(0.0, MUZZLE_HEIGHT, 0.0) + aim * MUZZLE_REACH
+	for row in range(-1, 2):
+		for col in range(-1, 2):
+			points.append(center + right * float(col) * 0.22 + Vector3.UP * float(row) * 0.22)
+	return points
 
 func _show_charge() -> void:
 	var muzzle: Vector3 = _muzzle()
@@ -315,19 +433,19 @@ func _stop_pull() -> void:
 
 func _show_beam_light() -> void:
 	var aim: Vector3 = _aim_dir()
-	var origin: Vector3 = global_position + Vector3(0.0, MUZZLE_HEIGHT, 0.0)
+	var origin: Vector3 = _muzzle()
 	_beam_spot.visible = true
-	_beam_spot.light_energy = 2.4
-	_beam_spot.global_position = origin + aim * 0.2
-	var target: Vector3 = origin + aim * 6.0
+	_beam_spot.light_energy = 1.7
+	_beam_spot.global_position = origin + aim * 0.15
+	var target: Vector3 = origin + aim * BEAM_RANGE
 	if _beam_spot.global_position.distance_to(target) > 0.01:
 		_beam_spot.look_at(target, Vector3.UP)
 	for i in range(_beam_lights.size()):
 		var lamp: OmniLight3D = _beam_lights[i]
 		var along: float = BEAM_RANGE * (float(i) + 0.5) / float(BEAM_LIGHTS)
 		lamp.visible = true
-		lamp.light_energy = 1.35
-		lamp.global_position = origin + aim * along + Vector3(0.0, -0.15, 0.0)
+		lamp.light_energy = 0.38
+		lamp.global_position = origin + aim * along + Vector3(0.0, -0.45, 0.0)
 
 func _hide_fx() -> void:
 	_stop_pull()
@@ -341,13 +459,14 @@ func _hide_fx() -> void:
 func _try_beam_hit() -> void:
 	if _hit_player or _player == null or not is_instance_valid(_player):
 		return
-	var origin: Vector3 = global_position + Vector3(0.0, 0.85, 0.0)
+	var origin: Vector3 = _muzzle()
+	var aim: Vector3 = _aim_dir()
 	var point: Vector3 = _player.global_position + Vector3(0.0, 0.6, 0.0)
-	var along: float = (point - origin).dot(_aim)
+	var along: float = (point - origin).dot(aim)
 	if along < 0.2 or along > BEAM_RANGE:
 		return
-	var closest: Vector3 = origin + _aim * along
-	if closest.distance_to(point) > 0.38:
+	var closest: Vector3 = origin + aim * along
+	if closest.distance_to(point) > HIT_RADIUS:
 		return
 	_hit_player = true
 	if _player.has_method("take_damage"):
@@ -369,8 +488,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if health <= 0.0:
 		_dead = true
 		health = 0.0
-		if _beam != null:
-			_beam.visible = false
+		_hide_beams()
 		_hide_fx()
 		died.emit()
 		await get_tree().create_timer(0.4).timeout
