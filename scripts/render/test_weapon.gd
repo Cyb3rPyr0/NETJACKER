@@ -133,9 +133,15 @@ func _fire() -> void:
 	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25
 	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")))
-	for i in maxi(int(weapon.get("pellets")), 1):
+	var pellets: int = maxi(int(weapon.get("pellets")), 1)
+	for i in pellets:
 		var shot: Area3D = PROJECTILE.instantiate() as Area3D
 		shot.set("lift", barrel.y - start.y)
+		if pellets > 1:
+			shot.set("bolt_size", 0.75)
+			shot.set("bolt_glow", 0.35)
+		else:
+			shot.set("bolt_size", clampf(0.78 + 0.2 * float(weapon.get("damage")), 0.8, 1.2))
 		shot.set("direction", line.rotated(Vector3.UP, randf_range(-0.5, 0.5) * spread))
 		shot.set("speed", float(weapon.get("bullet_speed")))
 		shot.set("max_range", float(weapon.get("bullet_range")))

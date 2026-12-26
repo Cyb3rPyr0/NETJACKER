@@ -1,165 +1,115 @@
-extends Object
-## Short pistol flash and brief hit sparks. GPU particles only.
+extends Node3D
+## Drawn blue flash at the barrel and spark burst on a hit. Frees itself when done.
 
-const FLASH_LIFE: float = 0.08
-const SPARK_LIFE: float = 0.22
+const BOLT: Shader = preload("res://scripts/render/test_bolt.gdshader")
+const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
+const DRAW_LAYER: int = 2
 
+const FLASH_LIFE: float = 0.07
+const FLASH_SIZE: float = 0.62
+const STAR_LIFE: float = 0.12
+const STAR_SIZE: float = 0.95
+const SPARK_LIFE: float = 0.30
+const SPARKS: int = 11
+const SPARK_LENGTH: float = 0.46
+const SPARK_WIDTH: float = 0.17
+const GRAVITY: float = 15.0
+const SLOWDOWN: float = 3.5
+
+static var _spark_material: ShaderMaterial
+
+var _age: float = 0.0
+var _life: float = 0.0
+var _star_life: float = 0.0
+var _star: MeshInstance3D
+var _sparks: MultiMesh
+var _at: PackedVector3Array = []
+var _speed: PackedVector3Array = []
+var _size: PackedFloat32Array = []
 
 static func muzzle(host: Node, at: Vector3, direction: Vector3) -> void:
-	_burst(host, at, direction, "MuzzleFlash", 6, FLASH_LIFE, 0.10, Color(1.0, 0.92, 0.55, 1.0), 1.2, 2.4, Vector3(0.0, -1.5, 0.0), 18.0)
-
+	_spawn(host, at + direction.normalized() * 0.08, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE, 4.0)
 
 static func sparks(host: Node, at: Vector3, shot_dir: Vector3) -> void:
-	var bounce: Vector3 = (-shot_dir + Vector3(0.0, 0.95, 0.0)).normalized()
-	if bounce == Vector3.ZERO:
-		bounce = Vector3.UP
-	_spark_burst(host, at + bounce * 0.08, bounce)
+	var burst: Node3D = _spawn(host, at - shot_dir.normalized() * 0.1, "HitSparks", STAR_LIFE, STAR_SIZE, 6.0)
+	if burst != null:
+		burst._throw_sparks((-shot_dir.normalized() + Vector3(0.0, 0.7, 0.0)).normalized())
 
+static func bolt_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = BOLT
+	return material
 
-static func is_metal_wall(body: Node) -> bool:
-	if body == null:
-		return false
-	var node_name: String = str(body.name)
-	if node_name == "Floor" or node_name.begins_with("EnvFloor"):
-		return false
-	var node: Node = body
-	while node != null:
-		var n: String = str(node.name)
-		if n == "EnvWalls" or n.begins_with("Wall") or n.begins_with("EnvDoor"):
-			return true
-		node = node.get_parent()
-	return false
-
-
-static func _burst(host: Node, at: Vector3, direction: Vector3, node_name: String, amount: int, lifetime: float, size: float, color: Color, speed_min: float, speed_max: float, gravity: Vector3, spread: float) -> void:
+static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float, star_size: float, points: float) -> Node3D:
 	if host == null or not host.is_inside_tree():
+		return null
+	var effect = new()
+	effect.name = node_name
+	effect._star_life = star_life
+	effect._life = star_life
+	effect._star = _quad()
+	var material := ShaderMaterial.new()
+	material.shader = STAR
+	material.set_shader_parameter("points", points)
+	material.set_shader_parameter("turn", randf() * TAU)
+	effect._star.material_override = material
+	effect._star.scale = Vector3.ONE * star_size
+	effect.add_child(effect._star)
+	host.add_child(effect)
+	effect.global_position = at
+	return effect
+
+static func _quad() -> MeshInstance3D:
+	var quad := MeshInstance3D.new()
+	quad.mesh = QuadMesh.new()
+	quad.layers = DRAW_LAYER
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quad.extra_cull_margin = 1.0
+	return quad
+
+func _throw_sparks(bounce: Vector3) -> void:
+	if _spark_material == null:
+		_spark_material = bolt_material()
+		_spark_material.set_shader_parameter("glow", 0.5)
+	_life = SPARK_LIFE
+	_sparks = MultiMesh.new()
+	_sparks.transform_format = MultiMesh.TRANSFORM_3D
+	_sparks.mesh = QuadMesh.new()
+	_sparks.instance_count = SPARKS
+	for i in SPARKS:
+		var loose := Vector3(randf_range(-1.0, 1.0), randf_range(-0.5, 1.0), randf_range(-1.0, 1.0))
+		_speed.append((bounce + loose * 0.95).normalized() * randf_range(3.4, 7.6))
+		_at.append(_speed[i] * 0.012)
+		_size.append(randf_range(0.6, 1.15))
+	var drawn := MultiMeshInstance3D.new()
+	drawn.multimesh = _sparks
+	drawn.material_override = _spark_material
+	drawn.layers = DRAW_LAYER
+	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drawn.extra_cull_margin = 3.0
+	add_child(drawn)
+	_place_sparks()
+
+func _process(delta: float) -> void:
+	_age += delta
+	if _age >= _life:
+		queue_free()
 		return
-	var particles := GPUParticles3D.new()
-	particles.name = node_name
-	particles.amount = amount
-	particles.lifetime = lifetime
-	particles.one_shot = true
-	particles.explosiveness = 1.0
-	particles.local_coords = false
-	particles.visibility_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3.0, 3.0, 3.0))
-	particles.process_material = _process(speed_min, speed_max, gravity, spread, color)
-	particles.draw_pass_1 = _spark_mesh(size, color)
-	host.add_child(particles)
-	particles.global_position = at
-	var aim: Vector3 = direction.normalized()
-	if aim == Vector3.ZERO:
-		aim = Vector3.RIGHT
-	var up: Vector3 = Vector3.UP if absf(aim.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
-	particles.look_at(at + aim, up)
-	particles.emitting = true
-	particles.restart()
-	particles.finished.connect(particles.queue_free)
-
-
-static func _spark_burst(host: Node, at: Vector3, direction: Vector3) -> void:
-	if host == null or not host.is_inside_tree():
+	_star.visible = _age < _star_life
+	(_star.material_override as ShaderMaterial).set_shader_parameter("age", minf(_age / _star_life, 1.0))
+	if _sparks == null:
 		return
-	var color := Color(1.0, 0.86, 0.38, 1.0)
-	var particles := GPUParticles3D.new()
-	particles.name = "HitSparks"
-	particles.amount = 30
-	particles.lifetime = SPARK_LIFE
-	particles.one_shot = true
-	particles.explosiveness = 1.0
-	particles.local_coords = false
-	particles.visibility_aabb = AABB(Vector3(-3.0, -3.0, -3.0), Vector3(6.0, 6.0, 6.0))
-	particles.process_material = _spark_process(color)
-	particles.draw_pass_1 = _spark_streak(color)
-	host.add_child(particles)
-	particles.global_position = at
-	var aim: Vector3 = direction.normalized()
-	if aim == Vector3.ZERO:
-		aim = Vector3.UP
-	var up: Vector3 = Vector3.UP if absf(aim.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
-	particles.look_at(at + aim, up)
-	particles.emitting = true
-	particles.restart()
-	particles.finished.connect(particles.queue_free)
+	for i in _at.size():
+		_speed[i] = _speed[i] * exp(-SLOWDOWN * delta) + Vector3.DOWN * GRAVITY * delta
+		_at[i] += _speed[i] * delta
+		if global_position.y + _at[i].y < 0.04:
+			_at[i].y = 0.04 - global_position.y
+			_speed[i].y = absf(_speed[i].y) * 0.4
+	_place_sparks()
 
-
-static func _process(speed_min: float, speed_max: float, gravity: Vector3, spread: float, color: Color) -> ParticleProcessMaterial:
-	var process := ParticleProcessMaterial.new()
-	process.direction = Vector3(0.0, 0.0, -1.0)
-	process.spread = spread
-	process.initial_velocity_min = speed_min
-	process.initial_velocity_max = speed_max
-	process.gravity = gravity
-	process.scale_min = 0.55
-	process.scale_max = 0.9
-	process.color = color
-	var fade := Curve.new()
-	fade.add_point(Vector2(0.0, 1.0))
-	fade.add_point(Vector2(1.0, 0.0))
-	var fade_tex := CurveTexture.new()
-	fade_tex.curve = fade
-	process.scale_curve = fade_tex
-	return process
-
-
-static func _spark_process(color: Color) -> ParticleProcessMaterial:
-	var process := ParticleProcessMaterial.new()
-	process.direction = Vector3(0.0, 0.0, -1.0)
-	process.spread = 68.0
-	process.initial_velocity_min = 5.2
-	process.initial_velocity_max = 8.6
-	process.gravity = Vector3(0.0, -17.0, 0.0)
-	process.damping_min = 1.1
-	process.damping_max = 2.1
-	process.scale_min = 0.9
-	process.scale_max = 1.3
-	process.color = color
-	process.particle_flag_align_y = true
-	var fade := Curve.new()
-	fade.add_point(Vector2(0.0, 1.0))
-	fade.add_point(Vector2(0.55, 0.85))
-	fade.add_point(Vector2(1.0, 0.0))
-	var fade_tex := CurveTexture.new()
-	fade_tex.curve = fade
-	process.scale_curve = fade_tex
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	ramp.colors = PackedColorArray([
-		Color(1.0, 0.98, 0.82, 1.0),
-		Color(1.0, 0.78, 0.28, 1.0),
-		Color(1.0, 0.42, 0.08, 0.0),
-	])
-	var ramp_tex := GradientTexture1D.new()
-	ramp_tex.gradient = ramp
-	process.color_ramp = ramp_tex
-	return process
-
-
-static func _spark_mesh(size: float, color: Color) -> SphereMesh:
-	var mesh := SphereMesh.new()
-	mesh.radius = size * 0.5
-	mesh.height = size
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	mesh.material = _glow(color, 4.0)
-	return mesh
-
-
-static func _spark_streak(color: Color) -> QuadMesh:
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.055, 0.40)
-	mesh.material = _glow(color, 7.4)
-	return mesh
-
-
-static func _glow(color: Color, energy: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = energy
-	mat.vertex_color_use_as_albedo = true
-	mat.disable_receive_shadows = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
-	return mat
+func _place_sparks() -> void:
+	var left: float = 1.0 - _age / SPARK_LIFE
+	for i in _at.size():
+		var size: float = _size[i] * sqrt(left)
+		var along := Basis.looking_at(_speed[i], Vector3.UP if absf(_speed[i].normalized().y) < 0.98 else Vector3.RIGHT, true)
+		_sparks.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(SPARK_WIDTH * size, 1.0, SPARK_LENGTH * size)), _at[i]))
