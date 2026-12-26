@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "arc_relay"
+display_name = "Arc Relay"
+description = "Pulse jumps to one nearby enemy. The blast itself is smaller."
+buff_text = "Pulse chains to a second target"
+debuff_text = "Pulse radius reduced"
+ability_cooldown_multiplier = 1.0
+ability_radius_multiplier = 0.75
+ability_damage_multiplier = 1.0
+chain_pulse = true

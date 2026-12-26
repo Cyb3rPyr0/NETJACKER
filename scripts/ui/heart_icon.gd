@@ -1,59 +1,30 @@
 extends Control
-## One heart, drawn with polygons. `state` is 0 = empty, 1 = half, 2 = full.
+## One heart, using the same metal heart art as the world pickups.
+## `state` is 0 = empty, 1 = half, 2 = full.
 
 enum State { EMPTY, HALF, FULL }
 
-const HEART_SIZE: Vector2 = Vector2(30, 27)
-const POINT_COUNT: int = 40
-const FILL: Color = Color(1.0, 0.15, 0.6)
-const EMPTY_FILL: Color = Color(0.1, 0.06, 0.12, 0.85)
-const OUTLINE: Color = Color(1.0, 0.45, 0.78)
-const SHADOW: Color = Color(0, 0, 0, 0.9)
+const HEART_SIZE: Vector2 = Vector2(32, 30)
+const FULL: Texture2D = preload("res://assets/sprites/props/heart.png")
+const HALF: Texture2D = preload("res://assets/sprites/props/half_heart.png")
+const EMPTY: Texture2D = preload("res://assets/sprites/props/empty_heart.png")
 
 var state: State = State.EMPTY:
 	set(value):
 		state = value
 		queue_redraw()
 
-var _points: PackedVector2Array = PackedVector2Array()
-
 
 func _init() -> void:
 	custom_minimum_size = HEART_SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_points = _build_points()
+	texture_filter = TEXTURE_FILTER_NEAREST
 
 
 func _draw() -> void:
-	var closed: PackedVector2Array = _points.duplicate()
-	closed.append(_points[0])
-	draw_polyline(closed, SHADOW, 5.0)
-	draw_colored_polygon(_points, FILL if state == State.FULL else EMPTY_FILL)
-	if state == State.HALF:
-		var left_half: PackedVector2Array = PackedVector2Array([
-			Vector2(-2, -2), Vector2(HEART_SIZE.x * 0.5, -2),
-			Vector2(HEART_SIZE.x * 0.5, HEART_SIZE.y + 2), Vector2(-2, HEART_SIZE.y + 2)])
-		for piece: PackedVector2Array in Geometry2D.intersect_polygons(_points, left_half):
-			draw_colored_polygon(piece, FILL)
-	draw_polyline(closed, OUTLINE if state != State.EMPTY else OUTLINE.darkened(0.55), 2.0)
-
-
-## Classic parametric heart curve, scaled to fit HEART_SIZE (leaving room for the outline).
-func _build_points() -> PackedVector2Array:
-	var raw: PackedVector2Array = PackedVector2Array()
-	for i: int in POINT_COUNT:
-		var t: float = TAU * float(i) / float(POINT_COUNT)
-		var x: float = 16.0 * pow(sin(t), 3.0)
-		var y: float = 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)
-		raw.append(Vector2(x, -y))
-	var min_p: Vector2 = raw[0]
-	var max_p: Vector2 = raw[0]
-	for p: Vector2 in raw:
-		min_p = min_p.min(p)
-		max_p = max_p.max(p)
-	var inner: Vector2 = HEART_SIZE - Vector2(4, 4)
-	var scale_xy: Vector2 = inner / (max_p - min_p)
-	var result: PackedVector2Array = PackedVector2Array()
-	for p: Vector2 in raw:
-		result.append((p - min_p) * scale_xy + Vector2(2, 2))
-	return result
+	var tex: Texture2D = EMPTY
+	if state == State.FULL:
+		tex = FULL
+	elif state == State.HALF:
+		tex = HALF
+	draw_texture_rect(tex, Rect2(Vector2.ZERO, HEART_SIZE), false)

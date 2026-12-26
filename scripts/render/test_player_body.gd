@@ -1,0 +1,117 @@
+extends Node3D
+## 3D player drawing. Turns to face travel and plays idle, run and dash.
+## The run rate follows real ground speed so planted feet do not slide.
+
+const MODEL: PackedScene = preload("res://assets/models/player.glb")
+const Toon := preload("res://scripts/render/test_toon.gd")
+const Hold := preload("res://scripts/render/test_player_hold.gd")
+const Coat := preload("res://scripts/render/test_player_coat.gd")
+
+## Ground speed of the run clip at normal rate, in metres per second.
+const RUN_CLIP_SPEED: float = 5.897
+const RUN_MIN_SPEED: float = 0.35
+const TURN_RATE: float = 20.0
+const BLEND: float = 0.1
+const FALL_TIME: float = 0.45
+
+var _anim: AnimationPlayer
+var _materials: Array[ShaderMaterial] = []
+var _yaw: float = 0.0
+var _target_yaw: float = 0.0
+var _dead: bool = false
+var _fall: float = 0.0
+var _hold: Hold
+var _coat: Coat
+var _skeleton: Skeleton3D
+
+func _ready() -> void:
+	var model: Node3D = MODEL.instantiate() as Node3D
+	add_child(model)
+	_anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
+	_anim.get_animation("run").loop_mode = Animation.LOOP_LINEAR
+	_anim.get_animation("dash").loop_mode = Animation.LOOP_NONE
+	_materials = Toon.paint(model)
+	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_hold = Hold.new(_skeleton)
+	_hold.equip("pistol")
+	_coat = Coat.new(_skeleton)
+	reset()
+
+## `travel` is ground velocity in metres per second, x and z.
+func animate(delta: float, travel: Vector2, dashing: bool) -> void:
+	if _dead:
+		_fall = minf(_fall + delta / FALL_TIME, 1.0)
+		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
+		position.y = 0.16 * _fall
+		_coat.advance(delta, 0.0)
+		return
+	var speed: float = travel.length()
+	if speed > RUN_MIN_SPEED:
+		_target_yaw = _yaw_of(travel)
+	if dashing:
+		_yaw = _target_yaw
+	else:
+		_yaw = lerp_angle(_yaw, _target_yaw, 1.0 - exp(-TURN_RATE * delta))
+	rotation.y = _yaw
+	if not dashing:
+		if speed > RUN_MIN_SPEED:
+			_play("run", speed / RUN_CLIP_SPEED)
+		elif _anim.current_animation != "dash":
+			_play("idle", 1.0)
+	_hold.release()
+	_anim.advance(delta)
+	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing)
+	_coat.advance(delta, speed)
+
+func equip(weapon_id: String) -> void:
+	_hold.equip(weapon_id)
+
+## Turns the upper body and weapon to `direction` right away and returns the barrel tip in the world.
+func aim_weapon(direction: Vector2) -> Vector3:
+	_hold.aim(_yaw_of(direction) - _yaw)
+	return _skeleton.global_transform * _hold.muzzle.origin
+
+## Keeps a raised weapon on the aim while the body turns under it.
+func track_aim(direction: Vector2) -> void:
+	if _hold.is_aiming():
+		_hold.track(_yaw_of(direction) - _yaw)
+
+## Starts a blade sweep. Returns 1 for right to left and -1 for left to right.
+func swing_weapon(direction: Vector2) -> float:
+	return _hold.sweep(_yaw_of(direction) - _yaw)
+
+func start_dash(direction: Vector2) -> void:
+	_target_yaw = _yaw_of(direction)
+	_anim.stop(true)
+	_anim.play("dash", 0.03, 1.0)
+
+func face(direction: Vector2) -> void:
+	if direction != Vector2.ZERO:
+		_target_yaw = _yaw_of(direction)
+
+func set_tint(color: Color) -> void:
+	for material in _materials:
+		material.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+
+func die() -> void:
+	_dead = true
+	_fall = 0.0
+	_anim.pause()
+
+func reset() -> void:
+	_dead = false
+	_fall = 0.0
+	rotation = Vector3(0.0, _yaw, 0.0)
+	position.y = 0.0
+	_coat.reset()
+	_anim.play("idle")
+
+func _play(clip: String, rate: float) -> void:
+	if _anim.current_animation != clip:
+		_anim.play(clip, BLEND)
+	_anim.speed_scale = rate
+
+func _yaw_of(direction: Vector2) -> float:
+	return atan2(direction.x, direction.y)

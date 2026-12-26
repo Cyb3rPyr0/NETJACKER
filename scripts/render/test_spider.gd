@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const PLAYER_REACH: float = 1.25
 const REACH := {
 	"s": 1.05,
@@ -19,11 +20,13 @@ const JUMP_TIME: float = 0.32
 const RECOVER_TIME: float = 0.5
 const MAX_HEALTH: float = 2.0
 const KNOCKBACK_DECAY: float = 900.0
-const HIT_DAMAGE: int = 2
+const HIT_DAMAGE: int = 1
 
 enum State { WALK, CHARGE, JUMP, RECOVER, DEAD }
 
 var health: float = MAX_HEALTH
+var elite: bool = false
+var hit_damage: int = HIT_DAMAGE
 var _state: State = State.WALK
 var _timer: float = 0.0
 var _jump_dir: Vector3 = Vector3.RIGHT
@@ -51,6 +54,7 @@ const SPIDER: String = "res://assets/sprites/spider/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 
 func _ready() -> void:
+	add_to_group("enemy")
 	_sprite = $Body
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -311,14 +315,33 @@ func _touch_player() -> void:
 	away.y = 0.0
 	if away.length() > _contact_reach():
 		return
-	_player.take_damage(HIT_DAMAGE, Vector2(away.x, away.z))
+	_player.take_damage(hit_damage, Vector2(away.x, away.z))
 	if _state == State.JUMP:
 		_hit_player = true
+
+func make_elite() -> void:
+	elite = true
+	health = 5.0
+	hit_damage = 2
+	if _sprite != null:
+		_sprite.scale = Vector3(1.22, 1.22, 1.22)
+	_paint(Color(1.35, 0.85, 0.55))
+
+
+func make_miniboss() -> void:
+	elite = true
+	health = 8.0
+	hit_damage = 2
+	if _sprite != null:
+		_sprite.scale = Vector3(1.4, 1.4, 1.4)
+	_paint(Color(1.45, 0.55, 0.4))
+
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _state == State.DEAD or amount <= 0.0:
 		return
 	health -= amount
+	Sfx.play(self, Sfx.HIT, "HitSfx")
 	_flash_left = 0.12
 	if _sprite != null:
 		_paint(Color(2.2, 2.2, 2.2))

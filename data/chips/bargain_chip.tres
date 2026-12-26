@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "bargain_chip"
+display_name = "Bargain Chip"
+description = "Shop prices are lower. Pulse recharges slower."
+pulse_cooldown_multiplier = 1.15
+shop_discount = 0.25

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "volt_cell"
+display_name = "Volt Cell"
+description = "Dodge refreshes faster. Pulse recharges slower."
+dodge_refresh_multiplier = 0.75
+pulse_cooldown_multiplier = 1.2

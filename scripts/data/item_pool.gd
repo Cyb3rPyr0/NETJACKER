@@ -4,6 +4,7 @@ extends Resource
 ## Cybernetic files in data/cybernetics/ are included automatically when they exist.
 
 const CYBERNETICS_DIR: String = "res://data/cybernetics"
+const CHIPS_DIR: String = "res://data/chips"
 const WEAPON_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 
 @export var weapons: Array[WeaponData] = []
@@ -22,7 +23,18 @@ func list_items() -> Array[Dictionary]:
 		items.append({
 			"kind": "weapon",
 			"display_name": weapon.display_name,
+			"description": _weapon_text(weapon),
 			"data": weapon,
+			"icon": WEAPON_ICON,
+		})
+	for chip: Resource in _load_dir(CHIPS_DIR):
+		if chip == null:
+			continue
+		items.append({
+			"kind": "chip",
+			"display_name": str(chip.get("display_name")),
+			"description": str(chip.get("description")),
+			"data": chip,
 			"icon": WEAPON_ICON,
 		})
 	for cyber: Resource in _all_cybernetics():
@@ -31,9 +43,13 @@ func list_items() -> Array[Dictionary]:
 		var title: String = str(cyber.get("display_name"))
 		if title.is_empty():
 			title = "Cybernetic"
+		var detail: String = str(cyber.get("description"))
+		if detail.is_empty():
+			detail = str(cyber.get("buff_text"))
 		items.append({
 			"kind": "cybernetic",
 			"display_name": title,
+			"description": detail,
 			"data": cyber,
 			"icon": WEAPON_ICON,
 		})
@@ -52,6 +68,17 @@ func pick_choices(count: int, rng: RandomNumberGenerator = null) -> Array[Dictio
 	for i: int in take:
 		choices.append(items[i])
 	return choices
+
+
+func _weapon_text(weapon: WeaponData) -> String:
+	if weapon == null:
+		return ""
+	if bool(weapon.get("melee")):
+		return "Melee swing. Damage %s." % String.num(weapon.damage, 2)
+	var damage: String = String.num(weapon.damage, 2)
+	if weapon.pellets > 1:
+		damage += " x %d" % weapon.pellets
+	return "Damage %s. Fires every %.2fs." % [damage, weapon.fire_interval]
 
 
 func _all_cybernetics() -> Array[Resource]:
@@ -78,17 +105,21 @@ func _add_cybernetic(found: Array[Resource], seen: Dictionary, cyber: Resource) 
 
 
 func _load_folder() -> Array[Resource]:
+	return _load_dir(CYBERNETICS_DIR)
+
+
+func _load_dir(path: String) -> Array[Resource]:
 	var loaded: Array[Resource] = []
-	var dir: DirAccess = DirAccess.open(CYBERNETICS_DIR)
+	var dir: DirAccess = DirAccess.open(path)
 	if dir == null:
 		return loaded
 	dir.list_dir_begin()
 	var file_name: String = dir.get_next()
 	while file_name != "":
 		if not dir.current_is_dir() and file_name.ends_with(".tres"):
-			var path: String = CYBERNETICS_DIR.path_join(file_name)
-			if ResourceLoader.exists(path):
-				var res: Resource = load(path)
+			var file_path: String = path.path_join(file_name)
+			if ResourceLoader.exists(file_path):
+				var res: Resource = load(file_path)
 				if res != null:
 					loaded.append(res)
 		file_name = dir.get_next()

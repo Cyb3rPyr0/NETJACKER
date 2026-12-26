@@ -34,8 +34,44 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spa
 	for at in spots:
 		if placed >= count:
 			break
-		_place(root, kinds[rng.randi_range(0, kinds.size() - 1)], at, rng)
+		var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+		_place(root, kind, at, rng)
+		_sprite(root, kind, at)
 		placed += 1
+
+static func _sprite(root: Node3D, kind: String, at: Vector3) -> void:
+	var Prop := preload("res://scripts/render/test_prop_sprite.gd")
+	var height: float = 0.85
+	var pixel: float = 0.010
+	match kind:
+		"cabinet":
+			height = 1.35
+			pixel = 0.0123
+		"barrel":
+			height = 0.9
+			pixel = 0.0114
+		"crate":
+			height = 0.7
+			pixel = 0.0097
+		"pipe":
+			height = 0.35
+			pixel = 0.0064
+		"vent":
+			height = 1.7
+			pixel = 0.0082
+		"generator":
+			height = 0.75
+			pixel = 0.0105
+		"scrap":
+			height = 0.35
+			pixel = 0.0066
+		"cables":
+			height = 0.2
+			pixel = 0.0054
+	var sprite: Sprite3D = Prop.make(kind, pixel, height)
+	sprite.position += at
+	root.add_child(sprite)
+	_hide_meshes(root)
 
 static func _allowed(at: Vector3, outline: PackedVector2Array, doors: Array, spawn: Vector3) -> bool:
 	if Vector2(at.x, at.z).distance_to(Vector2(spawn.x, spawn.z)) < 3.2:
@@ -136,6 +172,15 @@ static func _solid(root: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: M
 	shape.shape = col
 	body.add_child(shape)
 	root.add_child(body)
+
+static func _hide_meshes(root: Node3D) -> void:
+	for child in root.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).visible = false
+		elif child is StaticBody3D:
+			for part in child.get_children():
+				if part is MeshInstance3D:
+					(part as MeshInstance3D).visible = false
 
 static func _box(root: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Material) -> void:
 	var mesh := MeshInstance3D.new()

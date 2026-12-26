@@ -1,0 +1,18 @@
+class_name ChipData
+extends Resource
+## One run chip. Lost when the run ends.
+
+@export var id: String = ""
+@export var display_name: String = "Chip"
+@export var description: String = ""
+@export var speed_multiplier: float = 1.0
+@export var dodge_refresh_multiplier: float = 1.0
+@export var gun_damage_multiplier: float = 1.0
+@export var fire_interval_multiplier: float = 1.0
+@export var magazine_delta: int = 0
+@export var pulse_cooldown_multiplier: float = 1.0
+@export var homing: bool = false
+@export var pierce: bool = false
+@export var shop_discount: float = 0.0
+@export var dodge_bonus: int = 0
+@export var kill_heal_every: int = 0

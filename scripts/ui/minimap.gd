@@ -1,24 +1,24 @@
 class_name Minimap
 extends Control
-## Top-right floor map. Draws only rooms the player has entered, placed on the
-## real floor grid so branches and door links match the floor.
+## Top-right floor map. Visited rooms are filled squares. Rooms linked to the
+## current room show as empty outlines. No panel behind the squares.
+
+const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
 
 const CELL: float = 22.0
 const GAP: float = 6.0
-const PAD: float = 8.0
+const PAD: float = 2.0
 const LINK: float = 4.0
 
-const PANEL: Color = Color(0.04, 0.05, 0.09, 0.85)
-const BORDER: Color = Color(0.0, 0.9, 1.0, 0.8)
-const ROOM: Color = Color(0.22, 0.55, 0.62, 1.0)
-const CURRENT: Color = Color(0.2, 1.0, 0.9, 1.0)
-const SHOP: Color = Color(0.55, 0.32, 0.16, 1.0)
-const SHOP_ICON: Color = Color(0.96, 0.86, 0.62, 1.0)
-const BOSS: Color = Color(1.0, 0.28, 0.38, 1.0)
-const ITEM: Color = Color(0.45, 0.85, 1.0, 1.0)
-const REWARD_MARK: Color = Color(1.0, 0.92, 0.2, 1.0)
-const REWARD_STAR: Color = Color(1.0, 0.98, 0.75, 1.0)
-const LINK_COLOR: Color = Color(0.0, 0.75, 0.85, 0.9)
+const ROOM: Color = Color(0.18, 0.32, 0.34, 1.0)
+const CURRENT: Color = Color(0.15, 0.72, 0.68, 1.0)
+const SHOP: Color = Color(0.48, 0.30, 0.12, 1.0)
+const SHOP_ICON: Color = Color(1.0, 0.72, 0.22, 1.0)
+const BOSS: Color = Color(0.72, 0.18, 0.28, 1.0)
+const ITEM: Color = Color(0.22, 0.48, 0.58, 1.0)
+const REWARD_MARK: Color = Color(1.0, 0.72, 0.22, 1.0)
+const LINK_COLOR: Color = Color(0.15, 0.70, 0.66, 0.95)
+const LINE: Color = Color(0.03, 0.032, 0.038, 1.0)
 
 var _visited: Dictionary = {}
 var _kinds: Dictionary = {}
@@ -59,23 +59,28 @@ func _fit() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), PANEL, true)
-	draw_rect(Rect2(Vector2.ZERO, size), BORDER, false, 2.0)
-	if _visited.is_empty():
+	if _visited.is_empty() and not _floor_cells.has(_current):
 		return
 	var bounds: Rect2i = _layout_bounds()
 	for cell: Variant in _visited.keys():
 		var at: Vector2i = cell
 		_draw_links(at, bounds)
 		var rect: Rect2 = _cell_rect(at, bounds)
-		draw_rect(rect, _color_for(at), true)
+		draw_rect(rect, LINE, true)
+		draw_rect(rect.grow(-1.0), _color_for(at), true)
 		if at == _current:
-			draw_rect(rect.grow(1.0), Color.WHITE, false, 1.5)
+			draw_rect(rect.grow(1.0), TerminalDrawScript.AMBER, false, 1.5)
 		var kind: String = str(_kinds.get(at, "room"))
 		if kind == "item":
 			_draw_reward_mark(rect)
 		elif kind == "shop":
 			_draw_shop_icon(rect)
+	for next: Vector2i in _neighbors(_current):
+		if _visited.has(next):
+			continue
+		var rect: Rect2 = _cell_rect(next, bounds)
+		draw_rect(rect, TerminalDrawScript.CYAN, false, 1.5)
+		_draw_links(next, bounds)
 
 
 func _draw_links(cell: Vector2i, bounds: Rect2i) -> void:
@@ -90,35 +95,39 @@ func _draw_links(cell: Vector2i, bounds: Rect2i) -> void:
 		draw_rect(Rect2(mid_x, origin.y + CELL, LINK, GAP), LINK_COLOR, true)
 
 
-## A link is drawn only when both rooms were visited and they share a floor edge.
+## A link is drawn when both rooms are on the map and they share a floor edge.
 func _linked(from_cell: Vector2i, to_cell: Vector2i) -> bool:
-	if not _visited.has(from_cell) or not _visited.has(to_cell):
+	if not _on_map(from_cell) or not _on_map(to_cell):
 		return false
 	if _floor_cells.is_empty():
 		return true
 	return _floor_cells.has(from_cell) and _floor_cells.has(to_cell)
 
+func _on_map(cell: Vector2i) -> bool:
+	return _visited.has(cell) or _neighbors(_current).has(cell)
 
-## Yellow mark plus a star, so the reward room is obvious on the map.
+func _neighbors(cell: Vector2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var steps: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	for step: Vector2i in steps:
+		var next: Vector2i = cell + step
+		if _floor_cells.is_empty() or _floor_cells.has(next):
+			found.append(next)
+	return found
+
+
+## Amber mark, so the reward room stays obvious on the map.
 func _draw_reward_mark(rect: Rect2) -> void:
 	var center: Vector2 = rect.get_center()
-	draw_circle(center, 7.0, REWARD_MARK)
-	draw_colored_polygon(_star_points(center, 5.4, 2.3), REWARD_STAR)
+	draw_rect(Rect2(center.x - 4.0, center.y - 4.0, 8.0, 8.0), LINE, true)
+	draw_rect(Rect2(center.x - 3.0, center.y - 3.0, 6.0, 6.0), REWARD_MARK, true)
 
 
 func _draw_shop_icon(rect: Rect2) -> void:
 	var center: Vector2 = rect.get_center()
-	draw_rect(Rect2(center.x - 4.5, center.y - 1.5, 9.0, 6.5), SHOP_ICON, true)
-	draw_arc(center + Vector2(0, -1.5), 3.2, PI, TAU, 10, SHOP_ICON, 1.6)
-
-
-func _star_points(center: Vector2, outer: float, inner: float) -> PackedVector2Array:
-	var points: PackedVector2Array = PackedVector2Array()
-	for i: int in 10:
-		var radius: float = outer if i % 2 == 0 else inner
-		var angle: float = -PI * 0.5 + float(i) * PI / 5.0
-		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
-	return points
+	draw_rect(Rect2(center.x - 4.5, center.y - 1.5, 9.0, 6.5), LINE, true)
+	draw_rect(Rect2(center.x - 3.5, center.y - 0.5, 7.0, 4.5), SHOP_ICON, true)
+	draw_rect(Rect2(center.x - 2.5, center.y - 4.0, 5.0, 3.0), LINE, false, 1.5)
 
 
 func _cell_rect(cell: Vector2i, bounds: Rect2i) -> Rect2:
@@ -127,7 +136,7 @@ func _cell_rect(cell: Vector2i, bounds: Rect2i) -> Rect2:
 	return Rect2(x, y, CELL, CELL)
 
 
-## Uses the whole floor so a visited room stays in its real slot as the map grows.
+## Uses the whole floor so a room stays in its real slot as the map grows.
 func _layout_bounds() -> Rect2i:
 	var source: Dictionary = _floor_cells if not _floor_cells.is_empty() else _visited
 	if source.is_empty():
@@ -157,4 +166,10 @@ func _color_for(cell: Vector2i) -> Color:
 		return BOSS
 	if kind == "item":
 		return ITEM
+	if kind == "challenge" or kind == "miniboss":
+		return Color(0.55, 0.28, 0.16, 1.0)
+	if kind == "cache":
+		return Color(0.42, 0.38, 0.16, 1.0)
+	if kind == "curse":
+		return Color(0.42, 0.16, 0.38, 1.0)
 	return ROOM

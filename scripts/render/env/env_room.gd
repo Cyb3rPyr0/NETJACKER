@@ -27,17 +27,20 @@ static func shape(index: int) -> Dictionary:
 
 static func clear(parent: Node3D) -> void:
 	for child in parent.get_children():
-		if str(child.name).begins_with("Env"):
+		var node_name := str(child.name)
+		if node_name.begins_with("Env") or node_name.begins_with("@"):
 			child.free()
 
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int) -> Dictionary:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int, dress: bool = true) -> Dictionary:
 	_hide_old(parent)
 	_fit_floor(parent, outline)
 	EnvFloor.build(parent, outline, EnvMaterials.floor_plate())
 	EnvFloor.build_edges(parent, outline, doors)
-	EnvFloor.build_zones(parent, outline, doors, seed_value)
+	if dress:
+		EnvFloor.build_zones(parent, outline, doors, seed_value)
 	EnvWalls.build(parent, outline, doors, EnvMaterials.wall_plate(), EnvMaterials.trim())
-	EnvProps.build(parent, outline, doors, spawn, seed_value)
+	if dress:
+		EnvProps.build(parent, outline, doors, spawn, seed_value)
 	EnvLights.build(parent, outline, doors)
 	var built: Array = []
 	for i in range(doors.size()):
@@ -82,9 +85,9 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	var tangent := Vector3(-dir.y, 0, dir.x)
 	var frame := EnvMaterials.trim()
 	var yaw := atan2(outward.x, outward.z)
-	_frame(parent, Vector3(pos.x, 1.45, pos.y) + tangent * (width * 0.5 + 0.12) + outward * 0.28, Vector3(0.28, 2.9, 0.22), yaw, frame)
-	_frame(parent, Vector3(pos.x, 1.45, pos.y) - tangent * (width * 0.5 + 0.12) + outward * 0.28, Vector3(0.28, 2.9, 0.22), yaw, frame)
-	_frame(parent, Vector3(pos.x, 2.98, pos.y) + outward * 0.28, Vector3(width + 0.5, 0.2, 0.28), yaw, frame)
+	_frame(parent, "EnvDoorFrame%dA" % index, Vector3(pos.x, 1.45, pos.y) + tangent * (width * 0.5 + 0.12) + outward * 0.28, Vector3(0.28, 2.9, 0.22), yaw, frame)
+	_frame(parent, "EnvDoorFrame%dB" % index, Vector3(pos.x, 1.45, pos.y) - tangent * (width * 0.5 + 0.12) + outward * 0.28, Vector3(0.28, 2.9, 0.22), yaw, frame)
+	_frame(parent, "EnvDoorFrame%dC" % index, Vector3(pos.x, 2.98, pos.y) + outward * 0.28, Vector3(width + 0.5, 0.2, 0.28), yaw, frame)
 	var panel := MeshInstance3D.new()
 	panel.name = "EnvDoor%d" % index
 	var box := BoxMesh.new()
@@ -118,9 +121,9 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	parent.add_child(body)
 	return {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
 
-static func _frame(parent: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Material) -> void:
+static func _frame(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, yaw: float, mat: Material) -> void:
 	var mesh := MeshInstance3D.new()
-	mesh.name = "EnvDoorFrame"
+	mesh.name = node_name
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
