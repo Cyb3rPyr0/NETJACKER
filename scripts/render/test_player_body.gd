@@ -5,6 +5,7 @@ extends Node3D
 const MODEL: PackedScene = preload("res://assets/models/player.glb")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Hold := preload("res://scripts/render/test_player_hold.gd")
+const Coat := preload("res://scripts/render/test_player_coat.gd")
 
 ## Ground speed of the run clip at normal rate, in metres per second.
 const RUN_CLIP_SPEED: float = 5.897
@@ -20,6 +21,7 @@ var _target_yaw: float = 0.0
 var _dead: bool = false
 var _fall: float = 0.0
 var _hold: Hold
+var _coat: Coat
 var _skeleton: Skeleton3D
 
 func _ready() -> void:
@@ -34,6 +36,7 @@ func _ready() -> void:
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_hold = Hold.new(_skeleton)
 	_hold.equip("pistol")
+	_coat = Coat.new(_skeleton)
 	reset()
 
 ## `travel` is ground velocity in metres per second, x and z.
@@ -42,6 +45,7 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 		_fall = minf(_fall + delta / FALL_TIME, 1.0)
 		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
 		position.y = 0.16 * _fall
+		_coat.advance(delta, 0.0)
 		return
 	var speed: float = travel.length()
 	if speed > RUN_MIN_SPEED:
@@ -59,6 +63,7 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	_hold.release()
 	_anim.advance(delta)
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing)
+	_coat.advance(delta, speed)
 
 func equip(weapon_id: String) -> void:
 	_hold.equip(weapon_id)
@@ -100,6 +105,7 @@ func reset() -> void:
 	_fall = 0.0
 	rotation = Vector3(0.0, _yaw, 0.0)
 	position.y = 0.0
+	_coat.reset()
 	_anim.play("idle")
 
 func _play(clip: String, rate: float) -> void:
