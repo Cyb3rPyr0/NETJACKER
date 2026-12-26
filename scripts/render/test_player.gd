@@ -1,6 +1,6 @@
 extends CharacterBody3D
 ## Test-room player. Dodge and health match the 2D player. Walk speed is 270.
-## Drawing stays on the mesh. This script does not load sprites.
+## Drawing and clips live in test_player_body.gd.
 
 signal dodge_charges_changed(charges: int)
 signal dodge_refresh_changed(progress: float, charges: int, max_charges: int)
@@ -29,6 +29,7 @@ const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
 const HIT_FLASH_TIME: float = 0.18
+const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
 
 var aim_direction: Vector2 = Vector2.RIGHT
 var health: int = MAX_HEALTH
@@ -69,68 +70,23 @@ var _dodge_direction: Vector2 = Vector2.ZERO
 var _refresh_progress: float = 0.0
 var _camera: Camera3D
 
-const JACK: String = "res://assets/sprites/jack_pistol/"
-const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
-
-@onready var _body: Sprite3D = $Body
-var _metal: StandardMaterial3D
-var _glow: Sprite3D
-var _textures: Dictionary = {}
-var _anim: String = "idle"
-var _anim_time: float = 0.0
+@onready var _body: Node3D = $Body
 var _fire_left: float = 0.0
-var _pulse_left: float = 0.0
-var _interact_left: float = 0.0
-var _death_time: float = 0.0
-var _reloading: bool = false
-var _reload_duration: float = 1.2
-var _reload_left: float = 0.0
 const FIRE_TIME: float = 0.12
-const PULSE_TIME: float = 0.30
-const INTERACT_TIME: float = 0.24
-const WALK_FPS: float = 10.0
-const IDLE_FRAME_TIME: float = 0.55
-const DEATH_FRAME_TIME: float = 0.12
 
 func _ready() -> void:
 	add_to_group("player")
 	_camera = get_viewport().get_camera_3d()
-	_metal = StandardMaterial3D.new()
-	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	_metal.alpha_scissor_threshold = 0.5
-	_metal.metallic = 0.42
-	_metal.roughness = 0.72
-	_metal.albedo_color = Color(1.45, 1.42, 1.48)
-	_metal.metallic_specular = 0.22
-	_metal.normal_enabled = true
-	_metal.emission_enabled = false
-	_metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_body.material_override = _metal
-	_body.shaded = true
-	_body.layers = 2
-	_glow = Sprite3D.new()
-	_glow.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	_glow.shaded = false
-	_glow.pixel_size = _body.pixel_size
-	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_glow.modulate = Color(0.85, 1.15, 1.25)
-	_glow.layers = 2
-	_body.add_child(_glow)
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null:
 		weapon.shot_fired.connect(_on_shot_fired)
-		weapon.reload_started.connect(_on_reload_started)
-		weapon.reload_finished.connect(_on_reload_finished)
 	health_changed.emit(health, max_health)
 	dodge_charges_changed.emit(dodge_charges)
 
 func _physics_process(delta: float) -> void:
 	if dead:
 		velocity = Vector3.ZERO
-		_death_time += delta
-		_update_sprite(delta, Vector2.ZERO)
+		_body.animate(delta, Vector2.ZERO, false)
 		return
 	_update_dodge_refresh(delta)
 	_update_ability(delta)
@@ -140,9 +96,6 @@ func _physics_process(delta: float) -> void:
 		_try_dodge(input_dir)
 	if Input.is_action_just_pressed("ability"):
 		_try_pulse()
-	if Input.is_action_just_pressed("interact"):
-		_interact_left = INTERACT_TIME
-		_anim_time = 0.0
 
 	if hit_invulnerable:
 		_hit_invuln_left -= delta
@@ -150,12 +103,8 @@ func _physics_process(delta: float) -> void:
 			hit_invulnerable = false
 	if _hit_flash_left > 0.0:
 		_hit_flash_left -= delta
-		_paint_body(Color(1.8, 0.7, 0.7) if _hit_flash_left > 0.0 else Color.WHITE)
+		_paint_body(HIT_TINT if _hit_flash_left > 0.0 else Color.WHITE)
 	_fire_left = maxf(_fire_left - delta, 0.0)
-	_pulse_left = maxf(_pulse_left - delta, 0.0)
-	_interact_left = maxf(_interact_left - delta, 0.0)
-	if _reloading:
-		_reload_left = maxf(_reload_left - delta, 0.0)
 
 	if invulnerable:
 		_dodge_time_left -= delta
@@ -175,30 +124,14 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE - _knockback
 
-	_update_sprite(delta, input_dir)
+	_update_body(delta)
 
-func _update_sprite(delta: float, input_dir: Vector2) -> void:
-	var sector: int = int(round(aim_direction.angle() / (PI / 4.0))) % 8
-	if sector < 0:
-		sector += 8
-	var facing: String = SECTORS[sector]
-	var flip: bool = facing in ["w", "sw", "nw"]
-	if facing == "w":
-		facing = "e"
-	elif facing == "sw":
-		facing = "se"
-	elif facing == "nw":
-		facing = "ne"
-	var frame: String = _frame_name(facing, delta, input_dir)
-	_body.texture = _tex(frame)
-	_body.flip_h = flip
-	if _metal != null:
-		_metal.albedo_texture = _body.texture
-		_metal.normal_texture = _tex(frame + "_n")
-	if _glow != null:
-		_glow.texture = _tex(frame + "_e")
-		_glow.flip_h = flip
-		_glow.pixel_size = _body.pixel_size
+func _update_body(delta: float) -> void:
+	var moved: Vector3 = get_real_velocity()
+	var travel: Vector2 = Vector2(moved.x, moved.z) - _knockback / Scale.PIXELS_PER_METRE
+	if _fire_left > 0.0 and travel.length() < 0.1:
+		_body.face(aim_direction)
+	_body.animate(delta, travel, invulnerable)
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
 	if dead or invulnerable or hit_invulnerable or amount <= 0:
@@ -213,9 +146,9 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	health_changed.emit(health, max_health)
 	if health <= 0:
 		dead = true
-		_death_time = 0.0
 		invulnerable = true
 		_paint_body(Color.WHITE)
+		_body.die()
 		Sfx.play(self, Sfx.DEATH, "DeathSfx")
 		died.emit()
 		return
@@ -224,64 +157,14 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	hit_invulnerable = true
 	_hit_invuln_left = HIT_INVULNERABLE_TIME
 	_hit_flash_left = HIT_FLASH_TIME
-	_anim_time = 0.0
-	_paint_body(Color(1.8, 0.7, 0.7))
+	_paint_body(HIT_TINT)
 	Sfx.play(self, Sfx.HIT, "HitSfx")
 
 func _on_shot_fired() -> void:
 	_fire_left = FIRE_TIME
-	_anim_time = 0.0
-
-func _on_reload_started(duration: float) -> void:
-	_reloading = true
-	_reload_duration = maxf(duration, 0.05)
-	_reload_left = _reload_duration
-	_anim_time = 0.0
-
-func _on_reload_finished() -> void:
-	_reloading = false
-	_reload_left = 0.0
-
-func _tex(frame: String) -> Texture2D:
-	if not _textures.has(frame):
-		_textures[frame] = load(JACK + frame + ".png")
-	return _textures[frame]
-
-func _frame_name(facing: String, delta: float, input_dir: Vector2) -> String:
-	_anim_time += delta
-	if dead:
-		var death_i: int = mini(int(_death_time / DEATH_FRAME_TIME), 3)
-		return "death_%s_%d" % [facing, death_i]
-	if _hit_flash_left > 0.0:
-		var hit_i: int = 0 if _hit_flash_left > HIT_FLASH_TIME * 0.5 else 1
-		return "hit_%s_%d" % [facing, hit_i]
-	if invulnerable and _dodge_time_left > 0.0:
-		var dodge_i: int = clampi(int((1.0 - _dodge_time_left / DODGE_DURATION) * 4.0), 0, 3)
-		return "dodge_%s_%d" % [facing, dodge_i]
-	if _reloading:
-		var reload_i: int = clampi(int((1.0 - _reload_left / _reload_duration) * 4.0), 0, 3)
-		return "reload_%s_%d" % [facing, reload_i]
-	if _fire_left > 0.0:
-		var fire_i: int = 0 if _fire_left > FIRE_TIME * 0.5 else 1
-		return "fire_%s_%d" % [facing, fire_i]
-	if _pulse_left > 0.0:
-		var pulse_i: int = clampi(int((1.0 - _pulse_left / PULSE_TIME) * 3.0), 0, 2)
-		return "pulse_%s_%d" % [facing, pulse_i]
-	if _interact_left > 0.0:
-		var interact_i: int = 0 if _interact_left > INTERACT_TIME * 0.5 else 1
-		return "interact_%s_%d" % [facing, interact_i]
-	if input_dir != Vector2.ZERO or _move_velocity.length() > 20.0:
-		var walk_i: int = int(_anim_time * WALK_FPS) % 8
-		return "walk_%s_%d" % [facing, walk_i]
-	if int(_anim_time / IDLE_FRAME_TIME) % 2 == 0:
-		return "idle_" + facing
-	return "idle_%s_1" % facing
 
 func _paint_body(color: Color) -> void:
-	if _body != null:
-		_body.modulate = Color.WHITE
-	if _metal != null:
-		_metal.albedo_color = color * Color(1.45, 1.42, 1.48)
+	_body.set_tint(color)
 
 func _update_aim() -> void:
 	if _camera == null:
@@ -324,6 +207,7 @@ func _try_dodge(input_dir: Vector2) -> void:
 	_dodge_direction = _dodge_direction.normalized()
 	_dodge_time_left = DODGE_DURATION
 	invulnerable = true
+	_body.start_dash(_dodge_direction)
 	dodge_charges -= 1
 	_refresh_progress = 0.0
 	dodge_charges_changed.emit(dodge_charges)
@@ -378,7 +262,7 @@ func revive() -> void:
 	_oil_count = 0
 	dodge_max = DODGE_COUNT
 	dodge_charges = dodge_max
-	_death_time = 0.0
+	_body.reset()
 	_cooldown_mult = 1.0
 	_radius_mult = 1.0
 	_damage_mult = 1.0
@@ -499,8 +383,6 @@ func _try_pulse() -> void:
 		return
 	ability_ready = false
 	_ability_charge = 0.0
-	_pulse_left = PULSE_TIME
-	_anim_time = 0.0
 	var pulse: Node3D = PulseScript.new() as Node3D
 	get_parent().add_child(pulse)
 	pulse.global_position = global_position
