@@ -6,6 +6,7 @@ const MODEL: PackedScene = preload("res://assets/models/player.glb")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Hold := preload("res://scripts/render/test_player_hold.gd")
 const Coat := preload("res://scripts/render/test_player_coat.gd")
+const Glow := preload("res://scripts/render/test_player_glow.gd")
 
 ## Ground speed of the run clip at normal rate, in metres per second.
 const RUN_CLIP_SPEED: float = 5.897
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_anim.get_animation("run").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("dash").loop_mode = Animation.LOOP_NONE
 	_materials = Toon.paint(model)
+	Glow.add(model)
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_hold = Hold.new(_skeleton)
 	_hold.equip("pistol")
