@@ -74,8 +74,11 @@ func _weapon_text(weapon: WeaponData) -> String:
 	if weapon == null:
 		return ""
 	if bool(weapon.get("melee")):
-		return "Melee swing. Damage %.0f." % weapon.damage
-	return "Damage %.0f. Fires every %.2fs." % [weapon.damage, weapon.fire_interval]
+		return "Melee swing. Damage %s." % String.num(weapon.damage, 2)
+	var damage: String = String.num(weapon.damage, 2)
+	if weapon.pellets > 1:
+		damage += " x %d" % weapon.pellets
+	return "Damage %s. Fires every %.2fs." % [damage, weapon.fire_interval]
 
 
 func _all_cybernetics() -> Array[Resource]:

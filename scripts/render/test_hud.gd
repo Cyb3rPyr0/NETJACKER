@@ -448,7 +448,7 @@ func _refresh() -> void:
 		_ammo_label.text = "RELOAD"
 		_ammo_label.add_theme_color_override("font_color", CYAN)
 	else:
-		_ammo_label.text = "%d / %d" % [_ammo, _mag]
+		_ammo_label.text = "%d / %d" % [_ammo, _mag] if _mag > 0 else "MELEE"
 		_ammo_label.add_theme_color_override("font_color", AMBER)
 	_scrap_label.text = str(_scrap)
 	if _ability_ready:

@@ -26,6 +26,12 @@ func _draw() -> void:
 		_rivet()
 	elif weapon_id == "arc_blade":
 		_blade()
+	elif weapon_id == "katana":
+		_katana()
+	elif weapon_id == "mac10":
+		_mac10()
+	elif weapon_id in ["rifle", "ak47", "shotgun"]:
+		_long_gun()
 	else:
 		_pistol()
 
@@ -65,3 +71,34 @@ func _rivet() -> void:
 	draw_rect(Rect2(7, 14, 8, 12), DARK)
 	draw_rect(Rect2(8, 15, 6, 10), METAL)
 	draw_circle(Vector2(38, 7), 1.6, SIGHT)
+
+func _long_gun() -> void:
+	draw_rect(Rect2(1, 9, 9, 7), DARK)
+	draw_rect(Rect2(2, 10, 7, 5), METAL)
+	draw_rect(Rect2(9, 8, 20, 7), DARK)
+	draw_rect(Rect2(10, 9, 18, 5), METAL)
+	draw_rect(Rect2(28, 9, 17, 3), DARK)
+	draw_rect(Rect2(28, 10, 16, 1), EDGE)
+	draw_rect(Rect2(12, 15, 4, 7), DARK)
+	if weapon_id == "ak47":
+		draw_colored_polygon(PackedVector2Array([Vector2(19, 15), Vector2(24, 15), Vector2(28, 24), Vector2(23, 25)]), EDGE)
+	elif weapon_id == "shotgun":
+		draw_rect(Rect2(28, 12, 12, 4), DARK)
+		draw_rect(Rect2(29, 13, 10, 2), METAL)
+	else:
+		draw_rect(Rect2(20, 15, 5, 9), EDGE)
+	draw_circle(Vector2(18, 8), 1.6, SIGHT)
+
+func _mac10() -> void:
+	draw_rect(Rect2(5, 6, 26, 9), DARK)
+	draw_rect(Rect2(6, 7, 24, 7), METAL)
+	draw_rect(Rect2(31, 9, 8, 3), DARK)
+	draw_rect(Rect2(14, 14, 7, 12), DARK)
+	draw_rect(Rect2(15, 15, 5, 10), METAL)
+	draw_circle(Vector2(22, 7), 1.6, SIGHT)
+
+func _katana() -> void:
+	draw_line(Vector2(3, 23), Vector2(14, 18), DARK, 4.0)
+	draw_line(Vector2(3, 23), Vector2(14, 18), METAL, 2.0)
+	draw_line(Vector2(12, 14), Vector2(16, 22), SIGHT, 2.0)
+	draw_polyline(PackedVector2Array([Vector2(15, 18), Vector2(28, 11), Vector2(43, 4)]), EDGE, 2.5)

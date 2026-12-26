@@ -4,6 +4,8 @@ extends Area3D
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 
+const LIFT_DROP: float = 0.3
+
 var direction: Vector3 = Vector3.RIGHT
 var speed: float = 700.0
 var max_range: float = 700.0
@@ -11,6 +13,8 @@ var damage: float = 1.0
 var knockback: float = 120.0
 var homing: bool = false
 var pierce: int = 0
+## Height of the barrel above the flight line. Only the drawn bullet starts there; hits stay on the line.
+var lift: float = 0.0
 var _struck: Array[Node] = []
 
 var _travelled: float = 0.0
@@ -19,6 +23,7 @@ var _hit: bool = false
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	monitoring = true
+	$Mesh.position.y = lift
 
 func _physics_process(delta: float) -> void:
 	if _hit:
@@ -31,6 +36,8 @@ func _physics_process(delta: float) -> void:
 	var step: float = Scale.metres(speed) * delta
 	global_position += direction * step
 	_travelled += step * Scale.PIXELS_PER_METRE
+	lift = move_toward(lift, 0.0, step * LIFT_DROP)
+	$Mesh.position.y = lift
 	if _travelled >= max_range:
 		queue_free()
 

@@ -32,6 +32,8 @@ const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
 
 var aim_direction: Vector2 = Vector2.RIGHT
+## Metres from the player to the cursor on the floor.
+var aim_distance: float = 6.0
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
@@ -131,7 +133,20 @@ func _update_body(delta: float) -> void:
 	var travel: Vector2 = Vector2(moved.x, moved.z) - _knockback / Scale.PIXELS_PER_METRE
 	if _fire_left > 0.0 and travel.length() < 0.1:
 		_body.face(aim_direction)
+	_body.track_aim(aim_direction)
 	_body.animate(delta, travel, invulnerable)
+
+func hold_weapon(weapon_id: String) -> void:
+	if _body == null:
+		return
+	_body.equip(weapon_id)
+
+## Raises the weapon toward `aim` and returns the barrel tip in the world.
+func aim_weapon(aim: Vector2) -> Vector3:
+	return _body.aim_weapon(aim)
+
+func swing_weapon(aim: Vector2) -> float:
+	return _body.swing_weapon(aim)
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
 	if dead or invulnerable or hit_invulnerable or amount <= 0:
@@ -184,6 +199,7 @@ func _update_aim() -> void:
 	var flat: Vector2 = Vector2(point.x - global_position.x, point.z - global_position.z)
 	if flat.length() > 0.05:
 		aim_direction = flat.normalized()
+		aim_distance = flat.length()
 
 func _dodge_strike() -> void:
 	for node in get_tree().get_nodes_in_group("enemy"):

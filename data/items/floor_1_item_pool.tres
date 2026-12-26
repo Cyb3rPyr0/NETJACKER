@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemPool" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="ItemPool" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/item_pool.gd" id="1_pool"]
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="2_weapon"]
@@ -6,8 +6,13 @@
 [ext_resource type="Resource" path="res://data/weapons/repeater.tres" id="4_repeater"]
 [ext_resource type="Resource" path="res://data/weapons/rivet.tres" id="5_rivet"]
 [ext_resource type="Resource" path="res://data/weapons/arc_blade.tres" id="6_blade"]
+[ext_resource type="Resource" path="res://data/weapons/rifle.tres" id="7_rifle"]
+[ext_resource type="Resource" path="res://data/weapons/mac10.tres" id="8_mac10"]
+[ext_resource type="Resource" path="res://data/weapons/ak47.tres" id="9_ak47"]
+[ext_resource type="Resource" path="res://data/weapons/shotgun.tres" id="10_shotgun"]
+[ext_resource type="Resource" path="res://data/weapons/katana.tres" id="11_katana"]
 
 [resource]
 script = ExtResource("1_pool")
-weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("4_repeater"), ExtResource("5_rivet"), ExtResource("6_blade")])
+weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("4_repeater"), ExtResource("5_rivet"), ExtResource("6_blade"), ExtResource("7_rifle"), ExtResource("8_mac10"), ExtResource("9_ak47"), ExtResource("10_shotgun"), ExtResource("11_katana")])
 cybernetics = Array[Resource]([])

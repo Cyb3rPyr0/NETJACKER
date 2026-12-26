@@ -1,6 +1,6 @@
 extends Node3D
 ## Test-room guns. A hand reload fills the magazine plus the chambered round.
-## An empty reload fills the magazine only.
+## An empty reload fills the magazine only. Blades use no ammo.
 
 signal ammo_changed(ammo: int, magazine_size: int)
 signal reload_started(duration: float)
@@ -11,9 +11,13 @@ signal weapon_changed(display_name: String, weapon_id: String)
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
+## Number keys swap the held weapon in debug builds, to look at each one.
+const DEBUG_KEYS: Array[String] = ["pistol", "rifle", "mac10", "ak47", "shotgun", "katana"]
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
-const MUZZLE: float = 36.0
+const Slash := preload("res://scripts/render/test_slash.gd")
+## Bullets fly at this height, where every enemy can be hit.
+const FLIGHT_HEIGHT: float = 0.7
 
 var ammo: int = 0
 var weapon: Resource = PISTOL
@@ -28,23 +32,40 @@ var _reload_target: int = 0
 func _ready() -> void:
 	set_weapon(PISTOL)
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or not OS.is_debug_build() or bool(_player.get("dead")):
+		return
+	var slot: int = key.physical_keycode - KEY_1
+	if slot >= 0 and slot < DEBUG_KEYS.size():
+		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[slot]))
+
 func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	if data == null:
 		return
 	var previous: Resource = weapon
 	var changed: bool = previous != null and previous.resource_path != data.resource_path
 	weapon = data
-	_reloading = false
+	if _reloading:
+		_reloading = false
+		reload_finished.emit()
 	ammo = int(weapon.get("magazine_size"))
 	ammo_changed.emit(ammo, _capacity())
 	weapon_changed.emit(str(weapon.get("display_name")), _weapon_id())
+	if _player != null:
+		_player.call("hold_weapon", _weapon_id())
 	if drop_previous and changed:
 		var room: Node = _player.get_parent() if _player != null else null
 		if room != null and room.has_method("drop_weapon"):
 			room.call("drop_weapon", previous, _player.global_position)
 
+func _uses_ammo() -> bool:
+	return int(weapon.get("magazine_size")) > 0
+
 func _magazine() -> int:
 	var size: int = int(weapon.get("magazine_size"))
+	if size <= 0:
+		return 0
 	if _player != null:
 		size += int(_player.get("magazine_delta"))
 	return maxi(size, 1)
@@ -95,7 +116,7 @@ func _physics_process(delta: float) -> void:
 		_fire()
 
 func _fire() -> void:
-	if ammo <= 0:
+	if ammo <= 0 and _uses_ammo():
 		_start_reload()
 		return
 	var aim: Vector2 = _player.get("aim_direction") as Vector2
@@ -104,31 +125,53 @@ func _fire() -> void:
 	if bool(weapon.get("melee")):
 		_swing(aim)
 		return
-	var shot: Area3D = PROJECTILE.instantiate() as Area3D
 	var room: Node = _player.get_parent()
-	room.add_child(shot)
-	var offset: Vector3 = Vector3(aim.x, 0.0, aim.y) * Scale.metres(MUZZLE)
-	shot.global_position = _player.global_position + offset + Vector3(0.0, 0.7, 0.0)
-	shot.set("direction", Vector3(aim.x, 0.0, aim.y).normalized())
-	shot.set("speed", float(weapon.get("bullet_speed")))
-	shot.set("max_range", float(weapon.get("bullet_range")))
-	var damage_mult: float = float(_player.get("gun_damage_mult")) if _player != null else 1.0
-	if _player != null and int(_player.get("health")) <= 2:
+	var barrel: Vector3 = _player.call("aim_weapon", aim) as Vector3
+	var line: Vector3 = _shot_line(barrel, aim)
+	var start: Vector3 = _clear_start(barrel)
+	var damage_mult: float = float(_player.get("gun_damage_mult"))
+	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25
-	var interval_mult: float = float(_player.get("fire_interval_mult")) if _player != null else 1.0
-	shot.set("damage", float(weapon.get("damage")) * damage_mult)
-	shot.set("homing", bool(_player.get("homing_shots")))
-	shot.set("pierce", 1 if bool(_player.get("pierce_shots")) else 0)
-	shot.set("knockback", float(weapon.get("knockback")))
+	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")))
+	for i in maxi(int(weapon.get("pellets")), 1):
+		var shot: Area3D = PROJECTILE.instantiate() as Area3D
+		shot.set("lift", barrel.y - start.y)
+		shot.set("direction", line.rotated(Vector3.UP, randf_range(-0.5, 0.5) * spread))
+		shot.set("speed", float(weapon.get("bullet_speed")))
+		shot.set("max_range", float(weapon.get("bullet_range")))
+		shot.set("damage", float(weapon.get("damage")) * damage_mult)
+		shot.set("homing", bool(_player.get("homing_shots")))
+		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) else 0)
+		shot.set("knockback", float(weapon.get("knockback")))
+		room.add_child(shot)
+		shot.global_position = start
 	ammo -= 1
-	_cooldown = float(weapon.get("fire_interval")) * interval_mult
+	_cooldown = float(weapon.get("fire_interval")) * float(_player.get("fire_interval_mult"))
 	ammo_changed.emit(ammo, _capacity())
 	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
-	ShotFx.muzzle(room, shot.global_position, Vector3(aim.x, 0.0, aim.y))
+	ShotFx.muzzle(room, barrel, line)
 	shot_fired.emit()
 
+## From the barrel to the cursor, so the shot lands where the player points. Straight ahead when the cursor is too close.
+func _shot_line(barrel: Vector3, aim: Vector2) -> Vector3:
+	var ahead := Vector3(aim.x, 0.0, aim.y).normalized()
+	var to_cursor: Vector3 = _player.global_position + ahead * float(_player.get("aim_distance")) - barrel
+	to_cursor.y = 0.0
+	if to_cursor.length() < 1.0 or to_cursor.normalized().dot(ahead) < 0.5:
+		return ahead
+	return to_cursor.normalized()
+
+## The barrel tip, pulled back when a wall or enemy is already closer than the tip.
+func _clear_start(barrel: Vector3) -> Vector3:
+	var chest: Vector3 = _player.global_position + Vector3(0.0, FLIGHT_HEIGHT, 0.0)
+	var tip := Vector3(barrel.x, chest.y, barrel.z)
+	var ray := PhysicsRayQueryParameters3D.create(chest, tip, 1, [_player.get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return tip
+	return (hit["position"] as Vector3).move_toward(chest, 0.05)
+
 func _swing(aim: Vector2) -> void:
-	var room: Node = _player.get_parent()
 	var reach: float = Scale.metres(float(weapon.get("bullet_range")))
 	var damage_mult: float = float(_player.get("gun_damage_mult"))
 	var interval_mult: float = float(_player.get("fire_interval_mult"))
@@ -140,14 +183,12 @@ func _swing(aim: Vector2) -> void:
 		_swing_hit(node, aim, reach, damage, knockback)
 	for node in get_tree().get_nodes_in_group("breakable"):
 		_swing_hit(node, aim, reach, damage, knockback)
-	ammo -= 1
+	if _uses_ammo():
+		ammo -= 1
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult
 	ammo_changed.emit(ammo, _capacity())
-	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
+	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach)
 	shot_fired.emit()
-	if room != null:
-		ShotFx.muzzle(room, _player.global_position + Vector3(aim.x, 0.7, aim.y), Vector3(aim.x, 0.0, aim.y))
-
 
 func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback: float) -> void:
 	var body := node as Node3D
@@ -162,7 +203,7 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 
 
 func _start_reload() -> void:
-	if _reloading:
+	if _reloading or not _uses_ammo():
 		return
 	var target: int = _magazine() if ammo <= 0 else _capacity()
 	if ammo >= target:
