@@ -1,14 +1,14 @@
 extends Node3D
-## 3D player drawing. Turns to face travel and plays idle, walk and dash.
-## The walk rate follows real ground speed so planted feet do not slide.
+## 3D player drawing. Turns to face travel and plays idle, run and dash.
+## The run rate follows real ground speed so planted feet do not slide.
 
 const MODEL: PackedScene = preload("res://assets/models/player.glb")
 const TOON: Shader = preload("res://scripts/render/test_player_toon.gdshader")
 const OUTLINE: Shader = preload("res://scripts/render/test_player_outline.gdshader")
 
-## Ground speed of the walk clip at normal rate, in metres per second.
-const WALK_CLIP_SPEED: float = 5.908
-const WALK_MIN_SPEED: float = 0.35
+## Ground speed of the run clip at normal rate, in metres per second.
+const RUN_CLIP_SPEED: float = 5.897
+const RUN_MIN_SPEED: float = 0.35
 const TURN_RATE: float = 20.0
 const BLEND: float = 0.1
 const FALL_TIME: float = 0.45
@@ -47,7 +47,7 @@ func _ready() -> void:
 	_anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
-	_anim.get_animation("walk").loop_mode = Animation.LOOP_LINEAR
+	_anim.get_animation("run").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("dash").loop_mode = Animation.LOOP_NONE
 	_apply_materials(model)
 	reset()
@@ -60,7 +60,7 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 		position.y = 0.16 * _fall
 		return
 	var speed: float = travel.length()
-	if speed > WALK_MIN_SPEED:
+	if speed > RUN_MIN_SPEED:
 		_target_yaw = _yaw_of(travel)
 	if dashing:
 		_yaw = _target_yaw
@@ -69,8 +69,8 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	rotation.y = _yaw
 	if dashing:
 		return
-	if speed > WALK_MIN_SPEED:
-		_play("walk", speed / WALK_CLIP_SPEED)
+	if speed > RUN_MIN_SPEED:
+		_play("run", speed / RUN_CLIP_SPEED)
 	elif _anim.current_animation != "dash":
 		_play("idle", 1.0)
 
