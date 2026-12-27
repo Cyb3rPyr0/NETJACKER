@@ -19,6 +19,7 @@ const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tsc
 const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
 const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
+const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const HazardScript := preload("res://scripts/render/test_hazard.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
@@ -33,6 +34,16 @@ const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
 ## Chance that a dead boss leaves a health module next to its item.
 const BOSS_MODULE_CHANCE: float = 0.5
+const HOLE_DROP_GAP: float = 0.45
+## Doors stand open for this long after the player walks into a fight, then slam.
+const SLAM_WAIT: float = 0.35
+const SLAM_TIME: float = 0.13
+const SLAM_SETTLE: float = 0.24
+const DOOR_OPEN_TIME: float = 0.42
+const GUIDE_REACH: float = 1.1
+const GUIDE_WIDTH: float = 0.95
+const GUIDE_SPEED: float = 3.5
+const DOOR_SLIDE: float = EnvPanels.DOOR_OPENING
 ## Space between shop stands, in metres.
 const SHOP_GAP: float = 2.2
 const TAKE_RANGE: float = 1.8
@@ -49,6 +60,7 @@ var _layout: Resource
 var _cell: Vector2i = Vector2i.ZERO
 var _doors: Array = []
 var _locked: bool = false
+var _slam_wait: float = 0.0
 var _grace: float = 0.0
 var _cleared: Dictionary = {}
 var _run_seed: int = 0
@@ -61,7 +73,7 @@ var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
-var _holes: Array[Vector3] = []
+var _holes: Array[Dictionary] = []
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _menu: CanvasLayer
@@ -168,7 +180,7 @@ func _build_lounge() -> void:
 	# Match the 2D lounge room: 1152x704 px at the shared world scale.
 	var outline: PackedVector2Array = EnvRoom.rectangle(Scale.metres(1152.0), Scale.metres(704.0))
 	var north_z: float = -Scale.metres(704.0) * 0.5
-	var doors: Array = [{"position": Vector2(0, north_z), "width": 2.3, "dir": Vector2i(0, -1)}]
+	var doors: Array = [{"position": Vector2(0, north_z), "dir": Vector2i(0, -1)}]
 	var spawn: Vector3 = _lounge_from_2d(Vector2(576, 430))
 	_player.global_position = spawn
 	var built: Dictionary = EnvRoom.build(self, outline, doors, 3, false)
@@ -300,7 +312,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	var spec: Dictionary = _room_spec(_cell)
 	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed))
 	for item in built.doors:
-		item.open = 0.0
+		item.open = 0.0 if _needs_key(_cell + item.dir) else 1.0
 		_doors.append(item)
 	var entry: Dictionary = _door_for(from_dir)
 	if entry.is_empty():
@@ -315,6 +327,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
+	_slam_wait = SLAM_WAIT if _locked else 0.0
 	if _locked:
 		_fight_started_msec = Time.get_ticks_msec()
 		_fight_hurt = false
@@ -342,7 +355,7 @@ func _room_spec(cell: Vector2i) -> Dictionary:
 	for dir in dirs:
 		var pos := _door_point(outline, dir)
 		if pos.x < 9000.0:
-			doors.append({"position": pos, "width": 2.3, "dir": dir})
+			doors.append({"position": pos, "dir": dir})
 	return {"outline": outline, "doors": doors, "seed": seed_value}
 
 func _outline_for(cell: Vector2i) -> PackedVector2Array:
@@ -629,16 +642,9 @@ func _physics_process(delta: float) -> void:
 		_on_room_cleared()
 		_refresh_map()
 	_update_stands()
+	_move_doors(delta)
 	for door in _doors:
-		var near: bool = (not _locked) and _player.global_position.distance_to(door.at) < 1.6
-		var target: float = 1.0 if near else 0.0
-		if target > 0.0 and float(door.open) <= 0.0:
-			Sfx.play(self, Sfx.DOOR, "DoorSfx")
-		door.open = move_toward(float(door.open), target, delta * 2.4)
-		var slide: Vector3 = door.tangent * (-2.35 * float(door.open))
-		door.door.position = door.closed + slide
-		door.body.position = door.door.position
-		door.body.collision_layer = 0 if float(door.open) > 0.85 else 1
+		_guide_through(door, delta)
 		if _grace > 0.0 or _locked or float(door.open) < 0.85:
 			continue
 		var outward: Vector3 = door.outward
@@ -653,6 +659,61 @@ func _physics_process(delta: float) -> void:
 				_cell += door.dir
 				_enter_room(-door.dir)
 				return
+
+## Doors stand open unless a fight locks the room. A locked cache and the lounge door open when approached.
+func _move_doors(delta: float) -> void:
+	_slam_wait = maxf(_slam_wait - delta, 0.0)
+	var slammed: bool = false
+	var started: bool = false
+	for door in _doors:
+		var was: float = float(door.open)
+		var wanted: bool = true
+		if _locked:
+			wanted = _slam_wait > 0.0 and was > 0.0
+		elif _in_lounge or _needs_key(_cell + door.dir):
+			wanted = _player.global_position.distance_to(door.at) < 1.6
+		if wanted:
+			started = started or was <= 0.0
+			door.open = minf(was + delta / DOOR_OPEN_TIME, 1.0)
+		else:
+			door.open = maxf(was - delta / (SLAM_TIME if _locked else DOOR_OPEN_TIME), 0.0)
+			if _locked and was > 0.0 and float(door.open) <= 0.0:
+				slammed = true
+				door.shock = 1.0
+				BreakFx.spawn(self, "door", door.at - door.outward * 0.3, 0.0, Vector3.ZERO)
+		door.shock = maxf(float(door.get("shock", 0.0)) - delta / SLAM_SETTLE, 0.0)
+		# Gathers speed on the way shut, then bounces off the frame.
+		var shown: float = 1.0 - pow(1.0 - float(door.open), 2.0)
+		shown += 0.05 * float(door.shock) * absf(sin(float(door.shock) * TAU))
+		door.door.position = door.closed - door.tangent * DOOR_SLIDE * shown
+		# Solid from the moment the room locks, so nobody is caught in the doorway.
+		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
+	if started:
+		Sfx.play(self, Sfx.DOOR, "DoorSfx")
+	if slammed:
+		var bang: AudioStreamPlayer = Sfx.play(self, Sfx.HIT, "SlamSfx")
+		if bang != null:
+			bang.pitch_scale = 0.5
+		Sfx.play(self, Sfx.DOOR, "DoorSfx")
+		$Camera.call("jolt", 0.16)
+
+## Pushing at an open door from slightly to one side slides the player into the doorway, not against its frame.
+func _guide_through(door: Dictionary, delta: float) -> void:
+	if door.body.collision_layer != 0:
+		return
+	var from: Vector3 = _player.global_position - door.at
+	var aside: float = from.dot(door.tangent)
+	if from.dot(door.outward) < -GUIDE_REACH or absf(aside) > GUIDE_WIDTH:
+		return
+	var push: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if push.dot(Vector2(door.dir)) < 0.5:
+		return
+	_player.move_and_collide(-door.tangent * clampf(aside, -GUIDE_SPEED * delta, GUIDE_SPEED * delta))
+
+func _needs_key(cell: Vector2i) -> bool:
+	if _layout == null or _kind_for(cell) != "cache":
+		return false
+	return not bool((_state.get(cell, {}) as Dictionary).get("opened", false))
 
 func _on_player_health(health: int, _max_health: int) -> void:
 	if _fight_started_msec > 0 and health < _fight_health:
@@ -782,7 +843,7 @@ func _is_taken(at: Vector3, gap: float) -> bool:
 		if at.distance_to(prop["at"]) < gap:
 			return true
 	for hole in _holes:
-		if at.distance_to(hole) < gap:
+		if at.distance_to(hole.at) - float(hole.radius) < gap - 0.5:
 			return true
 	return false
 
@@ -1306,10 +1367,21 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	var pickup: Area3D = PickupScript.new() as Area3D
 	pickup.call("setup", kind, amount, needs_interact, item)
 	add_child(pickup)
-	pickup.global_position = Vector3(at.x, 0, at.z)
+	pickup.global_position = _beside_hole(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
 	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
 		_flash("HEALTH MODULE" if kind == "module" else kind.to_upper())
+
+## Flyers can die over a hole. Their drops land at its rim, where the player can reach them.
+func _beside_hole(at: Vector3) -> Vector3:
+	for hole in _holes:
+		var out: Vector3 = at - hole.at
+		var rim: float = float(hole.radius) + HOLE_DROP_GAP
+		if out.length() < rim:
+			var way: Vector3 = _player.global_position - hole.at if out.length() < 0.05 else out
+			way.y = 0.0
+			return hole.at + way.normalized() * rim
+	return at
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)

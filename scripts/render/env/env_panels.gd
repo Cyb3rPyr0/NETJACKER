@@ -15,6 +15,7 @@ const DOOR_OPENING := 1.1
 const DOOR_HEIGHT := 2.08
 ## Drops a floor tile so its raised plates sit level with the ground.
 const FLOOR_DROP := 0.092
+const FLOOR_THICK := 0.08
 ## The dark backing of a doorway sits this far behind the wall.
 const VOID_DEPTH := 0.5
 
@@ -25,6 +26,7 @@ const INK_DROP := 0.005
 const LIGHTS_PER_CHUNK := 8.0
 
 static var _meshes: Dictionary = {}
+static var _shafts: Dictionary = {}
 static var _paint: ShaderMaterial
 
 static func material() -> ShaderMaterial:
@@ -39,17 +41,37 @@ static func material() -> ShaderMaterial:
 	return _paint
 
 static func floor_mesh(id: String) -> ArrayMesh:
-	return _mesh("floor-" + id, Vector3.UP, 0.0)
+	return _mesh("floor-" + id, Vector3.UP)
 
 static func wall_mesh(id: String) -> ArrayMesh:
-	return _mesh("wall-" + id, Vector3.BACK, 0.0)
+	return _mesh("wall-" + id, Vector3.BACK)
 
-## The doorway is widened in the middle only, so its frame and lamps keep their shape.
-static func door_wall_mesh(id: String, opening: float) -> ArrayMesh:
-	return _mesh("wall-door-" + id, Vector3.BACK, opening)
+static func corner_mesh() -> ArrayMesh:
+	return _mesh("wall-corner", Vector3.BACK)
 
-static func door_wall_width(opening: float) -> float:
-	return TILE + opening - DOOR_OPENING
+static func edge_mesh(id: String) -> ArrayMesh:
+	return _mesh("edge-" + id, Vector3.UP)
+
+## The dark shaft of a hole tile, measured on the model.
+static func hole_bounds(id: String) -> AABB:
+	if not _shafts.has(id):
+		var shaft := AABB()
+		var found: bool = false
+		var arrays: Array = floor_mesh(id).surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var paints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i in points.size():
+			if points[i].y < FLOOR_THICK * 0.5 and roundi(paints[i].r8 / 16.0) == INK:
+				shaft = shaft.expand(points[i]) if found else AABB(points[i], Vector3.ZERO)
+				found = true
+		_shafts[id] = shaft
+	return _shafts[id]
+
+static func door_wall_mesh(id: String) -> ArrayMesh:
+	return _mesh("wall-door-" + id, Vector3.BACK)
+
+static func door_mesh(id: String) -> ArrayMesh:
+	return _mesh("door-" + id, Vector3.BACK)
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.
 static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D]) -> void:
@@ -78,27 +100,12 @@ static func single(mesh: ArrayMesh, place: Transform3D) -> MeshInstance3D:
 	drawn.transform = place
 	return drawn
 
-## A panel made of plain boxes in the same paints. Each part is [centre, size, paint].
-static func boxes(parts: Array) -> ArrayMesh:
-	var st := _start()
-	for part in parts:
-		var size: Vector3 = part[1]
-		var box := BoxMesh.new()
-		box.size = size
-		var arrays: Array = box.get_mesh_arrays()
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		for i in arrays[Mesh.ARRAY_INDEX]:
-			_vertex(st, points[i] + (part[0] as Vector3), normals[i], PAINTS.find(part[2]))
-	return st.commit()
+static func _mesh(stem: String, face: Vector3) -> ArrayMesh:
+	if not _meshes.has(stem):
+		_meshes[stem] = _build(stem, face)
+	return _meshes[stem]
 
-static func _mesh(stem: String, face: Vector3, opening: float) -> ArrayMesh:
-	var key := "%s %.2f" % [stem, opening]
-	if not _meshes.has(key):
-		_meshes[key] = _build(stem, face, opening)
-	return _meshes[key]
-
-static func _build(stem: String, face: Vector3, opening: float) -> ArrayMesh:
+static func _build(stem: String, face: Vector3) -> ArrayMesh:
 	var scene: Node = (load(DIR + stem + ".glb") as PackedScene).instantiate()
 	var source: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	var st := _start()
@@ -108,8 +115,8 @@ static func _build(stem: String, face: Vector3, opening: float) -> ArrayMesh:
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		if opening > 0.0:
-			_widen(points, index, paint, opening)
+		if paint == INK and stem.begins_with("wall-door"):
+			_deepen(points)
 		for i in range(0, index.size(), 3):
 			var a: Vector3 = points[index[i]]
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
@@ -165,15 +172,11 @@ static func _root(parent: Dictionary, spot: Vector3i) -> Vector3i:
 		spot = parent[spot]
 	return spot
 
-static func _widen(points: PackedVector3Array, index: PackedInt32Array, paint: int, opening: float) -> void:
-	var edge: float = DOOR_OPENING * 0.5
-	var half: float = opening * 0.5
+## Pushes the dark backing of a doorway away from the wall, leaving room for the door.
+static func _deepen(points: PackedVector3Array) -> void:
 	for i in points.size():
-		var side: float = signf(points[i].x)
-		var across: float = absf(points[i].x)
-		if paint == INK and across < edge and points[i].z < 0.0:
+		if absf(points[i].x) < DOOR_OPENING * 0.5 and points[i].z < 0.0:
 			points[i].z -= VOID_DEPTH
-		points[i].x = side * (across + half - edge if across > edge - 0.001 else across * half / edge)
 
 static func _start() -> SurfaceTool:
 	var st := SurfaceTool.new()

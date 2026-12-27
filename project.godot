@@ -117,6 +117,8 @@ ability={
 2d_physics/layer_4="player_projectile"
 2d_physics/layer_5="enemy_projectile"
 2d_physics/layer_6="pit"
+3d_physics/layer_1="solid"
+3d_physics/layer_4="hole"
 
 [rendering]
 

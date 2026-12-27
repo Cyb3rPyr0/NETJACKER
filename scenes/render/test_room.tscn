@@ -153,6 +153,7 @@ shape = SubResource("WallShortShape")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+collision_mask = 9
 script = ExtResource("2_player")
 
 [node name="Body" type="Node3D" parent="Player"]

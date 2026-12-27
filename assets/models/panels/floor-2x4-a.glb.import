@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://lkec0f37d03x"
-path="res://.godot/imported/floor-d.glb-cbdb2a4116051f26c6fac986542fa1ef.scn"
+uid="uid://be0lkwosa8e8i"
+path="res://.godot/imported/floor-2x4-a.glb-8a41000a92f98f3d18b615b78ed7ae92.scn"
 
 [deps]
 
-source_file="res://assets/models/panels/floor-d.glb"
-dest_files=["res://.godot/imported/floor-d.glb-cbdb2a4116051f26c6fac986542fa1ef.scn"]
+source_file="res://assets/models/panels/floor-2x4-a.glb"
+dest_files=["res://.godot/imported/floor-2x4-a.glb-8a41000a92f98f3d18b615b78ed7ae92.scn"]
 
 [params]
 

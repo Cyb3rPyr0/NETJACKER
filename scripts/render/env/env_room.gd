@@ -2,9 +2,7 @@ class_name EnvRoom
 extends RefCounted
 ## Builds one room from data. Gameplay nodes stay outside this builder.
 
-const DOOR_SIZE := Vector3(2.3, EnvPanels.DOOR_HEIGHT, 0.08)
-## The door slides just behind the wall panels.
-const DOOR_BACK := 0.24
+const DOOR_STYLES: Array[String] = ["a", "b"]
 
 static func rectangle(width: float, depth: float) -> PackedVector2Array:
 	var hx := width * 0.5
@@ -19,15 +17,15 @@ static func rectangle(width: float, depth: float) -> PackedVector2Array:
 static func shape(index: int) -> Dictionary:
 	match index:
 		1:
-			return {"outline": rectangle(32.0, 22.0), "doors": [{"position": Vector2(0, 11), "width": 2.3}], "seed": 21}
+			return {"outline": rectangle(32.0, 22.0), "doors": [{"position": Vector2(0, 11)}], "seed": 21}
 		2:
-			return {"outline": rectangle(18.0, 18.0), "doors": [{"position": Vector2(0, 9), "width": 2.3}], "seed": 22}
+			return {"outline": rectangle(18.0, 18.0), "doors": [{"position": Vector2(0, 9)}], "seed": 22}
 		3:
 			return {"outline": PackedVector2Array([
 				Vector2(-12, -8), Vector2(4, -8), Vector2(4, 2), Vector2(12, 2), Vector2(12, 8), Vector2(-12, 8)
-			]), "doors": [{"position": Vector2(0, 8), "width": 2.3}], "seed": 23}
+			]), "doors": [{"position": Vector2(0, 8)}], "seed": 23}
 		_:
-			return {"outline": rectangle(24.0, 16.0), "doors": [{"position": Vector2(0, 8), "width": 2.3}], "seed": 11}
+			return {"outline": rectangle(24.0, 16.0), "doors": [{"position": Vector2(0, 8)}], "seed": 11}
 
 static func clear(parent: Node3D) -> void:
 	for child in parent.get_children():
@@ -37,13 +35,21 @@ static func clear(parent: Node3D) -> void:
 
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, dress: bool = true) -> Dictionary:
 	_hide_old(parent)
-	_fit_floor(parent, outline)
-	var holes: Array[Vector3] = EnvFloor.build(parent, outline, doors, seed_value, dress)
-	EnvWalls.build(parent, outline, doors, seed_value)
+	var walls: PackedVector2Array = EnvEdge.outer(outline)
+	var ways: Array = []
+	for door in doors:
+		var way: Dictionary = door.duplicate()
+		way.style = DOOR_STYLES[(seed_value + ways.size()) % DOOR_STYLES.size()]
+		way.position = door.position + Vector2(door.dir) * EnvEdge.DEPTH
+		ways.append(way)
+	_fit_floor(parent, walls)
+	var holes: Array[Dictionary] = EnvFloor.build(parent, outline, doors, seed_value, dress)
+	EnvEdge.build(parent, outline, doors)
+	EnvWalls.build(parent, walls, ways, seed_value)
 	EnvLights.build(parent, outline, doors)
 	var built: Array = []
-	for i in range(doors.size()):
-		built.append(_door(parent, doors[i], i))
+	for i in range(ways.size()):
+		built.append(_door(parent, ways[i], i))
 	return {"doors": built, "holes": holes}
 
 static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
@@ -76,15 +82,15 @@ static func _hide_old(parent: Node3D) -> void:
 		if col:
 			col.disabled = true
 
+## The door stands inside the wall slot and slides away into the wall beside it.
 static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	var pos: Vector2 = door.position
-	var width: float = door.width
 	var dir: Vector2i = door.dir
 	var outward := Vector3(dir.x, 0, dir.y)
 	var tangent := Vector3(-dir.y, 0, dir.x)
-	var yaw := atan2(outward.x, outward.z)
-	var closed := Vector3(pos.x, DOOR_SIZE.y * 0.5, pos.y) + outward * DOOR_BACK
-	var panel: MeshInstance3D = EnvPanels.single(_door_mesh(width), Transform3D(Basis(Vector3.UP, yaw), closed))
+	var yaw := atan2(-outward.x, -outward.z)
+	var closed := Vector3(pos.x, 0.0, pos.y) + outward * EnvPanels.WALL_THICK * 0.5
+	var panel: MeshInstance3D = EnvPanels.single(EnvPanels.door_mesh(door.style), Transform3D(Basis(Vector3.UP, yaw), closed))
 	panel.name = "EnvDoor%d" % index
 	parent.add_child(panel)
 	var fill := OmniLight3D.new()
@@ -98,28 +104,11 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	body.name = "EnvDoorBody%d" % index
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
-	col.size = Vector3(width, DOOR_SIZE.y, 0.16)
+	col.size = Vector3(EnvPanels.DOOR_OPENING, EnvPanels.DOOR_HEIGHT, EnvPanels.WALL_THICK)
 	shape.shape = col
+	shape.position.y = EnvPanels.DOOR_HEIGHT * 0.5
 	body.add_child(shape)
 	body.rotation.y = yaw
 	body.position = closed
 	parent.add_child(body)
 	return {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
-
-## Sliding door in the same grey plates as the wall, finished on both sides.
-static func _door_mesh(width: float) -> ArrayMesh:
-	var parts: Array = [[Vector3.ZERO, Vector3(width + 0.06, DOOR_SIZE.y, DOOR_SIZE.z), "gun"]]
-	var leaf: float = width * 0.5 - 0.14
-	for face in [-1.0, 1.0]:
-		var z: float = face * DOOR_SIZE.z * 0.5
-		parts.append([Vector3(0.0, 0.0, z), Vector3(0.035, DOOR_SIZE.y, 0.012), "ink"])
-		for side in [-1.0, 1.0]:
-			var x: float = side * (leaf * 0.5 + 0.07)
-			parts.append([Vector3(x, 0.42, z), Vector3(leaf + 0.04, 0.96, 0.010), "ink"])
-			parts.append([Vector3(x, 0.42, z), Vector3(leaf, 0.92, 0.018), "metal"])
-			parts.append([Vector3(x, -0.55, z), Vector3(leaf + 0.04, 0.74, 0.010), "ink"])
-			parts.append([Vector3(x, -0.55, z), Vector3(leaf, 0.70, 0.018), "polymer"])
-			for row in 3:
-				parts.append([Vector3(x, -0.36 - row * 0.18, z), Vector3(leaf * 0.7, 0.04, 0.026), "ink"])
-			parts.append([Vector3(side * 0.16, 0.12, z), Vector3(0.09, 0.09, 0.034), "orange"])
-	return EnvPanels.boxes(parts)

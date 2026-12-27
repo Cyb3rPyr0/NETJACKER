@@ -61,6 +61,8 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 			effect._spill(push)
 		"explosive-barrel":
 			effect._fireball(blast)
+		"door":
+			effect._dust(Vector3.ZERO, 9, 0.5, 2.1)
 
 ## Single crate: the lid jumps straight up and the four sides fall open.
 func _burst_open(turn: float, push: Vector3) -> void:
