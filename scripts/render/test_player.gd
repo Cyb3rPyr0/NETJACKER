@@ -26,6 +26,7 @@ const PULSE_RADIUS: float = 100.0
 const PULSE_KNOCKBACK: float = 160.0
 const PulseScript := preload("res://scripts/render/test_pulse.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const FloorGlow := preload("res://scripts/render/test_floor_glow.gd")
 const Weapon := preload("res://scripts/render/test_weapon.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
@@ -78,6 +79,7 @@ const FIRE_TIME: float = 0.12
 
 func _ready() -> void:
 	add_to_group("player")
+	add_child(FloorGlow.new())
 	_camera = get_viewport().get_camera_3d()
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null:
