@@ -13,6 +13,11 @@ var taken: bool = false
 
 var _player_inside: bool = false
 
+## Set before the pickup enters the scene: a drop spawned by a hit arrives mid physics signal,
+## when Godot refuses the change.
+func _init() -> void:
+	monitorable = false
+
 func setup(drop_kind: String, drop_amount: int, needs_interact: bool = false, choice: Dictionary = {}) -> void:
 	kind = drop_kind
 	amount = drop_amount
@@ -23,7 +28,6 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1
 	monitoring = true
-	monitorable = false
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	var shape := CollisionShape3D.new()
