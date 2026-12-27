@@ -21,7 +21,8 @@ const TONES: Dictionary = {
 	"dark": ["090911", "0e0e19", "151422", "1e1b2d"],
 	"empty": ["0a0a10", "100f18", "181622", "22202e"],
 	"heartshade": ["4e0a0e", "701012", "941818", "b02422"],
-	"gold": ["784e08", "b07610", "dc9e1c", "f5c440"],
+	## Darker than the HUD icon on purpose: the room lights bring it back to the same gold.
+	"gold": ["57360c", "805314", "a2701c", "b68b38"],
 	"cyan": ["1fb8da", "1fb8da", "1fb8da", "1fb8da"],
 }
 
