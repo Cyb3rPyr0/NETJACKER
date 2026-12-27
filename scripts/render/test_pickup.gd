@@ -44,7 +44,7 @@ func _ready() -> void:
 		var data: Resource = item.get("data") as Resource
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
-	elif kind in ["key", "battery", "container", "shield", "ammo"]:
+	elif kind in ["key", "battery", "container", "module", "shield", "ammo"]:
 		look_kind = "chip" if kind == "shield" else ("battery" if kind == "ammo" else kind)
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
@@ -93,6 +93,9 @@ func _try_take(body: Node) -> void:
 			return
 	elif kind == "container":
 		if not body.has_method("add_heart_container") or not body.add_heart_container():
+			return
+	elif kind == "module":
+		if not body.has_method("add_health_module") or not body.add_health_module():
 			return
 	elif kind == "shield":
 		if not body.has_method("grant_shield") or not body.grant_shield():

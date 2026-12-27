@@ -31,6 +31,10 @@ const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
+## Chance that a dead boss leaves a health module next to its item.
+const BOSS_MODULE_CHANCE: float = 0.5
+## Space between shop stands, in metres.
+const SHOP_GAP: float = 2.2
 const TAKE_RANGE: float = 1.8
 ## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
 const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
@@ -670,6 +674,8 @@ func _on_room_cleared() -> void:
 			var choices: Array = POOL.pick_choices(1, Run.rng)
 			if not choices.is_empty():
 				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
+			if Run.rng.randf() < BOSS_MODULE_CHANCE:
+				_spawn_pickup(_player.global_position + Vector3(-1.2, 0, 0), "module", 1)
 		_state[_cell] = saved
 		return
 	if kind == "challenge":
@@ -1077,11 +1083,17 @@ func _spawn_item_room(saved: Dictionary) -> void:
 
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
-	var spots: Array[Vector3] = [Vector3(-3.6, 0, 0), Vector3(-1.2, 0, 0), Vector3(1.2, 0, 0), Vector3(3.6, 0, 0)]
-	var count: int = mini(STOCK.items.size(), spots.size())
-	for i in range(count):
+	if not saved.has("stocked"):
+		var rolled: Array = []
+		for i in STOCK.items.size():
+			if STOCK.items[i] != null and Run.rng.randf() < float(STOCK.items[i].get("chance")):
+				rolled.append(i)
+		saved["stocked"] = rolled
+	var stocked: Array = saved["stocked"]
+	for spot in stocked.size():
+		var i: int = int(stocked[spot])
 		var data: Resource = STOCK.items[i]
-		if data == null or sold.has(i):
+		if sold.has(i):
 			continue
 		var stand: Node3D = StandScript.new() as Node3D
 		var kind_id: int = int(data.get("kind"))
@@ -1094,13 +1106,15 @@ func _spawn_shop(saved: Dictionary) -> void:
 			var cyber: Resource = data.get("cybernetic") as Resource
 			if cyber != null:
 				weapon_id = cyber.resource_path.get_file().get_basename()
+		elif kind_id == 3:
+			look_kind = "module"
 		else:
 			var weapon: Resource = data.get("weapon") as Resource
 			if weapon != null:
 				weapon_id = weapon.resource_path.get_file().get_basename()
 		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), _shop_price(int(data.get("price")))], weapon_id)
 		add_child(stand)
-		stand.global_position = spots[i]
+		stand.global_position = Vector3((spot - (stocked.size() - 1) * 0.5) * SHOP_GAP, 0, 0)
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
 	if _is_boss_shop():
@@ -1145,6 +1159,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 				detail = str(cyber.get("description"))
 			elif int(data.get("kind")) == 0:
 				detail = "Restores %d half-hearts." % int(data.get("heal_amount"))
+			elif int(data.get("kind")) == 3:
+				detail = "Adds one empty heart and heals half a heart."
 	if detail.is_empty():
 		return text
 	return "%s\n%s" % [text, detail]
@@ -1191,6 +1207,9 @@ func _buy(stand: Dictionary) -> void:
 	if health_item and not _player.can_heal():
 		_flash("HEALTH FULL")
 		return
+	if kind_id == 3 and not _player.can_add_heart():
+		_flash("MAX HEARTS")
+		return
 	var cyber: Resource = data.get("cybernetic") as Resource
 	if kind_id == 2 and _owns_cyber(cyber):
 		_flash("ALREADY OWNED")
@@ -1209,6 +1228,8 @@ func _buy(stand: Dictionary) -> void:
 		_player.call("equip_cybernetic", cyber)
 		Run.add_cybernetic(cyber)
 		granted = true
+	elif kind_id == 3:
+		granted = _player.add_health_module()
 	if not granted:
 		Run.add_scrap(price)
 		_flash("CAN'T BUY")
@@ -1287,8 +1308,8 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	add_child(pickup)
 	pickup.global_position = Vector3(at.x, 0, at.z)
 	_content.append(pickup)
-	if kind in ["key", "battery", "container", "shield", "ammo"]:
-		_flash(kind.to_upper())
+	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
+		_flash("HEALTH MODULE" if kind == "module" else kind.to_upper())
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
