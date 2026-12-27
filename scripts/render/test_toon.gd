@@ -52,7 +52,7 @@ static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.
 			mesh.set_surface_override_material(i, made[key])
 	return tinted
 
-## Lets the dodge trail find the player on screen: it never draws over a marked mesh.
+## Lets the glow and the dodge trail find the player on screen: they never draw over a marked mesh.
 static func mark(root: Node3D) -> void:
 	if _marked == null:
 		_marked = Shader.new()

@@ -7,6 +7,7 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const Hold := preload("res://scripts/render/test_player_hold.gd")
 const Coat := preload("res://scripts/render/test_player_coat.gd")
 const Glow := preload("res://scripts/render/test_player_glow.gd")
+const Aura := preload("res://scripts/render/test_player_aura.gd")
 const Trail := preload("res://scripts/render/test_dodge_trail.gd")
 
 ## Ground speed of the run clip at normal rate, in metres per second.
@@ -40,6 +41,7 @@ func _ready() -> void:
 	var parts: Array[MeshInstance3D] = []
 	parts.assign(model.find_children("*", "MeshInstance3D", true, false))
 	Glow.add(model)
+	Aura.add(model)
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_hold = Hold.new(_skeleton)
 	_hold.equip("pistol")

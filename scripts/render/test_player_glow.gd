@@ -20,7 +20,7 @@ static func add(model: Node3D) -> void:
 			(source.get_surface_override_material(surface) as ShaderMaterial).set_shader_parameter("self_light", CORE_LIGHT)
 			var halo := MeshInstance3D.new()
 			halo.name = "%sGlow" % source.name
-			halo.mesh = _rounded(source.mesh, surface)
+			halo.mesh = rounded(source.mesh, surface)
 			halo.material_override = _layers(EYE_SIZE if source.name.begins_with("mask") else SIZE)
 			halo.layers = DRAW_LAYER
 			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -42,7 +42,7 @@ static func _layers(size: float) -> ShaderMaterial:
 	return next
 
 ## Hard edges split when they grow, so corners share one averaged normal here.
-static func _rounded(mesh: Mesh, surface: int) -> ArrayMesh:
+static func rounded(mesh: Mesh, surface: int) -> ArrayMesh:
 	var arrays: Array = mesh.surface_get_arrays(surface)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
