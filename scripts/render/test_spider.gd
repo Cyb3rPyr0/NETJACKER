@@ -145,7 +145,7 @@ func _build_look_readout() -> void:
 	layer.layer = 20
 	add_child(layer)
 	_look = Label.new()
-	_look.position = Vector2(16, 688)
+	_look.position = Vector2(526, 694)
 	_look.add_theme_font_size_override("font_size", 14)
 	_look.add_theme_color_override("font_color", Color(0.75, 0.78, 0.72))
 	layer.add_child(_look)
