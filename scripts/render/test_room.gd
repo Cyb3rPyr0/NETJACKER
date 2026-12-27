@@ -43,6 +43,8 @@ const DOOR_OPEN_TIME: float = 0.42
 const GUIDE_REACH: float = 1.1
 const GUIDE_WIDTH: float = 0.95
 const GUIDE_SPEED: float = 3.5
+## Sinks a sliding door slightly, so its lamp and knob stay hidden inside the wall.
+const DOOR_TUCK: float = 0.03
 const DOOR_SLIDE: float = EnvPanels.DOOR_OPENING
 ## Space between shop stands, in metres.
 const SHOP_GAP: float = 2.2
@@ -685,7 +687,7 @@ func _move_doors(delta: float) -> void:
 		# Gathers speed on the way shut, then bounces off the frame.
 		var shown: float = 1.0 - pow(1.0 - float(door.open), 2.0)
 		shown += 0.05 * float(door.shock) * absf(sin(float(door.shock) * TAU))
-		door.door.position = door.closed - door.tangent * DOOR_SLIDE * shown
+		door.door.position = door.closed - door.tangent * DOOR_SLIDE * shown + door.outward * DOOR_TUCK * smoothstep(0.0, 0.15, shown)
 		# Solid from the moment the room locks, so nobody is caught in the doorway.
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
 	if started:
