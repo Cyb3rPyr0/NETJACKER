@@ -32,6 +32,13 @@ const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0,
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
 const TAKE_RANGE: float = 1.8
+## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
+const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
+const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
+const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
+const BLAST_ENEMY_DAMAGE: float = 3.0
+const BLAST_PLAYER_DAMAGE: int = 2
+const BLAST_CHAIN_DELAY: float = 0.14
 
 var _player: Node3D
 var _layout: Resource
@@ -48,6 +55,9 @@ var _kinds: Dictionary = {}
 var _state: Dictionary = {}
 var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
+## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
+var _props: Array[Dictionary] = []
+var _holes: Array[Vector3] = []
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _menu: CanvasLayer
@@ -157,11 +167,10 @@ func _build_lounge() -> void:
 	var doors: Array = [{"position": Vector2(0, north_z), "width": 2.3, "dir": Vector2i(0, -1)}]
 	var spawn: Vector3 = _lounge_from_2d(Vector2(576, 430))
 	_player.global_position = spawn
-	var built: Dictionary = EnvRoom.build(self, outline, doors, spawn, 3, false)
+	var built: Dictionary = EnvRoom.build(self, outline, doors, 3, false)
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)
-	_apply_lounge_look()
 	_build_lounge_furniture(north_z)
 	$Hud.set_room("LOUNGE")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
@@ -170,14 +179,6 @@ func _build_lounge() -> void:
 
 func _lounge_from_2d(at: Vector2) -> Vector3:
 	return Vector3(Scale.metres(at.x - 576.0), 0.0, Scale.metres(at.y - 352.0))
-
-
-func _apply_lounge_look() -> void:
-	var floor_mesh: MeshInstance3D = get_node_or_null("EnvFloor") as MeshInstance3D
-	if floor_mesh != null and floor_mesh.material_override is StandardMaterial3D:
-		var mat: StandardMaterial3D = (floor_mesh.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		mat.albedo_color = Color(1.15, 0.7, 0.55, 1.0)
-		floor_mesh.material_override = mat
 
 
 func _build_lounge_furniture(north_z: float) -> void:
@@ -293,7 +294,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_doors.clear()
 	_grace = 0.45
 	var spec: Dictionary = _room_spec(_cell)
-	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, _player.global_position, int(spec.seed))
+	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed))
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)
@@ -305,6 +306,8 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	_clear_enemies()
+	_holes.assign(built.holes)
+	_plan_props(spec.outline, spec.doors, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -554,7 +557,7 @@ func _enemy_spot(outline: PackedVector2Array, rng: RandomNumberGenerator, spots:
 		if not _inside(outline, point):
 			continue
 		var at := Vector3(point.x, 0.0, point.y)
-		if at.distance_to(_player.global_position) < 4.5:
+		if at.distance_to(_player.global_position) < 4.5 or _is_taken(at, 1.4):
 			continue
 		var clear: bool = true
 		for spot in spots:
@@ -709,8 +712,6 @@ func _on_room_cleared() -> void:
 
 func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: String) -> void:
 	var saved: Dictionary = _room_state()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value + 91
 	if kind == "item":
 		_spawn_item_room(saved)
 	elif kind == "shop":
@@ -720,10 +721,10 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 	elif kind == "curse":
 		_spawn_curse(saved)
 	if kind != "shop" and kind != "item" and kind != "cache" and kind != "curse":
-		_spawn_breakables(outline, rng, saved)
 		_spawn_secret(outline, seed_value, saved)
 		_spawn_hazards(outline, seed_value)
 		_spawn_mimic(outline, seed_value, saved)
+	_spawn_breakables(saved)
 	_restore_pickups(saved)
 	_restore_slicks(saved)
 	_state[_cell] = saved
@@ -733,20 +734,64 @@ func _room_state() -> Dictionary:
 		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
 
-func _spawn_breakables(outline: PackedVector2Array, rng: RandomNumberGenerator, saved: Dictionary) -> void:
+## Chooses where props stand: clear of doors, walkways, holes and each other. Crates keep to the walls.
+func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fight: bool) -> void:
+	_props.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 91
+	var kinds: Array[String] = QUIET_PROPS.duplicate()
+	if fight:
+		kinds = FIGHT_PROPS.duplicate()
+		for i in rng.randi_range(0, 2):
+			kinds.append(EXTRA_PROPS[rng.randi_range(0, EXTRA_PROPS.size() - 1)])
+	var bounds := _outline_bounds(outline)
+	for kind in kinds:
+		var by_wall: bool = kind.begins_with("boxes")
+		for _try in range(60):
+			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+			var turn: float = rng.randf_range(-0.5, 0.5)
+			if _prop_fits(at, outline, doors, bounds, by_wall and _try < 40):
+				_props.append({"kind": kind, "at": Vector3(at.x, 0.0, at.y), "turn": turn})
+				break
+
+func _prop_fits(at: Vector2, outline: PackedVector2Array, doors: Array, bounds: Rect2, by_wall: bool) -> bool:
+	if not _inside(outline, at) or EnvFloor.on_path(at, doors, 0.5) or at.length() < 3.0:
+		return false
+	var wall: float = INF
+	for i in range(outline.size()):
+		wall = minf(wall, at.distance_to(Geometry2D.get_closest_point_to_segment(at, outline[i], outline[(i + 1) % outline.size()])))
+	if wall < 0.85 or (by_wall and wall > 1.7):
+		return false
+	# The secret stash uses this corner.
+	if at.distance_to(bounds.position + Vector2(1.6, 1.6)) < 1.6:
+		return false
+	for door in doors:
+		if at.distance_to(door.position) < 3.2:
+			return false
+	return not _is_taken(Vector3(at.x, 0.0, at.y), 1.5)
+
+## True when a prop or a hole in the floor is closer than `gap`.
+func _is_taken(at: Vector3, gap: float) -> bool:
+	for prop in _props:
+		if at.distance_to(prop["at"]) < gap:
+			return true
+	for hole in _holes:
+		if at.distance_to(hole) < gap:
+			return true
+	return false
+
+func _spawn_breakables(saved: Dictionary) -> void:
 	var broken: Array = saved.get("broken", [])
-	var kinds: Array[String] = ["crate", "barrel", "scrap"]
-	var spots: Array[Vector3] = []
-	for i in range(3):
+	for i in range(_props.size()):
 		var id: String = "b%d" % i
 		if broken.has(id):
 			continue
-		var at: Vector3 = _enemy_spot(outline, rng, spots)
 		var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
 		prop.name = "Breakable%d" % i
-		prop.call("setup", kinds[i], id)
+		prop.call("setup", _props[i]["kind"], id)
 		add_child(prop)
-		prop.global_position = at
+		prop.global_position = _props[i]["at"]
+		prop.rotation.y = float(_props[i]["turn"])
 		prop.smashed.connect(_on_smashed.bind(id))
 		_content.append(prop)
 
@@ -760,7 +805,7 @@ func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
 		var slicks: Array = saved.get("slicks", [])
 		slicks.append(at)
 		saved["slicks"] = slicks
-		_spawn_slick(at)
+		_spawn_slick(at, true)
 	_state[_cell] = saved
 
 func _can_enter(cell: Vector2i) -> bool:
@@ -901,16 +946,28 @@ func spawn_secret_loot(at: Vector3) -> void:
 		_spawn_pickup(at + Vector3(0.5, 0, 0), "health", 1)
 
 
-func barrel_blast(at: Vector3) -> void:
+## Everything close to an exploding barrel is hurt: enemies, the player, and other props a moment later.
+func barrel_blast(at: Vector3, radius: float) -> void:
 	var origin := Vector2(at.x, at.z)
 	for node in get_tree().get_nodes_in_group("enemy"):
 		var body := node as Node3D
-		if body == null:
+		if body == null or not body.has_method("take_damage"):
 			continue
-		if origin.distance_to(Vector2(body.global_position.x, body.global_position.z)) <= 2.2 and body.has_method("take_damage"):
-			body.call("take_damage", 2.0, Vector2.RIGHT, 80.0)
-	if _player != null and origin.distance_to(Vector2(_player.global_position.x, _player.global_position.z)) <= 2.0:
-		_player.call("take_damage", 2, Vector2.ZERO)
+		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
+		if offset.length() <= radius:
+			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
+	if _player != null and _flat_distance(at) <= radius:
+		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)
+	for node in get_tree().get_nodes_in_group("breakable"):
+		var prop := node as Node3D
+		var offset := Vector2(prop.global_position.x, prop.global_position.z) - origin
+		if offset.length() > 0.01 and offset.length() <= radius:
+			_blast_prop(prop, offset.normalized())
+
+func _blast_prop(prop: Node3D, away: Vector2) -> void:
+	await get_tree().create_timer(BLAST_CHAIN_DELAY, false, true).timeout
+	if is_instance_valid(prop) and not prop.is_queued_for_deletion():
+		prop.call("take_damage", BLAST_ENEMY_DAMAGE, away)
 
 
 func _reroll_choices() -> void:
@@ -1236,10 +1293,11 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
 
-func _spawn_slick(at: Vector3) -> void:
+func _spawn_slick(at: Vector3, fresh: bool = false) -> void:
 	var slick: Area3D = SlickScript.new() as Area3D
+	slick.set("fresh", fresh)
 	add_child(slick)
-	slick.global_position = Vector3(at.x, 0, at.z)
+	slick.call("place", at)
 	_content.append(slick)
 
 func _restore_pickups(saved: Dictionary) -> void:

@@ -29,10 +29,25 @@ const TONES: Dictionary = {
 	"dark": ["090911", "0e0e19", "151422", "1e1b2d"],
 }
 
+## Dark grey palette of the room panels and props. Lamps and marks are enemy orange.
+const GREYS: Dictionary = {
+	"polymer": ["0e0e0e", "181818", "242424", "323232"],
+	"gun": ["121212", "202020", "303030", "444444"],
+	"gunlight": ["1e1e1e", "303030", "444444", "5c5c5c"],
+	"metal": ["161616", "242424", "343434", "484848"],
+	"dark": ["080808", "0e0e0e", "161616", "202020"],
+	"ink": ["030303", "030303", "030303", "030303"],
+	"black": ["030303", "060606", "090909", "0c0c0c"],
+	"orange": ["fba21c", "fba21c", "fba21c", "fba21c"],
+}
+## Materials that shine by themselves: no ink line and no tint.
+const LIT: Array[String] = ["cyan", "orange"]
+
+static var _singles: Dictionary = {}
 static var _marked: Shader = null
 
 ## Paints every mesh under `root`. Returns the materials that may be tinted.
-static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.009) -> Array[ShaderMaterial]:
+static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.009, tones: Dictionary = TONES) -> Array[ShaderMaterial]:
 	var outline := ShaderMaterial.new()
 	outline.shader = OUTLINE
 	outline.set_shader_parameter("width", outline_width)
@@ -44,9 +59,9 @@ static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.
 		for i in mesh.mesh.get_surface_count():
 			var key: String = mesh.mesh.surface_get_material(i).resource_name
 			if not made.has(key):
-				var material: ShaderMaterial = _material(key, brighten)
+				var material: ShaderMaterial = _material(key, brighten, tones)
 				made[key] = material
-				if key != "cyan":
+				if not key in LIT:
 					material.next_pass = outline
 					tinted.append(material)
 			mesh.set_surface_override_material(i, made[key])
@@ -64,16 +79,29 @@ static func mark(root: Node3D) -> void:
 			if material != null and material.shader == TOON:
 				material.shader = _marked
 
-static func _material(key: String, brighten: float) -> ShaderMaterial:
-	var tones: Array = TONES.get(key, TONES["coat"])
+static func _material(key: String, brighten: float, palette: Dictionary) -> ShaderMaterial:
+	var tones: Array = palette.get(key, palette.values()[0])
 	var names: Array[String] = ["step_dark", "step_mid", "step_light", "step_high"]
 	var material := ShaderMaterial.new()
 	material.shader = TOON
 	for i in names.size():
 		var tone := Color(str(tones[i]))
-		if key != "cyan":
+		if not key in LIT:
 			tone = Color(tone.r * brighten, tone.g * brighten, tone.b * brighten)
 		material.set_shader_parameter(names[i], tone)
-	if key == "cyan":
+	if key in LIT:
 		material.set_shader_parameter("self_light", 1.6)
 	return material
+
+## One paint with its ink line, shared between everything that asks for the same one.
+static func single(key: String, brighten: float, outline_width: float, palette: Dictionary) -> ShaderMaterial:
+	var id: String = "%s %.2f %.3f" % [key, brighten, outline_width]
+	if not _singles.has(id):
+		var material: ShaderMaterial = _material(key, brighten, palette)
+		if not key in LIT:
+			var outline := ShaderMaterial.new()
+			outline.shader = OUTLINE
+			outline.set_shader_parameter("width", outline_width)
+			material.next_pass = outline
+		_singles[id] = material
+	return _singles[id]

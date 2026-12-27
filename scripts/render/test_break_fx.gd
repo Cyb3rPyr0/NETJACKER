@@ -1,0 +1,369 @@
+extends Node3D
+## How each room prop comes apart. Five looks, one per prop, all drawn: flat grey pieces, ink rims, round puffs.
+## Frees itself when the last piece is gone.
+
+const Models := preload("res://scripts/render/test_prop_models.gd")
+const PUFF: Shader = preload("res://scripts/render/test_puff.gdshader")
+const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
+const SHOCK: Shader = preload("res://scripts/render/test_shock.gdshader")
+const DRAW_LAYER: int = 2
+
+const GRAVITY: float = 14.0
+const PIECE_LIFE: float = 1.15
+const SHRINK_TIME: float = 0.28
+
+const DUST: Array[Color] = [Color("6a6a6a"), Color("4a4a4a"), Color("303030")]
+const OIL: Array[Color] = [Color("4c4c5c"), Color("1a1a22"), Color("0c0c12")]
+const FIRE: Array[Color] = [Color("fff2b8"), Color("ffb52e"), Color("f0660f")]
+const EMBER: Array[Color] = [Color("ff9a2a"), Color("c23a0c"), Color("4a1a12")]
+const SMOKE: Array[Color] = [Color("3c3a3a"), Color("282626"), Color("171616")]
+
+class Piece:
+	var node: Node3D
+	var speed: Vector3
+	var spin: Vector3
+	var rest: float
+	var born: float
+	var life: float
+	var breaks: Array = []
+
+class Puff:
+	var node: MeshInstance3D
+	var speed: Vector3
+	var born: float
+	var life: float
+	var size: float
+	var fire: bool
+
+var _age: float = 0.0
+var _pieces: Array[Piece] = []
+var _puffs: Array[Puff] = []
+var _waiting: Array[Dictionary] = []
+var _flashes: Array[Dictionary] = []
+var _light: OmniLight3D
+
+## `push` is the way the shot was travelling, flat on the floor. `blast` is only used by the explosive barrel.
+static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vector3, blast: float = 0.0) -> void:
+	if host == null or not host.is_inside_tree():
+		return
+	var effect = new()
+	effect.name = "PropBreak"
+	host.add_child(effect)
+	effect.global_position = at
+	match kind:
+		"boxes-a":
+			effect._burst_open(turn, push)
+		"boxes-b":
+			effect._knock_down(turn, push)
+		"boxes-c":
+			effect._chain_pop(turn, push)
+		"oil-barrel":
+			effect._spill(push)
+		"explosive-barrel":
+			effect._fireball(blast)
+
+## Single crate: the lid jumps straight up and the four sides fall open.
+func _burst_open(turn: float, push: Vector3) -> void:
+	var crate: Array = _placed(Models.PROPS["boxes-a"]["crates"][0], turn)
+	_flash(crate[0], 1.3, 6.0, 0.11, DUST[0])
+	_shatter(crate, push * 0.6, 1.0, true)
+	_dust(crate[0] * Vector3(1, 0, 1), 7, 0.55, 1.6)
+
+## Stack of two: the bottom crate breaks at once, the top one is knocked off and breaks where it lands.
+func _knock_down(turn: float, push: Vector3) -> void:
+	var crates: Array = Models.PROPS["boxes-b"]["crates"]
+	var low: Array = _placed(crates[0], turn)
+	var top: Array = _placed(crates[1], turn)
+	_flash(low[0], 1.2, 5.0, 0.10, DUST[0])
+	_shatter(low, push * 0.5, 0.8, false)
+	_dust(low[0] * Vector3(1, 0, 1), 5, 0.5, 1.4)
+	var whole := Node3D.new()
+	var size: Vector3 = top[1]
+	whole.add_child(_box(size, "polymer", Vector3.ZERO))
+	whole.add_child(_box(Vector3(size.x * 1.03, 0.05, size.z * 1.03), "gun", Vector3(0.0, size.y * 0.5, 0.0)))
+	whole.add_child(_box(Vector3(size.x * 0.56, size.y * 0.46, 0.02), "dark", Vector3(0.0, 0.0, size.z * 0.5)))
+	whole.add_child(_box(Vector3(0.05, 0.03, 0.05), "orange", Vector3(-0.18, size.y * 0.5 + 0.03, 0.14)))
+	var away: Vector3 = push if push.length() > 0.1 else Vector3(1.0, 0.0, 0.3).normalized()
+	var piece: Piece = _throw(whole, top[0], away * 2.6 + Vector3.UP * 3.4, away.cross(Vector3.DOWN) * 5.5, size.y * 0.5)
+	whole.rotation.y = top[2]
+	piece.breaks = [top[1], top[2]]
+	piece.life = 3.0
+
+## Pile of three: they pop one after another, each with its own flash.
+func _chain_pop(turn: float, push: Vector3) -> void:
+	var crates: Array = Models.PROPS["boxes-c"]["crates"]
+	for i in crates.size():
+		var crate: Array = _placed(crates[i], turn)
+		var whole := Node3D.new()
+		whole.add_child(_box(crate[1], "polymer", Vector3.ZERO))
+		whole.position = crate[0]
+		whole.rotation.y = crate[2]
+		add_child(whole)
+		_later(i * 0.11, func() -> void:
+			whole.queue_free()
+			_flash(crate[0], 1.0, 4.0 + i, 0.10, Color("ffc56a"))
+			_shatter(crate, push * 0.4, 1.35, false)
+			_dust(crate[0] * Vector3(1, 0.6, 1), 3, 0.42, 1.6))
+
+## Oil drum: the lid flips up, hoops roll off, and black drops splash out over the growing puddle.
+func _spill(push: Vector3) -> void:
+	_flash(Vector3(0.0, 0.45, 0.0), 1.0, 5.0, 0.09, OIL[0])
+	var lid := CylinderMesh.new()
+	lid.top_radius = 0.275
+	lid.bottom_radius = 0.275
+	lid.height = 0.035
+	lid.radial_segments = 14
+	_throw(Models.piece(lid, "gunlight"), Vector3(0.0, 0.86, 0.0), push * 0.6 + Vector3(0.3, 5.2, 0.0), Vector3(11.0, 1.0, 3.0), 0.03)
+	for i in 2:
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = 0.265
+		hoop.outer_radius = 0.31
+		hoop.rings = 14
+		hoop.ring_segments = 5
+		var side: Vector3 = Vector3(1.0 - 2.0 * i, 0.0, 0.5 - i).normalized()
+		_throw(Models.piece(hoop, "metal"), Vector3(0.0, 0.25 + 0.4 * i, 0.0), side * 2.0 + push * 0.8 + Vector3.UP * 2.4, Vector3(4.0, 2.0, 7.0 * (1 - 2 * i)), 0.05)
+	for i in 6:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6.0 + 0.3)
+		var stave: MeshInstance3D = _box(Vector3(0.24, 0.62, 0.025), "gun", Vector3.ZERO)
+		_throw(stave, out * 0.27 + Vector3(0.0, 0.42, 0.0), out * randf_range(1.3, 2.2) + push * 0.7 + Vector3.UP * randf_range(0.6, 1.6), out.cross(Vector3.DOWN) * randf_range(3.0, 5.0), 0.03)
+		stave.rotation.y = atan2(out.x, out.z)
+	for i in 18:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+		var drop: Puff = _puff(Vector3(0.0, 0.5, 0.0), randf_range(0.10, 0.26), out * randf_range(0.8, 2.8) + push * 0.6 + Vector3.UP * randf_range(2.0, 4.6), randf_range(0.5, 0.75), OIL)
+		drop.fire = false
+
+## Explosive barrel: a white-hot flash, a rolling fireball, a ring over the floor, then dark smoke.
+func _fireball(blast: float) -> void:
+	_flash(Vector3(0.0, 0.6, 0.0), blast * 1.9, 9.0, 0.13, Color("ffcf6a"))
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.55, 0.18)
+	_light.omni_range = blast * 2.6
+	_light.position = Vector3(0.0, 1.2, 0.0)
+	add_child(_light)
+	var ring := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * blast * 2.15
+	ring.mesh = plane
+	var paint := ShaderMaterial.new()
+	paint.shader = SHOCK
+	paint.set_shader_parameter("seed", randf() * TAU)
+	ring.material_override = paint
+	ring.layers = DRAW_LAYER
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(0.0, 0.05, 0.0)
+	add_child(ring)
+	_flashes.append({"node": ring, "born": 0.0, "life": 0.42})
+	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.62)
+	for i in 9:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 9.0 + randf() * 0.4)
+		_fire_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, 0.9), 0.0), randf_range(0.9, 1.4), out * blast * randf_range(1.5, 2.6) + Vector3.UP * randf_range(0.3, 1.8), randf_range(0.42, 0.66))
+	for i in 5:
+		_fire_puff(Vector3(randf_range(-0.3, 0.3), 1.0 + 0.25 * i, randf_range(-0.3, 0.3)), randf_range(0.8, 1.2), Vector3(randf_range(-0.6, 0.6), randf_range(2.2, 3.6), randf_range(-0.6, 0.6)), randf_range(0.6, 0.95))
+	for i in 12:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.3)
+		var hot: bool = i % 3 == 0
+		var chunk: MeshInstance3D = _box(Vector3(0.07, 0.07, 0.07) if hot else Vector3(randf_range(0.10, 0.20), randf_range(0.2, 0.42), 0.03), "orange" if hot else ["gunlight", "polymer"][i % 2], Vector3.ZERO)
+		_throw(chunk, out * 0.3 + Vector3(0.0, 0.5, 0.0), out * randf_range(3.5, 6.5) + Vector3.UP * randf_range(2.5, 5.0), Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), 0.04)
+
+func _placed(crate: Array, turn: float) -> Array:
+	return [(crate[0] as Vector3).rotated(Vector3.UP, turn), crate[1], turn + deg_to_rad(float(crate[2]))]
+
+## Breaks one crate, given as [centre, size, yaw], into planks, a lid and corner caps.
+func _shatter(crate: Array, push: Vector3, force: float, fall_open: bool) -> void:
+	var centre: Vector3 = crate[0]
+	var size: Vector3 = crate[1]
+	var turn: float = crate[2]
+	for i in 4:
+		var out := Vector3.BACK.rotated(Vector3.UP, turn + i * PI * 0.5)
+		var wide: float = size.x if i % 2 == 0 else size.z
+		var deep: float = (size.z if i % 2 == 0 else size.x) * 0.5
+		var rows: int = 1 if fall_open else 2
+		for row in rows:
+			var tall: float = size.y / rows
+			var up: float = (row + 0.5) * tall - size.y * 0.5
+			var plank := Node3D.new()
+			plank.add_child(_box(Vector3(wide * 0.94, tall * 0.92, 0.035), "polymer", Vector3.ZERO))
+			plank.add_child(_box(Vector3(wide * 0.56, tall * 0.5, 0.05), "dark", Vector3.ZERO))
+			var speed: Vector3 = out * randf_range(1.5, 2.4) * force + push + Vector3.UP * (randf_range(0.4, 1.0) if fall_open else randf_range(1.2, 3.0)) * force
+			var spin: Vector3 = out.cross(Vector3.DOWN) * (4.2 if fall_open else randf_range(4.0, 9.0)) + Vector3(0.0, 0.0 if fall_open else randf_range(-4.0, 4.0), 0.0)
+			_throw(plank, centre + out * deep + Vector3.UP * up, speed, spin, 0.03)
+			plank.rotation.y = turn + i * PI * 0.5
+	var lid: Node3D = _box(Vector3(size.x, 0.05, size.z), "gun", Vector3.ZERO)
+	lid.add_child(_box(Vector3(size.x * 0.7, 0.03, 0.05), "metal", Vector3(0.0, 0.035, 0.0)))
+	lid.add_child(_box(Vector3(0.05, 0.03, 0.05), "orange", Vector3(size.x * 0.34, 0.04, size.z * 0.3)))
+	_throw(lid, centre + Vector3.UP * size.y * 0.5, push * 0.5 + Vector3(randf_range(-0.4, 0.4), 4.4 if fall_open else 2.8, randf_range(-0.4, 0.4)) * force, Vector3(randf_range(4.0, 7.0), randf_range(-2.0, 2.0), randf_range(-3.0, 3.0)), 0.03)
+	lid.rotation.y = turn
+	for i in 6:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, turn + i * TAU / 6.0)
+		_throw(_box(Vector3.ONE * 0.06, "gunlight", Vector3.ZERO), centre + out * size.x * 0.4 + Vector3.UP * randf_range(-0.2, 0.2), out * randf_range(2.0, 3.6) * force + push + Vector3.UP * randf_range(1.5, 3.8), Vector3(randf_range(-12, 12), randf_range(-12, 12), 0.0), 0.035)
+
+func _box(size: Vector3, paint: String, at: Vector3) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var part: MeshInstance3D = Models.piece(mesh, paint)
+	part.position = at
+	return part
+
+func _throw(node: Node3D, at: Vector3, speed: Vector3, spin: Vector3, rest: float) -> Piece:
+	node.position = at
+	add_child(node)
+	var piece := Piece.new()
+	piece.node = node
+	piece.speed = speed
+	piece.spin = spin
+	piece.rest = rest
+	piece.born = _age
+	piece.life = PIECE_LIFE * randf_range(0.8, 1.1)
+	_pieces.append(piece)
+	return piece
+
+func _dust(at: Vector3, count: int, size: float, speed: float) -> void:
+	for i in count:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / count + randf() * 0.5)
+		_puff(at + out * 0.25 + Vector3.UP * 0.18, size * randf_range(0.7, 1.2), out * speed * randf_range(0.7, 1.2) + Vector3.UP * 0.5, randf_range(0.38, 0.55), DUST)
+
+func _fire_puff(at: Vector3, size: float, speed: Vector3, life: float) -> void:
+	_puff(at, size, speed, life, FIRE).fire = true
+
+func _puff(at: Vector3, size: float, speed: Vector3, life: float, tones: Array[Color]) -> Puff:
+	var puff := Puff.new()
+	puff.node = _quad(PUFF)
+	puff.node.position = at
+	puff.speed = speed
+	puff.born = _age
+	puff.life = life
+	puff.size = size
+	_tone(puff, tones, tones, 0.0)
+	(puff.node.material_override as ShaderMaterial).set_shader_parameter("seed", randf())
+	(puff.node.material_override as ShaderMaterial).set_shader_parameter("ink_width", clampf(0.045 / size, 0.03, 0.12))
+	puff.node.scale = Vector3.ONE * size * 0.3
+	_puffs.append(puff)
+	return puff
+
+func _tone(puff: Puff, from: Array[Color], to: Array[Color], share: float) -> void:
+	var paint: ShaderMaterial = puff.node.material_override as ShaderMaterial
+	var names: Array[String] = ["light_tone", "mid_tone", "dark_tone"]
+	for i in 3:
+		paint.set_shader_parameter(names[i], from[i].lerp(to[i], share))
+
+func _flash(at: Vector3, size: float, points: float, life: float, tone: Color) -> void:
+	var star: MeshInstance3D = _quad(STAR)
+	var paint: ShaderMaterial = star.material_override as ShaderMaterial
+	paint.set_shader_parameter("core_color", Color(1.0, 0.98, 0.92))
+	paint.set_shader_parameter("body_color", tone)
+	paint.set_shader_parameter("points", points)
+	paint.set_shader_parameter("turn", randf() * TAU)
+	star.position = at
+	star.scale = Vector3.ONE * size
+	_flashes.append({"node": star, "born": _age, "life": life})
+
+func _quad(shader: Shader) -> MeshInstance3D:
+	var quad := MeshInstance3D.new()
+	quad.mesh = QuadMesh.new()
+	quad.layers = DRAW_LAYER
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quad.extra_cull_margin = 1.0
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	quad.material_override = paint
+	add_child(quad)
+	return quad
+
+func _later(wait: float, action: Callable) -> void:
+	_waiting.append({"at": _age + wait, "do": action})
+
+func _process(delta: float) -> void:
+	_age += delta
+	for item in _waiting.duplicate():
+		if _age >= float(item["at"]):
+			_waiting.erase(item)
+			(item["do"] as Callable).call()
+	for flash in _flashes.duplicate():
+		var t: float = (_age - float(flash["born"])) / float(flash["life"])
+		var node: MeshInstance3D = flash["node"]
+		if t >= 1.0:
+			_flashes.erase(flash)
+			node.queue_free()
+		else:
+			(node.material_override as ShaderMaterial).set_shader_parameter("age", t)
+	for piece in _pieces.duplicate():
+		_move_piece(piece, delta)
+	for puff in _puffs.duplicate():
+		_move_puff(puff, delta)
+	if _light != null:
+		_light.light_energy = 9.0 * pow(maxf(1.0 - _age / 0.5, 0.0), 2.0)
+	if _pieces.is_empty() and _puffs.is_empty() and _waiting.is_empty() and _flashes.is_empty():
+		queue_free()
+
+func _move_piece(piece: Piece, delta: float) -> void:
+	var age: float = _age - piece.born
+	if age >= piece.life:
+		_pieces.erase(piece)
+		piece.node.queue_free()
+		return
+	piece.speed.y -= GRAVITY * delta
+	piece.node.position += piece.speed * delta
+	var turn: float = piece.spin.length()
+	if turn > 0.01:
+		piece.node.global_rotate(piece.spin / turn, turn * delta)
+	if piece.node.position.y < piece.rest and piece.speed.y < 0.0:
+		if not piece.breaks.is_empty():
+			_land(piece)
+			return
+		piece.node.position.y = piece.rest
+		piece.speed = Vector3(piece.speed.x * 0.55, -piece.speed.y * 0.32, piece.speed.z * 0.55)
+		piece.spin *= 0.5
+		if piece.speed.y < 0.7:
+			piece.speed.y = 0.0
+			_settle(piece)
+	var left: float = piece.life - age
+	piece.node.scale = Vector3.ONE * maxf(minf(left / SHRINK_TIME, 1.0), 0.01)
+
+## Lies the piece flat on its widest side once it stops bouncing.
+func _settle(piece: Piece) -> void:
+	piece.spin = Vector3.ZERO
+	var basis: Basis = piece.node.basis.orthonormalized()
+	var up: Vector3 = basis.y
+	var flat: Mesh = (piece.node as MeshInstance3D).mesh if piece.node is MeshInstance3D else (piece.node.get_child(0) as MeshInstance3D).mesh
+	var size: Vector3 = flat.get_aabb().size
+	if size.z < size.y:
+		up = basis.z
+	var want: Vector3 = Vector3.UP if up.y >= 0.0 else Vector3.DOWN
+	if up.cross(want).length() > 0.001:
+		piece.node.basis = Basis(Quaternion(up, want).slerp(Quaternion.IDENTITY, 0.35)) * basis
+
+func _land(piece: Piece) -> void:
+	var at: Vector3 = piece.node.position
+	_pieces.erase(piece)
+	piece.node.queue_free()
+	_flash(at, 1.1, 6.0, 0.10, DUST[0])
+	_shatter([at, piece.breaks[0], piece.breaks[1]], piece.speed * Vector3(0.5, 0.0, 0.5), 0.9, false)
+	_dust(at * Vector3(1, 0, 1), 5, 0.45, 1.5)
+
+func _move_puff(puff: Puff, delta: float) -> void:
+	var t: float = (_age - puff.born) / puff.life
+	if t >= 1.0:
+		_puffs.erase(puff)
+		puff.node.queue_free()
+		return
+	var paint: ShaderMaterial = puff.node.material_override as ShaderMaterial
+	var drop: bool = puff.speed.y != 0.0 and not puff.fire and puff.size < 0.3
+	if drop:
+		puff.speed.y -= GRAVITY * delta
+		puff.node.position += puff.speed * delta
+		puff.node.scale = Vector3.ONE * puff.size
+		if puff.node.position.y < 0.05:
+			_puffs.erase(puff)
+			puff.node.queue_free()
+		return
+	puff.speed *= exp(-(5.0 if puff.fire else 3.5) * delta)
+	puff.speed.y += (2.2 if puff.fire else 0.4) * delta
+	puff.node.position += puff.speed * delta
+	puff.node.scale = Vector3.ONE * puff.size * (0.3 + 0.7 * (1.0 - pow(1.0 - minf(t * 2.2, 1.0), 3.0)))
+	paint.set_shader_parameter("worn", smoothstep(0.45, 1.0, t))
+	if puff.fire:
+		if t < 0.45:
+			_tone(puff, FIRE, EMBER, smoothstep(0.12, 0.45, t))
+		else:
+			_tone(puff, EMBER, SMOKE, smoothstep(0.45, 0.7, t))
+		paint.set_shader_parameter("power", lerpf(1.5, 1.0, minf(t * 2.0, 1.0)))
