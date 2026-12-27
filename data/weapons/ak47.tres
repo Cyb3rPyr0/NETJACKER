@@ -7,6 +7,7 @@ script = ExtResource("1_weapon")
 display_name = "AK-47"
 damage = 1.25
 spread_degrees = 4.0
+auto_spread_degrees = 4.0
 magazine_size = 20
 chamber_bonus = 1
 fire_interval = 0.13

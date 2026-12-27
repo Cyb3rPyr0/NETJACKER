@@ -4,7 +4,8 @@ extends Area3D
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 
-const LIFT_DROP: float = 0.3
+## The drawn bolt never sinks closer to the floor than this.
+const LOWEST: float = 0.12
 ## Width and length of the drawn bolt with its glow, in metres.
 const BOLT_WIDTH: float = 0.40
 const BOLT_LENGTH: float = 0.85
@@ -18,8 +19,10 @@ var damage: float = 1.0
 var knockback: float = 120.0
 var homing: bool = false
 var pierce: int = 0
-## Height of the barrel above the flight line. Only the drawn bullet starts there; hits stay on the line.
+## Height of the drawn bolt above the flight line. Hits stay on the line.
 var lift: float = 0.0
+## How much `lift` falls per metre. It never changes in flight, so the bolt is drawn along one straight line.
+var lift_fall: float = 0.0
 var bolt_size: float = 1.0
 var bolt_glow: float = 0.75
 var _struck: Array[Node] = []
@@ -47,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	var step: float = Scale.metres(speed) * delta
 	global_position += direction * step
 	_travelled += step * Scale.PIXELS_PER_METRE
-	lift = move_toward(lift, 0.0, step * LIFT_DROP)
+	lift = maxf(lift - lift_fall * step, LOWEST - global_position.y)
 	_draw_bolt()
 	if _travelled >= max_range:
 		queue_free()

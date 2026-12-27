@@ -6,6 +6,7 @@
 script = ExtResource("1_weapon")
 display_name = "Repeater"
 damage = 1.0
+auto_spread_degrees = 4.0
 magazine_size = 12
 chamber_bonus = 1
 fire_interval = 0.12

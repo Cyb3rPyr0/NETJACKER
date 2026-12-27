@@ -25,6 +25,7 @@ const PULSE_RADIUS: float = 100.0
 const PULSE_KNOCKBACK: float = 160.0
 const PulseScript := preload("res://scripts/render/test_pulse.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const Weapon := preload("res://scripts/render/test_weapon.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
@@ -32,8 +33,6 @@ const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
 
 var aim_direction: Vector2 = Vector2.RIGHT
-## Metres from the player to the cursor on the floor.
-var aim_distance: float = 6.0
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
@@ -182,24 +181,26 @@ func _paint_body(color: Color) -> void:
 	_body.set_tint(color)
 
 func _update_aim() -> void:
+	var flat: Vector2 = cursor_offset(Weapon.FLIGHT_HEIGHT)
+	if flat.length() > 0.05:
+		aim_direction = flat.normalized()
+
+## Where the cursor points at `height` above the floor, measured from the player. Zero when it points nowhere.
+func cursor_offset(height: float) -> Vector2:
 	if _camera == null:
 		_camera = get_viewport().get_camera_3d()
 	if _camera == null:
-		return
+		return Vector2.ZERO
 	var mouse: Vector2 = get_viewport().get_mouse_position()
 	var origin: Vector3 = _camera.project_ray_origin(mouse)
 	var ray: Vector3 = _camera.project_ray_normal(mouse)
 	if absf(ray.y) < 0.0001:
-		return
-	var hit_y: float = global_position.y
-	var distance: float = (hit_y - origin.y) / ray.y
+		return Vector2.ZERO
+	var distance: float = (global_position.y + height - origin.y) / ray.y
 	if distance <= 0.0:
-		return
+		return Vector2.ZERO
 	var point: Vector3 = origin + ray * distance
-	var flat: Vector2 = Vector2(point.x - global_position.x, point.z - global_position.z)
-	if flat.length() > 0.05:
-		aim_direction = flat.normalized()
-		aim_distance = flat.length()
+	return Vector2(point.x - global_position.x, point.z - global_position.z)
 
 func _dodge_strike() -> void:
 	for node in get_tree().get_nodes_in_group("enemy"):
