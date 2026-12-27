@@ -22,6 +22,8 @@ const SWEEP_HOLD: float = 0.09
 const SWEEP_RETURN: float = 0.16
 const SWEEP_ANGLE: float = deg_to_rad(95.0)
 
+const FREE_ARM_LIFT: float = deg_to_rad(10.0)
+
 ## Finger curl in degrees: first joint, second joint, index first, index second, thumb swing, thumb bend.
 const TRIGGER_GRIP: Array[float] = [30.0, 62.0, 8.0, 6.0, 40.0, 20.0]
 const FIST_GRIP: Array[float] = [42.0, 70.0, 42.0, 70.0, 40.0, 24.0]
@@ -162,10 +164,18 @@ func _solve() -> void:
 		_place_left_hand(weapon, Basis(Vector3.UP, chest))
 		for bone in _left_arm:
 			_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone).slerp(_clean[bone], free))
+	_lift_free_arm(one_handed)
 	for bone in _fingers:
 		_skeleton.set_bone_pose_rotation(bone, _fingers[bone])
 	_model.transform = weapon
 	muzzle = weapon * Transform3D(Basis.IDENTITY, _hold["muzzle"])
+
+## A hanging left hand rests outside the coat instead of in it.
+func _lift_free_arm(weight: float) -> void:
+	var height: float = _origin("hand.L").y - _origin("hips").y
+	var lift: float = FREE_ARM_LIFT * weight * (1.0 - smoothstep(0.08, 0.30, height))
+	if lift > 0.0:
+		_set_global_basis(_bone("upper.L"), Basis(Vector3.BACK, lift) * _skeleton.get_bone_global_pose(_bone("upper.L")).basis)
 
 func _sweep_pose(middle: Vector3, yaw: float, sweep_yaw: float, phase: float) -> Transform3D:
 	var hands := Basis(Vector3.UP, yaw + sweep_yaw * 0.62)
