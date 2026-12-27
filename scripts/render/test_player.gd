@@ -74,12 +74,14 @@ var _refresh_progress: float = 0.0
 var _camera: Camera3D
 
 @onready var _body: Node3D = $Body
+var _floor_glow: Node3D
 var _fire_left: float = 0.0
 const FIRE_TIME: float = 0.12
 
 func _ready() -> void:
 	add_to_group("player")
-	add_child(FloorGlow.new())
+	_floor_glow = FloorGlow.new()
+	add_child(_floor_glow)
 	_camera = get_viewport().get_camera_3d()
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null:
@@ -137,6 +139,7 @@ func _update_body(delta: float) -> void:
 		_body.face(aim_direction)
 	_body.track_aim(aim_direction)
 	_body.animate(delta, travel, invulnerable)
+	_floor_glow.rotation.y = _body.rotation.y
 
 func hold_weapon(weapon_id: String) -> void:
 	if _body == null:
