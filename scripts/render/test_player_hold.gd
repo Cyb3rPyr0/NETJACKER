@@ -3,6 +3,7 @@ extends RefCounted
 ## Turns the upper body toward the aim, then bends both arms so the hands meet the grips.
 
 const Models := preload("res://scripts/render/test_weapon_models.gd")
+const Toon := preload("res://scripts/render/test_toon.gd")
 
 ## One sheet pixel of the player model, in metres.
 const PX: float = 1.8 / 520.0
@@ -57,10 +58,14 @@ func _init(skeleton: Skeleton3D) -> void:
 		for part in ["f0a", "f0b", "f1a", "f1b", "f2a", "f2b", "f3a", "f3b", "tha", "thb"]:
 			_touched.append(_bone("%s.%s" % [part, side]))
 
+func model() -> Node3D:
+	return _model
+
 func equip(weapon_id: String) -> void:
 	if _model != null:
 		_model.queue_free()
 	_model = Models.build(weapon_id)
+	Toon.mark(_model)
 	_skeleton.add_child(_model)
 	_hold = Models.HOLDS[Models.model_id(weapon_id)]
 	_blade = bool(_hold.get("blade", false))

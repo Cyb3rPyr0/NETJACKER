@@ -29,6 +29,8 @@ const TONES: Dictionary = {
 	"dark": ["090911", "0e0e19", "151422", "1e1b2d"],
 }
 
+static var _marked: Shader = null
+
 ## Paints every mesh under `root`. Returns the materials that may be tinted.
 static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.009) -> Array[ShaderMaterial]:
 	var outline := ShaderMaterial.new()
@@ -49,6 +51,18 @@ static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.
 					tinted.append(material)
 			mesh.set_surface_override_material(i, made[key])
 	return tinted
+
+## Lets the dodge trail find the player on screen: it never draws over a marked mesh.
+static func mark(root: Node3D) -> void:
+	if _marked == null:
+		_marked = Shader.new()
+		_marked.code = TOON.code.replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, 255;")
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		for i in mesh.get_surface_override_material_count():
+			var material := mesh.get_surface_override_material(i) as ShaderMaterial
+			if material != null and material.shader == TOON:
+				material.shader = _marked
 
 static func _material(key: String, brighten: float) -> ShaderMaterial:
 	var tones: Array = TONES.get(key, TONES["coat"])

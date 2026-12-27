@@ -7,6 +7,7 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const Hold := preload("res://scripts/render/test_player_hold.gd")
 const Coat := preload("res://scripts/render/test_player_coat.gd")
 const Glow := preload("res://scripts/render/test_player_glow.gd")
+const Trail := preload("res://scripts/render/test_dodge_trail.gd")
 
 ## Ground speed of the run clip at normal rate, in metres per second.
 const RUN_CLIP_SPEED: float = 5.897
@@ -24,6 +25,7 @@ var _fall: float = 0.0
 var _hold: Hold
 var _coat: Coat
 var _skeleton: Skeleton3D
+var _trail: Trail
 
 func _ready() -> void:
 	var model: Node3D = MODEL.instantiate() as Node3D
@@ -34,11 +36,17 @@ func _ready() -> void:
 	_anim.get_animation("run").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("dash").loop_mode = Animation.LOOP_NONE
 	_materials = Toon.paint(model)
+	Toon.mark(model)
+	var parts: Array[MeshInstance3D] = []
+	parts.assign(model.find_children("*", "MeshInstance3D", true, false))
 	Glow.add(model)
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_hold = Hold.new(_skeleton)
 	_hold.equip("pistol")
 	_coat = Coat.new(_skeleton)
+	_trail = Trail.new()
+	add_child(_trail)
+	_trail.setup(_skeleton, parts)
 	reset()
 
 ## `travel` is ground velocity in metres per second, x and z.
@@ -48,6 +56,7 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
 		position.y = 0.16 * _fall
 		_coat.advance(delta, 0.0)
+		_trail.advance(delta, false, _hold.model())
 		return
 	var speed: float = travel.length()
 	if speed > RUN_MIN_SPEED:
@@ -66,6 +75,7 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	_anim.advance(delta)
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing)
 	_coat.advance(delta, speed)
+	_trail.advance(delta, dashing, _hold.model())
 
 func equip(weapon_id: String) -> void:
 	_hold.equip(weapon_id)
@@ -88,6 +98,7 @@ func start_dash(direction: Vector2) -> void:
 	_target_yaw = _yaw_of(direction)
 	_anim.stop(true)
 	_anim.play("dash", 0.03, 1.0)
+	_trail.start(Vector3(direction.x, 0.0, direction.y))
 
 func face(direction: Vector2) -> void:
 	if direction != Vector2.ZERO:
@@ -108,6 +119,7 @@ func reset() -> void:
 	rotation = Vector3(0.0, _yaw, 0.0)
 	position.y = 0.0
 	_coat.reset()
+	_trail.clear()
 	_anim.play("idle")
 
 func _play(clip: String, rate: float) -> void:
