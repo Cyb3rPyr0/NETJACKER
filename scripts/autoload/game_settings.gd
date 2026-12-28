@@ -1,8 +1,10 @@
 extends Node
-## Remembers volume and fullscreen. Applied as soon as the game starts.
+## Remembers volume, fullscreen and changed binds. Applied as soon as the game starts.
 
 const PATH: String = "user://options.cfg"
 const SECTION: String = "options"
+## Only binds that differ from the project's own are kept, as "action.keys" or "action.pad".
+const BINDS: String = "binds"
 
 var volume: float = 1.0
 var fullscreen: bool = false
@@ -17,6 +19,11 @@ func load_and_apply() -> void:
 	if cfg.load(PATH) == OK:
 		volume = clampf(float(cfg.get_value(SECTION, "volume", 1.0)), 0.0, 1.0)
 		fullscreen = bool(cfg.get_value(SECTION, "fullscreen", false))
+		for action in KeyBinds.actions():
+			for pad in [false, true]:
+				var bind: InputEvent = KeyBinds.from_code(str(cfg.get_value(BINDS, _bind_name(action, pad), "")))
+				if bind != null:
+					KeyBinds.rebind(action, pad, bind)
 	else:
 		volume = 1.0
 		fullscreen = false
@@ -27,7 +34,16 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value(SECTION, "volume", volume)
 	cfg.set_value(SECTION, "fullscreen", fullscreen)
+	for action in KeyBinds.actions():
+		for pad in [false, true]:
+			var id: String = KeyBinds.code(KeyBinds.bound(action, pad))
+			if id != KeyBinds.code(KeyBinds.usual(action, pad)):
+				cfg.set_value(BINDS, _bind_name(action, pad), id)
 	cfg.save(PATH)
+
+
+func _bind_name(action: String, pad: bool) -> String:
+	return "%s.%s" % [action, "pad" if pad else "keys"]
 
 
 func apply() -> void:

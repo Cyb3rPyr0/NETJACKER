@@ -6,6 +6,7 @@ signal main_menu_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudPanel := preload("res://scripts/render/hud/hud_panel.gd")
+const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
@@ -17,6 +18,8 @@ var _no_button: Button
 var _lounge_button: Button
 var _seed_label: Label
 var _confirm: Control
+## The pause bind on the keyboard and on the controller.
+var _keys: Array[HudKey] = []
 var _main_panel: Control
 var run_seed: int = 0
 
@@ -47,7 +50,15 @@ func _ready() -> void:
 	_lounge_button = _button("BACK TO LOUNGE", _lounge)
 	col.add_child(_lounge_button)
 	col.add_child(_button("MAIN MENU", _menu))
-	col.add_child(_text("ESC OR START TO RESUME", 13, Art.DIM))
+	var hint := HBoxContainer.new()
+	hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	hint.add_theme_constant_override("separation", 8)
+	col.add_child(hint)
+	for pad in [false, true]:
+		var key := HudKey.new(13)
+		_keys.append(key)
+		hint.add_child(key)
+		hint.add_child(_text("TO RESUME" if pad else "OR", 13, Art.DIM))
 	_build_confirm(wrap)
 
 func _panel(wrap: Control) -> HudPanel:
@@ -93,6 +104,8 @@ func pause() -> void:
 		return
 	get_tree().paused = true
 	visible = true
+	for i in _keys.size():
+		_keys[i].show_action("pause", i == 1)
 	_lounge_button.visible = not in_lounge
 	if _confirm != null:
 		_confirm.visible = false

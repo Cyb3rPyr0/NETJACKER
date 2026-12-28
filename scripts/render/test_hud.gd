@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudPanel := preload("res://scripts/render/hud/hud_panel.gd")
+const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudBar := preload("res://scripts/render/hud/hud_bar.gd")
 const HudDial := preload("res://scripts/render/hud/hud_dial.gd")
 const HudAmmo := preload("res://scripts/render/hud/hud_ammo.gd")
@@ -15,6 +16,13 @@ const GUNS: Dictionary = {
 	"ak47": preload("res://assets/ui/hud/gun_ak47.png"),
 	"shotgun": preload("res://assets/ui/hud/gun_shotgun.png"),
 	"katana": preload("res://assets/ui/hud/gun_katana.png"),
+	"revolver": preload("res://assets/ui/hud/gun_revolver.png"),
+	"desert_eagle": preload("res://assets/ui/hud/gun_desert_eagle.png"),
+	"dual_pistols": preload("res://assets/ui/hud/gun_dual_pistols.png"),
+	"dual_mac10s": preload("res://assets/ui/hud/gun_dual_mac10s.png"),
+	"mp5": preload("res://assets/ui/hud/gun_mp5.png"),
+	"battleaxe": preload("res://assets/ui/hud/gun_battleaxe.png"),
+	"energy_blade": preload("res://assets/ui/hud/gun_energy_blade.png"),
 }
 
 const MARGIN: int = 14
@@ -57,6 +65,9 @@ var _map_panel: HudPanel
 var _minimap: HudMap
 var _prompt_panel: HudPanel
 var _prompt: Label
+var _prompt_detail: Label
+var _prompt_key: HudKey
+var _prompt_shown: String = ""
 var _summary_panel: HudPanel
 var _summary: Label
 var _boss_panel: HudPanel
@@ -112,10 +123,21 @@ func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Ar
 	if shown:
 		_minimap.show_rooms(visited, kinds, current, cells)
 
-func show_prompt(text: String) -> void:
+## `action` puts the key bound to it in front of the first line. Later lines go below.
+func show_prompt(text: String, action: String = "") -> void:
 	_build()
-	_prompt.text = text
+	var asked: String = action + "|" + text
+	if asked == _prompt_shown:
+		return
+	_prompt_shown = asked
+	_prompt.text = text.get_slice("\n", 0)
+	_prompt_detail.text = text.substr(_prompt.text.length() + 1)
+	_prompt_detail.visible = not _prompt_detail.text.is_empty()
+	_prompt_key.visible = not action.is_empty()
+	if _prompt_key.visible:
+		_prompt_key.show_action(action)
 	_prompt_panel.visible = not text.is_empty()
+	_prompt_panel.reset_size()
 
 func show_summary(text: String) -> void:
 	_build()
@@ -242,9 +264,17 @@ func _build() -> void:
 	_status_panel.visible = false
 
 	_prompt_panel = HudPanel.new(false, 0.36)
-	_prompt = _message(17, Art.PALE)
 	_prompt_panel.custom_minimum_size = Vector2(420, 60)
-	_prompt_panel.add_child(_prompt)
+	var prompt := _column(_prompt_panel, 4)
+	prompt.alignment = BoxContainer.ALIGNMENT_CENTER
+	var asked := _row(prompt, 10)
+	asked.alignment = BoxContainer.ALIGNMENT_CENTER
+	_prompt_key = HudKey.new()
+	asked.add_child(_prompt_key)
+	_prompt = _message(17, Art.PALE)
+	asked.add_child(_prompt)
+	_prompt_detail = _message(15, Art.PALE)
+	prompt.add_child(_prompt_detail)
 	_dock(root, _prompt_panel, Control.PRESET_CENTER_BOTTOM, PROMPT_LIFT)
 	_prompt_panel.visible = false
 
