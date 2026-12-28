@@ -5,13 +5,24 @@ extends RefCounted
 
 const PATH_HALF_WIDTH := 1.5
 const PATH_TILE := "a"
-const SMALL: Array[String] = ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"]
+const LAMP_TILE := "b"
+## Tiles that have a long lamp, and where on the tile it is.
+const LAMPS: Dictionary = {"b": Vector3(0.0, 0.0, 0.74), "4x4-a": Vector3(0.0, 0.0, 1.72), "2x4-b": Vector3(0.74, 0.0, 0.0)}
 ## Cells covered by each larger tile, before turning.
 const LARGE: Dictionary = {
 	"4x4-a": Vector2i(2, 2),
 	"4x4-b": Vector2i(2, 2),
 	"2x4-a": Vector2i(1, 2),
 	"2x4-b": Vector2i(1, 2),
+}
+## Tiles used in each kind of room, and whether the floor is broken.
+const THEMES: Dictionary = {
+	"fight": {"small": ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"], "large": ["4x4-a", "4x4-b", "2x4-a", "2x4-b"], "holes": true},
+	"lounge": {"small": ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"], "large": ["4x4-a", "4x4-b", "2x4-a", "2x4-b"], "holes": false},
+	"shop": {"small": ["a", "c", "j"], "large": ["4x4-a", "2x4-b"], "holes": false},
+	"item": {"small": ["j"], "large": [], "holes": false},
+	"boss": {"small": ["a", "b", "g"], "large": ["4x4-a", "4x4-b", "2x4-a"], "holes": false},
+	"cache": {"small": ["c", "j"], "large": [], "holes": false},
 }
 const HOLES: Dictionary = {
 	"hole-2x2": Vector2i(1, 1),
@@ -29,14 +40,13 @@ const HOLE_HEIGHT := 1.2
 const HOLE_DOOR_GAP := 3.6
 const HOLE_SPAWN_GAP := 2.8
 const HOLE_GAP := 2.4
-## Shop stands and rewards line up here, so the ground stays whole.
-const STANDS := Rect2(-5.4, -0.8, 10.8, 3.6)
-const STANDS_GAP := 1.0
-## The secret stash stands in this corner.
-const STASH := Vector2(1.6, 1.6)
+const HOLE_STASH_GAP := 1.2
+## One floor lamp for about this many cells, at least this far apart.
+const CELLS_PER_LAMP := 26.0
+const LAMP_GAP := 6.0
 
-## Returns every hole as {at, radius}. Nothing should stand inside one.
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, holes: bool = true) -> Array[Dictionary]:
+## `spots` holds the room's middle and its stash corner. Returns every hole as {at, radius} and every lamp.
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String, spots: Dictionary) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
@@ -60,31 +70,57 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 				continue
 			if corners < 4:
 				_cut_tile(root, _place(at, rng.randi_range(0, 3), step), at, outline)
-			elif on_path(at, doors):
+			elif on_path(at, doors, spots.middle):
 				_lay(places, PATH_TILE, _place(at, rng.randi_range(0, 3), step))
 			else:
 				open[Vector2i(x, y)] = true
 	var broken: Array[Dictionary] = []
 	var area: int = open.size()
-	if holes:
+	var tiles: Dictionary = THEMES[theme]
+	if tiles.holes:
 		var kinds: Array = _shuffled(HOLES.keys(), rng)
 		for i in clampi(roundi(area / CELLS_PER_HOLE), 1, kinds.size()):
-			_fit(places, open, kinds[i], HOLES[kinds[i]], bounds, step, rng, doors, broken)
-	for id in LARGE:
+			_fit(places, open, kinds[i], HOLES[kinds[i]], bounds, step, rng, doors, broken, spots)
+	for id in tiles.large:
 		for i in maxi(1, roundi(area / CELLS_PER_LARGE)):
-			_fit(places, open, id, LARGE[id], bounds, step, rng, doors, broken)
-	for cell in open:
-		_lay(places, SMALL[rng.randi_range(0, SMALL.size() - 1)], _place(_middle(cell, Vector2i.ONE, bounds, step), rng.randi_range(0, 3), step))
+			_fit(places, open, id, LARGE[id], bounds, step, rng, doors, broken, spots)
+	var lamps: Array[Dictionary] = []
+	var lit: Dictionary = {}
+	var most: int = roundi(area / CELLS_PER_LAMP)
+	for id in ["4x4-a", "2x4-b"]:
+		for place in places.get(id, []).duplicate():
+			if lamps.size() * 2 < most and _light(lit, lamps, id, place):
+				places[id].erase(place)
+	for cell in _shuffled(open.keys(), rng):
+		var at: Vector2 = _middle(cell, Vector2i.ONE, bounds, step)
+		var quarter: int = rng.randi_range(0, 3)
+		var place := _place(at, quarter, step)
+		if lamps.size() >= most or not _light(lit, lamps, LAMP_TILE, place):
+			_lay(places, tiles.small[rng.randi_range(0, tiles.small.size() - 1)], place)
+	_draw(root, places, false)
+	_draw(root, lit, true)
+	for hole in broken:
+		_block_hole(root, hole)
+	return {"holes": broken, "lamps": lamps}
+
+static func _draw(root: Node3D, places: Dictionary, lit: bool) -> void:
 	for id in places:
 		var laid: Array[Transform3D] = []
 		laid.assign(places[id])
-		EnvPanels.scatter(root, EnvPanels.floor_mesh(id), laid)
-	for hole in broken:
-		_block_hole(root, hole)
-	return broken
+		EnvPanels.scatter(root, EnvPanels.floor_mesh(id, lit), laid)
+
+## Lays a tile with its lamp on, unless another floor lamp is too close.
+static func _light(lit: Dictionary, lamps: Array[Dictionary], id: String, place: Transform3D) -> bool:
+	var at: Vector3 = place * (LAMPS[id] as Vector3)
+	at.y = 0.7
+	if lamps.any(func(lamp: Dictionary) -> bool: return lamp.at.distance_to(at) < LAMP_GAP):
+		return false
+	_lay(lit, id, place)
+	lamps.append({"at": at, "kind": EnvLights.FLOOR})
+	return true
 
 ## Puts one tile on free cells picked at random. Skips it when nothing fits.
-static func _fit(places: Dictionary, open: Dictionary, id: String, size: Vector2i, bounds: Rect2, step: Vector2, rng: RandomNumberGenerator, doors: Array, broken: Array[Dictionary]) -> void:
+static func _fit(places: Dictionary, open: Dictionary, id: String, size: Vector2i, bounds: Rect2, step: Vector2, rng: RandomNumberGenerator, doors: Array, broken: Array[Dictionary], spots: Dictionary) -> void:
 	for start in _shuffled(open.keys(), rng):
 		var turn: int = rng.randi_range(0, 3)
 		for swap in ([0, 1] if size.x != size.y else [0]):
@@ -102,7 +138,7 @@ static func _fit(places: Dictionary, open: Dictionary, id: String, size: Vector2
 				var gap: AABB = EnvPanels.hole_bounds(id)
 				var middle: Vector3 = place * gap.get_center()
 				var hole := {"at": Vector3(middle.x, 0.0, middle.z), "radius": maxf(gap.size.x, gap.size.z) * 0.5}
-				if not _clear_for_hole(hole, doors, broken, bounds):
+				if not _clear_for_hole(hole, doors, broken, spots):
 					continue
 				broken.append(hole)
 			for cell in cells:
@@ -132,19 +168,17 @@ static func _shuffled(list: Array, rng: RandomNumberGenerator) -> Array:
 	return mixed
 
 ## True on the straight walk from any door to the middle of the room.
-static func on_path(at: Vector2, doors: Array, spare: float = 0.0) -> bool:
+static func on_path(at: Vector2, doors: Array, middle: Vector2, spare: float = 0.0) -> bool:
 	for door in doors:
-		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, door.position, Vector2.ZERO)
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, door.position, middle)
 		if at.distance_to(near) < PATH_HALF_WIDTH + spare:
 			return true
-	return at.length() < PATH_HALF_WIDTH + spare
+	return at.distance_to(middle) < PATH_HALF_WIDTH + spare
 
-static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictionary], bounds: Rect2) -> bool:
+static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictionary], spots: Dictionary) -> bool:
 	var at := Vector2(hole.at.x, hole.at.z)
 	var radius: float = hole.radius
-	if at.length() - radius < HOLE_SPAWN_GAP or at.distance_to(bounds.position + STASH) - radius < 1.2:
-		return false
-	if at.distance_to(at.clamp(STANDS.position, STANDS.end)) - radius < STANDS_GAP:
+	if at.distance_to(spots.middle) - radius < HOLE_SPAWN_GAP or at.distance_to(spots.stash) - radius < HOLE_STASH_GAP:
 		return false
 	for door in doors:
 		if at.distance_to(door.position) - radius < HOLE_DOOR_GAP:

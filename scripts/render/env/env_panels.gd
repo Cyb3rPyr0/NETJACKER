@@ -23,7 +23,12 @@ const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "i
 const INK := 5
 const INK_WIDTH := 0.02
 const INK_DROP := 0.005
-const LIGHTS_PER_CHUNK := 8.0
+const CHUNK := 8.0
+const LAMP := 7
+## Paint of a lamp that is switched off.
+const LAMP_OFF := 4
+## Side of an octagon next to its width.
+const OCTAGON_SIDE := 0.414
 
 static var _meshes: Dictionary = {}
 static var _shafts: Dictionary = {}
@@ -40,11 +45,15 @@ static func material() -> ShaderMaterial:
 		_paint.set_shader_parameter("tones", tones)
 	return _paint
 
-static func floor_mesh(id: String) -> ArrayMesh:
-	return _mesh("floor-" + id, Vector3.UP)
+## Sets the colour of every lamp in the room.
+static func set_lamps(colour: Color) -> void:
+	material().set_shader_parameter("lamp", colour)
 
-static func wall_mesh(id: String) -> ArrayMesh:
-	return _mesh("wall-" + id, Vector3.BACK)
+static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	return _mesh("floor-" + id, Vector3.UP, lit)
+
+static func wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	return _mesh("wall-" + id, Vector3.BACK, lit)
 
 static func corner_mesh() -> ArrayMesh:
 	return _mesh("wall-corner", Vector3.BACK)
@@ -67,17 +76,23 @@ static func hole_bounds(id: String) -> AABB:
 		_shafts[id] = shaft
 	return _shafts[id]
 
-static func door_wall_mesh(id: String) -> ArrayMesh:
-	return _mesh("wall-door-" + id, Vector3.BACK)
+static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	return _mesh("wall-door-" + id, Vector3.BACK, lit)
 
 static func door_mesh(id: String) -> ArrayMesh:
-	return _mesh("door-" + id, Vector3.BACK)
+	return _mesh("door-" + id, Vector3.BACK, true)
+
+## A door rises into the wall above it. Whatever would stick out over the top is not drawn.
+static func door_material(base: ShaderMaterial) -> ShaderMaterial:
+	var paint: ShaderMaterial = base.duplicate() as ShaderMaterial
+	paint.set_shader_parameter("ceiling", WALL_HEIGHT - 0.06)
+	return paint
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.
 static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D]) -> void:
 	var chunks: Dictionary = {}
 	for place in places:
-		var key := Vector2i(floori(place.origin.x / LIGHTS_PER_CHUNK), floori(place.origin.z / LIGHTS_PER_CHUNK))
+		var key := Vector2i(floori(place.origin.x / CHUNK), floori(place.origin.z / CHUNK))
 		if not chunks.has(key):
 			chunks[key] = []
 		chunks[key].append(place)
@@ -100,12 +115,39 @@ static func single(mesh: ArrayMesh, place: Transform3D) -> MeshInstance3D:
 	drawn.transform = place
 	return drawn
 
-static func _mesh(stem: String, face: Vector3) -> ArrayMesh:
-	if not _meshes.has(stem):
-		_meshes[stem] = _build(stem, face)
-	return _meshes[stem]
+## Furniture made of plain boxes in the same paints. Each part is [centre, size, paint, turn],
+## where turn is a yaw in degrees or a full rotation.
+static func boxes(parts: Array) -> ArrayMesh:
+	var st := _start()
+	for part in parts:
+		var turn := Basis.IDENTITY
+		if part.size() > 3:
+			turn = part[3] if part[3] is Basis else Basis(Vector3.UP, deg_to_rad(float(part[3])))
+		_box(st, part[0], part[1], turn, PAINTS.find(part[2]), false)
+		if part[2] != "orange" and part[2] != "ink":
+			_box(st, part[0], (part[1] as Vector3) + Vector3.ONE * INK_WIDTH, turn, INK, true)
+	return st.commit()
 
-static func _build(stem: String, face: Vector3) -> ArrayMesh:
+## `inside_out` keeps only the far faces, which draws an ink line around the box.
+static func _box(st: SurfaceTool, at: Vector3, size: Vector3, turn: Basis, paint: int, inside_out: bool) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var arrays: Array = box.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if inside_out:
+		index.reverse()
+	for i in index:
+		_vertex(st, at + turn * points[i], turn * normals[i], paint)
+
+static func _mesh(stem: String, face: Vector3, lit: bool = false) -> ArrayMesh:
+	var key: String = stem + " lit" if lit else stem
+	if not _meshes.has(key):
+		_meshes[key] = _build(stem, face, lit)
+	return _meshes[key]
+
+static func _build(stem: String, face: Vector3, lit: bool) -> ArrayMesh:
 	var scene: Node = (load(DIR + stem + ".glb") as PackedScene).instantiate()
 	var source: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	var st := _start()
@@ -117,6 +159,8 @@ static func _build(stem: String, face: Vector3) -> ArrayMesh:
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		if paint == INK and stem.begins_with("wall-door"):
 			_deepen(points)
+		if paint == LAMP and not lit:
+			paint = LAMP_OFF
 		for i in range(0, index.size(), 3):
 			var a: Vector3 = points[index[i]]
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
@@ -129,13 +173,16 @@ static func _build(stem: String, face: Vector3) -> ArrayMesh:
 	scene.free()
 	return st.commit()
 
+static func _spot(point: Vector3) -> Vector3i:
+	return Vector3i((point * 5000.0).round())
+
 ## A flat dark copy of every raised part, slightly larger and just behind it, so each edge gets a drawn line.
 static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVector3Array, index: PackedInt32Array, face: Vector3) -> void:
 	var sums: Dictionary = {}
 	var parent: Dictionary = {}
 	var spots: Array[Vector3i] = []
 	for i in points.size():
-		var spot := Vector3i((points[i] * 5000.0).round())
+		var spot: Vector3i = _spot(points[i])
 		spots.append(spot)
 		sums[spot] = (sums.get(spot, Vector3.ZERO) as Vector3) + normals[i]
 		parent[spot] = spot

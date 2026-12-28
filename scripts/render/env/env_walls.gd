@@ -7,25 +7,32 @@ const HEIGHT := EnvPanels.WALL_HEIGHT
 const SOLID_THICK := 0.42
 const SOLID_HEIGHT := 3.2
 const PANELS: Array[String] = ["a", "c", "b", "d"]
+## The panels that have a long lamp.
+const LAMPED: Array[String] = ["a", "c"]
+## One wall panel in this many has its lamp on.
+const LAMP_EVERY := 5
 
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> void:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
 	var root := Node3D.new()
 	root.name = "EnvWalls"
 	parent.add_child(root)
 	var places: Dictionary = {}
+	var lamps: Array[Dictionary] = []
+	var count: Array[int] = [seed_value % LAMP_EVERY]
 	for i in outline.size():
-		_edge(root, outline[i], outline[(i + 1) % outline.size()], outline, doors, seed_value + i, places)
+		_edge(root, outline[i], outline[(i + 1) % outline.size()], outline, doors, seed_value + i, places, lamps, count)
 		_corner(root, outline, i)
 	for mesh in places:
 		var stood: Array[Transform3D] = []
 		stood.assign(places[mesh])
 		EnvPanels.scatter(root, mesh, stood)
+	return lamps
 
 static func inward_of(a: Vector2, b: Vector2, outline: PackedVector2Array) -> Vector2:
 	var inward: Vector2 = (b - a).normalized().orthogonal()
 	return inward if Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.3, outline) else -inward
 
-## Doorways on one side of the outline, in order, as {at, style}.
+## Doorways on one side of the outline, in order, as {at, style, kind}.
 static func gaps_on(a: Vector2, b: Vector2, doors: Array) -> Array:
 	var length: float = a.distance_to(b)
 	var dir: Vector2 = (b - a) / length
@@ -33,11 +40,11 @@ static func gaps_on(a: Vector2, b: Vector2, doors: Array) -> Array:
 	for door in doors:
 		var along: float = (door.position - a).dot(dir)
 		if along > 0.0 and along < length and (a + dir * along).distance_to(door.position) < 0.35:
-			gaps.append({"at": along, "style": str(door.get("style", "a"))})
+			gaps.append({"at": along, "style": str(door.get("style", "a")), "kind": str(door.get("kind", ""))})
 	gaps.sort_custom(func(x, y): return float(x.at) < float(y.at))
 	return gaps
 
-static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, turn: int, places: Dictionary) -> void:
+static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
 	var length: float = a.distance_to(b)
 	if length < 0.05:
 		return
@@ -47,25 +54,38 @@ static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Ar
 	var gaps: Array = gaps_on(a, b, doors)
 	for gap in gaps:
 		var half: float = EnvPanels.TILE * 0.5
-		_run(a, dir, inward, cursor, float(gap.at) - half, turn, places)
-		_stand(places, EnvPanels.door_wall_mesh(gap.style), a + dir * float(gap.at), inward, 1.0)
+		_run(a, dir, inward, cursor, float(gap.at) - half, turn, places, lamps, count)
+		var lit: bool = gap.style == "a" and gap.kind == ""
+		_stand(places, EnvPanels.door_wall_mesh(gap.style, lit), a + dir * float(gap.at), inward, 1.0)
+		if lit or gap.kind != "":
+			lamps.append(_lamp(a + dir * float(gap.at), inward, EnvLights.DOOR))
+			lamps[-1]["theme"] = gap.kind
 		_solid(root, a, dir, inward, cursor, float(gap.at) - EnvPanels.DOOR_OPENING * 0.5)
 		_solid(root, a, dir, inward, float(gap.at) - EnvPanels.DOOR_OPENING * 0.5, float(gap.at) + EnvPanels.DOOR_OPENING * 0.5, EnvPanels.DOOR_HEIGHT)
 		cursor = float(gap.at) + half
-	_run(a, dir, inward, cursor, length, turn + 1, places)
+	_run(a, dir, inward, cursor, length, turn + 1, places, lamps, count)
 	var last: float = 0.0 if gaps.is_empty() else float(gaps[-1].at) + EnvPanels.DOOR_OPENING * 0.5
 	_solid(root, a, dir, inward, last, length)
 
 ## Fits whole panels between two points. They stretch a little rather than being cut.
-static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, turn: int, places: Dictionary) -> void:
+static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
 	var length: float = end - start
 	if length < 0.05:
 		return
-	var count: int = maxi(1, roundi(length / EnvPanels.TILE))
-	var width: float = length / count
-	for i in count:
-		var id: String = PANELS[(i + turn) % PANELS.size()]
-		_stand(places, EnvPanels.wall_mesh(id), origin + dir * (start + (i + 0.5) * width), inward, width / EnvPanels.TILE)
+	var panels: int = maxi(1, roundi(length / EnvPanels.TILE))
+	var width: float = length / panels
+	for i in panels:
+		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
+		var lit: bool = count[0] % LAMP_EVERY == 0
+		count[0] += 1
+		var id: String = LAMPED[(i + turn) % LAMPED.size()] if lit else PANELS[(i + turn) % PANELS.size()]
+		_stand(places, EnvPanels.wall_mesh(id, lit), at, inward, width / EnvPanels.TILE)
+		if lit:
+			lamps.append(_lamp(at, inward, EnvLights.WALL))
+
+static func _lamp(at: Vector2, inward: Vector2, kind: Dictionary) -> Dictionary:
+	var out: Vector2 = at + inward * 0.7
+	return {"at": Vector3(out.x, 1.9, out.y), "kind": kind}
 
 static func _stand(places: Dictionary, mesh: ArrayMesh, at: Vector2, inward: Vector2, stretch: float) -> void:
 	var centre: Vector2 = at - inward * EnvPanels.WALL_THICK * 0.5

@@ -50,7 +50,10 @@ static func outer(outline: PackedVector2Array) -> PackedVector2Array:
 static func _tuck(outline: PackedVector2Array, i: int) -> float:
 	var before: Vector2 = EnvWalls.inward_of(outline[i - 1], outline[i], outline)
 	var onward: Vector2 = outline[(i + 1) % outline.size()] - outline[i]
-	return DEPTH if before.dot(onward) < -0.01 else 0.0
+	if before.dot(onward) > -0.01:
+		return 0.0
+	var turn: float = before.dot(EnvWalls.inward_of(outline[i], outline[(i + 1) % outline.size()], outline))
+	return DEPTH * sqrt((1.0 - turn) / (1.0 + turn))
 
 ## Whole pieces only: long ones first, then a short one. They stretch a little rather than being cut.
 static func _run(places: Dictionary, origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float) -> void:

@@ -46,9 +46,7 @@ var _warn: MeshInstance3D
 var _warn_mat: StandardMaterial3D
 var _mark: MeshInstance3D
 var _mark_mat: StandardMaterial3D
-var _brightness: float = 0.82
-var _look: Label
-var _tint: Color = Color.WHITE
+const BRIGHTNESS: float = 0.82
 
 const SPIDER: String = "res://assets/sprites/spider/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
@@ -79,7 +77,6 @@ func _ready() -> void:
 	_sprite.add_child(_glow)
 	_build_lights()
 	_build_warning()
-	_build_look_readout()
 	_show_facing()
 	_paint(Color.WHITE)
 
@@ -140,50 +137,11 @@ func _show_facing() -> void:
 		_glow.texture = load(SPIDER + "walk_" + facing + "_e.png")
 		_glow.flip_h = flip
 
-func _build_look_readout() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	add_child(layer)
-	_look = Label.new()
-	_look.position = Vector2(526, 694)
-	_look.add_theme_font_size_override("font_size", 14)
-	_look.add_theme_color_override("font_color", Color(0.75, 0.78, 0.72))
-	layer.add_child(_look)
-	_refresh_look()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed:
-		return
-	var key := event as InputEventKey
-	match key.physical_keycode:
-		KEY_BRACKETLEFT:
-			_brightness = clampf(_brightness - 0.04, 0.35, 1.4)
-		KEY_BRACKETRIGHT:
-			_brightness = clampf(_brightness + 0.04, 0.35, 1.4)
-		KEY_SEMICOLON:
-			_metal.metallic = clampf(_metal.metallic - 0.05, 0.0, 1.0)
-		KEY_APOSTROPHE:
-			_metal.metallic = clampf(_metal.metallic + 0.05, 0.0, 1.0)
-		KEY_0:
-			_brightness = 0.82
-			_metal.metallic = 0.93
-		_:
-			return
-	_paint(_tint)
-	_refresh_look()
-	get_viewport().set_input_as_handled()
-
-func _refresh_look() -> void:
-	if _look == null or _metal == null:
-		return
-	_look.text = "bright %.2f  metal %.2f    [ ] brightness    ; ' metal    0 reset" % [_brightness, _metal.metallic]
-
 func _paint(color: Color) -> void:
-	_tint = color
 	if _sprite != null:
 		_sprite.modulate = Color.WHITE
 	if _metal != null:
-		_metal.albedo_color = color * Color(_brightness, _brightness, minf(_brightness + 0.02, 1.4))
+		_metal.albedo_color = color * Color(BRIGHTNESS, BRIGHTNESS, minf(BRIGHTNESS + 0.02, 1.4))
 
 func _aim(dir: Vector3) -> void:
 	var flat := Vector2(dir.x, dir.z)

@@ -11,7 +11,7 @@ const TILES: Dictionary = {
 }
 const TINTS: Dictionary = {
 	"challenge": Color(1.9, 0.75, 0.35), "miniboss": Color(1.9, 0.75, 0.35),
-	"cache": Color(1.6, 1.05, 0.35), "curse": Color(1.5, 0.45, 1.0),
+	"cache": Color(0.6, 1.5, 0.8), "curse": Color(1.5, 0.45, 1.0),
 }
 const TILE_AREA := Rect2(7, 6, 82, 82)
 const FRAME_AREA := Rect2(1, 4, 94, 92)

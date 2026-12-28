@@ -1,8 +1,12 @@
 extends Area3D
-## Enemy bullet. Pulses in flight and lights the room. Hits the player, ignores other enemies.
+## Enemy bullet. Pulses in flight and lights the room. Hits the player, props, items and walls, ignores other enemies.
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const GLOW := Color(1.0, 0.45, 0.12)
+const WIDTH: float = 0.09
+## How close to an item on the floor a shot has to pass to hit it.
+const ITEM_RADIUS: float = 0.32
 
 var direction: Vector3 = Vector3.RIGHT
 var speed: float = 260.0
@@ -63,13 +67,30 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _hit:
 		return
+	if _age == 0.0:
+		ShotFx.reach_down(self, $Collision, WIDTH)
 	var step: float = Scale.metres(speed) * delta
 	global_position += direction * step
 	_travelled += step * Scale.PIXELS_PER_METRE
 	_age += delta
 	_animate()
+	_hit_items()
+	if _hit:
+		return
 	if _travelled >= max_range:
 		queue_free()
+
+func _hit_items() -> void:
+	for node in get_tree().get_nodes_in_group("floor_item"):
+		var item := node as Node3D
+		if Vector2(item.global_position.x - global_position.x, item.global_position.z - global_position.z).length() < ITEM_RADIUS:
+			_burst(item)
+			return
+
+func _burst(body: Node) -> void:
+	_hit = true
+	ShotFx.strike(get_parent(), global_position, direction, body, ShotFx.ENEMY)
+	queue_free()
 
 func _animate() -> void:
 	var aim: Vector3 = direction.normalized()
@@ -134,7 +155,6 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body.is_in_group("enemy") or body.name == "Floor":
 		return
-	_hit = true
 	if body.name == "Player" and body.has_method("take_damage"):
 		body.call("take_damage", int(damage), Vector2(direction.x, direction.z))
-	queue_free()
+	_burst(body)

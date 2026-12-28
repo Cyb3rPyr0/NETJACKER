@@ -4,6 +4,7 @@ extends Area3D
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 
+const WIDTH: float = 0.08
 ## The drawn bolt never sinks closer to the floor than this.
 const LOWEST: float = 0.12
 ## Width and length of the drawn bolt with its glow, in metres.
@@ -42,6 +43,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _hit:
 		return
+	if _travelled == 0.0:
+		ShotFx.reach_down(self, $Collision, WIDTH)
 	if homing:
 		_steer()
 	_shoot_down()
@@ -60,8 +63,8 @@ func _draw_bolt() -> void:
 	$Mesh.transform = Transform3D(Basis.looking_at(direction, Vector3.UP, true) * Basis.from_scale(Vector3(BOLT_WIDTH * bolt_size, 1.0, length)), Vector3(0.0, lift, 0.0) - direction * (length * 0.34 - BOLT_NOSE))
 	_material.set_shader_parameter("flown", Scale.metres(_travelled) + BOLT_NOSE)
 
-func _burst() -> void:
-	ShotFx.sparks(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction)
+func _burst(body: Node) -> void:
+	ShotFx.strike(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, body)
 
 func _steer() -> void:
 	var best: Node3D = null
@@ -89,7 +92,7 @@ func _shoot_down() -> void:
 			continue
 		if global_position.distance_to(shot.global_position) <= 0.28:
 			_hit = true
-			_burst()
+			ShotFx.sparks(get_parent(), shot.global_position, direction)
 			shot.queue_free()
 			queue_free()
 			return
@@ -103,7 +106,7 @@ func _on_body_entered(body: Node) -> void:
 	if body.has_method("take_damage"):
 		var push := Vector2(direction.x, direction.z)
 		body.call("take_damage", damage, push, knockback)
-	_burst()
+	_burst(body)
 	if pierce > 0 and body.is_in_group("enemy"):
 		pierce -= 1
 		_struck.append(body)
