@@ -9,10 +9,10 @@ const SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1),
 const SHOP_SLOTS := 5
 const SHOP_SPACING := 2.5
 const MARKET_SPOT := Vector3(5.8, 0.0, 4.6)
+const REROLL_SPOT := Vector3(6.2, 0.0, -2.4)
 const COUNTER_Z := -4.4
 const RACK_Z := -6.6
 const ITEM_SPREAD := 2.1
-const REROLL_SPREAD := 3.1
 const PYLON := 4.6
 const PILLAR := Vector2(8.0, 5.6)
 const PILLAR_RADIUS := 0.9
@@ -71,6 +71,7 @@ static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary],
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
+	_lay(root, _pad(), REROLL_SPOT, 0.0)
 	_sign(root, "SHOP", Vector3(0.0, 2.84, -7.5))
 
 static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:

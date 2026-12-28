@@ -9,7 +9,10 @@ const KINDS: Array[String] = ["boss", "cache", "item", "shop"]
 const KEYHOLE := Color("ff4303")
 const LEAVES: Dictionary = {"boss": "boss", "cache": "locked", "item": "item", "shop": "shop"}
 
+## Inside the shop every door shows what is beyond it, so the way back to a fight is a plain door.
 static func kind_between(room: String, beyond: String) -> String:
+	if room == "shop":
+		return beyond if KINDS.has(beyond) else ""
 	for kind in KINDS:
 		if kind == room or kind == beyond:
 			return kind

@@ -30,16 +30,22 @@ static func build(parent: Node3D, theme: String, outline: PackedVector2Array, wa
 		lamps.append(_lamp(at))
 	for side in EnvInterior.SIDES:
 		var out := Vector2(side)
-		var open: bool = ways.any(func(way: Dictionary) -> bool: return way.dir == side)
+		var here: Array = ways.filter(func(way: Dictionary) -> bool: return way.dir == side)
+		var open: bool = not here.is_empty()
 		var gap: Vector2 = out * _reach(outline, out)
 		var turn := Basis(Vector3.UP, atan2(-out.x, -out.y))
 		var wall: Vector2 = gap + out * (EnvEdge.DEPTH + EnvPanels.WALL_THICK * 0.5)
-		_put(root, parts.wall_door if open else parts.wall_plug, Transform3D(turn, Vector3(wall.x, -DROP, wall.y)))
+		if open and str(here[0].get("kind", "")) == "":
+			var plain: MeshInstance3D = EnvPanels.single(EnvPanels.door_wall_mesh(here[0].style, true), Transform3D(turn, Vector3(wall.x, 0.0, wall.y)))
+			plain.material_override = EnvDoors.material(here[0].glow)
+			root.add_child(plain)
+		else:
+			_put(root, parts.wall_door if open else parts.wall_plug, Transform3D(turn, Vector3(wall.x, -DROP, wall.y)))
 		var border: Vector2 = gap + out * EnvEdge.DEPTH * 0.5
 		root.add_child(EnvPanels.single(EnvPanels.boxes(_threshold() if open else _skirt()), Transform3D(turn, Vector3(border.x, -DROP, border.y))))
 	for way in ways:
 		var front: Vector2 = way.position - Vector2(way.dir) * 0.7
-		lamps.append({"at": Vector3(front.x, 1.9, front.y), "kind": EnvLights.DOOR, "theme": str(way.get("kind", ""))})
+		lamps.append({"at": Vector3(front.x, 1.9, front.y), "kind": EnvLights.DOOR, "theme": str(way.get("glow", ""))})
 	return lamps
 
 static func _put(root: Node3D, meshes: Array[ArrayMesh], place: Transform3D) -> void:

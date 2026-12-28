@@ -23,6 +23,7 @@ const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
+const REROLL_PRICE := 3
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -1028,22 +1029,37 @@ func _blast_prop(prop: Node3D, away: Vector2) -> void:
 		prop.call("take_damage", BLAST_ENEMY_DAMAGE, away)
 
 
-func _reroll_choices() -> void:
+## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
+func _reroll_shop() -> void:
 	var saved: Dictionary = _room_state()
-	if int(saved.get("taken", -1)) >= 0 or bool(saved.get("rerolled", false)):
+	if bool(saved.get("rerolled", false)):
 		return
-	if not Run.spend_scrap(3):
-		_flash("NEED 3 SCRAP")
+	var sold: Array = saved.get("sold", [])
+	var weapon_left: bool = int(saved.get("weapon_offer", -1)) >= 0 and not sold.has(STOCK.items.size())
+	var market: Dictionary = saved.get("market", {})
+	var market_left: bool = not market.is_empty() and not bool(saved.get("market_sold", false))
+	if not weapon_left and not market_left:
+		_flash("NOTHING TO REROLL")
+		return
+	if not Run.spend_scrap(REROLL_PRICE):
+		_flash("NEED %d SCRAP" % REROLL_PRICE)
 		return
 	saved["rerolled"] = true
-	saved["choices"] = POOL.pick_choices(2, Run.rng)
+	saved["stocked"] = _roll_stock()
+	if weapon_left:
+		saved["weapon_offer"] = _pick_shop_weapon(int(saved["weapon_offer"]))
+	if market_left:
+		for choice in POOL.pick_choices(2, Run.rng):
+			if choice.get("data") != market.get("data"):
+				saved["market"] = choice
+				break
 	_state[_cell] = saved
 	for stand in _stands:
 		var node: Node = stand.get("node") as Node
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 	_stands.clear()
-	_spawn_item_room(saved)
+	_spawn_shop(saved)
 	_flash("REROLLED")
 
 
@@ -1125,20 +1141,19 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		stand.global_position = spots[i]
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice})
-	if not bool(saved.get("rerolled", false)):
-		var reroll: Node3D = StandScript.new() as Node3D
-		reroll.call("setup", "chip", "REROLL  3", "")
-		add_child(reroll)
-		# Behind the choices, away from a door to the south.
-		reroll.global_position = (Vector3.FORWARD if not _door_for(Vector2i(0, 1)).is_empty() else Vector3.BACK) * EnvInterior.REROLL_SPREAD
-		_content.append(reroll)
-		_stands.append({"node": reroll, "kind": "reroll"})
 
-## Index of a weapon the player is not already holding, or -1.
-func _pick_shop_weapon() -> int:
+func _roll_stock() -> Array:
+	var rolled: Array = []
+	for i in STOCK.items.size():
+		if STOCK.items[i] != null and Run.rng.randf() < float(STOCK.items[i].get("chance")):
+			rolled.append(i)
+	return rolled
+
+## Index of a weapon the player is not already holding, or -1. Never picks `skip`.
+func _pick_shop_weapon(skip: int = -1) -> int:
 	var options: Array[int] = []
 	for i in STOCK.weapons.size():
-		if STOCK.weapons[i].weapon != $Player/Weapon.weapon:
+		if i != skip and STOCK.weapons[i].weapon != $Player/Weapon.weapon:
 			options.append(i)
 	if options.is_empty():
 		return -1
@@ -1147,11 +1162,7 @@ func _pick_shop_weapon() -> int:
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
 	if not saved.has("stocked"):
-		var rolled: Array = []
-		for i in STOCK.items.size():
-			if STOCK.items[i] != null and Run.rng.randf() < float(STOCK.items[i].get("chance")):
-				rolled.append(i)
-		saved["stocked"] = rolled
+		saved["stocked"] = _roll_stock()
 	if not saved.has("weapon_offer"):
 		saved["weapon_offer"] = _pick_shop_weapon()
 	var stocked: Array = saved["stocked"].duplicate()
@@ -1186,6 +1197,13 @@ func _spawn_shop(saved: Dictionary) -> void:
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
 	if _is_boss_shop():
 		_spawn_market(saved)
+	if not bool(saved.get("rerolled", false)):
+		var reroll: Node3D = StandScript.new() as Node3D
+		reroll.call("setup", "chip", "REROLL  %d" % REROLL_PRICE, "")
+		add_child(reroll)
+		reroll.global_position = EnvInterior.REROLL_SPOT
+		_content.append(reroll)
+		_stands.append({"node": reroll, "kind": "reroll"})
 
 func _update_stands() -> void:
 	var best: Dictionary = {}
@@ -1235,7 +1253,7 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	if stand_kind == "item" or stand_kind == "market":
 		detail = str(stand.get("choice", {}).get("description", ""))
 	elif stand_kind == "reroll":
-		detail = "Replace both choices."
+		detail = "Swaps the unsold weapon and stock. One use per shop."
 	else:
 		var data: Resource = stand.get("data") as Resource
 		if data != null:
@@ -1271,7 +1289,7 @@ func _use_stand(stand: Dictionary) -> void:
 	if stand_kind == "shop":
 		_buy(stand)
 	elif stand_kind == "reroll":
-		_reroll_choices()
+		_reroll_shop()
 	elif stand_kind == "market":
 		_buy_market(stand)
 	else:

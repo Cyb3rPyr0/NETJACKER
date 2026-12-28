@@ -25,6 +25,10 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var way: Dictionary = door.duplicate()
 		# Special doors bring their own frame and lamps, so they get the doorway without one.
 		way.style = "b" if str(way.get("kind", "")) != "" else DOOR_STYLES[(seed_value + ways.size()) % DOOR_STYLES.size()]
+		way.glow = str(way.get("kind", ""))
+		if way.glow == "" and EnvShapes.SPECIAL.has(theme):
+			way.style = "a"
+			way.glow = "fight"
 		way.position = door.position + Vector2(door.dir) * EnvEdge.DEPTH
 		ways.append(way)
 	_fit_floor(parent, walls)
@@ -91,9 +95,9 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	var kind: String = str(door.get("kind", ""))
 	var place := Transform3D(Basis(Vector3.UP, yaw), closed)
 	var panel: MeshInstance3D = EnvPanels.single(EnvPanels.door_mesh(door.style) if kind == "" else EnvDoors.leaf(kind), place)
-	var paint: ShaderMaterial = EnvPanels.material()
+	var glow: String = str(door.get("glow", ""))
+	var paint: ShaderMaterial = EnvPanels.material() if glow == "" else EnvDoors.material(glow)
 	if kind != "":
-		paint = EnvDoors.material(kind)
 		var frame: MeshInstance3D = EnvPanels.single(EnvDoors.frame(kind), place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5))
 		frame.name = "EnvDoorFrame%d" % index
 		frame.material_override = paint

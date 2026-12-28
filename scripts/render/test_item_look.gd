@@ -1,5 +1,5 @@
 extends RefCounted
-## What a pickup or a shop item looks like: 3D for everything but the item-room reroll, which is a sprite. `item_id` is the weapon or implant id.
+## What a pickup or a shop item looks like: 3D for everything but the shop reroll, which is a sprite. `item_id` is the weapon or implant id.
 
 const Pickups := preload("res://scripts/render/test_pickup_models.gd")
 const Models := preload("res://scripts/render/test_weapon_models.gd")
