@@ -1,67 +1,81 @@
 extends StaticBody3D
-## Breakable crate, barrel, or scrap crate. Bullets and the pulse can destroy it.
+## Crate or barrel that shots, blades, the pulse and explosions can destroy.
+## A mimic looks like a plain crate. A secret stash is a cabinet.
 
-const CRATE: Texture2D = preload("res://assets/sprites/scrapyard/scrap_crate.png")
-const BARREL: Texture2D = preload("res://assets/sprites/scrapyard/oil_barrel.png")
-const DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
+const Models := preload("res://scripts/render/test_prop_models.gd")
+const BreakFx := preload("res://scripts/render/test_break_fx.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
+
+const BLAST_RADIUS: float = 2.6
+const SHAKE_TIME: float = 0.16
 
 signal smashed(at: Vector3, oil: bool)
 
-var kind: String = "crate"
+var kind: String = "boxes-a"
 var health: float = 2.0
-var always_scrap: bool = false
 var prop_id: String = ""
+
+var _look: Node3D
+var _shake: float = 0.0
 
 func setup(prop_kind: String, id: String) -> void:
 	kind = prop_kind
 	prop_id = id
-	always_scrap = prop_kind == "scrap"
-	health = 3.0 if prop_kind == "barrel" or prop_kind == "secret" else 2.0
+	health = float(Models.PROPS[_model()]["health"])
 
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
 	add_to_group("breakable")
+	_look = Models.build(_model())
+	var size: Vector3 = Models.PROPS[_model()]["solid"]
+	add_child(_look)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.7, 0.8, 0.7)
+	box.size = size
 	shape.shape = box
-	shape.position = Vector3(0, 0.4, 0)
+	shape.position = Vector3(0.09 if kind == "boxes-c" else 0.0, size.y * 0.5, 0.0)
 	add_child(shape)
-	var Prop := preload("res://scripts/render/test_prop_sprite.gd")
-	var sprite_name: String = "crate"
-	var pixel: float = 0.0105
-	if kind == "barrel":
-		sprite_name = "barrel"
-		pixel = 0.0122
-	elif kind == "secret":
-		sprite_name = "cabinet"
-		pixel = 0.0123
-	elif kind == "mimic":
-		sprite_name = "crate"
-		pixel = 0.0105
-	var sprite: Sprite3D = Prop.make(sprite_name, pixel, 0.85)
-	add_child(sprite)
+	set_process(false)
 
-func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
+func _model() -> String:
+	return kind if Models.PROPS.has(kind) else "boxes-a"
+
+func _process(delta: float) -> void:
+	_shake = maxf(_shake - delta, 0.0)
+	_look.rotation.z = sin(_shake * 70.0) * 0.07 * _shake / SHAKE_TIME
+	if _shake <= 0.0:
+		set_process(false)
+
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
 	if health <= 0.0:
 		return
 	health -= amount
 	if health > 0.0:
+		_shake = SHAKE_TIME
+		set_process(true)
 		return
 	health = 0.0
 	var at: Vector3 = global_position
-	var oil: bool = kind == "barrel"
-	smashed.emit(at, oil)
 	var room: Node = get_parent()
-	if kind == "mimic":
-		if room != null and room.has_method("reveal_mimic"):
-			room.call("reveal_mimic", at)
-	elif kind == "secret":
-		if room != null and room.has_method("spawn_secret_loot"):
-			room.call("spawn_secret_loot", at)
-	elif room != null and room.has_method("spawn_break_drop"):
-		room.call("spawn_break_drop", at, always_scrap)
-	if oil and room != null and room.has_method("barrel_blast"):
-		room.call("barrel_blast", at)
+	smashed.emit(at, kind == "oil-barrel")
+	BreakFx.spawn(room, _model(), at, rotation.y, Vector3(dir.x, 0.0, dir.y).limit_length(1.0) * 1.6, BLAST_RADIUS)
+	var sound: AudioStreamPlayer = Sfx.play(room, Sfx.SHOT if kind == "explosive-barrel" else Sfx.HIT, "BreakSfx")
+	if sound != null:
+		sound.pitch_scale = 0.38 if kind == "explosive-barrel" else 0.75
+	match kind:
+		"mimic":
+			_tell(room, "reveal_mimic", [at])
+		"secret":
+			_tell(room, "spawn_secret_loot", [at])
+		"explosive-barrel":
+			_tell(room, "barrel_blast", [at, BLAST_RADIUS])
+		"oil-barrel":
+			pass
+		_:
+			_tell(room, "spawn_break_drop", [at, kind == "boxes-c"])
 	queue_free()
+
+func _tell(room: Node, method: String, args: Array) -> void:
+	if room != null and room.has_method(method):
+		room.callv(method, args)

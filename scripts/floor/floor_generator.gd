@@ -13,6 +13,15 @@ const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, 
 const MIN_ROOMS: int = 6
 const MAX_ROOMS: int = 9
 const MAX_ATTEMPTS: int = 40
+const STRAIGHT_SHAPES: Array[String] = ["wide", "small", "l", "t", "block", "plus", "u", "hall", "alcove", "twin", "notch"]
+const SLANTED_SHAPES: Array[String] = ["cut", "octagon", "wedge", "funnel", "slant", "chevron", "hourglass", "zigzag", "star", "bend", "barge"]
+const START_SHAPES: Array[String] = ["wide", "small", "octagon"]
+## Straight shapes with room for three or four doors. Every slanted shape has it.
+const BUSY_SHAPES: Array[String] = ["wide", "small", "t", "plus", "alcove", "notch"]
+## These rooms always use the shape made for them.
+const OWN_SHAPE: Array[String] = ["shop", "item", "boss", "cache"]
+## Chance that a spare dead end is locked.
+const LOCKED_CHANCE: float = 0.6
 
 
 ## Returns a generated FloorLayout. Uses `rng` so a seeded run rebuilds the same floor.
@@ -37,7 +46,8 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 		var from_cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
 		var direction: Vector2i = DIRECTIONS[rng.randi_range(0, DIRECTIONS.size() - 1)]
 		var next: Vector2i = from_cell + direction
-		if occupied.has(next):
+		# The south side of the first room is the way in from the lounge.
+		if occupied.has(next) or next == start + Vector2i.DOWN:
 			continue
 		occupied[next] = true
 		cells.append(next)
@@ -96,7 +106,7 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 		else:
 			layout_rooms.append(COMBAT_SCENE)
 			kinds.append("combat")
-			shapes.append(_pick_shape(rng, cell == start, _open_dirs(cell, occupied)))
+			shapes.append(_pick_shape(rng, cell == start, _open_dirs(cell, occupied), shapes))
 	layout.set("cells", layout_cells)
 	layout.set("rooms", layout_rooms)
 	layout.set("start_cell", start)
@@ -104,10 +114,11 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 	layout.set("room_seeds", seeds)
 	layout.set("room_shapes", shapes)
 	_assign_specials(rng, layout, start, occupied)
+	_give_own_shapes(layout)
 	return layout
 
 
-## Turns spare combat rooms into a random shop, a challenge, a cache, or a miniboss.
+## Turns spare combat rooms into a random shop, a challenge, locked rooms (kind "cache"), or a miniboss.
 ## At least one ordinary fight stays when the floor has room for it.
 static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary) -> void:
 	var cells: Array = layout.get("cells")
@@ -124,11 +135,11 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 	for index in combat:
 		if _degree(cells[index], occupied) == 1:
 			dead.append(index)
-	if not dead.is_empty() and combat.size() >= 2:
-		var cache_at: int = dead[rng.randi_range(0, dead.size() - 1)]
-		kinds[cache_at] = "cache"
-		combat.erase(cache_at)
-		dead.erase(cache_at)
+	for locked in dead.duplicate():
+		if combat.size() >= 2 and rng.randf() < LOCKED_CHANCE:
+			kinds[locked] = "cache"
+			combat.erase(locked)
+			dead.erase(locked)
 	if combat.size() >= 2 and rng.randf() < 0.55:
 		var challenge_at: int = combat[rng.randi_range(0, combat.size() - 1)]
 		if not dead.is_empty():
@@ -149,16 +160,6 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 		if not dead.is_empty():
 			curse_at = dead[rng.randi_range(0, dead.size() - 1)]
 		kinds[curse_at] = "curse"
-	if not kinds.has("cache"):
-		var fights: int = 0
-		for kind in kinds:
-			if str(kind) in ["combat", "challenge", "miniboss"]:
-				fights += 1
-		if fights >= 2:
-			for i in range(cells.size()):
-				if str(kinds[i]) == "combat" and cells[i] != start and _degree(cells[i], occupied) == 1:
-					kinds[i] = "cache"
-					break
 	layout.set("room_kinds", kinds)
 
 
@@ -182,16 +183,30 @@ static func _fallback(rng: RandomNumberGenerator) -> Resource:
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)
 	layout.set("room_shapes", shapes)
+	_give_own_shapes(layout)
 	return layout
 
 
-static func _pick_shape(rng: RandomNumberGenerator, is_start: bool, open: Array[Vector2i]) -> String:
-	if is_start:
-		return "wide" if rng.randf() < 0.55 else "small"
-	var options: Array[String] = ["wide", "small", "l", "t", "cut", "block", "plus", "u", "hall", "alcove", "twin", "notch"]
-	if open.size() >= 3:
-		options = ["wide", "small", "t", "cut", "plus", "alcove", "notch"]
-	return options[rng.randi_range(0, options.size() - 1)]
+static func _give_own_shapes(layout: Resource) -> void:
+	var kinds: Array = layout.get("room_kinds")
+	var shapes: Array = layout.get("room_shapes")
+	for i: int in kinds.size():
+		if str(kinds[i]) in OWN_SHAPE:
+			shapes[i] = str(kinds[i])
+	layout.set("room_shapes", shapes)
+
+
+## Half of the fights get slanted walls. A shape is not repeated on a floor while others are left.
+static func _pick_shape(rng: RandomNumberGenerator, is_start: bool, open: Array[Vector2i], used: Array[String]) -> String:
+	var options: Array[String] = START_SHAPES
+	if not is_start:
+		options = SLANTED_SHAPES
+		if rng.randf() < 0.5:
+			options = BUSY_SHAPES if open.size() >= 3 else STRAIGHT_SHAPES
+	var fresh: Array[String] = options.filter(func(shape: String) -> bool: return not used.has(shape))
+	if fresh.is_empty():
+		fresh = options
+	return fresh[rng.randi_range(0, fresh.size() - 1)]
 
 
 static func _degree(cell: Vector2i, occupied: Dictionary) -> int:

@@ -16,6 +16,7 @@ const FRICTION: float = 2600.0
 const DODGE_DURATION: float = 0.2
 const DODGE_SPEED: float = 620.0
 const MAX_HEALTH: int = 6
+const MOST_HEALTH: int = 12
 const DODGE_COUNT: int = 1
 const DODGE_REFRESH: float = 3.0
 const OIL_SLOW: float = 0.5
@@ -25,6 +26,8 @@ const PULSE_RADIUS: float = 100.0
 const PULSE_KNOCKBACK: float = 160.0
 const PulseScript := preload("res://scripts/render/test_pulse.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const FloorGlow := preload("res://scripts/render/test_floor_glow.gd")
+const Weapon := preload("res://scripts/render/test_weapon.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
@@ -32,8 +35,6 @@ const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
 
 var aim_direction: Vector2 = Vector2.RIGHT
-## Metres from the player to the cursor on the floor.
-var aim_distance: float = 6.0
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
@@ -73,11 +74,14 @@ var _refresh_progress: float = 0.0
 var _camera: Camera3D
 
 @onready var _body: Node3D = $Body
+var _floor_glow: Node3D
 var _fire_left: float = 0.0
 const FIRE_TIME: float = 0.12
 
 func _ready() -> void:
 	add_to_group("player")
+	_floor_glow = FloorGlow.new()
+	add_child(_floor_glow)
 	_camera = get_viewport().get_camera_3d()
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null:
@@ -135,6 +139,7 @@ func _update_body(delta: float) -> void:
 		_body.face(aim_direction)
 	_body.track_aim(aim_direction)
 	_body.animate(delta, travel, invulnerable)
+	_floor_glow.rotation.y = _body.rotation.y
 
 func hold_weapon(weapon_id: String) -> void:
 	if _body == null:
@@ -182,24 +187,26 @@ func _paint_body(color: Color) -> void:
 	_body.set_tint(color)
 
 func _update_aim() -> void:
+	var flat: Vector2 = cursor_offset(Weapon.FLIGHT_HEIGHT)
+	if flat.length() > 0.05:
+		aim_direction = flat.normalized()
+
+## Where the cursor points at `height` above the floor, measured from the player. Zero when it points nowhere.
+func cursor_offset(height: float) -> Vector2:
 	if _camera == null:
 		_camera = get_viewport().get_camera_3d()
 	if _camera == null:
-		return
+		return Vector2.ZERO
 	var mouse: Vector2 = get_viewport().get_mouse_position()
 	var origin: Vector3 = _camera.project_ray_origin(mouse)
 	var ray: Vector3 = _camera.project_ray_normal(mouse)
 	if absf(ray.y) < 0.0001:
-		return
-	var hit_y: float = global_position.y
-	var distance: float = (hit_y - origin.y) / ray.y
+		return Vector2.ZERO
+	var distance: float = (global_position.y + height - origin.y) / ray.y
 	if distance <= 0.0:
-		return
+		return Vector2.ZERO
 	var point: Vector3 = origin + ray * distance
-	var flat: Vector2 = Vector2(point.x - global_position.x, point.z - global_position.z)
-	if flat.length() > 0.05:
-		aim_direction = flat.normalized()
-		aim_distance = flat.length()
+	return Vector2(point.x - global_position.x, point.z - global_position.z)
 
 func _dodge_strike() -> void:
 	for node in get_tree().get_nodes_in_group("enemy"):
@@ -325,10 +332,20 @@ func equip_chip(data: Resource) -> void:
 
 
 func add_heart_container() -> bool:
-	if dead or max_health >= 12:
+	return _add_heart(2)
+
+## Adds one empty heart, then heals a single half heart.
+func add_health_module() -> bool:
+	return _add_heart(1)
+
+func can_add_heart() -> bool:
+	return not dead and max_health < MOST_HEALTH
+
+func _add_heart(healed: int) -> bool:
+	if not can_add_heart():
 		return false
 	max_health += 2
-	health = mini(health + 2, max_health)
+	health = mini(health + healed, max_health)
 	health_changed.emit(health, max_health)
 	return true
 

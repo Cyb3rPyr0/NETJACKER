@@ -31,13 +31,13 @@ var _state: State = State.WALK
 var _timer: float = 0.0
 var _jump_dir: Vector3 = Vector3.RIGHT
 var _player: Node3D
-var _sprite: Sprite3D
-var _metal: StandardMaterial3D
-var _glow: Sprite3D
+var _body: Node3D
+var _parts: Array[MeshInstance3D] = []
+## Laid over the model to flash or colour it. Its own paint is never changed.
+var _tint: StandardMaterial3D
 var _eye_light: SpotLight3D
 var _leg_lights: Array[OmniLight3D] = []
 var _draw_facing: String = "s"
-var _flip: bool = false
 var _face: Vector2 = Vector2(0.0, 1.0)
 var _knockback: Vector3 = Vector3.ZERO
 var _flash_left: float = 0.0
@@ -46,42 +46,24 @@ var _warn: MeshInstance3D
 var _warn_mat: StandardMaterial3D
 var _mark: MeshInstance3D
 var _mark_mat: StandardMaterial3D
-var _brightness: float = 0.82
-var _look: Label
-var _tint: Color = Color.WHITE
-
-const SPIDER: String = "res://assets/sprites/spider/"
-const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
+const DRAW_LAYER: int = 2
+## The sides mirror each other, so west shares the reach of east.
+const SECTORS: Array[String] = ["e", "se", "s", "se", "e", "ne", "n", "ne"]
+const TURN_SPEED: float = 16.0
 
 func _ready() -> void:
 	add_to_group("enemy")
-	_sprite = $Body
-	_metal = StandardMaterial3D.new()
-	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	_metal.alpha_scissor_threshold = 0.5
-	_metal.metallic = 0.93
-	_metal.roughness = 0.7
-	_metal.metallic_specular = 0.22
-	_metal.normal_enabled = true
-	_metal.emission_enabled = false
-	_metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sprite.material_override = _metal
-	_sprite.layers = 2
-	_glow = Sprite3D.new()
-	_glow.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	_glow.shaded = false
-	_glow.pixel_size = _sprite.pixel_size
-	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_glow.modulate = Color(1.15, 1.05, 0.95)
-	_glow.layers = 2
-	_sprite.add_child(_glow)
+	_body = $Body
+	_tint = StandardMaterial3D.new()
+	_tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for part in _body.find_children("*", "MeshInstance3D", true, false):
+		part.layers = DRAW_LAYER
+		_parts.append(part)
 	_build_lights()
 	_build_warning()
-	_build_look_readout()
 	_show_facing()
-	_paint(Color.WHITE)
+	_body.rotation.y = _yaw()
 
 func _build_warning() -> void:
 	_warn_mat = _glow_mat(Color(1.0, 0.45, 0.12, 0.0))
@@ -116,74 +98,16 @@ func _glow_mat(color: Color) -> StandardMaterial3D:
 	return mat
 
 func _show_facing() -> void:
-	if _sprite == null:
-		return
-	var sector: int = int(round(_face.angle() / (PI / 4.0))) % 8
-	if sector < 0:
-		sector += 8
-	var facing: String = SECTORS[sector]
-	var flip: bool = facing in ["w", "sw", "nw"]
-	if facing == "w":
-		facing = "e"
-	elif facing == "sw":
-		facing = "se"
-	elif facing == "nw":
-		facing = "ne"
-	_sprite.texture = load(SPIDER + "walk_" + facing + ".png")
-	_sprite.flip_h = flip
-	_draw_facing = facing
-	_flip = flip
-	if _metal != null:
-		_metal.albedo_texture = _sprite.texture
-		_metal.normal_texture = load(SPIDER + "walk_" + facing + "_n.png")
-	if _glow != null:
-		_glow.texture = load(SPIDER + "walk_" + facing + "_e.png")
-		_glow.flip_h = flip
+	_draw_facing = SECTORS[posmod(roundi(_face.angle() / (PI / 4.0)), 8)]
 
-func _build_look_readout() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	add_child(layer)
-	_look = Label.new()
-	_look.position = Vector2(16, 688)
-	_look.add_theme_font_size_override("font_size", 14)
-	_look.add_theme_color_override("font_color", Color(0.75, 0.78, 0.72))
-	layer.add_child(_look)
-	_refresh_look()
+## The model is built facing south.
+func _yaw() -> float:
+	return atan2(_face.x, _face.y)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed:
-		return
-	var key := event as InputEventKey
-	match key.physical_keycode:
-		KEY_BRACKETLEFT:
-			_brightness = clampf(_brightness - 0.04, 0.35, 1.4)
-		KEY_BRACKETRIGHT:
-			_brightness = clampf(_brightness + 0.04, 0.35, 1.4)
-		KEY_SEMICOLON:
-			_metal.metallic = clampf(_metal.metallic - 0.05, 0.0, 1.0)
-		KEY_APOSTROPHE:
-			_metal.metallic = clampf(_metal.metallic + 0.05, 0.0, 1.0)
-		KEY_0:
-			_brightness = 0.82
-			_metal.metallic = 0.93
-		_:
-			return
-	_paint(_tint)
-	_refresh_look()
-	get_viewport().set_input_as_handled()
-
-func _refresh_look() -> void:
-	if _look == null or _metal == null:
-		return
-	_look.text = "bright %.2f  metal %.2f    [ ] brightness    ; ' metal    0 reset" % [_brightness, _metal.metallic]
-
-func _paint(color: Color) -> void:
-	_tint = color
-	if _sprite != null:
-		_sprite.modulate = Color.WHITE
-	if _metal != null:
-		_metal.albedo_color = color * Color(_brightness, _brightness, minf(_brightness + 0.02, 1.4))
+func _paint(color: Color, strength: float = 0.0) -> void:
+	_tint.albedo_color = Color(color, strength)
+	for part in _parts:
+		part.material_overlay = _tint if strength > 0.0 else null
 
 func _aim(dir: Vector3) -> void:
 	var flat := Vector2(dir.x, dir.z)
@@ -191,24 +115,18 @@ func _aim(dir: Vector3) -> void:
 		_face = flat.normalized()
 	_show_facing()
 
-func _process(_delta: float) -> void:
-	_face_camera()
-	_place_lights()
+func _process(delta: float) -> void:
+	if _state != State.DEAD:
+		_body.rotation.y = lerp_angle(_body.rotation.y, _yaw(), minf(1.0, TURN_SPEED * delta))
 
 const GLOW := Color(1.0, 0.55, 0.16)
-const EYES := {
-	"s": Vector2(130, 74),
-	"se": Vector2(156, 71),
-	"e": Vector2(192, 67),
-	"ne": Vector2(184, 80),
-}
-const LEGS := {
-	"s": [Vector2(63, 126), Vector2(203, 88), Vector2(17, 67), Vector2(59, 163)],
-	"se": [Vector2(130, 126), Vector2(20, 80), Vector2(131, 161), Vector2(226, 83)],
-	"e": [Vector2(24, 99), Vector2(212, 117), Vector2(65, 100), Vector2(7, 140)],
-	"ne": [Vector2(104, 124), Vector2(16, 91), Vector2(199, 86), Vector2(6, 127)],
-	"n": [Vector2(181, 124), Vector2(45, 124), Vector2(18, 64), Vector2(208, 63)],
-}
+const FLASH: float = 0.6
+const HIT := Color(1.0, 1.0, 1.0)
+const CHARGED := Color(1.0, 0.42, 0.1)
+const BURNT := Color(0.01, 0.01, 0.015)
+## The optic and the lamps on the four feet, on the model.
+const EYE := Vector3(0.0, 0.72, 0.60)
+const FEET: Array[Vector3] = [Vector3(-1.02, 0.21, 0.72), Vector3(1.02, 0.21, 0.72), Vector3(-1.03, 0.18, -0.60), Vector3(1.03, 0.18, -0.60)]
 
 func _build_lights() -> void:
 	_eye_light = SpotLight3D.new()
@@ -218,57 +136,25 @@ func _build_lights() -> void:
 	_eye_light.spot_angle = 38.0
 	_eye_light.shadow_enabled = false
 	_eye_light.light_cull_mask = 1
-	add_child(_eye_light)
-	for i in range(4):
+	_eye_light.position = EYE
+	_eye_light.rotation = Vector3(-0.27, PI, 0.0)
+	_body.add_child(_eye_light)
+	for foot in FEET:
 		var leg := OmniLight3D.new()
 		leg.light_color = GLOW
 		leg.light_energy = 0.35
 		leg.omni_range = 0.42
 		leg.light_cull_mask = 1
 		leg.shadow_enabled = false
-		add_child(leg)
+		leg.position = foot
+		_body.add_child(leg)
 		_leg_lights.append(leg)
-
-func _pixel_world(pixel: Vector2) -> Vector3:
-	var tex: Vector2 = _sprite.texture.get_size()
-	var local := Vector3((pixel.x - tex.x * 0.5) * _sprite.pixel_size, (tex.y * 0.5 - pixel.y) * _sprite.pixel_size, 0.03)
-	if _flip:
-		local.x = -local.x
-	return _sprite.global_transform * local
-
-func _place_lights() -> void:
-	if _sprite == null or _eye_light == null or _state == State.DEAD:
-		return
-	var eye_pixel: Vector2 = EYES.get(_draw_facing, Vector2(_sprite.texture.get_width() * 0.5, 72.0))
-	var eye_at: Vector3 = _pixel_world(eye_pixel)
-	if _draw_facing == "n":
-		eye_at += Vector3(_face.x, 0.0, _face.y) * 0.22
-	_eye_light.global_position = eye_at
-	var aim := eye_at + Vector3(_face.x, -0.28, _face.y)
-	if eye_at.distance_to(aim) > 0.01:
-		_eye_light.look_at(aim, Vector3.UP)
-	var legs: Array = LEGS.get(_draw_facing, [])
-	for i in range(_leg_lights.size()):
-		if i >= legs.size():
-			_leg_lights[i].visible = false
-			continue
-		_leg_lights[i].visible = true
-		_leg_lights[i].global_position = _pixel_world(legs[i]) + Vector3(0, 0.02, 0)
 
 func _set_lights(on: bool) -> void:
 	if _eye_light != null:
 		_eye_light.visible = on
 	for leg in _leg_lights:
 		leg.visible = on
-
-func _face_camera() -> void:
-	if _sprite == null:
-		return
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var facing := cam.global_transform.basis.orthonormalized()
-	_sprite.global_transform = Transform3D(facing.scaled(_sprite.scale), _sprite.global_position)
 
 func _physics_process(delta: float) -> void:
 	if _state == State.DEAD:
@@ -277,8 +163,7 @@ func _physics_process(delta: float) -> void:
 		_player = get_parent().get_node_or_null("Player") as Node3D
 	if _flash_left > 0.0:
 		_flash_left -= delta
-		if _sprite != null and _state != State.DEAD:
-			_paint(Color(2.2, 2.2, 2.2) if _flash_left > 0.0 else Color.WHITE)
+		_paint(HIT, FLASH if _flash_left > 0.0 else 0.0)
 	_timer -= delta
 	var move := Vector3.ZERO
 	match _state:
@@ -304,8 +189,7 @@ func _physics_process(delta: float) -> void:
 
 func _contact_reach() -> float:
 	var reach: float = float(REACH.get(_draw_facing, 1.1))
-	if _sprite != null:
-		reach *= maxf(_sprite.scale.x, _sprite.scale.y)
+	reach *= maxf(_body.scale.x, _body.scale.y)
 	return reach + PLAYER_REACH
 
 func _touch_player() -> void:
@@ -323,18 +207,16 @@ func make_elite() -> void:
 	elite = true
 	health = 5.0
 	hit_damage = 2
-	if _sprite != null:
-		_sprite.scale = Vector3(1.22, 1.22, 1.22)
-	_paint(Color(1.35, 0.85, 0.55))
+	_body.scale = Vector3.ONE * 1.22
+	_paint(Color(1.0, 0.6, 0.25), 0.14)
 
 
 func make_miniboss() -> void:
 	elite = true
 	health = 8.0
 	hit_damage = 2
-	if _sprite != null:
-		_sprite.scale = Vector3(1.4, 1.4, 1.4)
-	_paint(Color(1.45, 0.55, 0.4))
+	_body.scale = Vector3.ONE * 1.4
+	_paint(Color(1.0, 0.25, 0.15), 0.16)
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
@@ -343,8 +225,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	health -= amount
 	Sfx.play(self, Sfx.HIT, "HitSfx")
 	_flash_left = 0.12
-	if _sprite != null:
-		_paint(Color(2.2, 2.2, 2.2))
+	_paint(HIT, FLASH)
 	if dir != Vector2.ZERO and knockback > 0.0:
 		_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(knockback)
 	if health <= 0.0:
@@ -388,10 +269,8 @@ func _update_charge() -> void:
 	var t: float = 1.0 - clampf(_timer / CHARGE_TIME, 0.0, 1.0)
 	if t < 0.5:
 		_face_player()
-	if _sprite != null:
-		var crouch: float = 1.0 - 0.18 * t
-		_sprite.scale = Vector3(1.0 + 0.12 * t, crouch, 1.0)
-		_paint(Color.WHITE.lerp(Color(1.7, 0.75, 0.35), t))
+	_body.scale = Vector3(1.0 + 0.12 * t, 1.0 - 0.18 * t, 1.0)
+	_paint(CHARGED, 0.4 * t)
 	_place_warning(t)
 
 func _place_warning(t: float) -> void:
@@ -424,13 +303,11 @@ func _start_jump() -> void:
 	_aim(_jump_dir)
 
 func _update_jump_pose() -> void:
-	if _sprite == null:
-		return
 	var t: float = 1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0)
 	var hop: float = sin(t * PI)
-	_sprite.position.y = 0.7 + 0.35 * hop
-	_sprite.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
-	_paint(Color.WHITE)
+	_body.position.y = 0.35 * hop
+	_body.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
+	_paint(HIT)
 
 func _begin_recover() -> void:
 	_state = State.RECOVER
@@ -439,12 +316,10 @@ func _begin_recover() -> void:
 
 func _reset_pose() -> void:
 	_set_warning(false)
-	if _sprite == null:
-		return
-	_sprite.position.y = 0.7
-	_sprite.scale = Vector3.ONE
+	_body.position.y = 0.0
+	_body.scale = Vector3.ONE
 	if _flash_left <= 0.0:
-		_paint(Color.WHITE)
+		_paint(HIT)
 	_show_facing()
 
 func _die() -> void:
@@ -452,10 +327,7 @@ func _die() -> void:
 	velocity = Vector3.ZERO
 	_set_warning(false)
 	_show_facing()
-	if _sprite != null:
-		_paint(Color(0.3, 0.3, 0.3, 1))
-		if _glow != null:
-			_glow.visible = false
+	_paint(BURNT, 0.72)
 	_set_lights(false)
 	died.emit()
 	await get_tree().create_timer(0.8).timeout

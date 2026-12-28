@@ -9,6 +9,8 @@ extends Resource
 @export var pellets: int = 1
 ## Full width of the random shot cone, in degrees.
 @export var spread_degrees: float = 0.0
+## Added to the cone while full-auto fire is held. The first shot is not affected.
+@export var auto_spread_degrees: float = 0.0
 @export var damage: float = 1.0
 ## Rounds in a full magazine. Zero means the weapon needs no ammo.
 @export var magazine_size: int = 7

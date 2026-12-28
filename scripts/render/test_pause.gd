@@ -1,22 +1,28 @@
 extends CanvasLayer
-## Terminal pause screen. Esc opens and closes it.
+## Pause screen. Esc opens and closes it.
 
 signal lounge_requested
 signal main_menu_requested
 
-const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
-const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
+const Art := preload("res://scripts/render/hud/hud_art.gd")
+const HudKey := preload("res://scripts/render/hud/hud_key.gd")
+const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
-const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
-const CYAN: Color = Color(0.15, 0.95, 0.9, 1)
+
+## One see-through strip behind the menu, from the top of the screen to the bottom.
+const STRIP := Color(0.02, 0.025, 0.04, 0.72)
+const STRIP_WIDTH := 440.0
 
 var allow_pause: bool = true
 var in_lounge: bool = false
 
+var _resume_button: Button
+var _no_button: Button
 var _lounge_button: Button
 var _seed_label: Label
 var _confirm: Control
+## The pause bind on the keyboard and on the controller.
+var _keys: Array[HudKey] = []
 var _main_panel: Control
 var run_seed: int = 0
 
@@ -24,44 +30,60 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.03, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	var strip := ColorRect.new()
+	strip.color = STRIP
+	strip.anchor_left = 0.5
+	strip.anchor_right = 0.5
+	strip.anchor_bottom = 1.0
+	strip.offset_left = -STRIP_WIDTH * 0.5
+	strip.offset_right = STRIP_WIDTH * 0.5
+	add_child(strip)
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(wrap)
-	var panel: PanelContainer = TerminalPanel.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.custom_minimum_size = Vector2(320, 0)
-	wrap.add_child(panel)
+	var panel := _panel(wrap)
 	_main_panel = panel
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	panel.add_child(col)
-	var title := Label.new()
-	title.text = "NETJACKER // PAUSE"
-	title.add_theme_font_override("font", FONT_BOLD)
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", CYAN)
-	col.add_child(title)
-	_seed_label = Label.new()
-	_seed_label.add_theme_font_override("font", FONT)
-	_seed_label.add_theme_font_size_override("font_size", 14)
-	_seed_label.add_theme_color_override("font_color", CYAN)
-	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var col := _column(panel)
+	col.add_child(_text("PAUSED", 34, Art.CYAN, true))
+	_seed_label = _text("", 14, Art.DIM)
 	col.add_child(_seed_label)
-	col.add_child(_button("RESUME", resume))
+	_resume_button = _button("RESUME", resume)
+	col.add_child(_resume_button)
 	_lounge_button = _button("BACK TO LOUNGE", _lounge)
 	col.add_child(_lounge_button)
 	col.add_child(_button("MAIN MENU", _menu))
+	var hint := HBoxContainer.new()
+	hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	hint.add_theme_constant_override("separation", 8)
+	col.add_child(hint)
+	for pad in [false, true]:
+		var key := HudKey.new(13)
+		_keys.append(key)
+		hint.add_child(key)
+		hint.add_child(_text("TO RESUME" if pad else "OR", 13, Art.DIM))
 	_build_confirm(wrap)
 
+func _panel(wrap: Control) -> PanelContainer:
+	var panel := Art.group()
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.custom_minimum_size = Vector2(400, 0)
+	wrap.add_child(panel)
+	return panel
+
+func _column(panel: Control) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	panel.add_child(col)
+	return col
+
+func _text(text: String, size: int, color: Color, bold: bool = false) -> Label:
+	var label := Art.label(text, size, color, bold)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
+
 func _button(text: String, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	TerminalDrawScript.apply_button(button, FONT, 16)
+	var button := HudButton.new(text)
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
@@ -85,6 +107,8 @@ func pause() -> void:
 		return
 	get_tree().paused = true
 	visible = true
+	for i in _keys.size():
+		_keys[i].show_action("pause", i == 1)
 	_lounge_button.visible = not in_lounge
 	if _confirm != null:
 		_confirm.visible = false
@@ -93,6 +117,7 @@ func pause() -> void:
 	if _seed_label != null:
 		_seed_label.visible = not in_lounge and run_seed != 0
 		_seed_label.text = "SEED %d" % run_seed
+	_resume_button.grab_focus()
 
 func resume() -> void:
 	get_tree().paused = false
@@ -105,6 +130,7 @@ func _lounge() -> void:
 		return
 	_main_panel.visible = false
 	_confirm.visible = true
+	_no_button.grab_focus()
 
 func _confirm_lounge() -> void:
 	resume()
@@ -113,27 +139,17 @@ func _confirm_lounge() -> void:
 func _cancel_lounge() -> void:
 	_confirm.visible = false
 	_main_panel.visible = true
+	_lounge_button.grab_focus()
 
 func _build_confirm(wrap: Control) -> void:
-	var panel: PanelContainer = TerminalPanel.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.custom_minimum_size = Vector2(420, 0)
-	panel.visible = false
-	wrap.add_child(panel)
-	_confirm = panel
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	panel.add_child(col)
-	var text := Label.new()
-	text.text = "ARE YOU SURE YOU WANT TO END YOUR RUN?\nALL PROGRESS AND ITEMS WILL BE LOST."
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.add_theme_font_override("font", FONT_BOLD)
-	text.add_theme_font_size_override("font_size", 16)
-	text.add_theme_color_override("font_color", CYAN)
-	col.add_child(text)
+	_confirm = _panel(wrap)
+	_confirm.visible = false
+	var col := _column(_confirm)
+	col.add_child(_text("END THIS RUN?", 20, Art.PALE, true))
+	col.add_child(_text("All progress and items will be lost.", 15, Art.DIM))
 	col.add_child(_button("YES", _confirm_lounge))
-	col.add_child(_button("NO", _cancel_lounge))
+	_no_button = _button("NO", _cancel_lounge)
+	col.add_child(_no_button)
 
 func _menu() -> void:
 	resume()

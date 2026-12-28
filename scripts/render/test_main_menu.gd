@@ -4,8 +4,8 @@ extends CanvasLayer
 signal start_requested
 signal quit_requested
 
-const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
-const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
+const Art := preload("res://scripts/render/hud/hud_art.gd")
+const Keybinds := preload("res://scripts/render/test_keybinds.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
@@ -22,6 +22,8 @@ var _volume_value: Label
 var _fullscreen: Button
 var _back: Button
 var _options_open: bool = false
+var _binds: Keybinds
+var _binds_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -54,6 +56,12 @@ func _ready() -> void:
 	_options_wrap = _build_options()
 	add_child(_options_wrap)
 	_options_wrap.visible = false
+	_binds = Keybinds.new()
+	add_child(_binds)
+	_binds.closed.connect(func() -> void:
+		_options_wrap.visible = true
+		_binds_button.grab_focus()
+	)
 
 func show_menu() -> void:
 	visible = true
@@ -69,15 +77,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _options_open:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		_close_options()
-		_start.grab_focus()
+		if _binds.visible:
+			_binds.close()
+		else:
+			_close_options()
+			_start.grab_focus()
 		get_viewport().set_input_as_handled()
 
 func _button(text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(280, 42)
-	TerminalDrawScript.apply_button(button, FONT, 18)
+	Art.bare_button(button, FONT, 20, CYAN, AMBER)
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
@@ -92,6 +103,8 @@ func _show_options() -> void:
 
 func _close_options() -> void:
 	_options_open = false
+	if _binds != null:
+		_binds.visible = false
 	if _options_wrap != null:
 		_options_wrap.visible = false
 	if _menu_wrap != null:
@@ -120,6 +133,11 @@ func _build_options() -> Control:
 	col.add_child(_volume)
 	_fullscreen = _button("FULLSCREEN  OFF", _toggle_fullscreen)
 	col.add_child(_fullscreen)
+	_binds_button = _button("KEYBINDS", func() -> void:
+		_options_wrap.visible = false
+		_binds.open()
+	)
+	col.add_child(_binds_button)
 	_back = _button("BACK", func() -> void:
 		_close_options()
 		_start.grab_focus()
@@ -131,7 +149,7 @@ func _centered_panel() -> Control:
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel: PanelContainer = TerminalPanel.new()
+	var panel: PanelContainer = Art.group()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.custom_minimum_size = Vector2(380, 0)
 	wrap.add_child(panel)

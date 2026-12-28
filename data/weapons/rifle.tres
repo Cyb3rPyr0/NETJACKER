@@ -6,6 +6,7 @@
 script = ExtResource("1_weapon")
 display_name = "Rifle"
 damage = 1.5
+auto_spread_degrees = 3.0
 magazine_size = 12
 chamber_bonus = 1
 fire_interval = 0.22

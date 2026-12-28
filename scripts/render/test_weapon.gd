@@ -11,18 +11,29 @@ signal weapon_changed(display_name: String, weapon_id: String)
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
-## Number keys swap the held weapon in debug builds, to look at each one.
-const DEBUG_KEYS: Array[String] = ["pistol", "rifle", "mac10", "ak47", "shotgun", "katana"]
+## The number row swaps the held weapon in debug builds, to look at each one.
+const DEBUG_KEYS: Dictionary = {
+	KEY_1: "pistol", KEY_2: "rifle", KEY_3: "mac10", KEY_4: "ak47", KEY_5: "shotgun", KEY_6: "katana",
+	KEY_7: "revolver", KEY_8: "desert_eagle", KEY_9: "dual_pistols", KEY_0: "dual_mac10s",
+	KEY_MINUS: "mp5", KEY_EQUAL: "battleaxe", KEY_BACKSPACE: "energy_blade",
+}
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const Slash := preload("res://scripts/render/test_slash.gd")
 ## Bullets fly at this height, where every enemy can be hit.
 const FLIGHT_HEIGHT: float = 0.7
+## A drawn bolt comes down from the barrel to the flight height over at least this many metres.
+const SHORTEST_DESCENT: float = 5.0
+## Held full-auto fire reaches its full extra spread over this many shots, and settles again in this many seconds.
+const SPREAD_SHOTS: float = 5.0
+const SPREAD_SETTLE: float = 0.45
 
 var ammo: int = 0
 var weapon: Resource = PISTOL
 
 var _cooldown: float = 0.0
+## 0 when settled, 1 when held full-auto fire has shaken the aim fully loose.
+var _loose: float = 0.0
 var _reloading: bool = false
 var _reload_left: float = 0.0
 var _reload_target: int = 0
@@ -36,9 +47,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or not OS.is_debug_build() or bool(_player.get("dead")):
 		return
-	var slot: int = key.physical_keycode - KEY_1
-	if slot >= 0 and slot < DEBUG_KEYS.size():
-		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[slot]))
+	for action in KeyBinds.actions():
+		if key.is_action(action):
+			return
+	if DEBUG_KEYS.has(key.physical_keycode):
+		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[key.physical_keycode]))
 
 func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	if data == null:
@@ -101,6 +114,8 @@ func _physics_process(delta: float) -> void:
 	if bool(_player.get("dead")):
 		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	if _cooldown <= 0.0 or _reloading:
+		_loose = maxf(_loose - delta / SPREAD_SETTLE, 0.0)
 	if _reloading:
 		_reload_left -= delta
 		if _reload_left <= 0.0:
@@ -127,15 +142,25 @@ func _fire() -> void:
 		return
 	var room: Node = _player.get_parent()
 	var barrel: Vector3 = _player.call("aim_weapon", aim) as Vector3
-	var line: Vector3 = _shot_line(barrel, aim)
 	var start: Vector3 = _clear_start(barrel)
+	var lift: float = barrel.y - start.y
+	var to_aim: Vector3 = _to_aim_point(barrel, lift, aim)
+	var line: Vector3 = to_aim.normalized()
 	var damage_mult: float = float(_player.get("gun_damage_mult"))
 	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25
-	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")))
-	for i in maxi(int(weapon.get("pellets")), 1):
+	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")) + float(weapon.get("auto_spread_degrees")) * _loose)
+	_loose = minf(_loose + 1.0 / SPREAD_SHOTS, 1.0)
+	var pellets: int = maxi(int(weapon.get("pellets")), 1)
+	for i in pellets:
 		var shot: Area3D = PROJECTILE.instantiate() as Area3D
-		shot.set("lift", barrel.y - start.y)
+		shot.set("lift", lift)
+		shot.set("lift_fall", lift / _descent(to_aim.length()))
+		if pellets > 1:
+			shot.set("bolt_size", 0.75)
+			shot.set("bolt_glow", 0.35)
+		else:
+			shot.set("bolt_size", clampf(0.78 + 0.2 * float(weapon.get("damage")), 0.8, 1.2))
 		shot.set("direction", line.rotated(Vector3.UP, randf_range(-0.5, 0.5) * spread))
 		shot.set("speed", float(weapon.get("bullet_speed")))
 		shot.set("max_range", float(weapon.get("bullet_range")))
@@ -152,14 +177,23 @@ func _fire() -> void:
 	ShotFx.muzzle(room, barrel, line)
 	shot_fired.emit()
 
-## From the barrel to the cursor, so the shot lands where the player points. Straight ahead when the cursor is too close.
-func _shot_line(barrel: Vector3, aim: Vector2) -> Vector3:
+## Flat line from the barrel to the point the bolt covers when it passes under the cursor.
+## Straight ahead when the cursor is too close to the barrel.
+func _to_aim_point(barrel: Vector3, lift: float, aim: Vector2) -> Vector3:
 	var ahead := Vector3(aim.x, 0.0, aim.y).normalized()
-	var to_cursor: Vector3 = _player.global_position + ahead * float(_player.get("aim_distance")) - barrel
-	to_cursor.y = 0.0
-	if to_cursor.length() < 1.0 or to_cursor.normalized().dot(ahead) < 0.5:
-		return ahead
-	return to_cursor.normalized()
+	var line: Vector3 = ahead
+	var height: float = FLIGHT_HEIGHT
+	for _pass in 3:
+		var offset: Vector2 = _player.call("cursor_offset", height)
+		line = _player.global_position + Vector3(offset.x, 0.0, offset.y) - barrel
+		line.y = 0.0
+		if line.length() < 1.0 or line.normalized().dot(ahead) < 0.5:
+			return ahead
+		height = FLIGHT_HEIGHT + lift * (1.0 - line.length() / _descent(line.length()))
+	return line
+
+func _descent(distance: float) -> float:
+	return maxf(distance, SHORTEST_DESCENT)
 
 ## The barrel tip, pulled back when a wall or enemy is already closer than the tip.
 func _clear_start(barrel: Vector3) -> Vector3:

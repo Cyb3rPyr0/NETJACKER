@@ -2,28 +2,11 @@ class_name EnvRoom
 extends RefCounted
 ## Builds one room from data. Gameplay nodes stay outside this builder.
 
-static func rectangle(width: float, depth: float) -> PackedVector2Array:
-	var hx := width * 0.5
-	var hz := depth * 0.5
-	return PackedVector2Array([
-		Vector2(-hx, -hz),
-		Vector2(hx, -hz),
-		Vector2(hx, hz),
-		Vector2(-hx, hz),
-	])
+const DOOR_STYLES: Array[String] = ["a", "b"]
 
-static func shape(index: int) -> Dictionary:
-	match index:
-		1:
-			return {"outline": rectangle(32.0, 22.0), "doors": [{"position": Vector2(0, 11), "width": 2.3}], "seed": 21}
-		2:
-			return {"outline": rectangle(18.0, 18.0), "doors": [{"position": Vector2(0, 9), "width": 2.3}], "seed": 22}
-		3:
-			return {"outline": PackedVector2Array([
-				Vector2(-12, -8), Vector2(4, -8), Vector2(4, 2), Vector2(12, 2), Vector2(12, 8), Vector2(-12, 8)
-			]), "doors": [{"position": Vector2(0, 8), "width": 2.3}], "seed": 23}
-		_:
-			return {"outline": rectangle(24.0, 16.0), "doors": [{"position": Vector2(0, 8), "width": 2.3}], "seed": 11}
+static func rectangle(width: float, depth: float) -> PackedVector2Array:
+	var half := Vector2(width, depth) * 0.5
+	return PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)])
 
 static func clear(parent: Node3D) -> void:
 	for child in parent.get_children():
@@ -31,21 +14,45 @@ static func clear(parent: Node3D) -> void:
 		if node_name.begins_with("Env") or node_name.begins_with("@"):
 			child.free()
 
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, spawn: Vector3, seed_value: int, dress: bool = true) -> Dictionary:
+## Returns the doors, the room's middle and stash corner, and everything on the floor that is in the way.
+## A door may name the `kind` of special room it belongs to.
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String = "fight") -> Dictionary:
 	_hide_old(parent)
-	_fit_floor(parent, outline)
-	EnvFloor.build(parent, outline, EnvMaterials.floor_plate())
-	EnvFloor.build_edges(parent, outline, doors)
-	if dress:
-		EnvFloor.build_zones(parent, outline, doors, seed_value)
-	EnvWalls.build(parent, outline, doors, EnvMaterials.wall_plate(), EnvMaterials.trim())
-	if dress:
-		EnvProps.build(parent, outline, doors, spawn, seed_value)
-	EnvLights.build(parent, outline, doors)
+	EnvPanels.set_lamps(EnvLights.COLOURS[theme][0])
+	var walls: PackedVector2Array = EnvEdge.outer(outline)
+	var ways: Array = []
+	for door in doors:
+		var way: Dictionary = door.duplicate()
+		# Special doors bring their own frame and lamps, so they get the doorway without one.
+		way.style = "b" if str(way.get("kind", "")) != "" else DOOR_STYLES[(seed_value + ways.size()) % DOOR_STYLES.size()]
+		way.glow = str(way.get("kind", ""))
+		if way.glow == "" and EnvShapes.SPECIAL.has(theme):
+			way.style = "a"
+			way.glow = "fight"
+		way.position = door.position + Vector2(door.dir) * EnvEdge.DEPTH
+		ways.append(way)
+	_fit_floor(parent, walls)
+	var middle: Vector2 = EnvShapes.middle(outline)
+	var spots: Dictionary = {"middle": middle, "stash": EnvShapes.stash(outline, doors, middle)}
+	EnvEdge.solids(parent, outline, doors)
+	EnvWalls.solids(parent, walls, ways)
+	var lamps: Array[Dictionary] = []
+	var blocked: Array[Dictionary] = []
+	var shell: bool = EnvShell.has(theme)
+	if shell:
+		lamps = EnvShell.build(parent, theme, outline, ways)
+	else:
+		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots)
+		blocked = ground.holes
+		EnvEdge.build(parent, outline, doors)
+		lamps = EnvWalls.build(parent, walls, ways, seed_value)
+		lamps.append_array(ground.lamps)
+	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell))
+	EnvLights.build(parent, lamps, theme)
 	var built: Array = []
-	for i in range(doors.size()):
-		built.append(_door(parent, doors[i], i))
-	return {"doors": built}
+	for i in range(ways.size()):
+		built.append(_door(parent, ways[i], i))
+	return {"doors": built, "blocked": blocked, "middle": middle, "stash": spots.stash}
 
 static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
 	var floor_body: StaticBody3D = parent.get_node_or_null("Floor")
@@ -77,28 +84,27 @@ static func _hide_old(parent: Node3D) -> void:
 		if col:
 			col.disabled = true
 
+## The door stands inside the wall slot and rises into the wall above it.
 static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	var pos: Vector2 = door.position
-	var width: float = door.width
 	var dir: Vector2i = door.dir
 	var outward := Vector3(dir.x, 0, dir.y)
 	var tangent := Vector3(-dir.y, 0, dir.x)
-	var frame := EnvMaterials.trim()
-	var yaw := atan2(outward.x, outward.z)
-	_frame(parent, "EnvDoorFrame%dA" % index, Vector3(pos.x, 1.45, pos.y) + tangent * (width * 0.5 + 0.12) + outward * 0.28, Vector3(0.28, 2.9, 0.22), yaw, frame)
-	_frame(parent, "EnvDoorFrame%dB" % index, Vector3(pos.x, 1.45, pos.y) - tangent * (width * 0.5 + 0.12) + outward * 0.28, Vector3(0.28, 2.9, 0.22), yaw, frame)
-	_frame(parent, "EnvDoorFrame%dC" % index, Vector3(pos.x, 2.98, pos.y) + outward * 0.28, Vector3(width + 0.5, 0.2, 0.28), yaw, frame)
-	var panel := MeshInstance3D.new()
+	var yaw := atan2(-outward.x, -outward.z)
+	var closed := Vector3(pos.x, 0.0, pos.y) + outward * EnvPanels.WALL_THICK * 0.5
+	var kind: String = str(door.get("kind", ""))
+	var place := Transform3D(Basis(Vector3.UP, yaw), closed)
+	var panel: MeshInstance3D = EnvPanels.single(EnvPanels.door_mesh(door.style) if kind == "" else EnvDoors.leaf(kind), place)
+	var glow: String = str(door.get("glow", ""))
+	var paint: ShaderMaterial = EnvPanels.material() if glow == "" else EnvDoors.material(glow)
+	if kind != "":
+		var frame: MeshInstance3D = EnvPanels.single(EnvDoors.frame(kind), place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5))
+		frame.name = "EnvDoorFrame%d" % index
+		frame.material_override = paint
+		parent.add_child(frame)
 	panel.name = "EnvDoor%d" % index
-	var box := BoxMesh.new()
-	box.size = Vector3(width - 0.15, 2.85, 0.1)
-	panel.mesh = box
-	panel.rotation.y = yaw
-	var mat := EnvMaterials.wall_plate()
-	mat.albedo_color = Color(1.25, 1.26, 1.3)
-	mat.metallic = 0.45
-	mat.roughness = 0.5
-	panel.material_override = mat
+	panel.material_override = EnvPanels.door_material(paint if kind == "" else EnvDoors.leaf_material(kind))
+	parent.add_child(panel)
 	var fill := OmniLight3D.new()
 	fill.name = "EnvDoorFill%d" % index
 	fill.light_color = Color(0.8, 0.84, 0.95)
@@ -106,28 +112,15 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	fill.omni_range = 4.2
 	fill.position = Vector3(pos.x, 2.0, pos.y) + outward * 1.4
 	parent.add_child(fill)
-	var closed := Vector3(pos.x, 1.45, pos.y) + outward * 0.34
-	panel.position = closed
-	parent.add_child(panel)
 	var body := StaticBody3D.new()
 	body.name = "EnvDoorBody%d" % index
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
-	col.size = Vector3(width - 0.15, 2.85, 0.16)
+	col.size = Vector3(EnvPanels.DOOR_OPENING, EnvPanels.DOOR_HEIGHT, EnvPanels.WALL_THICK)
 	shape.shape = col
+	shape.position.y = EnvPanels.DOOR_HEIGHT * 0.5
 	body.add_child(shape)
 	body.rotation.y = yaw
 	body.position = closed
 	parent.add_child(body)
 	return {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
-
-static func _frame(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, yaw: float, mat: Material) -> void:
-	var mesh := MeshInstance3D.new()
-	mesh.name = node_name
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = pos
-	mesh.rotation.y = yaw
-	parent.add_child(mesh)

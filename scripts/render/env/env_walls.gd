@@ -1,116 +1,136 @@
 class_name EnvWalls
 extends RefCounted
-## Builds walls along a room outline. Door gaps are supplied, not painted in.
+## Stands grey wall panels along a room outline. Doors get a doorway panel around the opening.
 
-const HEIGHT := 3.2
-const THICK := 0.42
+const HEIGHT := EnvPanels.WALL_HEIGHT
+## The solid part behind a panel is thicker than the panel, so nothing slips through at speed.
+const SOLID_THICK := 0.42
+const SOLID_HEIGHT := 3.2
+const PANELS: Array[String] = ["a", "c", "b", "d"]
+## The panels that have a long lamp.
+const LAMPED: Array[String] = ["a", "c"]
+## One wall panel in this many has its lamp on.
+const LAMP_EVERY := 5
 
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, wall_mat: Material, trim_mat: Material) -> void:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
 	var root := Node3D.new()
 	root.name = "EnvWalls"
 	parent.add_child(root)
-	for i in range(outline.size()):
+	var places: Dictionary = {}
+	var lamps: Array[Dictionary] = []
+	var count: Array[int] = [seed_value % LAMP_EVERY]
+	for i in outline.size():
+		_edge(root, outline[i], outline[(i + 1) % outline.size()], outline, doors, seed_value + i, places, lamps, count)
+		_corner(root, outline, i)
+	for mesh in places:
+		var stood: Array[Transform3D] = []
+		stood.assign(places[mesh])
+		EnvPanels.scatter(root, mesh, stood)
+	return lamps
+
+## The solid part of the walls, with an opening at every door.
+static func solids(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+	var root := Node3D.new()
+	root.name = "EnvWallSolids"
+	parent.add_child(root)
+	var half: float = EnvPanels.DOOR_OPENING * 0.5
+	for i in outline.size():
 		var a: Vector2 = outline[i]
 		var b: Vector2 = outline[(i + 1) % outline.size()]
-		_edge(root, a, b, outline, doors, wall_mat, trim_mat)
-		_pillar(root, a, trim_mat)
+		var dir: Vector2 = (b - a).normalized()
+		var inward: Vector2 = inward_of(a, b, outline)
+		var from: float = 0.0
+		for gap in gaps_on(a, b, doors):
+			_solid(root, a, dir, inward, from, float(gap.at) - half)
+			_solid(root, a, dir, inward, float(gap.at) - half, float(gap.at) + half, EnvPanels.DOOR_HEIGHT)
+			from = float(gap.at) + half
+		_solid(root, a, dir, inward, from, a.distance_to(b))
+		var out: Vector2 = -(inward_of(outline[i - 1], a, outline) + inward).normalized()
+		var plug: Vector2 = a + out * SOLID_THICK * 0.5 * sqrt(2.0)
+		box(root, Vector3(plug.x, SOLID_HEIGHT * 0.5, plug.y), Vector3(SOLID_THICK, SOLID_HEIGHT, SOLID_THICK), 0.0)
 
-static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, wall_mat: Material, trim_mat: Material) -> void:
-	var delta := b - a
-	var length := delta.length()
-	if length < 0.05:
-		return
-	var dir := delta / length
-	var inward := Vector2(-dir.y, dir.x)
-	var mid := (a + b) * 0.5
-	if not Geometry2D.is_point_in_polygon(mid + inward * 0.3, outline):
-		inward = -inward
+static func inward_of(a: Vector2, b: Vector2, outline: PackedVector2Array) -> Vector2:
+	var inward: Vector2 = (b - a).normalized().orthogonal()
+	return inward if Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.3, outline) else -inward
+
+## Doorways on one side of the outline, in order, as {at, style, kind}.
+static func gaps_on(a: Vector2, b: Vector2, doors: Array) -> Array:
+	var length: float = a.distance_to(b)
+	var dir: Vector2 = (b - a) / length
 	var gaps: Array = []
 	for door in doors:
-		var hit: Dictionary = _door_on_edge(a, b, door)
-		if not hit.is_empty():
-			gaps.append(hit)
-	gaps.sort_custom(func(x, y): return float(x.t) < float(y.t))
-	var cursor := 0.0
+		var along: float = (door.position - a).dot(dir)
+		if along > 0.0 and along < length and (a + dir * along).distance_to(door.position) < 0.35:
+			gaps.append({"at": along, "style": str(door.get("style", "a")), "kind": str(door.get("kind", ""))})
+	gaps.sort_custom(func(x, y): return float(x.at) < float(y.at))
+	return gaps
+
+static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
+	var length: float = a.distance_to(b)
+	if length < 0.05:
+		return
+	var dir: Vector2 = (b - a) / length
+	var inward: Vector2 = inward_of(a, b, outline)
+	var cursor: float = 0.0
+	var gaps: Array = gaps_on(a, b, doors)
 	for gap in gaps:
-		var start: float = float(gap.t) - float(gap.half)
-		var end: float = float(gap.t) + float(gap.half)
-		if start > cursor + 0.05:
-			_run(root, a, dir, inward, cursor, start, wall_mat, trim_mat)
-		_header(root, a, dir, start, end, wall_mat, trim_mat)
-		cursor = end
-	if length > cursor + 0.05:
-		_run(root, a, dir, inward, cursor, length, wall_mat, trim_mat)
+		var half: float = EnvPanels.TILE * 0.5
+		_run(a, dir, inward, cursor, float(gap.at) - half, turn, places, lamps, count)
+		var lit: bool = gap.style == "a" and gap.kind == ""
+		_stand(places, EnvPanels.door_wall_mesh(gap.style, lit), a + dir * float(gap.at), inward, 1.0)
+		if lit or gap.kind != "":
+			lamps.append(_lamp(a + dir * float(gap.at), inward, EnvLights.DOOR))
+			lamps[-1]["theme"] = gap.kind
+		cursor = float(gap.at) + half
+	_run(a, dir, inward, cursor, length, turn + 1, places, lamps, count)
 
-static func _door_on_edge(a: Vector2, b: Vector2, door: Dictionary) -> Dictionary:
-	var pos: Vector2 = door.position
-	var ab := b - a
-	var len_sq := ab.length_squared()
-	var t := (pos - a).dot(ab) / len_sq
-	if t < 0.0 or t > 1.0:
-		return {}
-	var closest := a + ab * t
-	if closest.distance_to(pos) > 0.35:
-		return {}
-	return {"t": t * ab.length(), "half": float(door.width) * 0.5}
+## Fits whole panels between two points. They stretch a little rather than being cut.
+static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
+	var length: float = end - start
+	if length < 0.05:
+		return
+	var panels: int = maxi(1, roundi(length / EnvPanels.TILE))
+	var width: float = length / panels
+	for i in panels:
+		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
+		var lit: bool = count[0] % LAMP_EVERY == 0
+		count[0] += 1
+		var id: String = LAMPED[(i + turn) % LAMPED.size()] if lit else PANELS[(i + turn) % PANELS.size()]
+		_stand(places, EnvPanels.wall_mesh(id, lit), at, inward, width / EnvPanels.TILE)
+		if lit:
+			lamps.append(_lamp(at, inward, EnvLights.WALL))
 
-static func _run(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, wall_mat: Material, trim_mat: Material) -> void:
-	var panel: float = EnvMaterials.WALL_TILE_METRES
-	var cursor := start
-	var index := 0
-	while cursor < end - 0.05:
-		var next := minf(cursor + panel, end)
-		var length := next - cursor
-		var mid := origin + dir * ((cursor + next) * 0.5)
-		var yaw := atan2(dir.x, dir.y)
-		var mat: Material = wall_mat if index % 2 == 0 else EnvMaterials.wall_plate_b()
-		_box(root, Vector3(mid.x, HEIGHT * 0.5, mid.y), Vector3(THICK, HEIGHT, length), yaw, mat, true)
-		_box(root, Vector3(mid.x, 0.18, mid.y), Vector3(THICK + 0.18, 0.36, length), yaw, trim_mat, false)
-		_box(root, Vector3(mid.x, HEIGHT - 0.12, mid.y), Vector3(THICK + 0.14, 0.22, length), yaw, trim_mat, false)
-		var face := mid + inward * (THICK * 0.5 + 0.06)
-		_box(root, Vector3(face.x, 2.35, face.y), Vector3(0.12, 0.12, length), yaw, trim_mat, false)
-		if length > 1.2:
-			var rib := origin + dir * (cursor + 0.08) + inward * (THICK * 0.5 + 0.05)
-			_box(root, Vector3(rib.x, HEIGHT * 0.5, rib.y), Vector3(0.16, HEIGHT - 0.2, 0.16), yaw, trim_mat, false)
-		cursor = next
-		index += 1
+static func _lamp(at: Vector2, inward: Vector2, kind: Dictionary) -> Dictionary:
+	var out: Vector2 = at + inward * 0.7
+	return {"at": Vector3(out.x, 1.9, out.y), "kind": kind}
 
-static func _header(root: Node3D, origin: Vector2, dir: Vector2, start: float, end: float, wall_mat: Material, trim_mat: Material) -> void:
-	var length := end - start
-	var mid := origin + dir * ((start + end) * 0.5)
-	var yaw := atan2(dir.x, dir.y)
-	var header_h := 0.42
-	_box(root, Vector3(mid.x, HEIGHT - header_h * 0.5, mid.y), Vector3(THICK, header_h, length), yaw, wall_mat, true)
-	_box(root, Vector3(mid.x, HEIGHT - 0.1, mid.y), Vector3(THICK + 0.12, 0.18, length), yaw, trim_mat, false)
+static func _stand(places: Dictionary, mesh: ArrayMesh, at: Vector2, inward: Vector2, stretch: float) -> void:
+	var centre: Vector2 = at - inward * EnvPanels.WALL_THICK * 0.5
+	var facing := Basis(Vector3.UP, atan2(inward.x, inward.y)) * Basis.from_scale(Vector3(stretch, 1.0, 1.0))
+	if not places.has(mesh):
+		places[mesh] = []
+	places[mesh].append(Transform3D(facing, Vector3(centre.x, 0.0, centre.y)))
 
-static func _pillar(root: Node3D, at: Vector2, trim_mat: Material) -> void:
-	_box(root, Vector3(at.x, HEIGHT * 0.5, at.y), Vector3(0.58, HEIGHT, 0.58), 0.0, trim_mat, true)
+static func _corner(root: Node3D, outline: PackedVector2Array, i: int) -> void:
+	var at: Vector2 = outline[i]
+	var before: Vector2 = inward_of(outline[i - 1], at, outline)
+	var after: Vector2 = inward_of(at, outline[(i + 1) % outline.size()], outline)
+	var out: Vector2 = -(before + after).normalized() * EnvPanels.WALL_THICK * 0.5 * sqrt(2.0)
+	root.add_child(EnvPanels.single(EnvPanels.corner_mesh(), Transform3D(Basis(Vector3.UP, atan2(before.x, before.y)), Vector3(at.x + out.x, 0.0, at.y + out.y))))
 
-static func _box(root: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Material, collide: bool) -> void:
-	var body: Node3D
-	if collide:
-		var solid := StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = size
-		shape.shape = box
-		solid.add_child(shape)
-		body = solid
-	else:
-		body = Node3D.new()
-	body.position = pos
+static func _solid(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, bottom: float = 0.0) -> void:
+	if end - start < 0.02:
+		return
+	var mid: Vector2 = origin + dir * (start + end) * 0.5 - inward * SOLID_THICK * 0.5
+	box(root, Vector3(mid.x, (SOLID_HEIGHT + bottom) * 0.5, mid.y), Vector3(SOLID_THICK, SOLID_HEIGHT - bottom, end - start), atan2(dir.x, dir.y))
+
+static func box(root: Node3D, at: Vector3, size: Vector3, yaw: float) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = at
 	body.rotation.y = yaw
-	var mesh := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = size
-	mesh.mesh = box_mesh
-	mesh.material_override = mat
-	# BoxMesh UVs are 0-1. Scale them by the face size so metres stay consistent.
-	if mat is StandardMaterial3D:
-		var scaled: StandardMaterial3D = (mat as StandardMaterial3D).duplicate()
-		var u := maxf(size.x, size.z) / EnvMaterials.WALL_TILE_METRES
-		var v := size.y / EnvMaterials.WALL_TILE_METRES
-		scaled.uv1_scale = Vector3(u, v, 1)
-		mesh.material_override = scaled
-	body.add_child(mesh)
 	root.add_child(body)

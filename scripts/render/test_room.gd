@@ -19,10 +19,11 @@ const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tsc
 const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
 const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
-const HazardScript := preload("res://scripts/render/test_hazard.gd")
+const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
+const REROLL_PRICE := 3
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -31,13 +32,48 @@ const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
+## Chance that a dead boss leaves a health module next to its item.
+const BOSS_MODULE_CHANCE: float = 0.5
+## Chance of a key from each enemy, and from clearing a fight while a locked room waits.
+const ENEMY_KEY_CHANCE: float = 0.03
+const CLEAR_KEY_CHANCE: float = 0.10
+const ENEMY_WALL_GAP: float = 1.3
+const RIM_DROP_GAP: float = 0.45
+## Doors stand open for this long after the player walks into a fight, then slam.
+const SLAM_WAIT: float = 0.35
+const SLAM_TIME: float = 0.13
+const SLAM_SETTLE: float = 0.24
+const DOOR_OPEN_TIME: float = 0.42
+## The closing slide starts this long before the doors slam, in seconds.
+const SLAM_LEAD: float = 0.16
+## A door that closes at its own pace lands softer than a slam, in decibels.
+const SOFT_BANG: float = -7.0
+## The lock turns for this long before the door moves.
+const UNLOCK_TIME: float = 0.34
+const UNLOCK_RANGE: float = 1.6
+const GUIDE_REACH: float = 1.1
+const GUIDE_WIDTH: float = 0.95
+const GUIDE_SPEED: float = 3.5
+## An open door hangs this far up, clear of the doorway.
+const DOOR_LIFT: float = 2.12
+const BOSS_REACH: float = 7.0
+## A locked room holds one of these: a heart, half a heart, or scrap.
+const LOCKED_DROPS: Array[Array] = [["health", 2], ["health", 1], ["scrap", 5]]
 const TAKE_RANGE: float = 1.8
+## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
+const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
+const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
+const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
+const BLAST_ENEMY_DAMAGE: float = 3.0
+const BLAST_PLAYER_DAMAGE: int = 2
+const BLAST_CHAIN_DELAY: float = 0.14
 
 var _player: Node3D
 var _layout: Resource
 var _cell: Vector2i = Vector2i.ZERO
 var _doors: Array = []
 var _locked: bool = false
+var _slam_wait: float = 0.0
 var _grace: float = 0.0
 var _cleared: Dictionary = {}
 var _run_seed: int = 0
@@ -48,10 +84,18 @@ var _kinds: Dictionary = {}
 var _state: Dictionary = {}
 var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
+## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
+var _props: Array[Dictionary] = []
+## Holes and fixed furniture, as {at, radius}.
+var _blocked: Array[Dictionary] = []
+var _middle: Vector3 = Vector3.ZERO
+var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _menu: CanvasLayer
 var _prompt_left: float = 0.0
+## True while the interact button belongs to a stand, so it does not also pick up what lies beside it.
+var stand_in_reach: bool = false
 var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
 var _music: Node
@@ -71,6 +115,7 @@ func _ready() -> void:
 	add_child(_pause)
 	_pause.lounge_requested.connect(_on_pause_lounge)
 	_pause.main_menu_requested.connect(_show_main_menu)
+	_pause.visibility_changed.connect(func() -> void: $Hud.set_messages_shown(not _pause.visible))
 	_menu = MenuScene.instantiate() as CanvasLayer
 	_menu.name = "MainMenu"
 	add_child(_menu)
@@ -154,14 +199,13 @@ func _build_lounge() -> void:
 	# Match the 2D lounge room: 1152x704 px at the shared world scale.
 	var outline: PackedVector2Array = EnvRoom.rectangle(Scale.metres(1152.0), Scale.metres(704.0))
 	var north_z: float = -Scale.metres(704.0) * 0.5
-	var doors: Array = [{"position": Vector2(0, north_z), "width": 2.3, "dir": Vector2i(0, -1)}]
+	var doors: Array = [{"position": Vector2(0, north_z), "dir": Vector2i(0, -1)}]
 	var spawn: Vector3 = _lounge_from_2d(Vector2(576, 430))
 	_player.global_position = spawn
-	var built: Dictionary = EnvRoom.build(self, outline, doors, spawn, 3, false)
+	var built: Dictionary = EnvRoom.build(self, outline, doors, 3, "lounge")
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)
-	_apply_lounge_look()
 	_build_lounge_furniture(north_z)
 	$Hud.set_room("LOUNGE")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
@@ -170,14 +214,6 @@ func _build_lounge() -> void:
 
 func _lounge_from_2d(at: Vector2) -> Vector3:
 	return Vector3(Scale.metres(at.x - 576.0), 0.0, Scale.metres(at.y - 352.0))
-
-
-func _apply_lounge_look() -> void:
-	var floor_mesh: MeshInstance3D = get_node_or_null("EnvFloor") as MeshInstance3D
-	if floor_mesh != null and floor_mesh.material_override is StandardMaterial3D:
-		var mat: StandardMaterial3D = (floor_mesh.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		mat.albedo_color = Color(1.15, 0.7, 0.55, 1.0)
-		floor_mesh.material_override = mat
 
 
 func _build_lounge_furniture(north_z: float) -> void:
@@ -293,21 +329,26 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_doors.clear()
 	_grace = 0.45
 	var spec: Dictionary = _room_spec(_cell)
-	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, _player.global_position, int(spec.seed))
+	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme())
+	_blocked.assign(built.blocked)
+	_middle = Vector3(built.middle.x, 0.0, built.middle.y)
+	_stash = Vector3(built.stash.x, 0.0, built.stash.y)
 	for item in built.doors:
-		item.open = 0.0
+		item.open = 0.0 if _needs_key(_cell + item.dir) or _is_way_in(item) else 1.0
 		_doors.append(item)
 	var entry: Dictionary = _door_for(from_dir)
 	if entry.is_empty():
-		_player.global_position = Vector3(0, 0, 0)
+		_player.global_position = _middle
 	else:
 		var inward: Vector3 = -entry.outward
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	_clear_enemies()
+	_plan_props(spec.outline, spec.doors, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
+	_slam_wait = SLAM_WAIT if _locked else 0.0
 	if _locked:
 		_fight_started_msec = Time.get_ticks_msec()
 		_fight_hurt = false
@@ -335,11 +376,11 @@ func _room_spec(cell: Vector2i) -> Dictionary:
 	for dir in dirs:
 		var pos := _door_point(outline, dir)
 		if pos.x < 9000.0:
-			doors.append({"position": pos, "width": 2.3, "dir": dir})
+			doors.append({"position": pos, "dir": dir, "kind": EnvDoors.kind_between(_kind_for(cell), _kind_for(cell + dir))})
 	return {"outline": outline, "doors": doors, "seed": seed_value}
 
 func _outline_for(cell: Vector2i) -> PackedVector2Array:
-	return _shape_outline(_shape_for(cell))
+	return EnvShapes.outline(_shape_for(cell))
 
 func _shape_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -348,49 +389,6 @@ func _shape_for(cell: Vector2i) -> String:
 		if cells[i] == cell and i < shapes.size():
 			return str(shapes[i])
 	return "wide"
-
-func _shape_outline(shape_name: String) -> PackedVector2Array:
-	match shape_name:
-		"small":
-			return EnvRoom.rectangle(18.0, 18.0)
-		"l":
-			return PackedVector2Array([
-				Vector2(-12, -10), Vector2(4, -10), Vector2(4, 2), Vector2(12, 2), Vector2(12, 10), Vector2(-12, 10)
-			])
-		"t":
-			return PackedVector2Array([
-				Vector2(-12, -10), Vector2(12, -10), Vector2(12, -2), Vector2(6, -2), Vector2(6, 10), Vector2(-6, 10), Vector2(-6, -2), Vector2(-12, -2)
-			])
-		"cut":
-			return PackedVector2Array([
-				Vector2(-12, -8), Vector2(8, -8), Vector2(12, -4), Vector2(12, 8), Vector2(-12, 8)
-			])
-		"block":
-			return EnvRoom.rectangle(20.0, 16.0)
-		"plus":
-			return PackedVector2Array([
-				Vector2(-6, -12), Vector2(6, -12), Vector2(6, -6), Vector2(14, -6), Vector2(14, 6), Vector2(6, 6), Vector2(6, 12), Vector2(-6, 12), Vector2(-6, 6), Vector2(-14, 6), Vector2(-14, -6), Vector2(-6, -6)
-			])
-		"u":
-			return PackedVector2Array([
-				Vector2(-12, -10), Vector2(-6, -10), Vector2(-6, 4), Vector2(6, 4), Vector2(6, -10), Vector2(12, -10), Vector2(12, 10), Vector2(-12, 10)
-			])
-		"hall":
-			return EnvRoom.rectangle(28.0, 12.0)
-		"alcove":
-			return PackedVector2Array([
-				Vector2(-12, -8), Vector2(12, -8), Vector2(12, 4), Vector2(6, 4), Vector2(6, 10), Vector2(-6, 10), Vector2(-6, 4), Vector2(-12, 4)
-			])
-		"twin":
-			return PackedVector2Array([
-				Vector2(-14, -8), Vector2(-2, -8), Vector2(-2, -4), Vector2(2, -4), Vector2(2, -8), Vector2(14, -8), Vector2(14, 8), Vector2(2, 8), Vector2(2, 4), Vector2(-2, 4), Vector2(-2, 8), Vector2(-14, 8)
-			])
-		"notch":
-			return PackedVector2Array([
-				Vector2(-12, -10), Vector2(12, -10), Vector2(12, 10), Vector2(4, 10), Vector2(4, 4), Vector2(-4, 4), Vector2(-4, 10), Vector2(-12, 10)
-			])
-		_:
-			return EnvRoom.rectangle(32.0, 22.0)
 
 func _doors_fit(outline: PackedVector2Array, dirs: Array[Vector2i]) -> bool:
 	for dir in dirs:
@@ -429,6 +427,11 @@ func _door_for(dir: Vector2i) -> Dictionary:
 		if door.dir == dir:
 			return door
 	return {}
+
+## Shops, item rooms and the boss arena have their own floor, furniture and light.
+func _theme() -> String:
+	var kind: String = _kind_for(_cell)
+	return kind if kind in EnvShapes.SPECIAL else "fight"
 
 func _seed_for(cell: Vector2i) -> int:
 	var cells: Array = _layout.cells
@@ -469,7 +472,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var spots: Array[Vector3] = []
 	var kind: String = _kind_for(_cell)
 	if kind == "boss":
-		_spawn_boss(outline, rng, spots)
+		_spawn_boss()
 		return
 	if kind == "miniboss":
 		_spawn_group(SPIDER_SCENE, "Spider", 1, outline, rng, spots)
@@ -498,11 +501,12 @@ func _make_one_elite() -> void:
 			return
 
 
-func _spawn_boss(outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
+## The boss waits on the far side of the arena from the door the player came through.
+func _spawn_boss() -> void:
 	var enemy: Node3D = BOSS_SCENE.instantiate() as Node3D
 	enemy.name = "Boss"
 	add_child(enemy)
-	enemy.global_position = _enemy_spot(outline, rng, spots)
+	enemy.global_position = -_player.global_position.limit_length(BOSS_REACH)
 	_enemies.append(enemy)
 	if enemy.has_signal("died"):
 		enemy.died.connect(_on_enemy_died.bind(enemy))
@@ -529,13 +533,13 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
-	if bool(enemy.get("elite")):
+	if enemy.get("elite") == true:
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
 		if Run.rng.randf() < 0.45:
 			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
 		if Run.rng.randf() < 0.35:
 			_spawn_pickup(enemy.global_position + Vector3(-0.2, 0, 0.4), "ammo", 1)
-	if Run.rng.randf() < 0.22:
+	if Run.rng.randf() < ENEMY_KEY_CHANCE:
 		_spawn_pickup(enemy.global_position + Vector3(0.2, 0, -0.4), "key", 1)
 
 func _drop_kind(drop: Dictionary) -> String:
@@ -551,10 +555,10 @@ func _enemy_spot(outline: PackedVector2Array, rng: RandomNumberGenerator, spots:
 			rng.randf_range(bounds.position.x + 2.2, bounds.end.x - 2.2),
 			rng.randf_range(bounds.position.y + 2.2, bounds.end.y - 2.2)
 		)
-		if not _inside(outline, point):
+		if not _inside(outline, point) or EnvShapes.wall_distance(outline, point) < ENEMY_WALL_GAP:
 			continue
 		var at := Vector3(point.x, 0.0, point.y)
-		if at.distance_to(_player.global_position) < 4.5:
+		if at.distance_to(_player.global_position) < 4.5 or _is_taken(at, 1.4):
 			continue
 		var clear: bool = true
 		for spot in spots:
@@ -564,9 +568,8 @@ func _enemy_spot(outline: PackedVector2Array, rng: RandomNumberGenerator, spots:
 		if clear:
 			spots.append(at)
 			return at
-	var fallback := Vector3(bounds.get_center().x, 0.0, bounds.get_center().y)
-	spots.append(fallback)
-	return fallback
+	spots.append(_middle)
+	return _middle
 
 func _outline_bounds(outline: PackedVector2Array) -> Rect2:
 	var bounds := Rect2(outline[0], Vector2.ZERO)
@@ -622,16 +625,9 @@ func _physics_process(delta: float) -> void:
 		_on_room_cleared()
 		_refresh_map()
 	_update_stands()
+	_move_doors(delta)
 	for door in _doors:
-		var near: bool = (not _locked) and _player.global_position.distance_to(door.at) < 1.6
-		var target: float = 1.0 if near else 0.0
-		if target > 0.0 and float(door.open) <= 0.0:
-			Sfx.play(self, Sfx.DOOR, "DoorSfx")
-		door.open = move_toward(float(door.open), target, delta * 2.4)
-		var slide: Vector3 = door.tangent * (-2.35 * float(door.open))
-		door.door.position = door.closed + slide
-		door.body.position = door.door.position
-		door.body.collision_layer = 0 if float(door.open) > 0.85 else 1
+		_guide_through(door, delta)
 		if _grace > 0.0 or _locked or float(door.open) < 0.85:
 			continue
 		var outward: Vector3 = door.outward
@@ -640,12 +636,86 @@ func _physics_process(delta: float) -> void:
 				_start_floor()
 				return
 			if _has_room(_cell + door.dir):
-				if not _can_enter(_cell + door.dir):
-					_player.global_position -= door.outward * 0.8
-					return
 				_cell += door.dir
 				_enter_room(-door.dir)
 				return
+
+## Doors stand open unless a fight locks the room. The lounge door opens when approached. A locked room
+## stays shut until it is unlocked, and the way in from the lounge always does.
+func _move_doors(delta: float) -> void:
+	var waited: float = _slam_wait
+	_slam_wait = maxf(_slam_wait - delta, 0.0)
+	# The slide is heard just before the doors drop, so it is not lost under the bang.
+	var closing: bool = _locked and waited > SLAM_LEAD and _slam_wait <= SLAM_LEAD
+	var opening: bool = false
+	var slammed: bool = false
+	var shut: bool = false
+	for door in _doors:
+		var was: float = float(door.open)
+		var wanted: bool = true
+		if _locked:
+			wanted = _slam_wait > 0.0 and was > 0.0
+		elif _is_way_in(door) or _needs_key(_cell + door.dir):
+			wanted = false
+		elif float(door.get("unlocking", 0.0)) > 0.0:
+			door.unlocking = float(door.unlocking) - delta
+			wanted = false
+		elif _in_lounge:
+			wanted = _player.global_position.distance_to(door.at) < 1.6
+		if wanted:
+			door.open = minf(was + delta / DOOR_OPEN_TIME, 1.0)
+		else:
+			door.open = maxf(was - delta / (SLAM_TIME if _locked else DOOR_OPEN_TIME), 0.0)
+			if was > 0.0 and float(door.open) <= 0.0:
+				slammed = slammed or _locked
+				shut = true
+			if _locked and was > 0.0 and float(door.open) <= 0.0:
+				door.shock = 1.0
+				BreakFx.spawn(self, "door", door.at - door.outward * 0.3, 0.0, Vector3.ZERO)
+		var moving: float = signf(float(door.open) - was)
+		if moving != 0.0 and moving != float(door.get("moving", 0.0)):
+			opening = opening or moving > 0.0
+			closing = closing or (moving < 0.0 and not _locked)
+		door.moving = moving
+		door.shock = maxf(float(door.get("shock", 0.0)) - delta / SLAM_SETTLE, 0.0)
+		# Falls faster and faster, then bounces on the sill.
+		var shown: float = 1.0 - pow(1.0 - float(door.open), 2.0)
+		shown += 0.05 * float(door.shock) * absf(sin(float(door.shock) * TAU))
+		door.door.position = door.closed + Vector3.UP * DOOR_LIFT * shown
+		# Solid from the moment the room locks, so nobody is caught in the doorway.
+		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
+	if opening:
+		Sfx.play(self, Sfx.DOOR_OPEN, "DoorOpenSfx")
+	if closing:
+		Sfx.play(self, Sfx.DOOR_CLOSE, "DoorCloseSfx")
+	if shut:
+		var bang: AudioStreamPlayer = Sfx.play(self, Sfx.DOOR_BANG, "DoorBangSfx")
+		if bang != null and not slammed:
+			bang.volume_db = SOFT_BANG
+	if slammed:
+		$Camera.call("jolt", 0.16)
+
+## Pushing at an open door from slightly to one side slides the player into the doorway, not against its frame.
+func _guide_through(door: Dictionary, delta: float) -> void:
+	if door.body.collision_layer != 0:
+		return
+	var from: Vector3 = _player.global_position - door.at
+	var aside: float = from.dot(door.tangent)
+	if from.dot(door.outward) < -GUIDE_REACH or absf(aside) > GUIDE_WIDTH:
+		return
+	var push: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if push.dot(Vector2(door.dir)) < 0.5:
+		return
+	_player.move_and_collide(-door.tangent * clampf(aside, -GUIDE_SPEED * delta, GUIDE_SPEED * delta))
+
+## The south door of the first room only leads back to the lounge.
+func _is_way_in(door: Dictionary) -> bool:
+	return not _in_lounge and _cell == _layout.start_cell and door.dir == Vector2i(0, 1)
+
+func _needs_key(cell: Vector2i) -> bool:
+	if _layout == null or _kind_for(cell) != "cache":
+		return false
+	return not bool((_state.get(cell, {}) as Dictionary).get("opened", false))
 
 func _on_player_health(health: int, _max_health: int) -> void:
 	if _fight_started_msec > 0 and health < _fight_health:
@@ -667,6 +737,8 @@ func _on_room_cleared() -> void:
 			var choices: Array = POOL.pick_choices(1, Run.rng)
 			if not choices.is_empty():
 				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
+			if Run.rng.randf() < BOSS_MODULE_CHANCE:
+				_spawn_pickup(_player.global_position + Vector3(-1.2, 0, 0), "module", 1)
 		_state[_cell] = saved
 		return
 	if kind == "challenge":
@@ -674,18 +746,18 @@ func _on_room_cleared() -> void:
 			saved["challenge_drop"] = true
 			var prize: Array = POOL.pick_choices(1, Run.rng)
 			if not prize.is_empty():
-				_spawn_item(Vector3(0, 0, 0), prize[0])
+				_spawn_item(_middle, prize[0])
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
 	if kind == "miniboss":
 		if not bool(saved.get("rewarded", false)):
 			saved["rewarded"] = true
-			_spawn_pickup(Vector3(0, 0, 0), "scrap", 4)
+			_spawn_pickup(_middle, "scrap", 4)
 			if Run.rng.randf() < 0.35:
-				_spawn_pickup(Vector3(0.8, 0, 0), "container", 1)
+				_spawn_pickup(_middle + Vector3(0.8, 0, 0), "container", 1)
 			elif Run.rng.randf() < 0.4:
-				_spawn_pickup(Vector3(0.8, 0, 0), "shield", 1)
+				_spawn_pickup(_middle + Vector3(0.8, 0, 0), "shield", 1)
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
@@ -693,24 +765,22 @@ func _on_room_cleared() -> void:
 		return
 	saved["rewarded"] = true
 	if _fight_started_msec > 0 and Time.get_ticks_msec() - _fight_started_msec <= 20000:
-		_spawn_pickup(Vector3(0.6, 0, 0.6), "scrap", 2)
+		_spawn_pickup(_middle + Vector3(0.6, 0, 0.6), "scrap", 2)
 		_flash("FAST CLEAR")
 	if _fight_started_msec > 0 and not _fight_hurt:
-		_spawn_pickup(Vector3(-0.6, 0, 0.6), "scrap", 2)
+		_spawn_pickup(_middle + Vector3(-0.6, 0, 0.6), "scrap", 2)
 		_flash("CLEAN CLEAR")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
-		_spawn_pickup(Vector3(0, 0, 0), drop_kind, int(roll.get("amount", 1)))
+		_spawn_pickup(_middle, drop_kind, int(roll.get("amount", 1)))
 	if Run.rng.randf() < 0.08:
-		_spawn_pickup(Vector3(-0.8, 0, 0), "container", 1)
+		_spawn_pickup(_middle + Vector3(-0.8, 0, 0), "container", 1)
 	_maybe_cache_key()
 	_state[_cell] = saved
 
 func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: String) -> void:
 	var saved: Dictionary = _room_state()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value + 91
 	if kind == "item":
 		_spawn_item_room(saved)
 	elif kind == "shop":
@@ -720,10 +790,9 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 	elif kind == "curse":
 		_spawn_curse(saved)
 	if kind != "shop" and kind != "item" and kind != "cache" and kind != "curse":
-		_spawn_breakables(outline, rng, saved)
-		_spawn_secret(outline, seed_value, saved)
-		_spawn_hazards(outline, seed_value)
+		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
+	_spawn_breakables(saved)
 	_restore_pickups(saved)
 	_restore_slicks(saved)
 	_state[_cell] = saved
@@ -733,20 +802,67 @@ func _room_state() -> Dictionary:
 		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
 
-func _spawn_breakables(outline: PackedVector2Array, rng: RandomNumberGenerator, saved: Dictionary) -> void:
+## Chooses where props stand: clear of doors, walkways, holes and each other. Crates keep to the walls.
+func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fight: bool) -> void:
+	_props.clear()
+	if EnvInterior.PROPS.has(_theme()):
+		for prop in EnvInterior.PROPS[_theme()]:
+			_props.append({"kind": prop[0], "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 91
+	var kinds: Array[String] = QUIET_PROPS.duplicate()
+	if fight:
+		kinds = FIGHT_PROPS.duplicate()
+		for i in rng.randi_range(0, 2):
+			kinds.append(EXTRA_PROPS[rng.randi_range(0, EXTRA_PROPS.size() - 1)])
+	var bounds := _outline_bounds(outline)
+	for kind in kinds:
+		var by_wall: bool = kind.begins_with("boxes")
+		for _try in range(60):
+			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+			var turn: float = rng.randf_range(-0.5, 0.5)
+			if _prop_fits(at, outline, doors, by_wall and _try < 40):
+				_props.append({"kind": kind, "at": Vector3(at.x, 0.0, at.y), "turn": turn})
+				break
+
+func _prop_fits(at: Vector2, outline: PackedVector2Array, doors: Array, by_wall: bool) -> bool:
+	if not _inside(outline, at) or EnvFloor.on_path(at, doors, Vector2(_middle.x, _middle.z), 0.5):
+		return false
+	if at.distance_to(Vector2(_middle.x, _middle.z)) < 3.0:
+		return false
+	var wall: float = EnvShapes.wall_distance(outline, at)
+	if wall < 0.85 or (by_wall and wall > 1.7):
+		return false
+	if at.distance_to(Vector2(_stash.x, _stash.z)) < 1.6:
+		return false
+	for door in doors:
+		if at.distance_to(door.position) < 3.2:
+			return false
+	return not _is_taken(Vector3(at.x, 0.0, at.y), 1.5)
+
+## True when a prop or a hole in the floor is closer than `gap`.
+func _is_taken(at: Vector3, gap: float) -> bool:
+	for prop in _props:
+		if at.distance_to(prop["at"]) < gap:
+			return true
+	for hole in _blocked:
+		if at.distance_to(hole.at) - float(hole.radius) < gap - 0.5:
+			return true
+	return false
+
+func _spawn_breakables(saved: Dictionary) -> void:
 	var broken: Array = saved.get("broken", [])
-	var kinds: Array[String] = ["crate", "barrel", "scrap"]
-	var spots: Array[Vector3] = []
-	for i in range(3):
+	for i in range(_props.size()):
 		var id: String = "b%d" % i
 		if broken.has(id):
 			continue
-		var at: Vector3 = _enemy_spot(outline, rng, spots)
 		var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
 		prop.name = "Breakable%d" % i
-		prop.call("setup", kinds[i], id)
+		prop.call("setup", _props[i]["kind"], id)
 		add_child(prop)
-		prop.global_position = at
+		prop.global_position = _props[i]["at"]
+		prop.rotation.y = float(_props[i]["turn"])
 		prop.smashed.connect(_on_smashed.bind(id))
 		_content.append(prop)
 
@@ -760,29 +876,35 @@ func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
 		var slicks: Array = saved.get("slicks", [])
 		slicks.append(at)
 		saved["slicks"] = slicks
-		_spawn_slick(at)
+		_spawn_slick(at, true)
 	_state[_cell] = saved
 
-func _can_enter(cell: Vector2i) -> bool:
-	if _kind_for(cell) != "cache":
-		return true
-	var saved: Dictionary = _state.get(cell, {})
-	if bool(saved.get("opened", false)):
-		return true
+## The locked door the player stands at, or nothing.
+func _locked_door_near() -> Dictionary:
+	if _in_lounge or _locked:
+		return {}
+	for door in _doors:
+		if _needs_key(_cell + door.dir) and _player.global_position.distance_to(door.at) < UNLOCK_RANGE:
+			return door
+	return {}
+
+func _unlock(door: Dictionary) -> void:
 	if not Run.spend_key():
-		_flash("NEED A KEY")
-		return false
+		return
+	var cell: Vector2i = _cell + door.dir
+	var saved: Dictionary = _state.get(cell, {})
+	door.unlocking = UNLOCK_TIME
+	Sfx.play(self, Sfx.UNLOCK, "UnlockSfx")
 	saved["opened"] = true
 	saved["broken"] = saved.get("broken", [])
 	saved["pickups"] = saved.get("pickups", [])
 	saved["slicks"] = saved.get("slicks", [])
 	saved["sold"] = saved.get("sold", [])
 	_state[cell] = saved
-	return true
 
 
 func _maybe_cache_key() -> void:
-	if Run.keys > 0 or not _cache_locked():
+	if Run.keys > 0 or not _cache_locked() or Run.rng.randf() >= CLEAR_KEY_CHANCE:
 		return
 	_spawn_pickup(_player.global_position + Vector3(0.6, 0, 0), "key", 1)
 
@@ -816,7 +938,7 @@ func _spawn_curse(saved: Dictionary) -> void:
 		return
 	saved["rewarded"] = true
 	_player.call("take_damage", 1, Vector2.ZERO)
-	_spawn_pickup(Vector3(0, 0, 0), "scrap", 4)
+	_spawn_pickup(_middle, "scrap", 4)
 	_flash("CURSED")
 	_state[_cell] = saved
 
@@ -825,43 +947,24 @@ func _spawn_cache(saved: Dictionary) -> void:
 	if bool(saved.get("rewarded", false)):
 		return
 	saved["rewarded"] = true
-	_spawn_pickup(Vector3(-0.8, 0, 0), "scrap", 5)
-	var prize: Array = POOL.pick_choices(1, Run.rng)
-	if not prize.is_empty():
-		_spawn_item(Vector3(0.8, 0, 0), prize[0])
+	var drop: Array = LOCKED_DROPS[Run.rng.randi_range(0, LOCKED_DROPS.size() - 1)]
+	_spawn_pickup(_middle, drop[0], drop[1])
 	_state[_cell] = saved
 
 
-func _spawn_secret(outline: PackedVector2Array, seed_value: int, saved: Dictionary) -> void:
+func _spawn_secret(seed_value: int, saved: Dictionary) -> void:
 	if seed_value % 3 != 0:
 		return
 	var broken: Array = saved.get("broken", [])
 	if broken.has("secret"):
 		return
-	var bounds := _outline_bounds(outline)
-	var at := Vector3(bounds.position.x + 1.6, 0.0, bounds.position.y + 1.6)
-	if not _inside(outline, Vector2(at.x, at.z)):
-		at = Vector3(0, 0, bounds.position.y + 1.8)
 	var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
 	prop.name = "Secret"
 	prop.call("setup", "secret", "secret")
 	add_child(prop)
-	prop.global_position = at
+	prop.global_position = _stash
 	prop.smashed.connect(_on_smashed.bind("secret"))
 	_content.append(prop)
-
-
-func _spawn_hazards(outline: PackedVector2Array, seed_value: int) -> void:
-	if seed_value % 2 != 0:
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value + 3
-	var spots: Array[Vector3] = []
-	for i in range(2):
-		var plate: Area3D = HazardScript.new() as Area3D
-		add_child(plate)
-		plate.global_position = _enemy_spot(outline, rng, spots)
-		_content.append(plate)
 
 
 func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionary) -> void:
@@ -872,7 +975,8 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 11
-	var spots: Array[Vector3] = []
+	# Rewards land in the middle, so the crate stays away from it.
+	var spots: Array[Vector3] = [_middle]
 	var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
 	prop.name = "Mimic"
 	prop.call("setup", "mimic", "mimic")
@@ -901,33 +1005,61 @@ func spawn_secret_loot(at: Vector3) -> void:
 		_spawn_pickup(at + Vector3(0.5, 0, 0), "health", 1)
 
 
-func barrel_blast(at: Vector3) -> void:
+## Everything close to an exploding barrel is hurt: enemies, the player, and other props a moment later.
+func barrel_blast(at: Vector3, radius: float) -> void:
 	var origin := Vector2(at.x, at.z)
 	for node in get_tree().get_nodes_in_group("enemy"):
 		var body := node as Node3D
-		if body == null:
+		if body == null or not body.has_method("take_damage"):
 			continue
-		if origin.distance_to(Vector2(body.global_position.x, body.global_position.z)) <= 2.2 and body.has_method("take_damage"):
-			body.call("take_damage", 2.0, Vector2.RIGHT, 80.0)
-	if _player != null and origin.distance_to(Vector2(_player.global_position.x, _player.global_position.z)) <= 2.0:
-		_player.call("take_damage", 2, Vector2.ZERO)
+		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
+		if offset.length() <= radius:
+			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
+	if _player != null and _flat_distance(at) <= radius:
+		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)
+	for node in get_tree().get_nodes_in_group("breakable"):
+		var prop := node as Node3D
+		var offset := Vector2(prop.global_position.x, prop.global_position.z) - origin
+		if offset.length() > 0.01 and offset.length() <= radius:
+			_blast_prop(prop, offset.normalized())
+
+func _blast_prop(prop: Node3D, away: Vector2) -> void:
+	await get_tree().create_timer(BLAST_CHAIN_DELAY, false, true).timeout
+	if is_instance_valid(prop) and not prop.is_queued_for_deletion():
+		prop.call("take_damage", BLAST_ENEMY_DAMAGE, away)
 
 
-func _reroll_choices() -> void:
+## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
+func _reroll_shop() -> void:
 	var saved: Dictionary = _room_state()
-	if int(saved.get("taken", -1)) >= 0:
+	if bool(saved.get("rerolled", false)):
 		return
-	if not Run.spend_scrap(3):
-		_flash("NEED 3 SCRAP")
+	var sold: Array = saved.get("sold", [])
+	var weapon_left: bool = int(saved.get("weapon_offer", -1)) >= 0 and not sold.has(STOCK.items.size())
+	var market: Dictionary = saved.get("market", {})
+	var market_left: bool = not market.is_empty() and not bool(saved.get("market_sold", false))
+	if not weapon_left and not market_left:
+		_flash("NOTHING TO REROLL")
 		return
-	saved["choices"] = POOL.pick_choices(2, Run.rng)
+	if not Run.spend_scrap(REROLL_PRICE):
+		_flash("NEED %d SCRAP" % REROLL_PRICE)
+		return
+	saved["rerolled"] = true
+	saved["stocked"] = _roll_stock()
+	if weapon_left:
+		saved["weapon_offer"] = _pick_shop_weapon(int(saved["weapon_offer"]))
+	if market_left:
+		for choice in POOL.pick_choices(2, Run.rng):
+			if choice.get("data") != market.get("data"):
+				saved["market"] = choice
+				break
 	_state[_cell] = saved
 	for stand in _stands:
 		var node: Node = stand.get("node") as Node
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 	_stands.clear()
-	_spawn_item_room(saved)
+	_spawn_shop(saved)
 	_flash("REROLLED")
 
 
@@ -950,7 +1082,7 @@ func _spawn_market(saved: Dictionary) -> void:
 		weapon_id = data.resource_path.get_file().get_basename()
 	stand.call("setup", look, "%s  1 HEART" % str(choice.get("display_name", "ITEM")).to_upper(), weapon_id)
 	add_child(stand)
-	stand.global_position = Vector3(0, 0, 2.6)
+	stand.global_position = EnvInterior.MARKET_SPOT
 	_content.append(stand)
 	_stands.append({"node": stand, "kind": "market", "choice": choice})
 
@@ -996,36 +1128,51 @@ func _spawn_item_room(saved: Dictionary) -> void:
 	var taken: int = int(saved.get("taken", -1))
 	if taken >= 0:
 		return
-	var spots: Array[Vector3] = [Vector3(-1.6, 0, 0), Vector3(1.6, 0, 0)]
+	var spots: Array[Vector3] = [Vector3.LEFT * EnvInterior.ITEM_SPREAD, Vector3.RIGHT * EnvInterior.ITEM_SPREAD]
 	for i in range(mini(choices.size(), spots.size())):
 		var choice: Dictionary = choices[i]
 		var stand: Node3D = StandScript.new() as Node3D
-		var cyber: bool = str(choice.get("kind", "")) == "cybernetic"
 		var weapon_id: String = ""
 		var data: Resource = choice.get("data") as Resource
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
-		stand.call("setup", "cyber" if cyber else "weapon", str(choice.get("display_name", "ITEM")), weapon_id)
+		stand.call("setup", "weapon" if str(choice.get("kind", "")) == "weapon" else "chip", str(choice.get("display_name", "ITEM")), weapon_id)
 		add_child(stand)
 		stand.global_position = spots[i]
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice})
-	if taken < 0:
-		var reroll: Node3D = StandScript.new() as Node3D
-		reroll.call("setup", "chip", "REROLL  3", "")
-		add_child(reroll)
-		reroll.global_position = Vector3(0, 0, 2.4)
-		_content.append(reroll)
-		_stands.append({"node": reroll, "kind": "reroll"})
+
+func _roll_stock() -> Array:
+	var rolled: Array = []
+	for i in STOCK.items.size():
+		if STOCK.items[i] != null and Run.rng.randf() < float(STOCK.items[i].get("chance")):
+			rolled.append(i)
+	return rolled
+
+## Index of a weapon the player is not already holding, or -1. Never picks `skip`.
+func _pick_shop_weapon(skip: int = -1) -> int:
+	var options: Array[int] = []
+	for i in STOCK.weapons.size():
+		if i != skip and STOCK.weapons[i].weapon != $Player/Weapon.weapon:
+			options.append(i)
+	if options.is_empty():
+		return -1
+	return options[Run.rng.randi_range(0, options.size() - 1)]
 
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
-	var spots: Array[Vector3] = [Vector3(-3.6, 0, 0), Vector3(-1.2, 0, 0), Vector3(1.2, 0, 0), Vector3(3.6, 0, 0)]
-	var count: int = mini(STOCK.items.size(), spots.size())
-	for i in range(count):
-		var data: Resource = STOCK.items[i]
-		if data == null or sold.has(i):
+	if not saved.has("stocked"):
+		saved["stocked"] = _roll_stock()
+	if not saved.has("weapon_offer"):
+		saved["weapon_offer"] = _pick_shop_weapon()
+	var stocked: Array = saved["stocked"].duplicate()
+	if int(saved["weapon_offer"]) >= 0:
+		stocked.append(STOCK.items.size())
+	for entry in stocked:
+		var i: int = int(entry)
+		if sold.has(i):
 			continue
+		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
 		var stand: Node3D = StandScript.new() as Node3D
 		var kind_id: int = int(data.get("kind"))
 		var look_kind: String = "weapon"
@@ -1037,17 +1184,26 @@ func _spawn_shop(saved: Dictionary) -> void:
 			var cyber: Resource = data.get("cybernetic") as Resource
 			if cyber != null:
 				weapon_id = cyber.resource_path.get_file().get_basename()
+		elif kind_id == 3:
+			look_kind = "module"
 		else:
 			var weapon: Resource = data.get("weapon") as Resource
 			if weapon != null:
 				weapon_id = weapon.resource_path.get_file().get_basename()
 		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), _shop_price(int(data.get("price")))], weapon_id)
 		add_child(stand)
-		stand.global_position = spots[i]
+		stand.global_position = EnvInterior.shop_slot(i)
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
 	if _is_boss_shop():
 		_spawn_market(saved)
+	if not bool(saved.get("rerolled", false)):
+		var reroll: Node3D = StandScript.new() as Node3D
+		reroll.call("setup", "chip", "REROLL  %d" % REROLL_PRICE, "")
+		add_child(reroll)
+		reroll.global_position = EnvInterior.REROLL_SPOT
+		_content.append(reroll)
+		_stands.append({"node": reroll, "kind": "reroll"})
 
 func _update_stands() -> void:
 	var best: Dictionary = {}
@@ -1060,23 +1216,44 @@ func _update_stands() -> void:
 		if dist < best_dist:
 			best_dist = dist
 			best = stand
-	if best.is_empty():
-		if _prompt_left <= 0.0 and not _in_lounge:
-			$Hud.show_prompt("")
+	var pressed: bool = Input.is_action_just_pressed("interact")
+	stand_in_reach = not best.is_empty()
+	if stand_in_reach:
+		_offer(_stand_prompt(best, best.get("node") as Node3D))
+		if pressed:
+			_use_stand(best)
 		return
-	var node: Node3D = best.get("node") as Node3D
-	$Hud.show_prompt(_stand_prompt(best, node))
-	if Input.is_action_just_pressed("interact"):
-		_use_stand(best)
+	var door: Dictionary = _locked_door_near()
+	if not door.is_empty():
+		if Run.keys <= 0:
+			_flash("NEED A KEY")
+		else:
+			if _prompt_left <= 0.0:
+				$Hud.show_head_prompt("UNLOCK", "interact")
+			if pressed:
+				_unlock(door)
+		return
+	for node in get_tree().get_nodes_in_group("floor_item"):
+		if node.get("require_interact") and node.get("player_inside") and not node.get("taken"):
+			var item: Dictionary = node.get("item")
+			_offer("%s\n%s" % [str(item.get("display_name", "ITEM")).to_upper(), str(item.get("description", ""))])
+			return
+	if _prompt_left <= 0.0 and not _in_lounge:
+		$Hud.show_prompt("")
+
+## A prompt for the interact button. A message that was just flashed stays up first.
+func _offer(text: String) -> void:
+	if _prompt_left <= 0.0:
+		$Hud.show_prompt(text.strip_edges(), "interact")
 
 func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
-	var text: String = "E  %s" % str(node.get("label_text"))
+	var text: String = str(node.get("label_text"))
 	var detail: String = ""
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "item" or stand_kind == "market":
 		detail = str(stand.get("choice", {}).get("description", ""))
 	elif stand_kind == "reroll":
-		detail = "Replace both choices."
+		detail = "Swaps the unsold weapon and stock. One use per shop."
 	else:
 		var data: Resource = stand.get("data") as Resource
 		if data != null:
@@ -1088,6 +1265,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 				detail = str(cyber.get("description"))
 			elif int(data.get("kind")) == 0:
 				detail = "Restores %d half-hearts." % int(data.get("heal_amount"))
+			elif int(data.get("kind")) == 3:
+				detail = "Adds one empty heart and heals half a heart."
 	if detail.is_empty():
 		return text
 	return "%s\n%s" % [text, detail]
@@ -1110,7 +1289,7 @@ func _use_stand(stand: Dictionary) -> void:
 	if stand_kind == "shop":
 		_buy(stand)
 	elif stand_kind == "reroll":
-		_reroll_choices()
+		_reroll_shop()
 	elif stand_kind == "market":
 		_buy_market(stand)
 	else:
@@ -1134,6 +1313,9 @@ func _buy(stand: Dictionary) -> void:
 	if health_item and not _player.can_heal():
 		_flash("HEALTH FULL")
 		return
+	if kind_id == 3 and not _player.can_add_heart():
+		_flash("MAX HEARTS")
+		return
 	var cyber: Resource = data.get("cybernetic") as Resource
 	if kind_id == 2 and _owns_cyber(cyber):
 		_flash("ALREADY OWNED")
@@ -1152,6 +1334,8 @@ func _buy(stand: Dictionary) -> void:
 		_player.call("equip_cybernetic", cyber)
 		Run.add_cybernetic(cyber)
 		granted = true
+	elif kind_id == 3:
+		granted = _player.add_health_module()
 	if not granted:
 		Run.add_scrap(price)
 		_flash("CAN'T BUY")
@@ -1228,18 +1412,30 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	var pickup: Area3D = PickupScript.new() as Area3D
 	pickup.call("setup", kind, amount, needs_interact, item)
 	add_child(pickup)
-	pickup.global_position = Vector3(at.x, 0, at.z)
+	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
-	if kind in ["key", "battery", "container", "shield", "ammo"]:
-		_flash(kind.to_upper())
+	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
+		_flash("HEALTH MODULE" if kind == "module" else kind.to_upper())
+
+## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
+func _beside_solid(at: Vector3) -> Vector3:
+	for hole in _blocked:
+		var out: Vector3 = at - hole.at
+		var rim: float = float(hole.radius) + RIM_DROP_GAP
+		if out.length() < rim:
+			var way: Vector3 = _player.global_position - hole.at if out.length() < 0.05 else out
+			way.y = 0.0
+			return hole.at + way.normalized() * rim
+	return at
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
 
-func _spawn_slick(at: Vector3) -> void:
+func _spawn_slick(at: Vector3, fresh: bool = false) -> void:
 	var slick: Area3D = SlickScript.new() as Area3D
+	slick.set("fresh", fresh)
 	add_child(slick)
-	slick.global_position = Vector3(at.x, 0, at.z)
+	slick.call("place", at)
 	_content.append(slick)
 
 func _restore_pickups(saved: Dictionary) -> void:

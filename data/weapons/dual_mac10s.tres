@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Dual Mac-10s"
+damage = 0.5
+spread_degrees = 9.0
+auto_spread_degrees = 9.0
+magazine_size = 48
+chamber_bonus = 2
+fire_interval = 0.05
+reload_time = 2.2
+bullet_speed = 820.0
+bullet_range = 520.0
+knockback = 40.0

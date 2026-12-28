@@ -1,8 +1,10 @@
 extends RefCounted
 ## Puts the weapon in the player's hands on top of the current clip.
 ## Turns the upper body toward the aim, then bends both arms so the hands meet the grips.
+## A pair of guns fires from the right and the left hand in turn.
 
 const Models := preload("res://scripts/render/test_weapon_models.gd")
+const Toon := preload("res://scripts/render/test_toon.gd")
 
 ## One sheet pixel of the player model, in metres.
 const PX: float = 1.8 / 520.0
@@ -21,6 +23,8 @@ const SWEEP_TIME: float = 0.15
 const SWEEP_HOLD: float = 0.09
 const SWEEP_RETURN: float = 0.16
 const SWEEP_ANGLE: float = deg_to_rad(95.0)
+
+const FREE_ARM_LIFT: float = deg_to_rad(10.0)
 
 ## Finger curl in degrees: first joint, second joint, index first, index second, thumb swing, thumb bend.
 const TRIGGER_GRIP: Array[float] = [30.0, 62.0, 8.0, 6.0, 40.0, 20.0]
@@ -42,7 +46,11 @@ var _clean: Dictionary = {}
 var _touched: Array[int] = []
 var _left_arm: Array[int] = []
 var _fingers: Dictionary = {}
-var _hang: Vector3 = Vector3.ZERO
+## Slow average of where each hand hangs, so the clip's arm swing can be told from its pose.
+var _hang: Dictionary = {}
+var _pair: bool = false
+## Hand that fired last, or holds the only gun.
+var _firing: String = "R"
 var _kick: float = 0.0
 var _run_weight: float = 0.0
 
@@ -55,22 +63,28 @@ func _init(skeleton: Skeleton3D) -> void:
 		for part in ["f0a", "f0b", "f1a", "f1b", "f2a", "f2b", "f3a", "f3b", "tha", "thb"]:
 			_touched.append(_bone("%s.%s" % [part, side]))
 
+func model() -> Node3D:
+	return _model
+
 func equip(weapon_id: String) -> void:
 	if _model != null:
 		_model.queue_free()
-	_model = Models.build(weapon_id)
+	_model = Models.build_held(weapon_id)
+	Toon.mark(_model)
 	_skeleton.add_child(_model)
 	_hold = Models.HOLDS[Models.model_id(weapon_id)]
 	_blade = bool(_hold.get("blade", false))
+	_pair = _hold.has("each")
+	_firing = "R"
 	_sweep_time = -1.0
 	_aim_weight = 0.0
 	_aim_left = 0.0
 	_fingers.clear()
 	_add_fingers("R", FIST_GRIP if _blade else TRIGGER_GRIP)
-	if _blade:
-		_add_fingers("L", FIST_GRIP)
+	if _pair:
+		_add_fingers("L", TRIGGER_GRIP)
 	elif _hold.has("support"):
-		_add_fingers("L", SUPPORT_GRIP)
+		_add_fingers("L", FIST_GRIP if _blade else SUPPORT_GRIP)
 
 ## Call before the clip advances, so the clip never blends from a held pose.
 func release() -> void:
@@ -82,8 +96,9 @@ func advance(delta: float, running: bool) -> void:
 	_run_weight = move_toward(_run_weight, 1.0 if running else 0.0, delta * 7.0)
 	for bone in _touched:
 		_clean[bone] = _skeleton.get_bone_pose_rotation(bone)
-	var hand: Vector3 = _origin("hand.R") - _shoulders()
-	_hang = hand if _hang == Vector3.ZERO else _hang.lerp(hand, 1.0 - exp(-3.0 * delta))
+	for side in ["R", "L"]:
+		var hand: Vector3 = _origin("hand." + side) - _shoulders()
+		_hang[side] = (_hang[side] as Vector3).lerp(hand, 1.0 - exp(-3.0 * delta)) if _hang.has(side) else hand
 	_aim_left = maxf(_aim_left - delta, 0.0)
 	if _aim_left <= 0.0:
 		_aim_weight = move_toward(_aim_weight, 0.0, AIM_FADE * delta)
@@ -100,6 +115,8 @@ func aim(yaw: float) -> void:
 	_aim_weight = 1.0
 	_aim_left = AIM_HOLD
 	_kick = 0.0
+	if _pair:
+		_firing = "L" if _firing == "R" else "R"
 	release()
 	_solve()
 	_kick = 1.0
@@ -122,7 +139,8 @@ func sweep(yaw: float) -> float:
 func _solve() -> void:
 	if _model == null:
 		return
-	var swing: Vector3 = (_origin("hand.R") - _shoulders() - _hang).limit_length(0.3)
+	var swing: Vector3 = _arm_swing("R")
+	var left_swing: Vector3 = _arm_swing("L")
 	var line: Vector3 = _origin("upper.L") - _origin("upper.R")
 	var shoulder_yaw: float = atan2(-line.z, line.x)
 	var eased: float = _aim_weight * _aim_weight * (3.0 - 2.0 * _aim_weight)
@@ -147,6 +165,9 @@ func _solve() -> void:
 	var turn: Vector3 = (_hold["carry_turn"] as Vector3).lerp(_hold.get("run_turn", Vector3.ZERO), free)
 	var place: Vector3 = (_hold["carry"] as Vector3).lerp(_hold.get("run", Vector3.ZERO), free)
 	var one_handed: float = free if _hold.has("support") else 1.0
+	if _pair:
+		_hold_pair(middle, yaw, chest, eased, {"R": swing, "L": left_swing})
+		return
 	swing *= lerpf(SWING_TWO, SWING_ONE, one_handed)
 	turn.x += swing.z * SWING_PITCH * one_handed
 	turn.y += rad_to_deg(shoulder_yaw) * lerpf(0.55, 0.2, one_handed)
@@ -157,15 +178,44 @@ func _solve() -> void:
 	var weapon: Transform3D = carry if _blade else carry.interpolate_with(held, eased)
 	if sweep_weight > 0.0:
 		weapon = weapon.interpolate_with(_sweep_pose(middle, yaw, sweep_yaw, phase), sweep_weight)
-	weapon = _place_right_hand(weapon, Basis(Vector3.UP, chest))
+	weapon = _place_hand("R", weapon, Basis(Vector3.UP, chest))
 	if _hold.has("support") and free < 1.0:
 		_place_left_hand(weapon, Basis(Vector3.UP, chest))
 		for bone in _left_arm:
 			_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone).slerp(_clean[bone], free))
+	_lift_free_arm(one_handed)
 	for bone in _fingers:
 		_skeleton.set_bone_pose_rotation(bone, _fingers[bone])
 	_model.transform = weapon
 	muzzle = weapon * Transform3D(Basis.IDENTITY, _hold["muzzle"])
+
+## One gun in each hand. The left side mirrors the right, and only the gun that fired kicks.
+func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings: Dictionary) -> void:
+	var aim_turn := Basis(Vector3.UP, yaw)
+	for side in ["R", "L"]:
+		var mirror := Vector3(1.0 if side == "R" else -1.0, 1.0, 1.0)
+		var kick: float = _kick if side == _firing else 0.0
+		var swing: Vector3 = swings[side] * SWING_ONE
+		var turn: Vector3 = _hold["carry_turn"]
+		var carry := Transform3D(Basis(Vector3.UP, chest) * _facing(turn.y * mirror.x, turn.x + swing.z * SWING_PITCH, 0.0), middle + Basis(Vector3.UP, chest) * ((_hold["carry"] as Vector3) * mirror) + swing)
+		var place: Vector3 = (_hold["aim"] as Vector3) * mirror + Vector3(0.0, 0.01, -KICK_BACK) * kick
+		var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * kick, 0.0), middle + aim_turn * place)
+		var gun: Transform3D = _place_hand(side, carry.interpolate_with(held, eased), Basis(Vector3.UP, chest))
+		(_model.get_node(side) as Node3D).transform = gun
+		if side == _firing:
+			muzzle = gun * Transform3D(Basis.IDENTITY, _hold["muzzle"])
+	for bone in _fingers:
+		_skeleton.set_bone_pose_rotation(bone, _fingers[bone])
+
+func _arm_swing(side: String) -> Vector3:
+	return (_origin("hand." + side) - _shoulders() - (_hang.get(side, Vector3.ZERO) as Vector3)).limit_length(0.3)
+
+## A hanging left hand rests outside the coat instead of in it.
+func _lift_free_arm(weight: float) -> void:
+	var height: float = _origin("hand.L").y - _origin("hips").y
+	var lift: float = FREE_ARM_LIFT * weight * (1.0 - smoothstep(0.08, 0.30, height))
+	if lift > 0.0:
+		_set_global_basis(_bone("upper.L"), Basis(Vector3.BACK, lift) * _skeleton.get_bone_global_pose(_bone("upper.L")).basis)
 
 func _sweep_pose(middle: Vector3, yaw: float, sweep_yaw: float, phase: float) -> Transform3D:
 	var hands := Basis(Vector3.UP, yaw + sweep_yaw * 0.62)
@@ -177,16 +227,17 @@ func _sweep_pose(middle: Vector3, yaw: float, sweep_yaw: float, phase: float) ->
 func _facing(yaw: float, pitch: float, roll: float) -> Basis:
 	return Basis(Vector3.UP, PI + deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.BACK, deg_to_rad(roll))
 
-## The right hand owns the weapon: if the arm cannot reach, the weapon comes with the hand.
-func _place_right_hand(weapon: Transform3D, chest: Basis) -> Transform3D:
-	var rest: Transform3D = _skeleton.get_bone_global_rest(_bone("hand.R"))
-	var grip := Transform3D(Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT), rest.origin + Vector3(-19.0, -14.0, 16.0) * PX)
+## The hand on the trigger owns the weapon: if the arm cannot reach, the weapon comes with the hand.
+func _place_hand(side: String, weapon: Transform3D, chest: Basis) -> Transform3D:
+	var out: float = 1.0 if side == "L" else -1.0
+	var rest: Transform3D = _skeleton.get_bone_global_rest(_bone("hand." + side))
+	var grip := Transform3D(Basis(Vector3.DOWN * out, Vector3.BACK, Vector3.LEFT * out), rest.origin + Vector3(19.0 * out, -14.0, 16.0) * PX)
 	if _blade:
 		var fist := Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD) * Basis(Vector3.RIGHT, deg_to_rad(-18.0))
 		grip = Transform3D(fist, rest.origin + Vector3(-20.0, -14.0, 0.0) * PX - fist * Vector3(0.0, 0.018, 0.045))
 	var in_hand: Transform3D = grip.affine_inverse() * rest
-	var pole: Vector3 = chest * (Vector3(-0.8, -1.0, -0.3) if _hold.has("support") else Vector3(-0.6, -1.0, -0.2))
-	return _bend_arm("R", weapon * in_hand, pole, chest) * in_hand.affine_inverse()
+	var pole: Vector3 = chest * (Vector3(0.8 * out, -1.0, -0.3) if _hold.has("support") else Vector3(0.6 * out, -1.0, -0.2))
+	return _bend_arm(side, weapon * in_hand, pole, chest) * in_hand.affine_inverse()
 
 func _place_left_hand(weapon: Transform3D, chest: Basis) -> void:
 	var rest: Transform3D = _skeleton.get_bone_global_rest(_bone("hand.L"))
