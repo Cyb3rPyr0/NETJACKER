@@ -4,13 +4,12 @@
 
 [resource]
 script = ExtResource("1_weapon")
-display_name = "Arc Blade"
-melee = true
+display_name = "Revolver"
 damage = 2.0
-magazine_size = 5
-chamber_bonus = 1
-fire_interval = 0.32
-reload_time = 1.1
-bullet_speed = 0.0
-bullet_range = 140.0
+magazine_size = 6
+chamber_bonus = 0
+fire_interval = 0.4
+reload_time = 1.5
+bullet_speed = 980.0
+bullet_range = 800.0
 knockback = 180.0

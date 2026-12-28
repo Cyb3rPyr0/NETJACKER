@@ -11,8 +11,12 @@ signal weapon_changed(display_name: String, weapon_id: String)
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
-## Number keys swap the held weapon in debug builds, to look at each one.
-const DEBUG_KEYS: Array[String] = ["pistol", "rifle", "mac10", "ak47", "shotgun", "katana"]
+## The number row swaps the held weapon in debug builds, to look at each one.
+const DEBUG_KEYS: Dictionary = {
+	KEY_1: "pistol", KEY_2: "rifle", KEY_3: "mac10", KEY_4: "ak47", KEY_5: "shotgun", KEY_6: "katana",
+	KEY_7: "revolver", KEY_8: "desert_eagle", KEY_9: "dual_pistols", KEY_0: "dual_mac10s",
+	KEY_MINUS: "mp5", KEY_EQUAL: "battleaxe", KEY_BACKSPACE: "energy_blade",
+}
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const Slash := preload("res://scripts/render/test_slash.gd")
@@ -43,9 +47,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or not OS.is_debug_build() or bool(_player.get("dead")):
 		return
-	var slot: int = key.physical_keycode - KEY_1
-	if slot >= 0 and slot < DEBUG_KEYS.size():
-		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[slot]))
+	for action in KeyBinds.actions():
+		if key.is_action(action):
+			return
+	if DEBUG_KEYS.has(key.physical_keycode):
+		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[key.physical_keycode]))
 
 func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	if data == null:

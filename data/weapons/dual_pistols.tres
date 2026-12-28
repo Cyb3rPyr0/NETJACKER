@@ -4,13 +4,14 @@
 
 [resource]
 script = ExtResource("1_weapon")
-display_name = "Repeater"
-damage = 1.0
+display_name = "Dual Pistols"
+damage = 0.9
+spread_degrees = 2.0
 auto_spread_degrees = 4.0
-magazine_size = 12
-chamber_bonus = 1
-fire_interval = 0.12
-reload_time = 1.5
-bullet_speed = 760.0
-bullet_range = 620.0
-knockback = 70.0
+magazine_size = 14
+chamber_bonus = 2
+fire_interval = 0.14
+reload_time = 1.7
+bullet_speed = 900.0
+bullet_range = 700.0
+knockback = 90.0

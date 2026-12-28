@@ -11,13 +11,21 @@ const MODELS: Dictionary = {
 	"ak47": preload("res://assets/models/weapons/ak47.glb"),
 	"shotgun": preload("res://assets/models/weapons/shotgun.glb"),
 	"katana": preload("res://assets/models/weapons/katana.glb"),
+	"revolver": preload("res://assets/models/weapons/revolver.glb"),
+	"desert_eagle": preload("res://assets/models/weapons/desert_eagle.glb"),
+	"dual_pistols": preload("res://assets/models/weapons/dual_pistols.glb"),
+	"dual_mac10s": preload("res://assets/models/weapons/dual_mac10s.glb"),
+	"mp5": preload("res://assets/models/weapons/mp5.glb"),
+	"battleaxe": preload("res://assets/models/weapons/battleaxe.glb"),
+	"energy_blade": preload("res://assets/models/weapons/energy_blade.glb"),
 }
-## Older weapons have no model of their own, so they borrow the closest one.
-const STAND_INS: Dictionary = {"repeater": "mac10", "rivet": "pistol", "arc_blade": "katana"}
 
 ## aim / carry: grip offset. carry_turn: pitch, yaw, roll in degrees. chest: torso yaw in degrees,
 ## negative puts the left shoulder forward so the support hand reaches. support: left hand contact.
 ## run: one-handed carry while running, which frees the left arm to swing.
+## each: the gun in each hand of a pair. The left hand mirrors the right. The pair's own model is for display.
+## size / shift: makes the model larger and slides it through the hands.
+## back: how far the model reaches behind the grip, when shown as an item.
 const HOLDS: Dictionary = {
 	"pistol": {
 		"muzzle": Vector3(0.0, 0.044, -0.224),
@@ -50,13 +58,69 @@ const HOLDS: Dictionary = {
 		"carry": Vector3(-0.04, -0.29, 0.29), "carry_turn": Vector3(38.0, 12.0, 0.0), "chest_carry": -8.0,
 		"run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(50.0, -14.0, 0.0),
 	},
+	"revolver": {
+		"muzzle": Vector3(0.0, 0.049, -0.238),
+		"aim": Vector3(-0.16, -0.02, 0.42), "chest_aim": 12.0,
+		"carry": Vector3(-0.19, -0.20, 0.27), "carry_turn": Vector3(-12.0, 8.0, 0.0), "chest_carry": 0.0,
+	},
+	"desert_eagle": {
+		"muzzle": Vector3(0.0, 0.058, -0.314),
+		"aim": Vector3(-0.16, -0.03, 0.41), "chest_aim": 12.0,
+		"carry": Vector3(-0.19, -0.20, 0.26), "carry_turn": Vector3(-12.0, 8.0, 0.0), "chest_carry": 0.0,
+	},
+	"dual_pistols": {
+		"each": "pistol", "muzzle": Vector3(0.0, 0.044, -0.224),
+		"aim": Vector3(-0.15, -0.03, 0.42), "chest_aim": 0.0,
+		"carry": Vector3(-0.20, -0.18, 0.28), "carry_turn": Vector3(-10.0, 6.0, 0.0), "chest_carry": 0.0,
+	},
+	"dual_mac10s": {
+		"each": "mac10", "muzzle": Vector3(0.0, 0.035, -0.282),
+		"aim": Vector3(-0.17, -0.06, 0.40), "chest_aim": 0.0,
+		"carry": Vector3(-0.21, -0.18, 0.27), "carry_turn": Vector3(-10.0, 6.0, 0.0), "chest_carry": 0.0,
+	},
+	"mp5": {
+		"muzzle": Vector3(0.0, 0.039, -0.307), "support": Vector3(0.0, 0.010, -0.215), "back": 0.173,
+		"aim": Vector3(-0.12, -0.10, 0.25), "chest_aim": -40.0,
+		"carry": Vector3(-0.12, -0.23, 0.22), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -22.0,
+	},
+	"battleaxe": {
+		"size": 1.4, "shift": Vector3(0.0, -0.011, -0.12),
+		"muzzle": Vector3(0.0, 0.018, -0.708), "support": Vector3(0.0, 0.018, 0.17), "back": 0.296, "blade": true,
+		"aim": Vector3(-0.04, -0.26, 0.30), "chest_aim": -8.0,
+		"carry": Vector3(-0.04, -0.29, 0.29), "carry_turn": Vector3(38.0, 12.0, 0.0), "chest_carry": -8.0,
+		"run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(50.0, -14.0, 0.0),
+	},
+	"energy_blade": {
+		"muzzle": Vector3(0.0, 0.0, -0.474), "back": 0.191, "blade": true,
+		"aim": Vector3(-0.16, -0.24, 0.30), "chest_aim": 4.0,
+		"carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0,
+		"run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0),
+	},
 }
 
 static func model_id(weapon_id: String) -> String:
-	var id: String = str(STAND_INS.get(weapon_id, weapon_id))
-	return id if MODELS.has(id) else "pistol"
+	return weapon_id if MODELS.has(weapon_id) else "pistol"
 
 static func build(weapon_id: String, outline_width: float = 0.006) -> Node3D:
 	var model: Node3D = (MODELS[model_id(weapon_id)] as PackedScene).instantiate() as Node3D
 	Toon.paint(model, 1.35, outline_width)
-	return model
+	var hold: Dictionary = HOLDS[model_id(weapon_id)]
+	if not hold.has("size"):
+		return model
+	model.scale = Vector3.ONE * float(hold["size"])
+	model.position = hold["shift"]
+	var holder := Node3D.new()
+	holder.add_child(model)
+	return holder
+
+## What the hands hold: one gun, or a parent with "R" and "L" for a pair.
+static func build_held(weapon_id: String) -> Node3D:
+	var hold: Dictionary = HOLDS[model_id(weapon_id)]
+	if not hold.has("each"):
+		return build(weapon_id)
+	var pair := Node3D.new()
+	for side in ["R", "L"]:
+		var gun: Node3D = build(str(hold["each"]))
+		gun.name = side
+		pair.add_child(gun)
+	return pair
