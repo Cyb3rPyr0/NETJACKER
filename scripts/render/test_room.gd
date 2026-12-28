@@ -7,6 +7,7 @@ const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
+const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -24,6 +25,8 @@ const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
 const REROLL_PRICE := 3
+## What the touch button says at each kind of stand. The rest are for sale.
+const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL"}
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -93,6 +96,7 @@ var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _menu: CanvasLayer
+var _touch: TouchControls
 var _prompt_left: float = 0.0
 ## True while the interact button belongs to a stand, so it does not also pick up what lies beside it.
 var stand_in_reach: bool = false
@@ -121,6 +125,12 @@ func _ready() -> void:
 	add_child(_menu)
 	_menu.start_requested.connect(_on_menu_start)
 	_menu.quit_requested.connect(_on_menu_quit)
+	_touch = TouchControls.new()
+	_touch.name = "Touch"
+	add_child(_touch)
+	_touch.pause_pressed.connect(_pause.pause)
+	_touch.touch_changed.connect(_on_touch_changed)
+	_touch.setup(_player, hud)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
@@ -164,6 +174,11 @@ func _on_menu_start() -> void:
 
 func _on_menu_quit() -> void:
 	get_tree().quit()
+
+func _on_touch_changed(on: bool) -> void:
+	$Hud.set_touch(on)
+	_pause.set_touch(on)
+	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
 	if _on_main_menu or _in_lounge:
@@ -1218,7 +1233,9 @@ func _update_stands() -> void:
 			best = stand
 	var pressed: bool = Input.is_action_just_pressed("interact")
 	stand_in_reach = not best.is_empty()
+	_touch.clear_offer()
 	if stand_in_reach:
+		_touch.offer((best.get("node") as Node3D).global_position, STAND_VERBS.get(str(best.get("kind", "")), "BUY"))
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
 		if pressed:
 			_use_stand(best)
@@ -1228,6 +1245,7 @@ func _update_stands() -> void:
 		if Run.keys <= 0:
 			_flash("NEED A KEY")
 		else:
+			_touch.offer(door.at, "UNLOCK")
 			if _prompt_left <= 0.0:
 				$Hud.show_head_prompt("UNLOCK", "interact")
 			if pressed:
@@ -1236,6 +1254,7 @@ func _update_stands() -> void:
 	for node in get_tree().get_nodes_in_group("floor_item"):
 		if node.get("require_interact") and node.get("player_inside") and not node.get("taken"):
 			var item: Dictionary = node.get("item")
+			_touch.offer((node as Node3D).global_position, "TAKE")
 			_offer("%s\n%s" % [str(item.get("display_name", "ITEM")).to_upper(), str(item.get("description", ""))])
 			return
 	if _prompt_left <= 0.0 and not _in_lounge:

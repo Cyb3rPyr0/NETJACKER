@@ -28,6 +28,8 @@ const MARGIN: int = 14
 const HEART_SIZE: float = 40.0
 ## Messages sit above the weapon panel, which reaches the middle of the screen.
 const PROMPT_LIFT: int = 116
+## On a touch screen the item list hangs this far down the left side, below the scrap and keys.
+const TOUCH_LIST_DROP: float = 190.0
 
 var _health: int = 6
 var _max_health: int = 6
@@ -76,6 +78,10 @@ var _summary: Label
 var _boss_panel: PanelContainer
 var _boss_bar: HudBar
 var _reload_icon: HudDial
+var _weapon_panel: PanelContainer
+var _dodge_box: VBoxContainer
+## Where each docked part sits: [preset, margin, extra drop].
+var _docks: Dictionary = {}
 
 func _ready() -> void:
 	_build()
@@ -126,6 +132,24 @@ func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Ar
 	_map_panel.visible = shown
 	if shown:
 		_minimap.show_rooms(visited, kinds, current, cells)
+
+## The thumbs cover the bottom corners, so the weapon and the item list make room for them.
+func set_touch(on: bool) -> void:
+	_build()
+	HudKey.touch = on
+	_prompt_shown = ""
+	_docks[_weapon_panel][0] = Control.PRESET_CENTER_BOTTOM if on else Control.PRESET_BOTTOM_LEFT
+	_docks[_status_panel] = [Control.PRESET_TOP_LEFT, MARGIN, TOUCH_LIST_DROP] if on else [Control.PRESET_BOTTOM_RIGHT, MARGIN, 0.0]
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on else HORIZONTAL_ALIGNMENT_RIGHT
+	for panel in [_weapon_panel, _status_panel]:
+		_place(panel)
+	_refresh()
+
+## The prompt on screen that asks for a button, or an empty area.
+func prompt_rect() -> Rect2:
+	if _head_prompt.visible:
+		return _head_prompt.get_global_rect()
+	return _prompt_box.get_global_rect() if _prompt_box.visible and _prompt_key.visible else Rect2(Vector2.INF, Vector2.ZERO)
 
 ## `action` puts the key bound to it in front of the first line. Later lines go below.
 func show_prompt(text: String, action: String = "") -> void:
@@ -399,14 +423,21 @@ func _build_weapon(root: Control) -> void:
 	var caption := Art.label("DODGE", 13, Art.DIM)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dodge.add_child(caption)
+	_weapon_panel = panel
+	_dodge_box = dodge
 	_dock(root, panel, Control.PRESET_BOTTOM_LEFT)
 
 ## Keeps `panel` at its edge of the screen, at its smallest size, whatever its content does.
 func _dock(root: Control, panel: Control, preset: Control.LayoutPreset, margin: int = MARGIN) -> void:
 	root.add_child(panel)
-	var place := func() -> void: panel.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, margin)
-	panel.minimum_size_changed.connect(place, CONNECT_DEFERRED)
-	place.call()
+	_docks[panel] = [preset, margin, 0.0]
+	panel.minimum_size_changed.connect(_place.bind(panel), CONNECT_DEFERRED)
+	_place(panel)
+
+func _place(panel: Control) -> void:
+	var dock: Array = _docks[panel]
+	panel.set_anchors_and_offsets_preset(dock[0], Control.PRESET_MODE_MINSIZE, dock[1])
+	panel.position.y += dock[2]
 
 func _row(parent: Control, gap: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -450,6 +481,8 @@ func _refresh() -> void:
 		_dial_box.add_child(_dials[-1])
 	while _dials.size() > _dodge_max:
 		_dials.pop_back().queue_free()
+	# The touch button shows a single dodge by itself.
+	_dodge_box.visible = not HudKey.touch or _dodge_max > 1
 	for i in _dials.size():
 		_dials[i].show_charge(1.0 if i < _dodge else (_dodge_progress if i == _dodge else 0.0))
 	_ammo_row.visible = _mag > 0
