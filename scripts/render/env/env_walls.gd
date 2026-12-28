@@ -28,6 +28,27 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		EnvPanels.scatter(root, mesh, stood)
 	return lamps
 
+## The solid part of the walls, with an opening at every door.
+static func solids(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+	var root := Node3D.new()
+	root.name = "EnvWallSolids"
+	parent.add_child(root)
+	var half: float = EnvPanels.DOOR_OPENING * 0.5
+	for i in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		var dir: Vector2 = (b - a).normalized()
+		var inward: Vector2 = inward_of(a, b, outline)
+		var from: float = 0.0
+		for gap in gaps_on(a, b, doors):
+			_solid(root, a, dir, inward, from, float(gap.at) - half)
+			_solid(root, a, dir, inward, float(gap.at) - half, float(gap.at) + half, EnvPanels.DOOR_HEIGHT)
+			from = float(gap.at) + half
+		_solid(root, a, dir, inward, from, a.distance_to(b))
+		var out: Vector2 = -(inward_of(outline[i - 1], a, outline) + inward).normalized()
+		var plug: Vector2 = a + out * SOLID_THICK * 0.5 * sqrt(2.0)
+		box(root, Vector3(plug.x, SOLID_HEIGHT * 0.5, plug.y), Vector3(SOLID_THICK, SOLID_HEIGHT, SOLID_THICK), 0.0)
+
 static func inward_of(a: Vector2, b: Vector2, outline: PackedVector2Array) -> Vector2:
 	var inward: Vector2 = (b - a).normalized().orthogonal()
 	return inward if Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.3, outline) else -inward
@@ -60,12 +81,8 @@ static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Ar
 		if lit or gap.kind != "":
 			lamps.append(_lamp(a + dir * float(gap.at), inward, EnvLights.DOOR))
 			lamps[-1]["theme"] = gap.kind
-		_solid(root, a, dir, inward, cursor, float(gap.at) - EnvPanels.DOOR_OPENING * 0.5)
-		_solid(root, a, dir, inward, float(gap.at) - EnvPanels.DOOR_OPENING * 0.5, float(gap.at) + EnvPanels.DOOR_OPENING * 0.5, EnvPanels.DOOR_HEIGHT)
 		cursor = float(gap.at) + half
 	_run(a, dir, inward, cursor, length, turn + 1, places, lamps, count)
-	var last: float = 0.0 if gaps.is_empty() else float(gaps[-1].at) + EnvPanels.DOOR_OPENING * 0.5
-	_solid(root, a, dir, inward, last, length)
 
 ## Fits whole panels between two points. They stretch a little rather than being cut.
 static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
@@ -100,8 +117,6 @@ static func _corner(root: Node3D, outline: PackedVector2Array, i: int) -> void:
 	var after: Vector2 = inward_of(at, outline[(i + 1) % outline.size()], outline)
 	var out: Vector2 = -(before + after).normalized() * EnvPanels.WALL_THICK * 0.5 * sqrt(2.0)
 	root.add_child(EnvPanels.single(EnvPanels.corner_mesh(), Transform3D(Basis(Vector3.UP, atan2(before.x, before.y)), Vector3(at.x + out.x, 0.0, at.y + out.y))))
-	var plug := Vector2(at.x, at.y) + out.normalized() * SOLID_THICK * 0.5 * sqrt(2.0)
-	box(root, Vector3(plug.x, SOLID_HEIGHT * 0.5, plug.y), Vector3(SOLID_THICK, SOLID_HEIGHT, SOLID_THICK), 0.0)
 
 static func _solid(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, bottom: float = 0.0) -> void:
 	if end - start < 0.02:

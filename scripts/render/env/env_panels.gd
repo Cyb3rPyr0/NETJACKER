@@ -23,6 +23,8 @@ const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "i
 const INK := 5
 const INK_WIDTH := 0.02
 const INK_DROP := 0.005
+## Trim is grown by this much, so it never flickers against the slab it sits on.
+const TRIM_LIFT := 0.003
 const CHUNK := 8.0
 const LAMP := 7
 ## Paint of a lamp that is switched off.
@@ -172,6 +174,84 @@ static func _build(stem: String, face: Vector3, lit: bool) -> ArrayMesh:
 			_ink(st, points, normals, index, face)
 	scene.free()
 	return st.commit()
+
+## A model seen from every side, with an ink line around each of its parts.
+## Cut into squares of `chunk` metres, so each stretch of a big model gets its own lamps.
+static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
+	var tools: Dictionary = {}
+	for surface in source.get_surface_count():
+		var paint: int = PAINTS.find(source.surface_get_material(surface).resource_name)
+		var arrays: Array = source.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var sums: Dictionary = {}
+		for i in points.size():
+			var spot: Vector3i = _spot(points[i])
+			sums[spot] = (sums.get(spot, Vector3.ZERO) as Vector3) + normals[i]
+		var lift: float = 0.0 if paint == 0 else TRIM_LIFT
+		for i in range(0, index.size(), 3):
+			var face := PackedVector3Array()
+			var line := PackedVector3Array()
+			for j in 3:
+				var at: Vector3 = points[index[i + j]]
+				var out: Vector3 = (sums[_spot(at)] as Vector3).normalized()
+				face.append(at + out * lift)
+				line.append(at + out * INK_WIDTH * 0.75)
+			_split(tools, face, normals[index[i]], paint, chunk)
+			if paint != LAMP and paint != INK:
+				line.reverse()
+				_split(tools, line, normals[index[i]], INK, chunk)
+	var meshes: Array[ArrayMesh] = []
+	for cell in tools:
+		meshes.append((tools[cell] as SurfaceTool).commit())
+	return meshes
+
+static func _split(tools: Dictionary, face: PackedVector3Array, normal: Vector3, paint: int, chunk: float) -> void:
+	var low := Vector2i.ZERO
+	var high := Vector2i.ZERO
+	if chunk < INF:
+		var box := AABB(face[0], Vector3.ZERO).expand(face[1]).expand(face[2])
+		low = Vector2i(floori(box.position.x / chunk), floori(box.position.z / chunk))
+		high = Vector2i(floori(box.end.x / chunk), floori(box.end.z / chunk))
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			var piece: PackedVector3Array = face
+			if low != high:
+				for side in [Plane(Vector3.RIGHT, (x + 1) * chunk), Plane(Vector3.LEFT, -x * chunk), Plane(Vector3.BACK, (z + 1) * chunk), Plane(Vector3.FORWARD, -z * chunk)]:
+					if piece.size() > 2:
+						piece = Geometry3D.clip_polygon(piece, side)
+			if piece.size() < 3:
+				continue
+			var cell := Vector2i(x, z)
+			if not tools.has(cell):
+				tools[cell] = _start()
+			for i in range(1, piece.size() - 1):
+				for corner in [0, i, i + 1]:
+					_vertex(tools[cell], piece[corner], normal, paint)
+
+## The middle of every separate lamp in a model.
+static func lamp_spots(source: Mesh) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for surface in source.get_surface_count():
+		if source.surface_get_material(surface).resource_name != PAINTS[LAMP]:
+			continue
+		var arrays: Array = source.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var parent: Dictionary = {}
+		for point in points:
+			parent[_spot(point)] = _spot(point)
+		for i in range(0, index.size(), 3):
+			for j in [1, 2]:
+				parent[_root(parent, _spot(points[index[i + j]]))] = _root(parent, _spot(points[index[i]]))
+		var bounds: Dictionary = {}
+		for point in points:
+			var part: Vector3i = _root(parent, _spot(point))
+			bounds[part] = (bounds[part] as AABB).expand(point) if bounds.has(part) else AABB(point, Vector3.ZERO)
+		for part in bounds:
+			spots.append((bounds[part] as AABB).get_center())
+	return spots
 
 static func _spot(point: Vector3) -> Vector3i:
 	return Vector3i((point * 5000.0).round())

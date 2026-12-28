@@ -31,7 +31,8 @@ const PROPS: Dictionary = {
 }
 
 ## Returns {at, radius} for everything solid. Adds its own lights to `lamps`.
-static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary]) -> Array[Dictionary]:
+## A `shell` has its own floor markings, so only the shop keeps the pads under its wares.
+static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false) -> Array[Dictionary]:
 	var solid: Array[Dictionary] = []
 	if not theme in EnvShapes.SPECIAL:
 		return solid
@@ -43,11 +44,12 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 		"shop":
 			_shop(root, free, solid, lamps)
 		"item":
-			_vault(root, free, solid, lamps)
+			_vault(root, free, solid, lamps, shell)
 		"boss":
-			_arena(root, free, solid, lamps)
+			_arena(root, free, solid, lamps, shell)
 		"cache":
-			_lay(root, _pad(), Vector3.ZERO, 0.0)
+			if not shell:
+				_lay(root, _pad(), Vector3.ZERO, 0.0)
 	return solid
 
 ## Wares stand in a shallow arc in front of the counter.
@@ -70,7 +72,7 @@ static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary],
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
 	_sign(root, "SHOP", Vector3(0.0, 2.72, -8.5))
 
-static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
+static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var dais: Array = [
 		[Vector3(0.0, INLAY_Y, 0.0), Vector3(6.6, INLAY, 6.6), "gunlight", 45.0],
 		[Vector3(0.0, INLAY_Y + 0.003, 0.0), Vector3(5.7, INLAY, 5.7), "polymer", 45.0],
@@ -83,7 +85,8 @@ static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 		var out := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3.BACK
 		dais.append([out * 3.08 + Vector3.UP * 0.01, Vector3(4.6, 0.03, 0.10), "orange", yaw])
 		dais.append([out * 4.6 + Vector3.UP * 0.02, Vector3(0.16, 0.06, 2.6), "metal", yaw])
-	_lay(root, dais, Vector3.ZERO, 0.0)
+	if not shell:
+		_lay(root, dais, Vector3.ZERO, 0.0)
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * PYLON, 0.0, z * PYLON)
@@ -92,7 +95,7 @@ static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 	for side in free:
 		_stand(root, _locker(), Vector3(side.x, 0.0, side.y) * 9.65, _facing_in(side), Vector3(2.8, 2.0, 0.7), solid)
 
-static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
+static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var seal: Array = []
 	for i in 8:
 		var yaw: float = 45.0 * i
@@ -100,7 +103,8 @@ static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 		seal.append([out * 5.0 + Vector3.UP * INLAY_Y, Vector3(4.05, INLAY, 0.42), "gunlight", yaw])
 		seal.append([out * 2.6 + Vector3.UP * INLAY_Y, Vector3(2.1, INLAY, 0.30), "metal", yaw])
 		seal.append([out * 3.8 + Vector3.UP * (INLAY_Y - 0.003), Vector3(0.24, INLAY, 2.2), "metal", yaw])
-	_lay(root, seal, Vector3.ZERO, 0.0)
+	if not shell:
+		_lay(root, seal, Vector3.ZERO, 0.0)
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * PILLAR.x, 0.0, z * PILLAR.y)

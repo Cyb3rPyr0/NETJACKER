@@ -30,12 +30,20 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	_fit_floor(parent, walls)
 	var middle: Vector2 = EnvShapes.middle(outline)
 	var spots: Dictionary = {"middle": middle, "stash": EnvShapes.stash(outline, doors, middle)}
-	var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots)
-	EnvEdge.build(parent, outline, doors)
-	var lamps: Array[Dictionary] = EnvWalls.build(parent, walls, ways, seed_value)
-	lamps.append_array(ground.lamps)
-	var blocked: Array[Dictionary] = ground.holes
-	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps))
+	EnvEdge.solids(parent, outline, doors)
+	EnvWalls.solids(parent, walls, ways)
+	var lamps: Array[Dictionary] = []
+	var blocked: Array[Dictionary] = []
+	var shell: bool = EnvShell.has(theme)
+	if shell:
+		lamps = EnvShell.build(parent, theme, outline, ways)
+	else:
+		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots)
+		blocked = ground.holes
+		EnvEdge.build(parent, outline, doors)
+		lamps = EnvWalls.build(parent, walls, ways, seed_value)
+		lamps.append_array(ground.lamps)
+	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell))
 	EnvLights.build(parent, lamps, theme)
 	var built: Array = []
 	for i in range(ways.size()):

@@ -21,21 +21,34 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array) -> 
 		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
 		var end: float = a.distance_to(b) - _tuck(outline, (i + 1) % outline.size())
 		var cursor: float = _tuck(outline, i)
-		var solid_from: float = 0.0
 		for gap in EnvWalls.gaps_on(a, b, doors):
 			var half: float = EnvPanels.TILE * 0.5
 			_run(places, a, dir, inward, cursor, float(gap.at) - half)
 			_put(places, EnvPanels.edge_mesh("door"), a + dir * float(gap.at), inward, 1.0)
-			_solid(root, a, dir, inward, solid_from, float(gap.at) - EnvPanels.DOOR_OPENING * 0.5)
-			solid_from = float(gap.at) + EnvPanels.DOOR_OPENING * 0.5
 			cursor = float(gap.at) + half
 		_run(places, a, dir, inward, cursor, end)
-		_solid(root, a, dir, inward, solid_from, a.distance_to(b))
 		_corner(places, outline, i)
 	for mesh in places:
 		var laid: Array[Transform3D] = []
 		laid.assign(places[mesh])
 		EnvPanels.scatter(root, mesh, laid)
+
+## The solid part of the border, with an opening at every door.
+static func solids(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+	var root := Node3D.new()
+	root.name = "EnvEdgeSolids"
+	parent.add_child(root)
+	var half: float = EnvPanels.DOOR_OPENING * 0.5
+	for i in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		var dir: Vector2 = (b - a).normalized()
+		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
+		var from: float = 0.0
+		for gap in EnvWalls.gaps_on(a, b, doors):
+			_solid(root, a, dir, inward, from, float(gap.at) - half)
+			from = float(gap.at) + half
+		_solid(root, a, dir, inward, from, a.distance_to(b))
 
 ## The outline pushed outward by the border, where the walls stand.
 static func outer(outline: PackedVector2Array) -> PackedVector2Array:
