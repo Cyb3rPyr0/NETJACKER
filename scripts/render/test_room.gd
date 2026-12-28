@@ -1030,11 +1030,12 @@ func _blast_prop(prop: Node3D, away: Vector2) -> void:
 
 func _reroll_choices() -> void:
 	var saved: Dictionary = _room_state()
-	if int(saved.get("taken", -1)) >= 0:
+	if int(saved.get("taken", -1)) >= 0 or bool(saved.get("rerolled", false)):
 		return
 	if not Run.spend_scrap(3):
 		_flash("NEED 3 SCRAP")
 		return
+	saved["rerolled"] = true
 	saved["choices"] = POOL.pick_choices(2, Run.rng)
 	_state[_cell] = saved
 	for stand in _stands:
@@ -1124,7 +1125,7 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		stand.global_position = spots[i]
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice})
-	if taken < 0:
+	if not bool(saved.get("rerolled", false)):
 		var reroll: Node3D = StandScript.new() as Node3D
 		reroll.call("setup", "chip", "REROLL  3", "")
 		add_child(reroll)

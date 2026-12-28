@@ -8,8 +8,9 @@ const SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1),
 
 const SHOP_SLOTS := 5
 const SHOP_SPACING := 2.5
-const MARKET_SPOT := Vector3(6.6, 0.0, 5.0)
-const COUNTER_Z := -5.4
+const MARKET_SPOT := Vector3(5.8, 0.0, 4.6)
+const COUNTER_Z := -4.4
+const RACK_Z := -6.6
 const ITEM_SPREAD := 2.1
 const REROLL_SPREAD := 3.1
 const PYLON := 4.6
@@ -25,7 +26,7 @@ const COUNTER_LIGHT := {"energy": 1.5, "reach": 4.4}
 
 ## Crates and barrels with a set place, as [kind, x, z, yaw].
 const PROPS: Dictionary = {
-	"shop": [["boxes-b", -8.0, 6.2, 0.7], ["boxes-c", -9.7, 4.6, 0.9], ["oil-barrel", -6.4, 6.9, 0.0]],
+	"shop": [["boxes-b", -6.6, 5.6, 0.7], ["boxes-c", -8.3, 4.0, 0.9], ["oil-barrel", -5.0, 6.0, 0.0]],
 	"cache": [],
 	"item": [["boxes-c", 7.0, 3.4, -0.8], ["boxes-a", -7.0, 3.4, 0.8], ["oil-barrel", -3.4, 7.0, 0.0]],
 }
@@ -60,17 +61,17 @@ static func shop_slot(index: int) -> Vector3:
 static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
 	for side in [-1.0, 1.0]:
 		_stand(root, _counter(2.8), Vector3(side * 3.0, 0.0, COUNTER_Z), 0.0, Vector3(2.8, 1.0, 0.8), solid)
-		_stand(root, _rack(2.2), Vector3(side * 2.75, 0.0, -7.6), 0.0, Vector3(2.2, 2.0, 0.6), solid)
+		_stand(root, _rack(2.2), Vector3(side * 2.75, 0.0, RACK_Z), 0.0, Vector3(2.2, 2.0, 0.6), solid)
 		lamps.append({"at": Vector3(side * 3.0, 1.5, COUNTER_Z + 1.0), "kind": COUNTER_LIGHT})
 		for end in [-1.0, 1.0]:
-			_stand(root, _rack(1.8), Vector3(side * 11.6, 0.0, end * 2.7), -side * 90.0, Vector3(1.8, 2.0, 0.6), solid)
+			_stand(root, _rack(1.8), Vector3(side * 9.6, 0.0, end * 2.7), -side * 90.0, Vector3(1.8, 2.0, 0.6), solid)
 	if free.has(Vector2i(0, -1)):
 		_stand(root, _counter(3.2), Vector3(0.0, 0.0, COUNTER_Z), 0.0, Vector3(3.2, 1.0, 0.8), solid)
-		_stand(root, _rack(3.2), Vector3(0.0, 0.0, -7.6), 0.0, Vector3(3.2, 2.0, 0.6), solid)
+		_stand(root, _rack(3.2), Vector3(0.0, 0.0, RACK_Z), 0.0, Vector3(3.2, 2.0, 0.6), solid)
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
-	_sign(root, "SHOP", Vector3(0.0, 2.72, -8.5))
+	_sign(root, "SHOP", Vector3(0.0, 2.72, -7.5))
 
 static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var dais: Array = [
