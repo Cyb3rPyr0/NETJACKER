@@ -41,7 +41,10 @@ const GREYS: Dictionary = {
 	"orange": ["fba21c", "fba21c", "fba21c", "fba21c"],
 }
 ## Materials that shine by themselves: no ink line and no tint.
-const LIT: Array[String] = ["cyan", "orange"]
+const LIT: Array[String] = ["cyan", "orange", "amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue"]
+
+## Lit chip colours that would wash out at full strength.
+const SOFT: Array[String] = ["amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue"]
 
 static var _singles: Dictionary = {}
 static var _marked: Shader = null
@@ -90,7 +93,7 @@ static func _material(key: String, brighten: float, palette: Dictionary) -> Shad
 			tone = Color(tone.r * brighten, tone.g * brighten, tone.b * brighten)
 		material.set_shader_parameter(names[i], tone)
 	if key in LIT:
-		material.set_shader_parameter("self_light", 1.6)
+		material.set_shader_parameter("self_light", 1.0 if key in SOFT else 1.6)
 	return material
 
 ## One paint with its ink line, shared between everything that asks for the same one.

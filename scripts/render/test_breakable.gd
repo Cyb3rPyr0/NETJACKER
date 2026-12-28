@@ -1,11 +1,10 @@
 extends StaticBody3D
 ## Crate or barrel that shots, blades, the pulse and explosions can destroy.
-## A mimic looks like a plain crate. A secret stash still uses the cabinet sprite.
+## A mimic looks like a plain crate. A secret stash is a cabinet.
 
 const Models := preload("res://scripts/render/test_prop_models.gd")
 const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-const Prop := preload("res://scripts/render/test_prop_sprite.gd")
 
 const BLAST_RADIUS: float = 2.6
 const SHAKE_TIME: float = 0.16
@@ -22,18 +21,14 @@ var _shake: float = 0.0
 func setup(prop_kind: String, id: String) -> void:
 	kind = prop_kind
 	prop_id = id
-	health = 3.0 if kind == "secret" else float(Models.PROPS[_model()]["health"])
+	health = float(Models.PROPS[_model()]["health"])
 
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
 	add_to_group("breakable")
-	var size := Vector3(0.7, 0.8, 0.7)
-	if kind == "secret":
-		_look = Prop.make("cabinet", 0.0123, 0.85)
-	else:
-		_look = Models.build(_model())
-		size = Models.PROPS[_model()]["solid"]
+	_look = Models.build(_model())
+	var size: Vector3 = Models.PROPS[_model()]["solid"]
 	add_child(_look)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()

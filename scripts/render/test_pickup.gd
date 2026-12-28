@@ -11,7 +11,7 @@ var require_interact: bool = false
 var item: Dictionary = {}
 var taken: bool = false
 
-var _player_inside: bool = false
+var player_inside: bool = false
 
 ## Set before the pickup enters the scene: a drop spawned by a hit arrives mid physics signal,
 ## when Godot refuses the change.
@@ -25,6 +25,9 @@ func setup(drop_kind: String, drop_amount: int, needs_interact: bool = false, ch
 	item = choice
 
 func _ready() -> void:
+	# Enemy shots stop at items. Scrap is too small to give cover.
+	if kind != "scrap":
+		add_to_group("floor_item")
 	collision_layer = 0
 	collision_mask = 1
 	monitoring = true
@@ -49,7 +52,7 @@ func _ready() -> void:
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
 	elif kind in ["key", "battery", "container", "module", "shield", "ammo"]:
-		look_kind = "chip" if kind == "shield" else ("battery" if kind == "ammo" else kind)
+		look_kind = kind
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
 	add_child(look)
@@ -57,7 +60,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if kind == "scrap" and not taken:
 		_magnet(delta)
-	if taken or not _player_inside:
+	if taken or not player_inside:
 		return
 	if require_interact:
 		if Input.is_action_just_pressed("interact"):
@@ -69,13 +72,13 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node) -> void:
 	if body.name != "Player":
 		return
-	_player_inside = true
+	player_inside = true
 	if not require_interact:
 		_try_take(body)
 
 func _on_body_exited(body: Node) -> void:
 	if body.name == "Player":
-		_player_inside = false
+		player_inside = false
 
 func _player() -> Node:
 	return get_tree().get_first_node_in_group("player")
@@ -150,5 +153,5 @@ func _magnet(delta: float) -> void:
 		return
 	global_position += offset.normalized() * minf(dist, 4.5 * delta)
 	if dist < 0.7:
-		_player_inside = true
+		player_inside = true
 		_try_take(player)

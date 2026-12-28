@@ -1,5 +1,5 @@
 extends Object
-## The grey crates and barrels that stand in rooms.
+## The grey crates, barrels and stash cabinets that stand in rooms.
 ## solid: collision size. crates: [centre, size, yaw in degrees] of every crate in the model.
 
 const Toon := preload("res://scripts/render/test_toon.gd")
@@ -19,6 +19,7 @@ const PROPS: Dictionary = {
 		"crates": [[Vector3(0.34, 0.22, 0.08), Vector3(0.46, 0.40, 0.42), -22.0], [Vector3(-0.08, 0.68, -0.02), Vector3(0.40, 0.34, 0.36), 18.0], [Vector3(-0.16, 0.26, -0.04), Vector3(0.58, 0.48, 0.52), 0.0]],
 	},
 	"oil-barrel": {"model": preload("res://assets/models/props/oil-barrel.glb"), "solid": Vector3(0.62, 0.9, 0.62), "health": 2.0},
+	"secret": {"model": preload("res://assets/models/props/cabinet.glb"), "solid": Vector3(0.9, 1.1, 0.54), "health": 3.0},
 	"explosive-barrel": {"model": preload("res://assets/models/props/explosive-barrel.glb"), "solid": Vector3(0.7, 0.9, 0.7), "health": 2.0},
 }
 
