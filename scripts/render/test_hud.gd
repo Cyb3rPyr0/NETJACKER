@@ -385,7 +385,7 @@ func _build_weapon(root: Control) -> void:
 	_weapon_label = Art.label("PISTOL", 16, Art.PALE, true)
 	_weapon_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(_weapon_label)
-	_ammo_label = Art.label("", 16, Art.CYAN, true)
+	_ammo_label = Art.label("", 16, Art.PALE, true)
 	titles.add_child(_ammo_label)
 	_ammo_row = HudAmmo.new()
 	column.add_child(_ammo_row)
