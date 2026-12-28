@@ -63,7 +63,7 @@ func _physics_process(delta: float) -> void:
 	if taken or not player_inside:
 		return
 	if require_interact:
-		if Input.is_action_just_pressed("interact"):
+		if Input.is_action_just_pressed("interact") and get_parent().get("stand_in_reach") != true:
 			_try_take(_player())
 		return
 	if kind == "health":

@@ -15,6 +15,7 @@ const HEARTS: Array[Texture2D] = [
 	preload("res://assets/ui/hud/heart_full.png"),
 ]
 const SCRAP: Texture2D = preload("res://assets/ui/hud/scrap.png")
+const KEY: Texture2D = preload("res://assets/ui/hud/key.png")
 const PANEL: Texture2D = preload("res://assets/ui/hud/panel.png")
 const PLATE: Texture2D = preload("res://assets/ui/hud/plate.png")
 const PLATE_FOCUS: Texture2D = preload("res://assets/ui/hud/plate_focus.png")

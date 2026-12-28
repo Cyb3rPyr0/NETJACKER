@@ -93,6 +93,8 @@ var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _menu: CanvasLayer
 var _prompt_left: float = 0.0
+## True while the interact button belongs to a stand, so it does not also pick up what lies beside it.
+var stand_in_reach: bool = false
 var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
 var _music: Node
@@ -1130,6 +1132,16 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		_content.append(reroll)
 		_stands.append({"node": reroll, "kind": "reroll"})
 
+## Index of a weapon the player is not already holding, or -1.
+func _pick_shop_weapon() -> int:
+	var options: Array[int] = []
+	for i in STOCK.weapons.size():
+		if STOCK.weapons[i].weapon != $Player/Weapon.weapon:
+			options.append(i)
+	if options.is_empty():
+		return -1
+	return options[Run.rng.randi_range(0, options.size() - 1)]
+
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
 	if not saved.has("stocked"):
@@ -1138,12 +1150,16 @@ func _spawn_shop(saved: Dictionary) -> void:
 			if STOCK.items[i] != null and Run.rng.randf() < float(STOCK.items[i].get("chance")):
 				rolled.append(i)
 		saved["stocked"] = rolled
-	var stocked: Array = saved["stocked"]
+	if not saved.has("weapon_offer"):
+		saved["weapon_offer"] = _pick_shop_weapon()
+	var stocked: Array = saved["stocked"].duplicate()
+	if int(saved["weapon_offer"]) >= 0:
+		stocked.append(STOCK.items.size())
 	for entry in stocked:
 		var i: int = int(entry)
-		var data: Resource = STOCK.items[i]
 		if sold.has(i):
 			continue
+		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
 		var stand: Node3D = StandScript.new() as Node3D
 		var kind_id: int = int(data.get("kind"))
 		var look_kind: String = "weapon"
@@ -1181,7 +1197,8 @@ func _update_stands() -> void:
 			best_dist = dist
 			best = stand
 	var pressed: bool = Input.is_action_just_pressed("interact")
-	if not best.is_empty():
+	stand_in_reach = not best.is_empty()
+	if stand_in_reach:
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
 		if pressed:
 			_use_stand(best)
@@ -1191,7 +1208,8 @@ func _update_stands() -> void:
 		if Run.keys <= 0:
 			_flash("NEED A KEY")
 		else:
-			_offer("UNLOCK")
+			if _prompt_left <= 0.0:
+				$Hud.show_head_prompt("UNLOCK", "interact")
 			if pressed:
 				_unlock(door)
 		return

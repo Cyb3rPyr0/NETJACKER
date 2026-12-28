@@ -63,11 +63,15 @@ var _status_panel: HudPanel
 var _status_label: Label
 var _map_panel: HudPanel
 var _minimap: HudMap
-var _prompt_panel: HudPanel
+var _prompt_box: VBoxContainer
 var _prompt: Label
 var _prompt_detail: Label
 var _prompt_key: HudKey
 var _prompt_shown: String = ""
+var _head_prompt: HBoxContainer
+var _head_key: HudKey
+var _head_label: Label
+var _key_label: Label
 var _summary_panel: HudPanel
 var _summary: Label
 var _boss_panel: HudPanel
@@ -100,6 +104,7 @@ func bind(player: Node, weapon: Node) -> void:
 	if not Run.keys_changed.is_connected(_on_keys):
 		Run.keys_changed.connect(_on_keys)
 	_scrap = Run.scrap
+	_on_keys(Run.keys)
 	_on_cybernetics()
 	var held: Resource = weapon.get("weapon") as Resource
 	var held_name: String = "Pistol"
@@ -126,6 +131,7 @@ func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Ar
 ## `action` puts the key bound to it in front of the first line. Later lines go below.
 func show_prompt(text: String, action: String = "") -> void:
 	_build()
+	_head_prompt.visible = false
 	var asked: String = action + "|" + text
 	if asked == _prompt_shown:
 		return
@@ -136,8 +142,17 @@ func show_prompt(text: String, action: String = "") -> void:
 	_prompt_key.visible = not action.is_empty()
 	if _prompt_key.visible:
 		_prompt_key.show_action(action)
-	_prompt_panel.visible = not text.is_empty()
-	_prompt_panel.reset_size()
+	_prompt_box.visible = not text.is_empty()
+	_prompt_box.reset_size()
+
+## A short prompt over the player's head, without a panel.
+func show_head_prompt(text: String, action: String) -> void:
+	show_prompt("")
+	_head_label.text = text
+	_head_key.show_action(action)
+	_head_prompt.visible = true
+	set_process(true)
+	_place_head_prompt()
 
 func show_summary(text: String) -> void:
 	_build()
@@ -158,8 +173,9 @@ func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
 	_refresh()
 
-func _on_keys(_keys: int) -> void:
-	_on_cybernetics()
+func _on_keys(keys: int) -> void:
+	_build()
+	_key_label.text = str(keys)
 
 func _on_cybernetics() -> void:
 	_build()
@@ -167,8 +183,6 @@ func _on_cybernetics() -> void:
 	for item in Run.cybernetics + Run.chips:
 		if item != null and not str(item.get("display_name")).is_empty():
 			names.append(str(item.get("display_name")).to_upper())
-	if Run.keys > 0:
-		names.append("KEYS %d" % Run.keys)
 	_status_label.text = "\n".join(names)
 	_status_panel.visible = not names.is_empty()
 
@@ -221,6 +235,10 @@ func _on_reload_finished() -> void:
 	_refresh()
 
 func _process(delta: float) -> void:
+	if _head_prompt != null and _head_prompt.visible:
+		_place_head_prompt()
+	elif not _reloading:
+		set_process(false)
 	if not _reloading:
 		return
 	_reload_elapsed += delta
@@ -235,6 +253,17 @@ func _place_reload_icon() -> void:
 	var head: Vector3 = _player.global_position + Vector3(0.0, 1.55, 0.0)
 	_reload_icon.visible = not camera.is_position_behind(head)
 	_reload_icon.position = camera.unproject_position(head) + Vector2(12, -40)
+
+func _place_head_prompt() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or not is_instance_valid(_player):
+		_head_prompt.visible = false
+		return
+	_head_prompt.reset_size()
+	# Sits higher while the reload ring is over the head.
+	var lift: float = 56.0 if _reloading else 14.0
+	var head: Vector2 = camera.unproject_position(_player.global_position + Vector3(0.0, 1.55, 0.0))
+	_head_prompt.position = (head - Vector2(_head_prompt.size.x * 0.5, _head_prompt.size.y + lift)).round()
 
 func _build() -> void:
 	if _built:
@@ -263,20 +292,26 @@ func _build() -> void:
 	_dock(root, _status_panel, Control.PRESET_BOTTOM_RIGHT)
 	_status_panel.visible = false
 
-	_prompt_panel = HudPanel.new(false, 0.36)
-	_prompt_panel.custom_minimum_size = Vector2(420, 60)
-	var prompt := _column(_prompt_panel, 4)
-	prompt.alignment = BoxContainer.ALIGNMENT_CENTER
-	var asked := _row(prompt, 10)
+	_prompt_box = VBoxContainer.new()
+	_prompt_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_box.add_theme_constant_override("separation", 4)
+	var asked := _row(_prompt_box, 10)
 	asked.alignment = BoxContainer.ALIGNMENT_CENTER
 	_prompt_key = HudKey.new()
 	asked.add_child(_prompt_key)
-	_prompt = _message(17, Art.PALE)
+	_prompt = _outlined(17, Art.PALE)
 	asked.add_child(_prompt)
-	_prompt_detail = _message(15, Art.PALE)
-	prompt.add_child(_prompt_detail)
-	_dock(root, _prompt_panel, Control.PRESET_CENTER_BOTTOM, PROMPT_LIFT)
-	_prompt_panel.visible = false
+	_prompt_detail = _outlined(15, Art.PALE)
+	_prompt_box.add_child(_prompt_detail)
+	_dock(root, _prompt_box, Control.PRESET_CENTER_BOTTOM, PROMPT_LIFT)
+	_prompt_box.visible = false
+
+	_head_prompt = _row(root, 8)
+	_head_key = HudKey.new()
+	_head_prompt.add_child(_head_key)
+	_head_label = _outlined(17, Art.PALE)
+	_head_prompt.add_child(_head_label)
+	_head_prompt.visible = false
 
 	_summary_panel = HudPanel.new()
 	_summary = _message(20, Art.PALE)
@@ -332,6 +367,10 @@ func _build_vitals(root: Control) -> void:
 	_scrap_label = Art.label("0", 22, Art.GOLD, true)
 	_scrap_label.custom_minimum_size = Vector2(44, 0)
 	scrap.add_child(_scrap_label)
+	var keys := _row(column, 8)
+	keys.add_child(Art.icon(Art.KEY, 38.0))
+	_key_label = _outlined(22, Art.GOLD)
+	keys.add_child(_key_label)
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:
@@ -390,6 +429,13 @@ func _message(size: int, color: Color) -> Label:
 	var made := Art.label("", size, color, true)
 	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	made.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return made
+
+## Text that sits straight on the picture, without a panel.
+func _outlined(size: int, color: Color) -> Label:
+	var made := _message(size, color)
+	made.add_theme_color_override("font_outline_color", Color(0.012, 0.012, 0.031))
+	made.add_theme_constant_override("outline_size", 6)
 	return made
 
 func _refresh() -> void:
