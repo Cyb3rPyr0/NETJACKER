@@ -9,6 +9,10 @@ const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
+## One see-through strip behind the menu, from the top of the screen to the bottom.
+const STRIP := Color(0.02, 0.025, 0.04, 0.72)
+const STRIP_WIDTH := 440.0
+
 var allow_pause: bool = true
 var in_lounge: bool = false
 
@@ -26,10 +30,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.03, 0.5)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	var strip := ColorRect.new()
+	strip.color = STRIP
+	strip.anchor_left = 0.5
+	strip.anchor_right = 0.5
+	strip.anchor_bottom = 1.0
+	strip.offset_left = -STRIP_WIDTH * 0.5
+	strip.offset_right = STRIP_WIDTH * 0.5
+	add_child(strip)
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
