@@ -4,6 +4,7 @@ extends RefCounted
 ## Doors can be on any side, so every piece keeps clear of the four doorways.
 
 const SignFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
+const Merchant := preload("res://scripts/render/test_merchant.gd")
 const SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 const SHOP_SLOTS := 5
@@ -12,6 +13,7 @@ const MARKET_SPOT := Vector3(5.8, 0.0, 4.6)
 const REROLL_SPOT := Vector3(6.2, 0.0, -2.4)
 const COUNTER_Z := -4.4
 const RACK_Z := -6.6
+const MERCHANT_Z := -5.3
 const ITEM_SPREAD := 2.1
 const PYLON := 4.6
 const PILLAR := Vector2(8.0, 5.6)
@@ -68,11 +70,20 @@ static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary],
 	if free.has(Vector2i(0, -1)):
 		_stand(root, _counter(3.2), Vector3(0.0, 0.0, COUNTER_Z), 0.0, Vector3(3.2, 1.0, 0.8), solid)
 		_stand(root, _rack(3.2), Vector3(0.0, 0.0, RACK_Z), 0.0, Vector3(3.2, 2.0, 0.6), solid)
+	# The middle counter is missing when the north door is there, so he works the left one, clear of its till.
+	_merchant(root, Vector3(0.0 if free.has(Vector2i(0, -1)) else -3.3, 0.0, MERCHANT_Z), solid)
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
 	_lay(root, _pad(), REROLL_SPOT, 0.0)
 	_sign(root, "SHOP", Vector3(0.0, 2.84, -7.5))
+
+static func _merchant(root: Node3D, at: Vector3, solid: Array[Dictionary]) -> void:
+	var model: Node3D = Merchant.build()
+	root.add_child(model)
+	model.position = at
+	_post(root, at, Merchant.RADIUS, Merchant.HEIGHT)
+	solid.append({"at": at, "radius": Merchant.RADIUS})
 
 static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var dais: Array = [
