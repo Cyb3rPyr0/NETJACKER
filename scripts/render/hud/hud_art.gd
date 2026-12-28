@@ -3,11 +3,12 @@ extends RefCounted
 
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
-const CYAN := Color(0.122, 0.722, 0.855)
-const DIM := Color(0.40, 0.56, 0.64)
+const CYAN := Color(0.2, 0.82, 0.95)
+const DIM := Color(0.66, 0.80, 0.86)
 const GOLD := Color(0.96, 0.77, 0.25)
 const PINK := Color(0.95, 0.28, 0.52)
 const PALE := Color(0.86, 0.87, 0.90)
+const INK := Color(0.012, 0.012, 0.031)
 
 const HEARTS: Array[Texture2D] = [
 	preload("res://assets/ui/hud/heart_empty.png"),
@@ -16,16 +17,9 @@ const HEARTS: Array[Texture2D] = [
 ]
 const SCRAP: Texture2D = preload("res://assets/ui/hud/scrap.png")
 const KEY: Texture2D = preload("res://assets/ui/hud/key.png")
-const PANEL: Texture2D = preload("res://assets/ui/hud/panel.png")
-const PLATE: Texture2D = preload("res://assets/ui/hud/plate.png")
-const PLATE_FOCUS: Texture2D = preload("res://assets/ui/hud/plate_focus.png")
 
 ## Used part of each stretchable picture, and the rim that never stretches: sides, top and bottom.
 ## In picture pixels.
-const PANEL_AREA := Rect2(11, 48, 410, 332)
-const PANEL_EDGE := Vector3(58.0, 94.0, 40.0)
-const PLATE_AREA := Rect2(11, 121, 330, 106)
-const PLATE_EDGE := Vector3(52.0, 52.0, 52.0)
 const BAR_AREA := Rect2(7, 134, 330, 73)
 const BAR_EDGE := Vector3(26.0, 26.0, 26.0)
 
@@ -51,6 +45,7 @@ static func label(text: String, size: int, color: Color, bold: bool = false) -> 
 	made.add_theme_font_override("font", FONT_BOLD if bold else FONT)
 	made.add_theme_font_size_override("font_size", size)
 	made.add_theme_color_override("font_color", color)
+	outline(made)
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return made
 
@@ -71,3 +66,27 @@ static func padding(sides: float, top: float, bottom: float) -> StyleBoxEmpty:
 	box.content_margin_top = top
 	box.content_margin_bottom = bottom
 	return box
+
+## Dark rim that keeps text readable straight on the picture. Nothing in the UI has a panel behind it.
+static func outline(text: Control) -> void:
+	text.add_theme_color_override("font_outline_color", INK)
+	text.add_theme_constant_override("outline_size", 7)
+
+## Invisible container with some space around its content.
+static func group(sides: float = 0.0, top: float = 0.0, bottom: float = 0.0) -> PanelContainer:
+	var made := PanelContainer.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_theme_stylebox_override("panel", padding(sides, top, bottom))
+	return made
+
+## Buttons are plain text. The one in focus or under the mouse changes colour.
+static func bare_button(button: Button, font: FontFile, size: int, color: Color, lit: Color) -> void:
+	button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", size)
+	outline(button)
+	for state in ["font_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(state, color)
+	for state in ["font_hover_color", "font_focus_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, lit)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, padding(12.0, 4.0, 4.0))

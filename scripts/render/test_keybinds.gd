@@ -4,7 +4,7 @@ extends CenterContainer
 
 signal closed
 
-const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
+const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Draw := preload("res://scripts/ui/terminal_draw.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
@@ -26,9 +26,9 @@ var _note: Label
 var _save: Button
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel: PanelContainer = TerminalPanel.new()
+	var panel: PanelContainer = Art.group()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
 	var column := VBoxContainer.new()
@@ -203,7 +203,7 @@ func _button(text: String, width: float, size_of_text: int, callback: Callable) 
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(width, 36)
-	Draw.apply_button(button, FONT, size_of_text)
+	Art.bare_button(button, FONT, size_of_text, Draw.CYAN, Draw.AMBER)
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button

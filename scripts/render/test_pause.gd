@@ -5,7 +5,6 @@ signal lounge_requested
 signal main_menu_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
-const HudPanel := preload("res://scripts/render/hud/hud_panel.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -28,7 +27,7 @@ func _ready() -> void:
 	layer = 20
 	visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.03, 0.78)
+	dim.color = Color(0.02, 0.025, 0.03, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var wrap := CenterContainer.new()
@@ -38,11 +37,7 @@ func _ready() -> void:
 	var panel := _panel(wrap)
 	_main_panel = panel
 	var col := _column(panel)
-	var plate := HudPanel.new(true)
-	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	plate.custom_minimum_size = Vector2(220, 0)
-	plate.add_child(_text("PAUSED", 24, Art.PALE, true))
-	col.add_child(plate)
+	col.add_child(_text("PAUSED", 34, Art.CYAN, true))
 	_seed_label = _text("", 14, Art.DIM)
 	col.add_child(_seed_label)
 	_resume_button = _button("RESUME", resume)
@@ -61,8 +56,8 @@ func _ready() -> void:
 		hint.add_child(_text("TO RESUME" if pad else "OR", 13, Art.DIM))
 	_build_confirm(wrap)
 
-func _panel(wrap: Control) -> HudPanel:
-	var panel := HudPanel.new()
+func _panel(wrap: Control) -> PanelContainer:
+	var panel := Art.group()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.custom_minimum_size = Vector2(400, 0)
 	wrap.add_child(panel)

@@ -2,7 +2,6 @@ extends CanvasLayer
 ## Readout of the 3D game: hearts, scrap, pulse, weapon, dodge, map, boss and messages.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
-const HudPanel := preload("res://scripts/render/hud/hud_panel.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudBar := preload("res://scripts/render/hud/hud_bar.gd")
 const HudDial := preload("res://scripts/render/hud/hud_dial.gd")
@@ -59,9 +58,9 @@ var _ammo_label: Label
 var _ammo_row: HudAmmo
 var _dials: Array[HudDial] = []
 var _dial_box: HBoxContainer
-var _status_panel: HudPanel
+var _status_panel: PanelContainer
 var _status_label: Label
-var _map_panel: HudPanel
+var _map_panel: PanelContainer
 var _minimap: HudMap
 var _prompt_box: VBoxContainer
 var _prompt: Label
@@ -72,9 +71,9 @@ var _head_prompt: HBoxContainer
 var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
-var _summary_panel: HudPanel
+var _summary_panel: PanelContainer
 var _summary: Label
-var _boss_panel: HudPanel
+var _boss_panel: PanelContainer
 var _boss_bar: HudBar
 var _reload_icon: HudDial
 
@@ -279,13 +278,13 @@ func _build() -> void:
 	_build_vitals(root)
 	_build_weapon(root)
 
-	_map_panel = HudPanel.new(false, 0.36)
+	_map_panel = Art.group()
 	_minimap = HudMap.new()
 	_map_panel.add_child(_minimap)
 	_dock(root, _map_panel, Control.PRESET_TOP_RIGHT)
 	_map_panel.visible = false
 
-	_status_panel = HudPanel.new(false, 0.36)
+	_status_panel = Art.group()
 	_status_label = Art.label("", 14, Art.CYAN)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_panel.add_child(_status_label)
@@ -299,9 +298,9 @@ func _build() -> void:
 	asked.alignment = BoxContainer.ALIGNMENT_CENTER
 	_prompt_key = HudKey.new()
 	asked.add_child(_prompt_key)
-	_prompt = _outlined(17, Art.PALE)
+	_prompt = _message(17, Art.PALE)
 	asked.add_child(_prompt)
-	_prompt_detail = _outlined(15, Art.PALE)
+	_prompt_detail = _message(15, Art.PALE)
 	_prompt_box.add_child(_prompt_detail)
 	_dock(root, _prompt_box, Control.PRESET_CENTER_BOTTOM, PROMPT_LIFT)
 	_prompt_box.visible = false
@@ -309,18 +308,18 @@ func _build() -> void:
 	_head_prompt = _row(root, 8)
 	_head_key = HudKey.new()
 	_head_prompt.add_child(_head_key)
-	_head_label = _outlined(17, Art.PALE)
+	_head_label = _message(17, Art.PALE)
 	_head_prompt.add_child(_head_label)
 	_head_prompt.visible = false
 
-	_summary_panel = HudPanel.new()
+	_summary_panel = Art.group()
 	_summary = _message(20, Art.PALE)
 	_summary_panel.custom_minimum_size = Vector2(360, 0)
 	_summary_panel.add_child(_summary)
 	_dock(root, _summary_panel, Control.PRESET_CENTER)
 	_summary_panel.visible = false
 
-	_boss_panel = HudPanel.new(false, 0.36)
+	_boss_panel = Art.group()
 	var boss := _column(_boss_panel, 5)
 	var boss_name := _message(16, Art.PALE)
 	boss_name.text = "BOSS"
@@ -342,12 +341,10 @@ func _build_vitals(root: Control) -> void:
 	column.add_theme_constant_override("separation", 6)
 	_heart_box = _row(column, 2)
 	_shield_label = Art.label("SHIELD", 15, Art.CYAN, true)
-	_shield_label.add_theme_color_override("font_outline_color", Color(0.012, 0.012, 0.031))
-	_shield_label.add_theme_constant_override("outline_size", 6)
 	_shield_label.visible = false
 	column.add_child(_shield_label)
 
-	var pulse := HudPanel.new(false, 0.36)
+	var pulse := Art.group()
 	pulse.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(pulse)
 	var pulse_column := _column(pulse, 4)
@@ -356,7 +353,7 @@ func _build_vitals(root: Control) -> void:
 	_ability_bar = HudBar.new(170.0)
 	pulse_column.add_child(_ability_bar)
 
-	var plate := HudPanel.new(true)
+	var plate := Art.group()
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(plate)
 	var scrap := HBoxContainer.new()
@@ -369,12 +366,12 @@ func _build_vitals(root: Control) -> void:
 	scrap.add_child(_scrap_label)
 	var keys := _row(column, 8)
 	keys.add_child(Art.icon(Art.KEY, 38.0))
-	_key_label = _outlined(22, Art.GOLD)
+	_key_label = _message(22, Art.GOLD)
 	keys.add_child(_key_label)
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:
-	var panel := HudPanel.new(false, 0.42)
+	var panel := Art.group()
 	var row := _row(panel, 16)
 	_gun = Art.icon(GUNS["pistol"], 112.0)
 	_gun.custom_minimum_size.y = 62.0
@@ -429,13 +426,6 @@ func _message(size: int, color: Color) -> Label:
 	var made := Art.label("", size, color, true)
 	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	made.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	return made
-
-## Text that sits straight on the picture, without a panel.
-func _outlined(size: int, color: Color) -> Label:
-	var made := _message(size, color)
-	made.add_theme_color_override("font_outline_color", Color(0.012, 0.012, 0.031))
-	made.add_theme_constant_override("outline_size", 6)
 	return made
 
 func _refresh() -> void:

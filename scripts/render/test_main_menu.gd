@@ -4,8 +4,7 @@ extends CanvasLayer
 signal start_requested
 signal quit_requested
 
-const TerminalPanel := preload("res://scripts/ui/terminal_panel.gd")
-const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
+const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Keybinds := preload("res://scripts/render/test_keybinds.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
@@ -89,7 +88,7 @@ func _button(text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(280, 42)
-	TerminalDrawScript.apply_button(button, FONT, 18)
+	Art.bare_button(button, FONT, 20, CYAN, AMBER)
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
@@ -150,7 +149,7 @@ func _centered_panel() -> Control:
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel: PanelContainer = TerminalPanel.new()
+	var panel: PanelContainer = Art.group()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.custom_minimum_size = Vector2(380, 0)
 	wrap.add_child(panel)
