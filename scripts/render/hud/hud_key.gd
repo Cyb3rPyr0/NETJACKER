@@ -5,6 +5,9 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const FACE := Color(0.17, 0.17, 0.23)
 const EDGE := Color(0.045, 0.045, 0.075)
 
+## On a touch screen every prompt asks for a tap.
+static var touch: bool = false
+
 var _label: Label
 
 func _init(size_of_text: int = 17) -> void:
@@ -27,7 +30,7 @@ func _init(size_of_text: int = 17) -> void:
 	add_child(_label)
 
 func show_action(action: String, pad: bool = false) -> void:
-	_label.text = KeyBinds.text(KeyBinds.bound(action, pad))
+	_label.text = "TAP" if touch else KeyBinds.text(KeyBinds.bound(action, pad))
 
 func shown() -> String:
 	return _label.text

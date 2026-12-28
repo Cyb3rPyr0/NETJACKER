@@ -35,6 +35,8 @@ const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
 
 var aim_direction: Vector2 = Vector2.RIGHT
+## Aim set by the touch controls. Zero leaves the aim to the cursor.
+var touch_aim: Vector2 = Vector2.ZERO
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
@@ -77,6 +79,8 @@ var _camera: Camera3D
 var _floor_glow: Node3D
 var _fire_left: float = 0.0
 const FIRE_TIME: float = 0.12
+## A touch aim has a direction only, so it points this many metres ahead.
+const TOUCH_AIM_REACH: float = 8.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -193,6 +197,8 @@ func _update_aim() -> void:
 
 ## Where the cursor points at `height` above the floor, measured from the player. Zero when it points nowhere.
 func cursor_offset(height: float) -> Vector2:
+	if touch_aim != Vector2.ZERO:
+		return touch_aim * TOUCH_AIM_REACH
 	if _camera == null:
 		_camera = get_viewport().get_camera_3d()
 	if _camera == null:

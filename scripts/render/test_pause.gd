@@ -8,6 +8,7 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 
 ## One see-through strip behind the menu, from the top of the screen to the bottom.
 const STRIP := Color(0.02, 0.025, 0.04, 0.72)
@@ -23,6 +24,7 @@ var _seed_label: Label
 var _confirm: Control
 ## The pause bind on the keyboard and on the controller.
 var _keys: Array[HudKey] = []
+var _key_hint: Control
 var _main_panel: Control
 var run_seed: int = 0
 
@@ -57,6 +59,7 @@ func _ready() -> void:
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	hint.add_theme_constant_override("separation", 8)
 	col.add_child(hint)
+	_key_hint = hint
 	for pad in [false, true]:
 		var key := HudKey.new(13)
 		_keys.append(key)
@@ -96,6 +99,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		pause()
 	get_viewport().set_input_as_handled()
+
+## Bigger buttons and no key hint while the game is played by touch.
+func set_touch(on: bool) -> void:
+	_key_hint.visible = not on
+	TouchControls.fit_menu(self, on)
 
 func set_allow_pause(allowed: bool) -> void:
 	allow_pause = allowed
