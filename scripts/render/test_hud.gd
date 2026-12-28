@@ -422,6 +422,11 @@ func _column(parent: Control, gap: int) -> VBoxContainer:
 	parent.add_child(column)
 	return column
 
+## Messages and button prompts step aside while a menu is open, and come back as they were.
+func set_messages_shown(shown: bool) -> void:
+	for part in [_prompt_box, _head_prompt]:
+		part.modulate.a = 1.0 if shown else 0.0
+
 func _message(size: int, color: Color) -> Label:
 	var made := Art.label("", size, color, true)
 	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

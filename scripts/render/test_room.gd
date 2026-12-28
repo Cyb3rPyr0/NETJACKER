@@ -114,6 +114,7 @@ func _ready() -> void:
 	add_child(_pause)
 	_pause.lounge_requested.connect(_on_pause_lounge)
 	_pause.main_menu_requested.connect(_show_main_menu)
+	_pause.visibility_changed.connect(func() -> void: $Hud.set_messages_shown(not _pause.visible))
 	_menu = MenuScene.instantiate() as CanvasLayer
 	_menu.name = "MainMenu"
 	add_child(_menu)
