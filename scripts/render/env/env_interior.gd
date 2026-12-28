@@ -71,7 +71,7 @@ static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary],
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
-	_sign(root, "SHOP", Vector3(0.0, 2.72, -7.5))
+	_sign(root, "SHOP", Vector3(0.0, 2.84, -7.5))
 
 static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var dais: Array = [
@@ -211,24 +211,17 @@ static func _reactor() -> Array:
 	return parts
 
 static func _sign(root: Node3D, text: String, at: Vector3) -> void:
-	var board := Node3D.new()
-	board.position = at
-	board.rotation_degrees.x = -28.0
-	root.add_child(board)
-	_lay(board, [
-		[Vector3.ZERO, Vector3(3.0, 0.92, 0.12), "gun"],
-		[Vector3(0.0, 0.0, 0.05), Vector3(2.8, 0.74, 0.06), "ink"],
-		[Vector3(0.0, -0.42, 0.08), Vector3(2.7, 0.07, 0.04), "orange"],
-	], Vector3.ZERO, 0.0)
 	var label := Label3D.new()
 	label.text = text
 	label.font = SignFont
 	label.font_size = 96
 	label.pixel_size = 0.0062
-	label.outline_size = 0
+	label.outline_size = 14
+	label.outline_modulate = Color(0.03, 0.02, 0.03, 1.0)
 	label.modulate = EnvLights.COLOURS["shop"][0]
-	label.position = Vector3(0.0, 0.03, 0.10)
-	board.add_child(label)
+	label.position = at + Vector3(0.0, 0.0, 0.10)
+	label.rotation_degrees.x = -28.0
+	root.add_child(label)
 
 static func _lay(root: Node3D, parts: Array, at: Vector3, yaw: float) -> void:
 	root.add_child(EnvPanels.single(EnvPanels.boxes(parts), Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at)))
