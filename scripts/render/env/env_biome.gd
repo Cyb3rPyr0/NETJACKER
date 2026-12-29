@@ -112,7 +112,12 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 404
-	var kinds: Array[String] = ["furnace", "press", "crucible", "tank"]
+	var kinds: Array[String] = ["furnace", "press", "crucible", "tank", "anvil", "boiler", "conveyor", "rack"]
+	for i in range(kinds.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var swap: String = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = swap
 	var want: int = 3
 	var placed: Array[Vector2] = []
 	var middle := Vector2.ZERO
@@ -120,8 +125,8 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 		middle += point
 	middle /= float(outline.size())
 	for n in want:
-		var kind: String = kinds[(rng.randi() + n) % kinds.size()]
-		var radius: float = 1.7 if kind == "press" else 1.35
+		var kind: String = kinds[n % kinds.size()]
+		var radius: float = 1.8 if kind == "press" or kind == "conveyor" else 1.4
 		for _try in 80:
 			var at := middle + Vector2(rng.randf_range(-7.5, 7.5), rng.randf_range(-6.0, 6.0))
 			if not Geometry2D.is_point_in_polygon(at, outline):
@@ -139,7 +144,7 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 				continue
 			var yaw: float = float(rng.randi_range(0, 3)) * 90.0
 			_stand(root, _forge_piece(kind), Vector3(at.x, 0.0, at.y), yaw, _forge_size(kind), solid)
-			if kind == "furnace" or kind == "crucible":
+			if kind == "furnace" or kind == "crucible" or kind == "boiler":
 				lamps.append({"at": Vector3(at.x, 1.4, at.y), "kind": {"energy": 0.7, "reach": 3.6}})
 			placed.append(at)
 			break
@@ -147,52 +152,170 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 static func _forge_size(kind: String) -> Vector3:
 	match kind:
 		"press":
-			return Vector3(2.8, 2.3, 1.5)
+			return Vector3(3.0, 2.6, 1.7)
 		"furnace":
-			return Vector3(2.2, 2.4, 1.6)
+			return Vector3(2.5, 2.8, 1.9)
 		"tank":
-			return Vector3(2.2, 1.3, 1.3)
+			return Vector3(2.4, 1.6, 1.6)
+		"conveyor":
+			return Vector3(3.2, 1.2, 1.3)
+		"boiler":
+			return Vector3(1.8, 2.6, 1.8)
+		"anvil":
+			return Vector3(2.0, 1.3, 1.2)
+		"rack":
+			return Vector3(2.4, 1.8, 1.1)
 		_:
-			return Vector3(1.6, 1.8, 1.6)
+			return Vector3(1.8, 2.1, 1.8)
 
 static func _forge_piece(kind: String) -> Array:
 	match kind:
 		"furnace":
-			return [
-				[Vector3(0.0, 1.15, 0.0), Vector3(2.4, 2.3, 1.8), "gun"],
-				[Vector3(0.0, 2.4, 0.0), Vector3(2.55, 0.2, 1.95), "gunlight"],
-				[Vector3(0.55, 2.85, 0.0), Vector3(0.38, 0.8, 0.38), "metal"],
-				[Vector3(0.0, 0.75, 0.92), Vector3(1.2, 0.9, 0.08), "dark"],
-				[Vector3(0.0, 0.75, 0.98), Vector3(0.85, 0.55, 0.05), "orange"],
-				[Vector3(0.0, 1.7, 0.92), Vector3(1.7, 0.1, 0.06), "orange"],
-				[Vector3(0.0, 2.54, 0.0), Vector3(1.4, 0.06, 0.18), "orange"],
-			]
+			return _furnace()
 		"press":
-			return [
-				[Vector3(0.0, 0.28, 0.0), Vector3(3.0, 0.56, 1.7), "gunlight"],
-				[Vector3(-1.2, 1.35, 0.0), Vector3(0.36, 2.2, 0.36), "gun"],
-				[Vector3(1.2, 1.35, 0.0), Vector3(0.36, 2.2, 0.36), "gun"],
-				[Vector3(0.0, 2.4, 0.0), Vector3(2.9, 0.36, 1.5), "gun"],
-				[Vector3(0.0, 1.45, 0.0), Vector3(0.85, 1.1, 0.85), "metal"],
-				[Vector3(0.0, 2.05, 0.78), Vector3(1.6, 0.1, 0.06), "orange"],
-				[Vector3(0.0, 2.62, 0.0), Vector3(1.8, 0.06, 0.16), "orange"],
-			]
+			return _press()
 		"tank":
-			return [
-				[Vector3(0.0, 0.7, 0.0), Vector3(2.4, 1.4, 1.5), "metal"],
-				[Vector3(0.0, 1.46, 0.0), Vector3(2.55, 0.14, 1.65), "gunlight"],
-				[Vector3(0.0, 0.85, 0.78), Vector3(1.7, 0.1, 0.05), "orange"],
-				[Vector3(0.7, 1.7, 0.0), Vector3(0.22, 0.4, 0.22), "gun"],
-				[Vector3(0.0, 1.56, 0.0), Vector3(1.5, 0.05, 0.16), "orange"],
-			]
+			return _tank()
+		"conveyor":
+			return _conveyor()
+		"boiler":
+			return _boiler()
+		"anvil":
+			return _anvil()
+		"rack":
+			return _ingot_rack()
 		_:
-			return [
-				[Vector3(0.0, 0.32, 0.0), Vector3(1.8, 0.64, 1.8), "gunlight"],
-				[Vector3(0.0, 1.2, 0.0), Vector3(1.3, 1.15, 1.3), "gun"],
-				[Vector3(0.0, 1.88, 0.0), Vector3(1.55, 0.2, 1.55), "metal"],
-				[Vector3(0.0, 1.35, 0.68), Vector3(0.6, 0.1, 0.06), "orange"],
-				[Vector3(0.0, 2.02, 0.0), Vector3(0.9, 0.05, 0.14), "orange"],
-			]
+			return _crucible()
+
+static func _feet(parts: Array, span: Vector2) -> void:
+	for x in [-span.x, span.x]:
+		for z in [-span.y, span.y]:
+			parts.append([Vector3(x, 0.12, z), Vector3(0.28, 0.24, 0.28), "dark"])
+
+static func _furnace() -> Array:
+	var parts: Array = []
+	_feet(parts, Vector2(0.95, 0.7))
+	parts.append_array([
+		[Vector3(0.0, 1.15, 0.0), Vector3(2.3, 2.0, 1.7), "gun"],
+		[Vector3(0.0, 2.28, 0.0), Vector3(2.5, 0.22, 1.9), "gunlight"],
+		[Vector3(0.0, 0.28, 0.0), Vector3(2.5, 0.28, 1.9), "gunlight"],
+		[Vector3(-0.7, 1.2, 0.88), Vector3(0.55, 1.3, 0.08), "dark"],
+		[Vector3(0.7, 1.2, 0.88), Vector3(0.55, 1.3, 0.08), "dark"],
+		[Vector3(0.0, 0.85, 0.9), Vector3(0.9, 0.7, 0.1), "dark"],
+		[Vector3(0.0, 0.85, 0.96), Vector3(0.62, 0.42, 0.05), "orange"],
+		[Vector3(0.0, 1.7, 0.9), Vector3(1.5, 0.08, 0.05), "orange"],
+		[Vector3(0.85, 2.7, -0.2), Vector3(0.32, 0.7, 0.32), "metal"],
+		[Vector3(0.85, 3.1, -0.2), Vector3(0.42, 0.12, 0.42), "gunlight"],
+		[Vector3(-0.9, 1.5, 0.2), Vector3(0.12, 1.1, 0.12), "metal"],
+		[Vector3(-1.15, 1.9, 0.2), Vector3(0.4, 0.12, 0.12), "metal"],
+	])
+	for i in 4:
+		parts.append([Vector3(-0.75 + i * 0.5, 2.05, 0.88), Vector3(0.16, 0.16, 0.05), "orange"])
+	return parts
+
+static func _press() -> Array:
+	var parts: Array = []
+	_feet(parts, Vector2(1.2, 0.65))
+	parts.append_array([
+		[Vector3(0.0, 0.32, 0.0), Vector3(2.9, 0.4, 1.6), "gunlight"],
+		[Vector3(-1.15, 1.4, 0.0), Vector3(0.32, 2.1, 0.32), "gun"],
+		[Vector3(1.15, 1.4, 0.0), Vector3(0.32, 2.1, 0.32), "gun"],
+		[Vector3(0.0, 2.5, 0.0), Vector3(2.8, 0.32, 1.4), "gun"],
+		[Vector3(0.0, 2.72, 0.0), Vector3(2.2, 0.12, 1.1), "gunlight"],
+		[Vector3(0.0, 1.7, 0.0), Vector3(0.7, 1.2, 0.7), "metal"],
+		[Vector3(0.0, 1.05, 0.0), Vector3(1.1, 0.16, 0.9), "dark"],
+		[Vector3(0.0, 2.2, 0.72), Vector3(1.3, 0.08, 0.05), "orange"],
+		[Vector3(-1.15, 1.4, 0.2), Vector3(0.08, 1.4, 0.05), "orange"],
+		[Vector3(1.15, 1.4, 0.2), Vector3(0.08, 1.4, 0.05), "orange"],
+		[Vector3(0.9, 0.7, 0.7), Vector3(0.4, 0.3, 0.3), "dark"],
+	])
+	return parts
+
+static func _tank() -> Array:
+	var parts: Array = []
+	_feet(parts, Vector2(0.9, 0.55))
+	parts.append_array([
+		[Vector3(0.0, 0.75, 0.0), Vector3(2.3, 1.2, 1.45), "metal"],
+		[Vector3(0.0, 1.42, 0.0), Vector3(2.45, 0.14, 1.6), "gunlight"],
+		[Vector3(0.0, 0.28, 0.0), Vector3(2.45, 0.16, 1.6), "gun"],
+		[Vector3(0.0, 0.9, 0.74), Vector3(1.5, 0.1, 0.05), "orange"],
+		[Vector3(0.75, 1.7, 0.0), Vector3(0.2, 0.45, 0.2), "gun"],
+		[Vector3(0.75, 1.98, 0.0), Vector3(0.32, 0.1, 0.32), "gunlight"],
+		[Vector3(-0.8, 1.15, 0.74), Vector3(0.12, 0.5, 0.05), "dark"],
+	])
+	for i in 3:
+		parts.append([Vector3(-0.7 + i * 0.7, 0.75, 0.74), Vector3(0.08, 0.9, 0.04), "dark"])
+	return parts
+
+static func _crucible() -> Array:
+	var parts: Array = []
+	_feet(parts, Vector2(0.6, 0.6))
+	parts.append_array([
+		[Vector3(0.0, 0.3, 0.0), Vector3(1.7, 0.36, 1.7), "gunlight"],
+		[Vector3(0.0, 1.05, 0.0), Vector3(1.25, 1.15, 1.25), "gun"],
+		[Vector3(0.0, 1.7, 0.0), Vector3(1.5, 0.18, 1.5), "metal"],
+		[Vector3(0.0, 1.82, 0.0), Vector3(1.05, 0.08, 1.05), "orange"],
+		[Vector3(0.85, 1.15, 0.0), Vector3(0.16, 0.7, 0.16), "metal"],
+		[Vector3(1.05, 1.45, 0.0), Vector3(0.4, 0.12, 0.12), "metal"],
+		[Vector3(0.0, 1.15, 0.64), Vector3(0.45, 0.08, 0.05), "orange"],
+	])
+	return parts
+
+static func _boiler() -> Array:
+	var parts: Array = []
+	_feet(parts, Vector2(0.55, 0.55))
+	parts.append_array([
+		[Vector3(0.0, 0.35, 0.0), Vector3(1.6, 0.4, 1.6), "gunlight"],
+		[Vector3(0.0, 1.35, 0.0), Vector3(1.35, 1.6, 1.35), "gun"],
+		[Vector3(0.0, 2.25, 0.0), Vector3(1.5, 0.2, 1.5), "metal"],
+		[Vector3(0.0, 2.55, 0.0), Vector3(0.35, 0.45, 0.35), "metal"],
+		[Vector3(0.7, 1.5, 0.0), Vector3(0.14, 1.1, 0.14), "dark"],
+		[Vector3(0.0, 1.2, 0.7), Vector3(0.4, 0.4, 0.06), "orange"],
+		[Vector3(0.0, 1.7, 0.7), Vector3(0.9, 0.08, 0.05), "orange"],
+	])
+	for i in 3:
+		parts.append([Vector3(0.0, 0.8 + i * 0.4, 0.7), Vector3(1.1, 0.06, 0.04), "dark"])
+	return parts
+
+static func _conveyor() -> Array:
+	var parts: Array = [
+		[Vector3(0.0, 0.55, 0.0), Vector3(3.1, 0.16, 1.05), "gun"],
+		[Vector3(0.0, 0.7, 0.0), Vector3(2.9, 0.08, 0.8), "dark"],
+		[Vector3(-1.35, 0.4, 0.0), Vector3(0.22, 0.7, 1.15), "gunlight"],
+		[Vector3(1.35, 0.4, 0.0), Vector3(0.22, 0.7, 1.15), "gunlight"],
+		[Vector3(0.0, 0.78, 0.48), Vector3(2.6, 0.06, 0.05), "orange"],
+	]
+	for i in 5:
+		parts.append([Vector3(-1.0 + i * 0.5, 0.78, 0.0), Vector3(0.18, 0.1, 0.55), "metal"])
+	_feet(parts, Vector2(1.3, 0.4))
+	return parts
+
+static func _anvil() -> Array:
+	var parts: Array = []
+	_feet(parts, Vector2(0.7, 0.4))
+	parts.append_array([
+		[Vector3(0.0, 0.35, 0.0), Vector3(1.9, 0.4, 1.05), "gunlight"],
+		[Vector3(0.0, 0.7, 0.0), Vector3(1.3, 0.3, 0.7), "gun"],
+		[Vector3(0.15, 1.0, 0.0), Vector3(1.7, 0.28, 0.55), "metal"],
+		[Vector3(0.95, 0.95, 0.0), Vector3(0.45, 0.16, 0.28), "metal"],
+		[Vector3(0.0, 1.16, 0.0), Vector3(0.7, 0.05, 0.12), "orange"],
+		[Vector3(-0.7, 0.85, 0.4), Vector3(0.2, 0.5, 0.2), "dark"],
+	])
+	return parts
+
+static func _ingot_rack() -> Array:
+	var parts: Array = [
+		[Vector3(-1.0, 0.85, 0.0), Vector3(0.12, 1.7, 0.9), "gun"],
+		[Vector3(1.0, 0.85, 0.0), Vector3(0.12, 1.7, 0.9), "gun"],
+		[Vector3(0.0, 0.45, 0.0), Vector3(2.1, 0.08, 0.85), "gunlight"],
+		[Vector3(0.0, 1.05, 0.0), Vector3(2.1, 0.08, 0.85), "gunlight"],
+		[Vector3(0.0, 1.6, 0.0), Vector3(2.1, 0.08, 0.85), "gunlight"],
+	]
+	for row in 3:
+		for i in 3:
+			parts.append([Vector3(-0.6 + i * 0.55, 0.58 + row * 0.58, 0.0), Vector3(0.4, 0.16, 0.55), "metal"])
+	parts.append([Vector3(0.0, 1.72, 0.4), Vector3(1.2, 0.06, 0.05), "orange"])
+	return parts
 
 ## Solid dressing for a fight room. Keeps the middle and the doors clear.
 static func dress(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary]) -> void:
