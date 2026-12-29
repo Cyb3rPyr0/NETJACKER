@@ -88,7 +88,10 @@ func _input(event: InputEvent) -> void:
 		_set_touch(true)
 		if tap.pressed:
 			_fingers[tap.index] = {"part": _part_at(tap.position) if _playing() else "", "from": tap.position, "at": tap.position}
-			_press(str(_fingers[tap.index].part))
+			if str(_fingers[tap.index].part) == "choice":
+				_hud.call("press_reroll", tap.position)
+			else:
+				_press(str(_fingers[tap.index].part))
 		else:
 			_lift(tap.index)
 		_steer()
@@ -151,8 +154,8 @@ func _part_at(at: Vector2) -> String:
 			return part
 	if not _offer.is_empty() and (_hud.call("prompt_rect") as Rect2).grow(SLACK).has_point(at):
 		return "interact"
-	if _hud.has_method("reroll_rect") and (_hud.call("reroll_rect") as Rect2).grow(SLACK).has_point(at):
-		return "interact"
+	if _hud.has_method("choice_hit") and bool(_hud.call("choice_hit", at)):
+		return "choice"
 	if not _offer.is_empty() and at.distance_to(_on_screen(_offer.at)) < ITEM_REACH:
 		return "interact"
 	var part: String = "move" if at.x < _face.size.x * 0.5 else "aim"

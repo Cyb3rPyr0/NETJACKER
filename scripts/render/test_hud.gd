@@ -1,5 +1,6 @@
 extends CanvasLayer
-signal reroll_pressed
+signal reroll_purchased
+signal reroll_dismissed
 ## Readout of the 3D game: hearts, scrap, pulse, weapon, dodge, map, boss and messages.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
@@ -9,7 +10,7 @@ const HudDial := preload("res://scripts/render/hud/hud_dial.gd")
 const HudAmmo := preload("res://scripts/render/hud/hud_ammo.gd")
 const HudMap := preload("res://scripts/render/hud/hud_map.gd")
 const TalkBox := preload("res://scripts/render/hud/talk_box.gd")
-const RerollTerminal := preload("res://scripts/render/hud/reroll_terminal.gd")
+const RerollChoice := preload("res://scripts/render/hud/reroll_choice.gd")
 const Models := preload("res://scripts/render/test_weapon_models.gd")
 const GUNS: Dictionary = {
 	"pistol": preload("res://assets/ui/hud/gun_pistol.png"),
@@ -74,7 +75,7 @@ var _prompt_key: HudKey
 var _prompt_shown: String = ""
 var _head_prompt: HBoxContainer
 var _talk: TalkBox
-var _reroll: RerollTerminal
+var _reroll: RerollChoice
 var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
@@ -174,22 +175,24 @@ func talking() -> bool:
 func advance_talk() -> void:
 	_talk.advance()
 
-func show_reroll(price: int, spent: bool) -> void:
+func show_reroll(price: int) -> void:
 	_build()
-	_reroll.show_shop(price, spent)
+	_reroll.show_choice(price)
 
 func hide_reroll() -> void:
 	_build()
-	_reroll.hide_shop()
+	_reroll.hide_choice()
 
 func reroll_shown() -> bool:
 	return _reroll != null and _reroll.visible
 
-func reroll_spent() -> bool:
-	return _reroll == null or _reroll.spent()
+func press_reroll(at: Vector2) -> bool:
+	return _reroll != null and _reroll.press_at(at)
 
-func reroll_rect() -> Rect2:
-	return _reroll.panel_rect() if reroll_shown() else Rect2(Vector2.INF, Vector2.ZERO)
+func choice_hit(at: Vector2) -> bool:
+	if not reroll_shown():
+		return false
+	return _reroll.buy_rect().grow(8.0).has_point(at) or _reroll.dismiss_rect().grow(8.0).has_point(at)
 
 ## `action` puts the key bound to it in front of the first line. Later lines go below.
 func show_prompt(text: String, action: String = "") -> void:
@@ -379,8 +382,9 @@ func _build() -> void:
 	_talk = TalkBox.new()
 	root.add_child(_talk)
 
-	_reroll = RerollTerminal.new()
-	_reroll.used.connect(func() -> void: reroll_pressed.emit())
+	_reroll = RerollChoice.new()
+	_reroll.purchased.connect(func() -> void: reroll_purchased.emit())
+	_reroll.dismissed.connect(func() -> void: reroll_dismissed.emit())
 	root.add_child(_reroll)
 
 	_summary_panel = Art.group()

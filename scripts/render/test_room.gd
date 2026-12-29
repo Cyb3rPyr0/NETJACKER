@@ -90,6 +90,7 @@ var _kinds: Dictionary = {}
 var _state: Dictionary = {}
 var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
+var _reroll_dismissed: bool = false
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
 ## Holes and fixed furniture, as {at, radius}.
@@ -134,7 +135,8 @@ func _ready() -> void:
 	_touch.pause_pressed.connect(_pause.pause)
 	_touch.touch_changed.connect(_on_touch_changed)
 	_touch.setup(_player, hud)
-	hud.reroll_pressed.connect(_reroll_shop)
+	hud.reroll_purchased.connect(_reroll_shop)
+	hud.reroll_dismissed.connect(_dismiss_reroll)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
@@ -1048,6 +1050,28 @@ func _blast_prop(prop: Node3D, away: Vector2) -> void:
 		prop.call("take_damage", BLAST_ENEMY_DAMAGE, away)
 
 
+func _near_merchant() -> bool:
+	var merchant: Node3D = get_node_or_null("EnvInterior/Merchant") as Node3D
+	return merchant != null and _flat_distance(merchant.global_position) < TALK_RANGE
+
+func _sync_reroll() -> void:
+	if _layout == null or _in_lounge or _kind_for(_cell) != "shop":
+		$Hud.hide_reroll()
+		return
+	if not _near_merchant():
+		_reroll_dismissed = false
+		$Hud.hide_reroll()
+		return
+	var saved: Dictionary = _room_state()
+	if _reroll_dismissed or bool(saved.get("rerolled", false)):
+		$Hud.hide_reroll()
+		return
+	$Hud.show_reroll(REROLL_PRICE)
+
+func _dismiss_reroll() -> void:
+	_reroll_dismissed = true
+	$Hud.hide_reroll()
+
 ## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
 func _reroll_shop() -> void:
 	var saved: Dictionary = _room_state()
@@ -1080,6 +1104,8 @@ func _reroll_shop() -> void:
 	_stands.clear()
 	_spawn_shop(saved)
 	Sfx.play(self, Sfx.MENU, "MenuSfx")
+	_reroll_dismissed = true
+	$Hud.hide_reroll()
 	_flash("REROLLED")
 
 
@@ -1218,7 +1244,8 @@ func _spawn_shop(saved: Dictionary) -> void:
 	if _is_boss_shop():
 		_spawn_market(saved)
 	_stands.append({"node": get_node("EnvInterior/Merchant"), "kind": "merchant", "reach": TALK_RANGE})
-	$Hud.show_reroll(REROLL_PRICE, bool(saved.get("rerolled", false)))
+	_reroll_dismissed = false
+	_sync_reroll()
 
 func _update_stands() -> void:
 	var best: Dictionary = {}
@@ -1234,6 +1261,7 @@ func _update_stands() -> void:
 	var pressed: bool = Input.is_action_just_pressed("interact")
 	stand_in_reach = not best.is_empty()
 	_touch.clear_offer()
+	_sync_reroll()
 	if str(best.get("kind", "")) != "merchant":
 		$Hud.hush()
 	elif $Hud.talking():
@@ -1247,12 +1275,6 @@ func _update_stands() -> void:
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
 		if pressed:
 			_use_stand(best)
-		return
-	if _layout != null and not _in_lounge and _kind_for(_cell) == "shop" and not $Hud.reroll_spent() and $Hud.reroll_shown():
-		_touch.offer(_player.global_position, "REROLL")
-		_offer("REROLL  %d\nSwaps the unsold weapon and stock. One use per shop." % REROLL_PRICE)
-		if pressed:
-			_reroll_shop()
 		return
 	var door: Dictionary = _locked_door_near()
 	if not door.is_empty():
@@ -1283,8 +1305,6 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
-	if stand_kind == "reroll":
-		return "REROLL  %d\nSwaps the unsold weapon and stock. One use per shop." % REROLL_PRICE
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
 	if stand_kind == "item" or stand_kind == "market":
@@ -1325,8 +1345,6 @@ func _use_stand(stand: Dictionary) -> void:
 		_buy(stand)
 	elif stand_kind == "merchant":
 		$Hud.say(Merchant.line())
-	elif stand_kind == "reroll":
-		_reroll_shop()
 	elif stand_kind == "market":
 		_buy_market(stand)
 	else:
