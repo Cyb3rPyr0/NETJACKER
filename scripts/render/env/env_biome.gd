@@ -6,8 +6,7 @@ const IDS: Array[String] = ["forge", "undercity", "clinic", "vault"]
 const NAMES: Dictionary = {"forge": "THE FORGE", "undercity": "UNDERCITY", "clinic": "CLINIC", "vault": "SERVER VAULT"}
 const Toon := preload("res://scripts/render/test_toon.gd")
 const MODELS: Dictionary = {
-	"furnace": "forge-furnace", "press": "forge-press", "tank": "forge-tank", "crucible": "forge-crucible",
-	"boiler": "forge-boiler", "conveyor": "forge-conveyor", "anvil": "forge-anvil", "rack": "forge-rack",
+	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
@@ -184,21 +183,14 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 404
-	var kinds: Array[String] = ["furnace", "press", "crucible", "tank", "anvil", "boiler", "conveyor", "rack"]
-	for i in range(kinds.size() - 1, 0, -1):
-		var j: int = rng.randi_range(0, i)
-		var swap: String = kinds[i]
-		kinds[i] = kinds[j]
-		kinds[j] = swap
-	var want: int = 3
 	var placed: Array[Vector2] = []
 	var middle := Vector2.ZERO
 	for point in outline:
 		middle += point
 	middle /= float(outline.size())
-	for n in want:
-		var kind: String = kinds[n % kinds.size()]
-		var radius: float = 1.8 if kind == "press" or kind == "conveyor" else 1.4
+	_place_crushers(root, outline, doors, middle, rng, solid, placed)
+	for kind in ["furnace", "arm"]:
+		var radius: float = 1.6
 		for _try in 80:
 			var at := middle + Vector2(rng.randf_range(-7.5, 7.5), rng.randf_range(-6.0, 6.0))
 			if not Geometry2D.is_point_in_polygon(at, outline):
@@ -210,23 +202,52 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 				if at.distance_to(door.position) < 3.6 + radius:
 					clear = false
 			for other in placed:
-				if at.distance_to(other) < radius + 2.2:
+				if at.distance_to(other) < radius + 1.6:
 					clear = false
 			if not clear:
 				continue
 			var yaw: float = float(rng.randi_range(0, 3)) * 90.0
 			_place(root, kind, Vector3(at.x, 0.0, at.y), yaw, _forge_size(kind), solid, "forge")
-			if kind == "furnace" or kind == "crucible" or kind == "boiler":
+			if kind == "furnace":
 				lamps.append({"at": Vector3(at.x, 1.4, at.y), "kind": {"energy": 0.7, "reach": 3.6}})
 			placed.append(at)
 			break
+
+## Three to six crushers in one line. The gap is too small to walk through.
+static func _place_crushers(root: Node3D, outline: PackedVector2Array, doors: Array, middle: Vector2, rng: RandomNumberGenerator, solid: Array[Dictionary], placed: Array[Vector2]) -> void:
+	var count: int = rng.randi_range(3, 6)
+	var step: float = 1.7 * 1.15 + 0.28
+	for _try in 80:
+		var yaw: float = 0.0 if rng.randf() < 0.5 else 180.0
+		var origin := middle + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-4.5, 4.5))
+		var span: float = step * float(count - 1)
+		var start := origin - Vector2(0.0, span * 0.5)
+		var ok := true
+		var spots: Array[Vector2] = []
+		for i in count:
+			var at := start + Vector2(0.0, step * float(i))
+			if not Geometry2D.is_point_in_polygon(at, outline) or at.distance_to(middle) < 3.0:
+				ok = false
+				break
+			for door in doors:
+				if at.distance_to(door.position) < 4.2:
+					ok = false
+			spots.append(at)
+		if not ok:
+			continue
+		for at in spots:
+			_place(root, "press", Vector3(at.x, 0.0, at.y), yaw, _forge_size("press"), solid, "forge")
+			placed.append(at)
+		return
 
 static func _forge_size(kind: String) -> Vector3:
 	match kind:
 		"press":
 			return Vector3(3.0, 2.6, 1.7)
 		"furnace":
-			return Vector3(2.5, 2.8, 1.9)
+			return Vector3(2.7, 3.2, 2.2)
+		"arm":
+			return Vector3(1.8, 2.3, 1.2)
 		"tank":
 			return Vector3(2.4, 1.6, 1.6)
 		"conveyor":
