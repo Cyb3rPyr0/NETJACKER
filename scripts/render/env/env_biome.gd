@@ -4,6 +4,15 @@ extends RefCounted
 
 const IDS: Array[String] = ["forge", "undercity", "clinic", "vault"]
 const NAMES: Dictionary = {"forge": "THE FORGE", "undercity": "UNDERCITY", "clinic": "CLINIC", "vault": "SERVER VAULT"}
+const Toon := preload("res://scripts/render/test_toon.gd")
+const MODELS: Dictionary = {
+	"furnace": "forge-furnace", "press": "forge-press", "tank": "forge-tank", "crucible": "forge-crucible",
+	"boiler": "forge-boiler", "conveyor": "forge-conveyor", "anvil": "forge-anvil", "rack": "forge-rack",
+	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "server": "vault-rack",
+	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
+	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
+	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
+}
 
 const TONES: Dictionary = {
 	"undercity": {
@@ -15,6 +24,7 @@ const TONES: Dictionary = {
 		"ink": ["050403", "050403", "050403", "050403"],
 		"black": ["040403", "070605", "0a0908", "0d0c0a"],
 		"orange": ["c4a15a", "c4a15a", "c4a15a", "c4a15a"],
+		"water": ["07140e", "0c2218", "123024", "1a4030"],
 	},
 	"clinic": {
 		"polymer": ["2a3030", "3c4444", "525c5c", "6a7474"],
@@ -57,6 +67,10 @@ static func wall_mesh(biome: String, id: String, lit: bool) -> ArrayMesh:
 	return _walls[key]
 
 static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
+	if id == "lake":
+		return EnvPanels.boxes(_lake())
+	if id.begins_with("rim-"):
+		return EnvPanels.boxes(_rim(biome, id, lit))
 	var span := Vector2(2.0, 2.0)
 	if id.begins_with("4x4"):
 		span = Vector2(4.0, 4.0)
@@ -99,6 +113,38 @@ static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector
 				parts.append([at + Vector3(0.4, 0.13, 0.0), Vector3(0.08, 0.016, 1.3), "metal"])
 			elif lit or id == "b" or id == "4x4-a":
 				parts.append([at + Vector3(0.0, 0.13, 0.0), Vector3(0.08, 0.016, 1.2), "orange" if lit else "gunlight"])
+
+## Sunken sewage. The rim tiles carry the drop, so neighbouring water cells meet cleanly.
+static func _lake() -> Array:
+	return [
+		[Vector3(0.0, -0.78, 0.0), Vector3(2.0, 0.08, 2.0), "black"],
+		[Vector3(0.0, -0.58, 0.0), Vector3(1.92, 0.06, 1.92), "water"],
+		[Vector3(-0.4, -0.53, 0.15), Vector3(0.55, 0.02, 0.12), "dark"],
+		[Vector3(0.35, -0.53, -0.3), Vector3(0.16, 0.02, 0.4), "dark"],
+	]
+
+## Floor beside water. The id names which local sides drop: rim-1 is +Z, rim-c is a corner.
+static func _rim(biome: String, id: String, lit: bool) -> Array:
+	var parts: Array = [[Vector3(0.0, 0.046, 0.0), Vector3(2.0, 0.092, 2.0), "dark"]]
+	_tile(parts, biome, "a", lit, Vector3.ZERO)
+	var sides: Array[int] = []
+	match id:
+		"rim-1":
+			sides = [0]
+		"rim-c":
+			sides = [0, 1]
+		"rim-2":
+			sides = [0, 2]
+		"rim-3":
+			sides = [0, 1, 2]
+		_:
+			sides = [0, 1, 2, 3]
+	for side in sides:
+		var yaw: float = 90.0 * float(side)
+		var turn := Basis(Vector3.UP, deg_to_rad(yaw))
+		parts.append([turn * Vector3(0.0, 0.2, 0.86), Vector3(2.0, 0.16, 0.28), "gunlight", yaw])
+		parts.append([turn * Vector3(0.0, -0.28, 0.97), Vector3(2.0, 0.78, 0.1), "metal", yaw])
+	return parts
 
 static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 	var parts: Array = [[Vector3(0.0, 1.2, 0.0), Vector3(2.0, 2.4, 0.16), "gun"]]
@@ -161,7 +207,7 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 			if not clear:
 				continue
 			var yaw: float = float(rng.randi_range(0, 3)) * 90.0
-			_stand(root, _forge_piece(kind), Vector3(at.x, 0.0, at.y), yaw, _forge_size(kind), solid)
+			_place(root, kind, Vector3(at.x, 0.0, at.y), yaw, _forge_size(kind), solid, "forge")
 			if kind == "furnace" or kind == "crucible" or kind == "boiler":
 				lamps.append({"at": Vector3(at.x, 1.4, at.y), "kind": {"energy": 0.7, "reach": 3.6}})
 			placed.append(at)
@@ -342,14 +388,16 @@ static func dress(root: Node3D, biome: String, outline: PackedVector2Array, door
 	var spots: Array[Vector3] = _wall_spots(outline, doors)
 	for i in spots.size():
 		var at: Vector3 = spots[i]
+		if EnvFloor.in_water(Vector2(at.x, at.z)):
+			continue
 		var yaw: float = rad_to_deg(atan2(-at.x, -at.z))
 		match biome:
 			"undercity":
-				_stand(root, _pipe() if i % 2 == 0 else _hatch(), at, yaw, Vector3(1.6, 1.2, 0.7), solid)
+				_place(root, "pipe" if i % 2 == 0 else "hatch", at, yaw, Vector3(1.8, 1.1, 0.6), solid, biome)
 			"clinic":
-				_stand(root, _bed() if i % 2 == 0 else _cabinet(), at, yaw, Vector3(1.8, 1.1, 0.9), solid)
+				_place(root, "bed" if i % 2 == 0 else "cabinet", at, yaw, Vector3(1.8, 0.8, 0.9), solid, biome)
 			"vault":
-				_stand(root, _rack(), at, yaw, Vector3(1.2, 2.2, 0.7), solid)
+				_place(root, "server", at, yaw, Vector3(1.1, 2.2, 0.7), solid, biome)
 
 static func special(root: Node3D, biome: String, theme: String, free: Array[Vector2i], solid: Array[Dictionary]) -> void:
 	if biome == "forge":
@@ -359,11 +407,11 @@ static func special(root: Node3D, biome: String, theme: String, free: Array[Vect
 		var yaw: float = rad_to_deg(atan2(-float(side.x), -float(side.y)))
 		match biome:
 			"undercity":
-				_stand(root, _pipe(), at, yaw, Vector3(2.4, 1.2, 0.7), solid)
+				_place(root, "pipe", at, yaw, Vector3(2.2, 1.0, 0.5), solid, biome)
 			"clinic":
-				_stand(root, _bed() if theme != "shop" else _cabinet(), at, yaw, Vector3(2.0, 1.1, 1.0), solid)
+				_place(root, "bed" if theme != "shop" else "cabinet", at, yaw, Vector3(1.8, 0.8, 0.9), solid, biome)
 			"vault":
-				_stand(root, _rack(), at, yaw, Vector3(1.6, 2.2, 0.7), solid)
+				_place(root, "server", at, yaw, Vector3(1.1, 2.2, 0.7), solid, biome)
 
 static func _wall_spots(outline: PackedVector2Array, doors: Array) -> Array[Vector3]:
 	var spots: Array[Vector3] = []
@@ -430,6 +478,33 @@ static func _rack() -> Array:
 		parts.append([Vector3(0.0, 0.35 + row * 0.3, 0.31), Vector3(0.9, 0.08, 0.03), "dark"])
 		parts.append([Vector3(0.38, 0.35 + row * 0.3, 0.33), Vector3(0.06, 0.06, 0.03), "orange"])
 	return parts
+
+## Same paints and ink as the room panels, so a prop matches the floor it stands on.
+static func _panel_paint(root: Node3D) -> void:
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		var made: Array[ArrayMesh] = EnvPanels.outlined(mesh.mesh)
+		if made.is_empty():
+			continue
+		mesh.mesh = made[0]
+		mesh.material_override = EnvPanels.material()
+		for i in range(1, made.size()):
+			var extra := MeshInstance3D.new()
+			extra.mesh = made[i]
+			extra.material_override = EnvPanels.material()
+			mesh.add_child(extra)
+
+static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary], biome: String) -> void:
+	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
+	var model: Node3D = packed.instantiate() as Node3D
+	_panel_paint(model)
+	model.position = at
+	model.rotation.y = deg_to_rad(yaw)
+	root.add_child(model)
+	EnvWalls.box(root, at + Vector3.UP * size.y * 0.5, size, deg_to_rad(yaw))
+	solid.append({"at": at, "radius": maxf(size.x, size.z) * 0.45})
 
 static func _stand(root: Node3D, parts: Array, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary]) -> void:
 	root.add_child(EnvPanels.single(EnvPanels.boxes(parts), Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at)))

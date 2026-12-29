@@ -47,9 +47,18 @@ const HOLE_STASH_GAP := 1.2
 ## One floor lamp for about this many cells, at least this far apart.
 const CELLS_PER_LAMP := 26.0
 const LAMP_GAP := 6.0
+## Centres of sewage cells in the room just built.
+static var wet_cells: Array[Vector2] = []
+
+static func in_water(at: Vector2) -> bool:
+	for cell in wet_cells:
+		if at.distance_to(cell) < 1.15:
+			return true
+	return false
 
 ## `spots` holds the room's middle and its stash corner. Returns every hole as {at, radius} and every lamp.
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String, spots: Dictionary) -> Dictionary:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String, spots: Dictionary, biome: String = "forge") -> Dictionary:
+	wet_cells.clear()
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
@@ -84,9 +93,10 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var kinds: Array = _shuffled(HOLES.keys(), rng)
 		for i in clampi(roundi(area / CELLS_PER_HOLE), 1, kinds.size()):
 			_fit(places, open, kinds[i], HOLES[kinds[i]], bounds, step, rng, doors, broken, spots)
-	for id in tiles.large:
-		for i in maxi(1, roundi(area / CELLS_PER_LARGE)):
-			_fit(places, open, id, LARGE[id], bounds, step, rng, doors, broken, spots)
+	if not (biome == "undercity" and theme == "undercity"):
+		for id in tiles.large:
+			for i in maxi(1, roundi(area / CELLS_PER_LARGE)):
+				_fit(places, open, id, LARGE[id], bounds, step, rng, doors, broken, spots)
 	var lamps: Array[Dictionary] = []
 	var lit: Dictionary = {}
 	var most: int = roundi(area / CELLS_PER_LAMP)
@@ -100,6 +110,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var place := _place(at, quarter, step)
 		if lamps.size() >= most or not _light(lit, lamps, LAMP_TILE, place):
 			_lay(places, tiles.small[rng.randi_range(0, tiles.small.size() - 1)], place)
+	if biome == "undercity" and theme == "undercity":
+		broken.append_array(_lakes(places, lit, open, bounds, step, count, doors, spots, rng))
 	_draw(root, places, false)
 	_draw(root, lit, true)
 	for hole in broken:
@@ -190,6 +202,199 @@ static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictio
 		if hole.at.distance_to(other.at) - radius - float(other.radius) < HOLE_GAP:
 			return false
 	return true
+
+## Cuts sewage out of an Undercity floor. Water stays off the door paths and keeps the room walkable.
+static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, count: Vector2i, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var floor_cells: Dictionary = {}
+	var owner: Dictionary = {}
+	for lit_bucket in [false, true]:
+		var bucket: Dictionary = lit if lit_bucket else places
+		for id in bucket:
+			for place in bucket[id]:
+				for cell in _cover(id, place, bounds, step):
+					floor_cells[cell] = _middle(cell, Vector2i.ONE, bounds, step)
+					owner[cell] = {"id": id, "place": place, "lit": lit_bucket}
+	wet_cells.clear()
+	var wet: Dictionary = {}
+	var lakes: Array[Dictionary] = []
+	if rng.randf() < 0.88:
+		var want: int = 1 if rng.randf() < 0.55 else 2
+		for _n in want:
+			var grown: Array[Vector2i] = _grow_lake(floor_cells, wet, doors, spots, rng)
+			if grown.is_empty():
+				continue
+			for cell in grown:
+				wet[cell] = true
+	if wet.is_empty():
+		return lakes
+	_strip_tiles(places, lit, owner, wet, floor_cells, bounds, step)
+	for cell in wet:
+		var at: Vector2 = floor_cells[cell]
+		_lay(places, "lake", _place(at, 0, step))
+		wet_cells.append(at)
+		lakes.append({"at": Vector3(at.x, 0.0, at.y), "radius": 1.05})
+	for cell in floor_cells:
+		if wet.has(cell):
+			continue
+		var mask: int = _wet_mask(cell, wet)
+		if mask == 0:
+			continue
+		var rim: Array = _rim_turn(mask)
+		var at: Vector2 = floor_cells[cell]
+		_drop_cell(places, lit, cell, owner)
+		_lay(places, rim[0], _place(at, rim[1], step))
+	return lakes
+
+static func _cover(id: String, place: Transform3D, bounds: Rect2, step: Vector2) -> Array[Vector2i]:
+	var span: Vector2i = LARGE.get(id, Vector2i.ONE)
+	var axis: Vector3 = place.basis.z
+	var quarter: int = posmod(roundi(atan2(axis.x, axis.z) / (PI * 0.5)), 4)
+	if quarter % 2 == 1:
+		span = Vector2i(span.y, span.x)
+	var centre := Vector2(place.origin.x, place.origin.z)
+	var start := Vector2i(((centre - bounds.position) / step - Vector2(span) * 0.5).round())
+	var cells: Array[Vector2i] = []
+	for x in span.x:
+		for y in span.y:
+			cells.append(start + Vector2i(x, y))
+	return cells
+
+static func _grow_lake(floor_cells: Dictionary, wet: Dictionary, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var seeds: Array = _shuffled(floor_cells.keys(), rng)
+	for seed_cell in seeds:
+		var at: Vector2 = floor_cells[seed_cell]
+		if wet.has(seed_cell) or _lake_blocked(at, doors, spots):
+			continue
+		var lake: Array[Vector2i] = [seed_cell]
+		var channel: bool = rng.randf() < 0.6
+		var dir: Vector2i = [Vector2i(1, 0), Vector2i(0, 1)][rng.randi_range(0, 1)]
+		var goal: int = rng.randi_range(4, 8) if channel else rng.randi_range(3, 6)
+		var guard: int = 0
+		while lake.size() < goal and guard < 24:
+			guard += 1
+			var from: Vector2i = lake[lake.size() - 1] if channel else lake[rng.randi_range(0, lake.size() - 1)]
+			var step_dir: Vector2i = dir if channel else [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)][rng.randi_range(0, 3)]
+			var next: Vector2i = from + step_dir
+			if not floor_cells.has(next) or lake.has(next) or wet.has(next):
+				if channel:
+					break
+				continue
+			if _lake_blocked(floor_cells[next], doors, spots):
+				if channel:
+					break
+				continue
+			lake.append(next)
+		if lake.size() < 3:
+			continue
+		var trial: Dictionary = wet.duplicate()
+		for cell in lake:
+			trial[cell] = true
+		if _still_open(floor_cells, trial, doors, spots):
+			return lake
+	return []
+
+static func _lake_blocked(at: Vector2, doors: Array, spots: Dictionary) -> bool:
+	if on_path(at, doors, spots.middle, 0.4):
+		return true
+	if at.distance_to(spots.middle) < 3.4 or at.distance_to(spots.stash) < 2.2:
+		return true
+	for door in doors:
+		if at.distance_to(door.position) < 3.4:
+			return true
+	return false
+
+static func _still_open(floor_cells: Dictionary, wet: Dictionary, doors: Array, spots: Dictionary) -> bool:
+	var start := Vector2i(-999, -999)
+	var best: float = INF
+	for cell in floor_cells:
+		if wet.has(cell):
+			continue
+		var gap: float = (floor_cells[cell] as Vector2).distance_to(spots.middle)
+		if gap < best:
+			best = gap
+			start = cell
+	if start.x < -100:
+		return false
+	var seen: Dictionary = {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var next: Vector2i = cell + dir
+			if seen.has(next) or wet.has(next) or not floor_cells.has(next):
+				continue
+			seen[next] = true
+			queue.append(next)
+	for door in doors:
+		var reached: bool = false
+		for cell in seen:
+			if (floor_cells[cell] as Vector2).distance_to(door.position) < 2.6:
+				reached = true
+				break
+		if not reached:
+			return false
+	return true
+
+static func _strip_tiles(places: Dictionary, lit: Dictionary, owner: Dictionary, wet: Dictionary, floor_cells: Dictionary, bounds: Rect2, step: Vector2) -> void:
+	var drop: Dictionary = {}
+	for cell in wet:
+		drop[cell] = true
+		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var next: Vector2i = cell + dir
+			if floor_cells.has(next) and not wet.has(next):
+				drop[next] = true
+	var seen: Dictionary = {}
+	for cell in drop:
+		if not owner.has(cell):
+			continue
+		var tile: Dictionary = owner[cell]
+		var key: String = str(tile.place)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var bucket: Dictionary = lit if tile.lit else places
+		var id: String = tile.id
+		if bucket.has(id):
+			bucket[id].erase(tile.place)
+		for other in _cover(id, tile.place, bounds, step):
+			if wet.has(other) or not floor_cells.has(other):
+				continue
+			if drop.has(other):
+				continue
+			var at := _middle(other, Vector2i.ONE, bounds, step)
+			_lay(places, "a", _place(at, 0, step))
+			owner[other] = {"id": "a", "place": _place(at, 0, step), "lit": false}
+
+static func _drop_cell(places: Dictionary, lit: Dictionary, cell: Vector2i, owner: Dictionary) -> void:
+	if not owner.has(cell):
+		return
+	var tile: Dictionary = owner[cell]
+	var bucket: Dictionary = lit if tile.lit else places
+	if bucket.has(tile.id):
+		bucket[tile.id].erase(tile.place)
+
+static func _wet_mask(cell: Vector2i, wet: Dictionary) -> int:
+	var mask: int = 0
+	if wet.has(cell + Vector2i(0, 1)):
+		mask |= 1
+	if wet.has(cell + Vector2i(1, 0)):
+		mask |= 2
+	if wet.has(cell + Vector2i(0, -1)):
+		mask |= 4
+	if wet.has(cell + Vector2i(-1, 0)):
+		mask |= 8
+	return mask
+
+## Turns a wet-side mask into a rim id and a quarter turn. Local rim-1 drops on +Z.
+static func _rim_turn(mask: int) -> Array:
+	var canon: Dictionary = {1: "rim-1", 3: "rim-c", 5: "rim-2", 7: "rim-3", 15: "rim-4"}
+	for quarter in 4:
+		var turned: int = mask
+		for _i in quarter:
+			turned = ((turned & 1) << 1) | ((turned & 2) << 1) | ((turned & 4) << 1) | ((turned & 8) >> 3)
+		if canon.has(turned):
+			return [canon[turned], quarter]
+	return ["rim-4", 0]
 
 ## Round, so a walker that runs into a hole slides past it.
 static func _block_hole(root: Node3D, hole: Dictionary) -> void:

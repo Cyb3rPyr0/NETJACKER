@@ -19,7 +19,7 @@ const FLOOR_THICK := 0.08
 ## The dark backing of a doorway sits this far behind the wall.
 const VOID_DEPTH := 0.5
 
-const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "ink", "black", "orange"]
+const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "ink", "black", "orange", "water"]
 const INK := 5
 const INK_WIDTH := 0.02
 const INK_DROP := 0.005

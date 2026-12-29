@@ -45,7 +45,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	if shell:
 		lamps = EnvShell.build(parent, theme, outline, ways)
 	else:
-		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots)
+		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
 		EnvEdge.build(parent, outline, doors)
 		lamps = EnvWalls.build(parent, walls, ways, seed_value)

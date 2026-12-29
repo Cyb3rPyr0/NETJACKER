@@ -39,6 +39,7 @@ const GREYS: Dictionary = {
 	"ink": ["030303", "030303", "030303", "030303"],
 	"black": ["030303", "060606", "090909", "0c0c0c"],
 	"orange": ["fba21c", "fba21c", "fba21c", "fba21c"],
+	"water": ["07140e", "0c2218", "123024", "1a4030"],
 }
 ## Materials that shine by themselves: no ink line and no tint.
 const LIT: Array[String] = ["cyan", "orange", "amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue"]
