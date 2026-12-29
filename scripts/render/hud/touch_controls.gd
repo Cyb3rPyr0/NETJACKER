@@ -151,6 +151,8 @@ func _part_at(at: Vector2) -> String:
 			return part
 	if not _offer.is_empty() and (_hud.call("prompt_rect") as Rect2).grow(SLACK).has_point(at):
 		return "interact"
+	if _hud.has_method("reroll_rect") and (_hud.call("reroll_rect") as Rect2).grow(SLACK).has_point(at):
+		return "interact"
 	if not _offer.is_empty() and at.distance_to(_on_screen(_offer.at)) < ITEM_REACH:
 		return "interact"
 	var part: String = "move" if at.x < _face.size.x * 0.5 else "aim"

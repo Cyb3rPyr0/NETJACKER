@@ -18,6 +18,17 @@ const TONES: Dictionary = {
 	"yellow": ["ffec46", "ffec46", "ffec46", "ffec46"],
 }
 
+const LINES: Array[String] = [
+	"Scrap talks. What do you need?",
+	"Prices are set. Complaining is free.",
+	"Buy it or leave it. The floor is hungry.",
+	"One reroll. After that, live with it.",
+	"Keys, guns, chrome. I sell all three.",
+]
+
+static func line() -> String:
+	return LINES[randi() % LINES.size()]
+
 static func build() -> Node3D:
 	var model: Node3D = MODEL.instantiate() as Node3D
 	model.name = "Merchant"

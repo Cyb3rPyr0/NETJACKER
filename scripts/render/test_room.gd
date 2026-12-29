@@ -6,6 +6,7 @@ const PickupScript := preload("res://scripts/render/test_pickup.gd")
 const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
+const Merchant := preload("res://scripts/render/test_merchant.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
@@ -26,7 +27,7 @@ const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
 const REROLL_PRICE := 3
 ## What the touch button says at each kind of stand. The rest are for sale.
-const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL"}
+const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -63,6 +64,8 @@ const BOSS_REACH: float = 7.0
 ## A locked room holds one of these: a heart, half a heart, or scrap.
 const LOCKED_DROPS: Array[Array] = [["health", 2], ["health", 1], ["scrap", 5]]
 const TAKE_RANGE: float = 1.8
+## The counter keeps the player further from the merchant than from a stand.
+const TALK_RANGE: float = 2.6
 ## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
 const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
 const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
@@ -131,6 +134,7 @@ func _ready() -> void:
 	_touch.pause_pressed.connect(_pause.pause)
 	_touch.touch_changed.connect(_on_touch_changed)
 	_touch.setup(_player, hud)
+	hud.reroll_pressed.connect(_reroll_shop)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
@@ -1071,10 +1075,11 @@ func _reroll_shop() -> void:
 	_state[_cell] = saved
 	for stand in _stands:
 		var node: Node = stand.get("node") as Node
-		if node != null and is_instance_valid(node):
+		if node != null and is_instance_valid(node) and node.get_script() == StandScript:
 			node.queue_free()
 	_stands.clear()
 	_spawn_shop(saved)
+	Sfx.play(self, Sfx.MENU, "MenuSfx")
 	_flash("REROLLED")
 
 
@@ -1212,33 +1217,42 @@ func _spawn_shop(saved: Dictionary) -> void:
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
 	if _is_boss_shop():
 		_spawn_market(saved)
-	if not bool(saved.get("rerolled", false)):
-		var reroll: Node3D = StandScript.new() as Node3D
-		reroll.call("setup", "chip", "REROLL  %d" % REROLL_PRICE, "")
-		add_child(reroll)
-		reroll.global_position = EnvInterior.REROLL_SPOT
-		_content.append(reroll)
-		_stands.append({"node": reroll, "kind": "reroll"})
+	_stands.append({"node": get_node("EnvInterior/Merchant"), "kind": "merchant", "reach": TALK_RANGE})
+	$Hud.show_reroll(REROLL_PRICE, bool(saved.get("rerolled", false)))
 
 func _update_stands() -> void:
 	var best: Dictionary = {}
-	var best_dist: float = TAKE_RANGE
+	var best_dist: float = INF
 	for stand in _stands:
 		var node: Node3D = stand.get("node") as Node3D
 		if node == null or not is_instance_valid(node):
 			continue
 		var dist: float = _flat_distance(node.global_position)
-		if dist < best_dist:
+		if dist < best_dist and dist < float(stand.get("reach", TAKE_RANGE)):
 			best_dist = dist
 			best = stand
 	var pressed: bool = Input.is_action_just_pressed("interact")
 	stand_in_reach = not best.is_empty()
 	_touch.clear_offer()
+	if str(best.get("kind", "")) != "merchant":
+		$Hud.hush()
+	elif $Hud.talking():
+		_touch.offer((best.get("node") as Node3D).global_position, "CLOSE")
+		$Hud.show_prompt("")
+		if pressed:
+			$Hud.advance_talk()
+		return
 	if stand_in_reach:
 		_touch.offer((best.get("node") as Node3D).global_position, STAND_VERBS.get(str(best.get("kind", "")), "BUY"))
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
 		if pressed:
 			_use_stand(best)
+		return
+	if _layout != null and not _in_lounge and _kind_for(_cell) == "shop" and not $Hud.reroll_spent() and $Hud.reroll_shown():
+		_touch.offer(_player.global_position, "REROLL")
+		_offer("REROLL  %d\nSwaps the unsold weapon and stock. One use per shop." % REROLL_PRICE)
+		if pressed:
+			_reroll_shop()
 		return
 	var door: Dictionary = _locked_door_near()
 	if not door.is_empty():
@@ -1266,13 +1280,15 @@ func _offer(text: String) -> void:
 		$Hud.show_prompt(text.strip_edges(), "interact")
 
 func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
+	var stand_kind: String = str(stand.get("kind", ""))
+	if stand_kind == "merchant":
+		return "TALK"
+	if stand_kind == "reroll":
+		return "REROLL  %d\nSwaps the unsold weapon and stock. One use per shop." % REROLL_PRICE
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
-	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "item" or stand_kind == "market":
 		detail = str(stand.get("choice", {}).get("description", ""))
-	elif stand_kind == "reroll":
-		detail = "Swaps the unsold weapon and stock. One use per shop."
 	else:
 		var data: Resource = stand.get("data") as Resource
 		if data != null:
@@ -1307,6 +1323,8 @@ func _use_stand(stand: Dictionary) -> void:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "shop":
 		_buy(stand)
+	elif stand_kind == "merchant":
+		$Hud.say(Merchant.line())
 	elif stand_kind == "reroll":
 		_reroll_shop()
 	elif stand_kind == "market":
@@ -1492,6 +1510,8 @@ func _wipe_content() -> void:
 			node.free()
 	_content.clear()
 	_stands.clear()
+	$Hud.hush()
+	$Hud.hide_reroll()
 
 func _flat_distance(at: Vector3) -> float:
 	var delta: Vector3 = _player.global_position - at

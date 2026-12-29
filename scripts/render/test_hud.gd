@@ -1,4 +1,5 @@
 extends CanvasLayer
+signal reroll_pressed
 ## Readout of the 3D game: hearts, scrap, pulse, weapon, dodge, map, boss and messages.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
@@ -7,6 +8,8 @@ const HudBar := preload("res://scripts/render/hud/hud_bar.gd")
 const HudDial := preload("res://scripts/render/hud/hud_dial.gd")
 const HudAmmo := preload("res://scripts/render/hud/hud_ammo.gd")
 const HudMap := preload("res://scripts/render/hud/hud_map.gd")
+const TalkBox := preload("res://scripts/render/hud/talk_box.gd")
+const RerollTerminal := preload("res://scripts/render/hud/reroll_terminal.gd")
 const Models := preload("res://scripts/render/test_weapon_models.gd")
 const GUNS: Dictionary = {
 	"pistol": preload("res://assets/ui/hud/gun_pistol.png"),
@@ -70,6 +73,8 @@ var _prompt_detail: Label
 var _prompt_key: HudKey
 var _prompt_shown: String = ""
 var _head_prompt: HBoxContainer
+var _talk: TalkBox
+var _reroll: RerollTerminal
 var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
@@ -147,9 +152,44 @@ func set_touch(on: bool) -> void:
 
 ## The prompt on screen that asks for a button, or an empty area.
 func prompt_rect() -> Rect2:
+	if talking():
+		return _talk.box_rect()
 	if _head_prompt.visible:
 		return _head_prompt.get_global_rect()
 	return _prompt_box.get_global_rect() if _prompt_box.visible and _prompt_key.visible else Rect2(Vector2.INF, Vector2.ZERO)
+
+## Opens the talk box with the merchant's face beside `words`.
+func say(words: String) -> void:
+	_build()
+	show_prompt("")
+	_talk.say(words)
+
+func hush() -> void:
+	_build()
+	_talk.hush()
+
+func talking() -> bool:
+	return _talk != null and _talk.visible
+
+func advance_talk() -> void:
+	_talk.advance()
+
+func show_reroll(price: int, spent: bool) -> void:
+	_build()
+	_reroll.show_shop(price, spent)
+
+func hide_reroll() -> void:
+	_build()
+	_reroll.hide_shop()
+
+func reroll_shown() -> bool:
+	return _reroll != null and _reroll.visible
+
+func reroll_spent() -> bool:
+	return _reroll == null or _reroll.spent()
+
+func reroll_rect() -> Rect2:
+	return _reroll.panel_rect() if reroll_shown() else Rect2(Vector2.INF, Vector2.ZERO)
 
 ## `action` puts the key bound to it in front of the first line. Later lines go below.
 func show_prompt(text: String, action: String = "") -> void:
@@ -336,6 +376,13 @@ func _build() -> void:
 	_head_prompt.add_child(_head_label)
 	_head_prompt.visible = false
 
+	_talk = TalkBox.new()
+	root.add_child(_talk)
+
+	_reroll = RerollTerminal.new()
+	_reroll.used.connect(func() -> void: reroll_pressed.emit())
+	root.add_child(_reroll)
+
 	_summary_panel = Art.group()
 	_summary = _message(20, Art.PALE)
 	_summary_panel.custom_minimum_size = Vector2(360, 0)
@@ -455,7 +502,7 @@ func _column(parent: Control, gap: int) -> VBoxContainer:
 
 ## Messages and button prompts step aside while a menu is open, and come back as they were.
 func set_messages_shown(shown: bool) -> void:
-	for part in [_prompt_box, _head_prompt]:
+	for part in [_prompt_box, _head_prompt, _talk, _reroll]:
 		part.modulate.a = 1.0 if shown else 0.0
 
 func _message(size: int, color: Color) -> Label:
