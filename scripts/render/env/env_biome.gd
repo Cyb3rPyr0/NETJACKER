@@ -57,30 +57,48 @@ static func wall_mesh(biome: String, id: String, lit: bool) -> ArrayMesh:
 	return _walls[key]
 
 static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
-	var parts: Array = [[Vector3(0.0, 0.046, 0.0), Vector3(2.0, 0.092, 2.0), "gun"]]
+	var span := Vector2(2.0, 2.0)
+	if id.begins_with("4x4"):
+		span = Vector2(4.0, 4.0)
+	elif id.begins_with("2x4"):
+		span = Vector2(2.0, 4.0)
+	var parts: Array = [[Vector3(0.0, 0.046, 0.0), Vector3(span.x, 0.092, span.y), "dark"]]
+	var cols: int = int(span.x / 2.0)
+	var rows: int = int(span.y / 2.0)
+	for x in cols:
+		for z in rows:
+			var at := Vector3((float(x) - float(cols - 1) * 0.5) * 2.0, 0.0, (float(z) - float(rows - 1) * 0.5) * 2.0)
+			_tile(parts, biome, id, lit and x == 0 and z == 0, at)
+	return EnvPanels.boxes(parts)
+
+## One 2 m cell of the biome floor. `at` is the cell centre.
+static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector3) -> void:
 	match biome:
 		"undercity":
-			parts.append([Vector3(0.0, 0.1, 0.0), Vector3(1.7, 0.03, 1.7), "polymer"])
-			if id == "b" or id == "4x4-a" or id == "2x4-b":
-				parts.append([Vector3(0.0, 0.12, 0.62), Vector3(1.4, 0.03, 0.16), "orange" if lit else "dark"])
-			elif id in ["c", "e", "4x4-b"]:
-				for i in 4:
-					parts.append([Vector3(-0.6 + i * 0.4, 0.115, 0.0), Vector3(0.12, 0.02, 1.5), "dark"])
-			else:
-				parts.append([Vector3(0.0, 0.11, 0.0), Vector3(0.7, 0.02, 0.7), "metal"])
+			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.92, 0.03, 1.92), "polymer"])
+			if id in ["c", "4x4-b"]:
+				for i in 5:
+					parts.append([at + Vector3(-0.64 + i * 0.32, 0.12, 0.0), Vector3(0.1, 0.02, 1.4), "dark"])
+			elif id in ["e", "2x4-a"]:
+				parts.append([at + Vector3(0.0, 0.118, 0.0), Vector3(0.7, 0.02, 0.7), "metal"])
+				parts.append([at + Vector3(0.0, 0.13, 0.0), Vector3(0.28, 0.02, 0.28), "dark"])
+			elif lit or id == "b":
+				parts.append([at + Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.02, 0.08), "orange" if lit else "gunlight"])
 		"clinic":
-			parts.append([Vector3(0.0, 0.1, 0.0), Vector3(1.84, 0.025, 1.84), "gunlight"])
-			parts.append([Vector3(0.0, 0.115, 0.0), Vector3(0.08, 0.02, 1.5), "metal"])
-			parts.append([Vector3(0.0, 0.115, 0.0), Vector3(1.5, 0.02, 0.08), "metal"])
-			if lit or id == "b":
-				parts.append([Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.025, 0.08), "orange" if lit else "dark"])
+			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.9, 0.028, 1.9), "gunlight"])
+			if id in ["c", "4x4-b"]:
+				parts.append([at + Vector3(0.0, 0.12, 0.0), Vector3(0.7, 0.02, 0.08), "metal"])
+				parts.append([at + Vector3(0.0, 0.12, 0.0), Vector3(0.08, 0.02, 0.7), "metal"])
+			elif lit or id == "b":
+				parts.append([at + Vector3(0.0, 0.12, 0.72), Vector3(1.3, 0.02, 0.07), "orange" if lit else "metal"])
 		"vault":
-			parts.append([Vector3(0.0, 0.1, 0.0), Vector3(1.76, 0.02, 1.76), "dark"])
-			parts.append([Vector3(-0.45, 0.115, 0.0), Vector3(0.08, 0.02, 1.6), "metal"])
-			parts.append([Vector3(0.45, 0.115, 0.0), Vector3(0.08, 0.02, 1.6), "metal"])
-			if lit or id == "b" or id == "4x4-a":
-				parts.append([Vector3(0.0, 0.12, 0.0), Vector3(0.1, 0.025, 1.5), "orange" if lit else "gunlight"])
-	return EnvPanels.boxes(parts)
+			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.78, 0.03, 1.78), "gun"])
+			parts.append([at + Vector3(0.0, 0.118, 0.0), Vector3(1.5, 0.016, 1.5), "polymer"])
+			if id in ["e", "4x4-b"]:
+				parts.append([at + Vector3(-0.4, 0.13, 0.0), Vector3(0.08, 0.016, 1.3), "metal"])
+				parts.append([at + Vector3(0.4, 0.13, 0.0), Vector3(0.08, 0.016, 1.3), "metal"])
+			elif lit or id == "b" or id == "4x4-a":
+				parts.append([at + Vector3(0.0, 0.13, 0.0), Vector3(0.08, 0.016, 1.2), "orange" if lit else "gunlight"])
 
 static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 	var parts: Array = [[Vector3(0.0, 1.2, 0.0), Vector3(2.0, 2.4, 0.16), "gun"]]
