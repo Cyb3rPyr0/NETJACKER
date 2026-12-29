@@ -9,6 +9,7 @@ const StandScript := preload("res://scripts/render/test_stand.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
+const PortalScript := preload("res://scripts/render/test_portal.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -106,6 +107,8 @@ var _prompt_left: float = 0.0
 var stand_in_reach: bool = false
 var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
+var _entry_dir: Vector2i = Vector2i(0, 1)
+var _portal: Node3D
 var _music: Node
 var _run_started_msec: int = 0
 var _fight_started_msec: int = 0
@@ -212,6 +215,7 @@ func _enter_lounge() -> void:
 	_build_lounge()
 
 func _build_lounge() -> void:
+	_drop_portal()
 	_wipe_content()
 	EnvRoom.clear(self)
 	_clear_enemies()
@@ -344,6 +348,8 @@ func _start_floor() -> void:
 	_enter_room(Vector2i(0, 1))
 
 func _enter_room(from_dir: Vector2i) -> void:
+	_entry_dir = from_dir
+	_drop_portal()
 	_save_room()
 	_wipe_content()
 	EnvRoom.clear(self)
@@ -376,6 +382,8 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_fight_health = int(_player.get("health"))
 		_spawn_enemies(spec.outline, int(spec.seed))
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
+	if kind == "boss" and bool(_room_state().get("boss_drop", false)):
+		_raise_portal(true)
 	$Hud.set_room("%s %d,%d" % [kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
@@ -646,6 +654,7 @@ func _physics_process(delta: float) -> void:
 		_on_room_cleared()
 		_refresh_map()
 	_update_stands()
+	_check_portal()
 	_move_doors(delta)
 	for door in _doors:
 		_guide_through(door, delta)
@@ -761,6 +770,7 @@ func _on_room_cleared() -> void:
 			if Run.rng.randf() < BOSS_MODULE_CHANCE:
 				_spawn_pickup(_player.global_position + Vector3(-1.2, 0, 0), "module", 1)
 		_state[_cell] = saved
+		_raise_portal(false)
 		return
 	if kind == "challenge":
 		if not bool(saved.get("challenge_drop", false)):
@@ -1429,12 +1439,48 @@ func _take_choice(stand: Dictionary) -> void:
 	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
 
 func on_item_taken(_item: Dictionary) -> void:
-	if _in_lounge or _layout == null or _kind_for(_cell) != "boss":
+	pass
+
+func _raise_portal(instant: bool) -> void:
+	if _portal != null and is_instance_valid(_portal):
 		return
-	if _floor_clear_left >= 0.0:
+	var bounds: Rect2 = _outline_bounds(_outline_for(_cell))
+	var back := Vector2i(-_entry_dir.x, -_entry_dir.y)
+	if back == Vector2i.ZERO:
+		back = Vector2i(0, -1)
+	var reach: float = (bounds.size.y * 0.5 if back.y != 0 else bounds.size.x * 0.5) - 2.6
+	var at := Vector3(float(back.x) * reach, 0.0, float(back.y) * reach)
+	_portal = PortalScript.new() as Node3D
+	_portal.name = "ExitPortal"
+	add_child(_portal)
+	_portal.global_position = at
+	_portal.rotation.y = atan2(float(-back.x), float(-back.y))
+	_portal.call("setup", instant)
+	if _portal.has_signal("opened"):
+		_portal.connect("opened", _on_portal_opened)
+	if instant:
+		_on_portal_opened()
+	if not instant and $Camera.has_method("frame_rise"):
+		var inward := Vector3(float(-back.x), 0.0, float(-back.y))
+		$Camera.call("frame_rise", at, inward, 4.2)
+
+func _on_portal_opened() -> void:
+	$Hud.show_prompt("WALK INTO THE PORTAL")
+
+func _drop_portal() -> void:
+	if _portal != null and is_instance_valid(_portal):
+		_portal.free()
+	_portal = null
+	var leftover: Node = get_node_or_null("ExitPortal")
+	if leftover != null:
+		leftover.free()
+
+func _check_portal() -> void:
+	if _portal == null or not is_instance_valid(_portal) or _floor_clear_left >= 0.0:
 		return
-	_show_run_summary("FLOOR CLEAR")
-	_floor_clear_left = 2.8
+	if bool(_portal.call("contains", _player.global_position)):
+		_show_run_summary("FLOOR CLEAR")
+		_floor_clear_left = 2.8
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
