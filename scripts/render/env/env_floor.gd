@@ -227,6 +227,9 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 				wet[cell] = true
 	if wet.is_empty():
 		return lakes
+	var bridge: Array = _bridge_cell(wet, floor_cells)
+	if not bridge.is_empty():
+		wet.erase(bridge[0])
 	_strip_tiles(places, lit, owner, wet, floor_cells, bounds, step)
 	for cell in wet:
 		var at: Vector2 = floor_cells[cell]
@@ -243,7 +246,23 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 		var at: Vector2 = floor_cells[cell]
 		_drop_cell(places, lit, cell, owner)
 		_lay(places, rim[0], _place(at, rim[1], step))
+	if not bridge.is_empty():
+		var cell: Vector2i = bridge[0]
+		var at: Vector2 = floor_cells[cell]
+		_drop_cell(places, lit, cell, owner)
+		_lay(places, "bridge", _place(at, bridge[1], step))
 	return lakes
+
+## One walkable tile across a one-cell channel. Quarter turns it so +Z is the crossing.
+static func _bridge_cell(wet: Dictionary, floor_cells: Dictionary) -> Array:
+	for cell in wet:
+		var across_x: bool = wet.has(cell + Vector2i(1, 0)) and wet.has(cell + Vector2i(-1, 0))
+		var across_z: bool = wet.has(cell + Vector2i(0, 1)) and wet.has(cell + Vector2i(0, -1))
+		if across_x and floor_cells.has(cell + Vector2i(0, 1)) and floor_cells.has(cell + Vector2i(0, -1)) and not wet.has(cell + Vector2i(0, 1)) and not wet.has(cell + Vector2i(0, -1)):
+			return [cell, 0]
+		if across_z and floor_cells.has(cell + Vector2i(1, 0)) and floor_cells.has(cell + Vector2i(-1, 0)) and not wet.has(cell + Vector2i(1, 0)) and not wet.has(cell + Vector2i(-1, 0)):
+			return [cell, 1]
+	return []
 
 static func _cover(id: String, place: Transform3D, bounds: Rect2, step: Vector2) -> Array[Vector2i]:
 	var span: Vector2i = LARGE.get(id, Vector2i.ONE)
@@ -266,9 +285,9 @@ static func _grow_lake(floor_cells: Dictionary, wet: Dictionary, doors: Array, s
 		if wet.has(seed_cell) or _lake_blocked(at, doors, spots):
 			continue
 		var lake: Array[Vector2i] = [seed_cell]
-		var channel: bool = rng.randf() < 0.6
+		var channel: bool = true
 		var dir: Vector2i = [Vector2i(1, 0), Vector2i(0, 1)][rng.randi_range(0, 1)]
-		var goal: int = rng.randi_range(4, 8) if channel else rng.randi_range(3, 6)
+		var goal: int = rng.randi_range(5, 8)
 		var guard: int = 0
 		while lake.size() < goal and guard < 24:
 			guard += 1

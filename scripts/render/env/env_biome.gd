@@ -69,6 +69,8 @@ static func wall_mesh(biome: String, id: String, lit: bool) -> ArrayMesh:
 static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "lake":
 		return EnvPanels.boxes(_lake())
+	if id == "bridge":
+		return EnvPanels.boxes(_bridge())
 	if id.begins_with("rim-"):
 		return EnvPanels.boxes(_rim(biome, id, lit))
 	var span := Vector2(2.0, 2.0)
@@ -89,15 +91,9 @@ static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector3) -> void:
 	match biome:
 		"undercity":
-			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.92, 0.03, 1.92), "polymer"])
-			if id in ["c", "4x4-b"]:
-				for i in 5:
-					parts.append([at + Vector3(-0.64 + i * 0.32, 0.12, 0.0), Vector3(0.1, 0.02, 1.4), "dark"])
-			elif id in ["e", "2x4-a"]:
-				parts.append([at + Vector3(0.0, 0.118, 0.0), Vector3(0.7, 0.02, 0.7), "metal"])
-				parts.append([at + Vector3(0.0, 0.13, 0.0), Vector3(0.28, 0.02, 0.28), "dark"])
-			elif lit or id == "b":
-				parts.append([at + Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.02, 0.08), "orange" if lit else "gunlight"])
+			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.96, 0.03, 1.96), "polymer"])
+			if lit:
+				parts.append([at + Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.02, 0.08), "orange"])
 		"clinic":
 			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.9, 0.028, 1.9), "gunlight"])
 			if id in ["c", "4x4-b"]:
@@ -123,6 +119,18 @@ static func _lake() -> Array:
 		[Vector3(0.35, -0.53, -0.3), Vector3(0.16, 0.02, 0.4), "dark"],
 	]
 
+## One tile the player can walk. Local +Z is the way across the water.
+static func _bridge() -> Array:
+	var parts: Array = [
+		[Vector3(0.0, -0.58, 0.0), Vector3(1.92, 0.06, 1.92), "water"],
+		[Vector3(0.0, 0.08, 0.0), Vector3(1.7, 0.1, 2.0), "gunlight"],
+	]
+	for i in 5:
+		parts.append([Vector3(0.0, 0.14, -0.7 + i * 0.35), Vector3(1.55, 0.04, 0.16), "polymer"])
+	for x in [-0.82, 0.82]:
+		parts.append([Vector3(x, 0.28, 0.0), Vector3(0.12, 0.28, 2.0), "gun"])
+	return parts
+
 ## Floor beside water. The id names which local sides drop: rim-1 is +Z, rim-c is a corner.
 static func _rim(biome: String, id: String, lit: bool) -> Array:
 	var parts: Array = [[Vector3(0.0, 0.046, 0.0), Vector3(2.0, 0.092, 2.0), "dark"]]
@@ -143,7 +151,7 @@ static func _rim(biome: String, id: String, lit: bool) -> Array:
 		var yaw: float = 90.0 * float(side)
 		var turn := Basis(Vector3.UP, deg_to_rad(yaw))
 		parts.append([turn * Vector3(0.0, 0.2, 0.86), Vector3(2.0, 0.16, 0.28), "gunlight", yaw])
-		parts.append([turn * Vector3(0.0, -0.28, 0.97), Vector3(2.0, 0.78, 0.1), "metal", yaw])
+		parts.append([turn * Vector3(0.0, -0.28, 0.97), Vector3(2.0, 0.78, 0.1), "gun", yaw])
 	return parts
 
 static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
@@ -502,9 +510,11 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 	_panel_paint(model)
 	model.position = at
 	model.rotation.y = deg_to_rad(yaw)
+	model.scale = Vector3.ONE * 1.15
 	root.add_child(model)
-	EnvWalls.box(root, at + Vector3.UP * size.y * 0.5, size, deg_to_rad(yaw))
-	solid.append({"at": at, "radius": maxf(size.x, size.z) * 0.45})
+	var grown: Vector3 = size * 1.15
+	EnvWalls.box(root, at + Vector3.UP * grown.y * 0.5, grown, deg_to_rad(yaw))
+	solid.append({"at": at, "radius": maxf(grown.x, grown.z) * 0.45})
 
 static func _stand(root: Node3D, parts: Array, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary]) -> void:
 	root.add_child(EnvPanels.single(EnvPanels.boxes(parts), Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at)))

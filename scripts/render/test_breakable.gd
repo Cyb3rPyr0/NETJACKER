@@ -28,13 +28,14 @@ func _ready() -> void:
 	collision_mask = 0
 	add_to_group("breakable")
 	_look = Models.build(_model())
-	var size: Vector3 = Models.PROPS[_model()]["solid"]
+	_look.scale = Vector3.ONE * 1.15
+	var size: Vector3 = Models.PROPS[_model()]["solid"] * 1.15
 	add_child(_look)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
 	shape.shape = box
-	shape.position = Vector3(0.09 if kind == "boxes-c" else 0.0, size.y * 0.5, 0.0)
+	shape.position = Vector3(0.1 if kind == "boxes-c" else 0.0, size.y * 0.5, 0.0)
 	add_child(shape)
 	set_process(false)
 

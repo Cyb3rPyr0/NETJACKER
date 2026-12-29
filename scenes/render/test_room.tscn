@@ -66,8 +66,8 @@ size = Vector3(24.4, 3.2, 0.4)
 size = Vector3(0.4, 3.2, 16)
 
 [sub_resource type="CapsuleMesh" id="BodyMesh"]
-radius = 0.35
-height = 1.6
+radius = 0.4
+height = 1.84
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
 size = Vector3(24, 0.2, 16)
@@ -79,8 +79,8 @@ size = Vector3(24.4, 3.2, 0.4)
 size = Vector3(0.4, 3.2, 16)
 
 [sub_resource type="CapsuleShape3D" id="PlayerShape"]
-radius = 0.35
-height = 1.6
+radius = 0.4
+height = 1.84
 
 [node name="TestRoom" type="Node3D"]
 script = ExtResource("1_room")
@@ -160,7 +160,7 @@ script = ExtResource("2_player")
 script = ExtResource("12_body")
 
 [node name="Collision" type="CollisionShape3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
 shape = SubResource("PlayerShape")
 
 [node name="Weapon" type="Node3D" parent="Player"]

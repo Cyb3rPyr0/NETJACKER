@@ -4,6 +4,9 @@ extends RefCounted
 ## Each model becomes one surface so a whole room of panels stays cheap to draw.
 
 const SHADER: Shader = preload("res://scripts/render/env/env_panel.gdshader")
+const UNDERCITY: Shader = preload("res://scripts/render/env/env_undercity.gdshader")
+const STONE: Texture2D = preload("res://assets/textures/undercity-stone.png")
+const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-water.png")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const DIR := "res://assets/models/panels/"
 
@@ -53,8 +56,11 @@ static func material() -> ShaderMaterial:
 			for tone in row:
 				tones.append(Color(str(tone)))
 		_paint = ShaderMaterial.new()
-		_paint.shader = SHADER
+		_paint.shader = UNDERCITY if biome == "undercity" else SHADER
 		_paint.set_shader_parameter("tones", tones)
+		if biome == "undercity":
+			_paint.set_shader_parameter("stone", STONE)
+			_paint.set_shader_parameter("water", WATER_TEX)
 	return _paint
 
 ## Sets the colour of every lamp in the room.
