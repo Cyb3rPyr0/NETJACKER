@@ -90,7 +90,7 @@ static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector3) -> void:
 	match biome:
 		"undercity":
-			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.96, 0.03, 1.96), "polymer"])
+			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.90, 0.03, 1.90), "polymer"])
 			if lit:
 				parts.append([at + Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.02, 0.08), "orange"])
 		"clinic":
@@ -113,9 +113,7 @@ static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector
 static func _lake() -> Array:
 	return [
 		[Vector3(0.0, -0.78, 0.0), Vector3(2.0, 0.08, 2.0), "black"],
-		[Vector3(0.0, -0.58, 0.0), Vector3(1.92, 0.06, 1.92), "water"],
-		[Vector3(-0.4, -0.53, 0.15), Vector3(0.55, 0.02, 0.12), "dark"],
-		[Vector3(0.35, -0.53, -0.3), Vector3(0.16, 0.02, 0.4), "dark"],
+		[Vector3(0.0, -0.58, 0.0), Vector3(1.98, 0.06, 1.98), "water"],
 	]
 
 ## One tile the player can walk. Local +Z is the way across the water.
@@ -125,7 +123,7 @@ static func _bridge() -> Array:
 		[Vector3(0.0, 0.08, 0.0), Vector3(1.7, 0.1, 2.0), "gunlight"],
 	]
 	for i in 5:
-		parts.append([Vector3(0.0, 0.14, -0.7 + i * 0.35), Vector3(1.55, 0.04, 0.16), "polymer"])
+		parts.append([Vector3(0.0, 0.14, -0.7 + i * 0.35), Vector3(1.55, 0.04, 0.16), "metal"])
 	for x in [-0.82, 0.82]:
 		parts.append([Vector3(x, 0.28, 0.0), Vector3(0.12, 0.28, 2.0), "gun"])
 	return parts
@@ -149,8 +147,8 @@ static func _rim(biome: String, id: String, lit: bool) -> Array:
 	for side in sides:
 		var yaw: float = 90.0 * float(side)
 		var turn := Basis(Vector3.UP, deg_to_rad(yaw))
-		parts.append([turn * Vector3(0.0, 0.2, 0.86), Vector3(2.0, 0.16, 0.28), "gunlight", yaw])
-		parts.append([turn * Vector3(0.0, -0.28, 0.97), Vector3(2.0, 0.78, 0.1), "gun", yaw])
+		parts.append([turn * Vector3(0.0, 0.2, 0.86), Vector3(2.0, 0.16, 0.28), "polymer", yaw])
+		parts.append([turn * Vector3(0.0, -0.28, 0.97), Vector3(2.0, 0.78, 0.1), "polymer", yaw])
 	return parts
 
 static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
@@ -189,7 +187,8 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 		middle += point
 	middle /= float(outline.size())
 	_place_crushers(root, outline, doors, middle, rng, solid, placed)
-	for kind in ["furnace", "arm"]:
+	_place_arms(root, outline, doors, middle, rng, solid, placed)
+	for kind in ["furnace"]:
 		var radius: float = 1.6
 		for _try in 80:
 			var at := middle + Vector2(rng.randf_range(-7.5, 7.5), rng.randf_range(-6.0, 6.0))
@@ -237,6 +236,34 @@ static func _place_crushers(root: Node3D, outline: PackedVector2Array, doors: Ar
 			continue
 		for at in spots:
 			_place(root, "press", Vector3(at.x, 0.0, at.y), yaw, _forge_size("press"), solid, "forge")
+			placed.append(at)
+		return
+
+## Three robot arms in one line, spaced so each base stays clear.
+static func _place_arms(root: Node3D, outline: PackedVector2Array, doors: Array, middle: Vector2, rng: RandomNumberGenerator, solid: Array[Dictionary], placed: Array[Vector2]) -> void:
+	var step: float = 2.35
+	for _try in 80:
+		var yaw: float = 90.0 if rng.randf() < 0.5 else 270.0
+		var origin := middle + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-4.5, 4.5))
+		var start := origin - Vector2(step, 0.0)
+		var ok := true
+		var spots: Array[Vector2] = []
+		for i in 3:
+			var at := start + Vector2(step * float(i), 0.0)
+			if not Geometry2D.is_point_in_polygon(at, outline) or at.distance_to(middle) < 3.0:
+				ok = false
+				break
+			for door in doors:
+				if at.distance_to(door.position) < 4.0:
+					ok = false
+			for other in placed:
+				if at.distance_to(other) < 2.6:
+					ok = false
+			spots.append(at)
+		if not ok:
+			continue
+		for at in spots:
+			_place(root, "arm", Vector3(at.x, 0.0, at.y), yaw, _forge_size("arm"), solid, "forge")
 			placed.append(at)
 		return
 
@@ -514,7 +541,16 @@ static func _panel_paint(root: Node3D) -> void:
 		var mesh := node as MeshInstance3D
 		if mesh.mesh == null:
 			continue
-		var made: Array[ArrayMesh] = EnvPanels.outlined(mesh.mesh)
+		var source: Mesh = mesh.mesh
+		if EnvPanels.biome == "undercity" and root.find_child("flame", true, false) == null:
+			source = mesh.mesh.duplicate()
+			for surface in source.get_surface_count():
+				var paint := source.surface_get_material(surface)
+				if paint != null and paint.resource_name == "orange":
+					var dull := paint.duplicate()
+					dull.resource_name = "gun"
+					source.surface_set_material(surface, dull)
+		var made: Array[ArrayMesh] = EnvPanels.outlined(source)
 		if made.is_empty():
 			continue
 		mesh.mesh = made[0]
@@ -529,12 +565,29 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
 	var model: Node3D = packed.instantiate() as Node3D
 	_panel_paint(model)
-	model.position = at
-	model.rotation.y = deg_to_rad(yaw)
 	model.scale = Vector3.ONE * 1.15
-	root.add_child(model)
 	var grown: Vector3 = size * 1.15
-	EnvWalls.box(root, at + Vector3.UP * grown.y * 0.5, grown, deg_to_rad(yaw))
+	if kind == "arm":
+		var body := StaticBody3D.new()
+		body.set_script(preload("res://scripts/render/test_robot_arm.gd"))
+		body.position = at
+		body.rotation.y = deg_to_rad(yaw)
+		root.add_child(body)
+		model.position = Vector3.ZERO
+		model.rotation.y = 0.0
+		body.add_child(model)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = grown
+		shape.shape = box
+		shape.position = Vector3(0.0, grown.y * 0.5, 0.0)
+		body.add_child(shape)
+		body.set("look", model)
+	else:
+		model.position = at
+		model.rotation.y = deg_to_rad(yaw)
+		root.add_child(model)
+		EnvWalls.box(root, at + Vector3.UP * grown.y * 0.5, grown, deg_to_rad(yaw))
 	solid.append({"at": at, "radius": maxf(grown.x, grown.z) * 0.45})
 
 static func _stand(root: Node3D, parts: Array, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary]) -> void:

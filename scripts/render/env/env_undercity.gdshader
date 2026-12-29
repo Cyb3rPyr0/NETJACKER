@@ -36,15 +36,21 @@ void fragment() {
 		ALBEDO = tone;
 		EMISSION = tone * 0.2;
 	} else if (paint == WATER) {
-		vec2 uv = world_at.xz * 0.35 + vec2(TIME * 0.015, TIME * 0.008);
+		vec2 uv = world_at.xz * 0.22 + vec2(TIME * 0.008, TIME * 0.004);
 		vec3 tex = texture(water, uv).rgb;
-		ALBEDO = tex;
-		EMISSION = tex * 0.35;
-	} else {
-		vec2 uv = world_at.xz * 0.25;
+		ALBEDO = tex * vec3(1.15, 1.45, 1.05);
+		EMISSION = ALBEDO * 0.42;
+	} else if (paint != 0) {
+		ALBEDO = tone;
+		EMISSION = tone * self_light;
+	} else if (world_at.y < 0.55) {
+		vec2 uv = world_at.xz * 0.42;
 		vec3 tex = texture(stone, uv).rgb;
-		ALBEDO = tex * (0.72 + float(shade) * 0.08);
-		EMISSION = ALBEDO * self_light;
+		ALBEDO = tex * (1.05 + float(shade) * 0.05);
+		EMISSION = ALBEDO * 0.34;
+	} else {
+		ALBEDO = tone;
+		EMISSION = tone * self_light;
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

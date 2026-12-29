@@ -95,8 +95,9 @@ static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, e
 		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
 		var lit: bool = count[0] % LAMP_EVERY == 0
 		count[0] += 1
-		var id: String = LAMPED[(i + turn) % LAMPED.size()] if lit else PANELS[(i + turn) % PANELS.size()]
-		_stand(places, EnvPanels.wall_mesh(id, lit), at, inward, width / EnvPanels.TILE)
+		var torch: bool = EnvPanels.biome == "undercity"
+		var id: String = LAMPED[(i + turn) % LAMPED.size()] if lit and not torch else PANELS[(i + turn) % PANELS.size()]
+		_stand(places, EnvPanels.wall_mesh(id, lit and not torch), at, inward, width / EnvPanels.TILE)
 		if lit:
 			lamps.append(_lamp(at, inward, EnvLights.WALL))
 
