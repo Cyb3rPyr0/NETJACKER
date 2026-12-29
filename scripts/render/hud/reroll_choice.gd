@@ -3,7 +3,7 @@ extends Control
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
-const SIZE := Vector2(420.0, 52.0)
+const SIZE := Vector2(280.0, 108.0)
 const LIFT: float = 18.0
 const TOUCH_LIFT: float = 112.0
 
@@ -69,9 +69,9 @@ func _lay_out() -> void:
 	var lift: float = TOUCH_LIFT if HudKey.touch else LIFT
 	position = Vector2((view.x - SIZE.x) * 0.5, view.y - lift - SIZE.y).round()
 	_buy.position = Vector2.ZERO
-	_buy.size = Vector2(280.0, SIZE.y)
-	_dismiss.position = Vector2(292.0, 0.0)
-	_dismiss.size = Vector2(128.0, SIZE.y)
+	_buy.size = Vector2(SIZE.x, 52.0)
+	_dismiss.position = Vector2(0.0, 56.0)
+	_dismiss.size = Vector2(SIZE.x, 52.0)
 
 func _button() -> Button:
 	var button := Button.new()
