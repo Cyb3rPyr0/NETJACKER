@@ -35,12 +35,22 @@ const OCTAGON_SIDE := 0.414
 static var _meshes: Dictionary = {}
 static var _shafts: Dictionary = {}
 static var _paint: ShaderMaterial
+## Active floor look. The Forge keeps the grey panels.
+static var biome: String = "forge"
+
+static func use_biome(id: String) -> void:
+	if biome == id and _paint != null:
+		return
+	biome = id
+	_paint = null
 
 static func material() -> ShaderMaterial:
 	if _paint == null:
 		var tones := PackedColorArray()
+		var palette: Dictionary = EnvBiome.tones(biome)
 		for key in PAINTS:
-			for tone in Toon.GREYS[key]:
+			var row: Array = palette[key] if palette.has(key) else Toon.GREYS[key]
+			for tone in row:
 				tones.append(Color(str(tone)))
 		_paint = ShaderMaterial.new()
 		_paint.shader = SHADER
@@ -52,9 +62,13 @@ static func set_lamps(colour: Color) -> void:
 	material().set_shader_parameter("lamp", colour)
 
 static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	if biome != "forge" and EnvBiome.TONES.has(biome):
+		return EnvBiome.floor_mesh(biome, id, lit)
 	return _mesh("floor-" + id, Vector3.UP, lit)
 
 static func wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	if biome != "forge" and EnvBiome.TONES.has(biome):
+		return EnvBiome.wall_mesh(biome, id, lit)
 	return _mesh("wall-" + id, Vector3.BACK, lit)
 
 static func corner_mesh() -> ArrayMesh:

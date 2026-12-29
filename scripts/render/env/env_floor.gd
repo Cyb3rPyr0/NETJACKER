@@ -23,6 +23,9 @@ const THEMES: Dictionary = {
 	"item": {"small": ["j"], "large": [], "holes": false},
 	"boss": {"small": ["a", "b", "g"], "large": ["4x4-a", "4x4-b", "2x4-a"], "holes": false},
 	"cache": {"small": ["c", "j"], "large": [], "holes": false},
+	"undercity": {"small": ["a", "b", "c", "e"], "large": ["4x4-a", "2x4-b"], "holes": false},
+	"clinic": {"small": ["a", "b", "c"], "large": ["4x4-b"], "holes": false},
+	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"], "holes": false},
 }
 const HOLES: Dictionary = {
 	"hole-2x2": Vector2i(1, 1),

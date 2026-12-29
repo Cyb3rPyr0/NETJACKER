@@ -13,6 +13,9 @@ const COLOURS: Dictionary = {
 	"item": [Color("35d6ff"), Color(0.4, 0.82, 1.0)],
 	"boss": [Color("ff3a2a"), Color(1.0, 0.36, 0.26)],
 	"cache": [Color("4dff88"), Color(0.72, 1.0, 0.8)],
+	"undercity": [Color("c4a15a"), Color(0.86, 0.7, 0.4)],
+	"clinic": [Color("35d6ff"), Color(0.45, 0.85, 1.0)],
+	"vault": [Color("35d6ff"), Color(0.35, 0.7, 1.0)],
 }
 
 ## `lamps` holds {at, kind} for every lit piece, and `theme` when it does not match the room.

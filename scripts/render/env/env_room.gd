@@ -16,8 +16,11 @@ static func clear(parent: Node3D) -> void:
 
 ## Returns the doors, the room's middle and stash corner, and everything on the floor that is in the way.
 ## A door may name the `kind` of special room it belongs to.
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String = "fight") -> Dictionary:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String = "fight", biome: String = "forge") -> Dictionary:
 	_hide_old(parent)
+	EnvPanels.use_biome(biome)
+	EnvInterior.biome = biome
+	EnvDoors.biome = biome
 	EnvPanels.set_lamps(EnvLights.COLOURS[theme][0])
 	var walls: PackedVector2Array = EnvEdge.outer(outline)
 	var ways: Array = []
@@ -38,7 +41,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvWalls.solids(parent, walls, ways)
 	var lamps: Array[Dictionary] = []
 	var blocked: Array[Dictionary] = []
-	var shell: bool = EnvShell.has(theme)
+	var shell: bool = biome == "forge" and EnvShell.has(theme)
 	if shell:
 		lamps = EnvShell.build(parent, theme, outline, ways)
 	else:
@@ -47,7 +50,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		EnvEdge.build(parent, outline, doors)
 		lamps = EnvWalls.build(parent, walls, ways, seed_value)
 		lamps.append_array(ground.lamps)
-	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell))
+	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
 	EnvLights.build(parent, lamps, theme)
 	var built: Array = []
 	for i in range(ways.size()):

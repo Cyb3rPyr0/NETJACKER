@@ -25,6 +25,7 @@ const INLAY_Y := -0.002
 const PYLON_LIGHT := {"energy": 1.7, "reach": 5.0}
 const PILLAR_LIGHT := {"energy": 1.9, "reach": 5.6}
 const COUNTER_LIGHT := {"energy": 1.5, "reach": 4.4}
+static var biome: String = "forge"
 
 ## Crates and barrels with a set place, as [kind, x, z, yaw].
 const PROPS: Dictionary = {
@@ -35,9 +36,16 @@ const PROPS: Dictionary = {
 
 ## Returns {at, radius} for everything solid. Adds its own lights to `lamps`.
 ## A `shell` has its own floor markings, so only the shop keeps the pads under its wares.
-static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false) -> Array[Dictionary]:
+static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false, outline: PackedVector2Array = PackedVector2Array(), seed_value: int = 1) -> Array[Dictionary]:
 	var solid: Array[Dictionary] = []
 	if not theme in EnvShapes.SPECIAL:
+		var room := Node3D.new()
+		room.name = "EnvInterior"
+		parent.add_child(room)
+		if biome == "forge":
+			EnvBiome.forge(room, outline, doors, seed_value, solid, lamps)
+		else:
+			EnvBiome.dress(room, biome, outline, doors, solid)
 		return solid
 	var root := Node3D.new()
 	root.name = "EnvInterior"
@@ -49,10 +57,14 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 		"item":
 			_vault(root, free, solid, lamps, shell)
 		"boss":
-			_arena(root, free, solid, lamps, shell)
+			if biome == "forge":
+				_arena(root, free, solid, lamps, shell)
+			else:
+				_biome_boss(root, free, solid, lamps)
 		"cache":
 			if not shell:
 				_lay(root, _pad(), Vector3.ZERO, 0.0)
+	EnvBiome.special(root, biome, theme, free, solid)
 	return solid
 
 ## Wares stand in a shallow arc in front of the counter.
@@ -131,6 +143,20 @@ static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 			_stand(root, _counter(5.0), reach, 180.0, Vector3(5.0, 1.0, 0.8), solid)
 			continue
 		_stand(root, _reactor(), reach, _facing_in(side), Vector3(6.4, 2.6, 1.2), solid)
+
+static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			var at := Vector3(x * 8.0, 0.0, z * 5.6)
+			var parts: Array = EnvBiome._rack() if biome == "vault" else (EnvBiome._bed() if biome == "clinic" else EnvBiome._pipe())
+			_stand(root, parts, at, 0.0, Vector3(1.6, 2.0, 1.0), solid)
+			lamps.append({"at": at + Vector3(0.0, 1.6, 0.0), "kind": PILLAR_LIGHT})
+	for side in free:
+		if side == Vector2i(0, 1):
+			continue
+		var reach := Vector3(side.x * 12.0, 0.0, side.y * 10.0)
+		var extra: Array = EnvBiome._cabinet() if biome == "clinic" else (EnvBiome._hatch() if biome == "undercity" else EnvBiome._rack())
+		_stand(root, extra, reach, _facing_in(side), Vector3(1.4, 1.6, 0.8), solid)
 
 static func _facing_in(side: Vector2i) -> float:
 	return rad_to_deg(atan2(-float(side.x), -float(side.y)))

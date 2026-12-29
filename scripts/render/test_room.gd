@@ -109,6 +109,7 @@ var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
+var _biome: String = "forge"
 var _music: Node
 var _run_started_msec: int = 0
 var _fight_started_msec: int = 0
@@ -197,6 +198,8 @@ func _on_pause_lounge() -> void:
 func _enter_lounge() -> void:
 	_save_room()
 	_in_lounge = true
+	_biome = "forge"
+	EnvPanels.use_biome("forge")
 	_death_left = -1.0
 	_locked = false
 	_layout = null
@@ -335,6 +338,10 @@ func _start_floor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed
 	_layout = FloorGeneratorScript.generate(rng)
+	var pick := RandomNumberGenerator.new()
+	pick.seed = _run_seed + 17
+	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
+	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
 	_cell = _layout.start_cell
 	_kinds.clear()
 	var cells: Array = _layout.cells
@@ -356,7 +363,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_doors.clear()
 	_grace = 0.45
 	var spec: Dictionary = _room_spec(_cell)
-	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme())
+	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_blocked.assign(built.blocked)
 	_middle = Vector3(built.middle.x, 0.0, built.middle.y)
 	_stash = Vector3(built.stash.x, 0.0, built.stash.y)
@@ -384,7 +391,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
 	if kind == "boss" and bool(_room_state().get("boss_drop", false)):
 		_raise_portal(true)
-	$Hud.set_room("%s %d,%d" % [kind.to_upper(), _cell.x, _cell.y])
+	$Hud.set_room("%s  %s %d,%d" % [str(EnvBiome.NAMES.get(_biome, "THE FORGE")), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
 
@@ -460,7 +467,9 @@ func _door_for(dir: Vector2i) -> Dictionary:
 ## Shops, item rooms and the boss arena have their own floor, furniture and light.
 func _theme() -> String:
 	var kind: String = _kind_for(_cell)
-	return kind if kind in EnvShapes.SPECIAL else "fight"
+	if kind in EnvShapes.SPECIAL:
+		return kind
+	return "fight" if _biome == "forge" else _biome
 
 func _seed_for(cell: Vector2i) -> int:
 	var cells: Array = _layout.cells
