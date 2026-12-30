@@ -13,6 +13,9 @@ var _jolt_size: float = 0.0
 var _frame_point: Vector3 = Vector3.ZERO
 var _frame_weight: float = 0.0
 var _frame_left: float = 0.0
+var _watch_at := Vector3.ZERO
+var _watch_left := 0.0
+var _watch := 0.0
 
 func _ready() -> void:
 	_target = get_node(target_path) as Node3D
@@ -26,7 +29,14 @@ func _physics_process(delta: float) -> void:
 		_frame_weight = minf(_frame_weight + delta / 0.45, 1.0)
 	elif _frame_weight > 0.0:
 		_frame_weight = maxf(_frame_weight - delta / 0.65, 0.0)
+	_watch_left -= delta
+	_watch = move_toward(_watch, 1.0 if _watch_left > 0.0 else 0.0, delta * 1.2)
 	_snap()
+
+## Pulls back and leans toward a boss while it keeps calling this.
+func watch(at: Vector3) -> void:
+	_watch_at = at
+	_watch_left = 0.2
 
 ## One short knock of the view, `size` metres at its strongest.
 func jolt(size: float) -> void:
@@ -49,6 +59,10 @@ func _snap() -> void:
 		return
 	var focus: Vector3 = _target.global_position
 	var offset: Vector3 = follow_offset
+	if _watch > 0.0:
+		var w := smoothstep(0.0, 1.0, _watch)
+		focus += ((_watch_at - focus) * 0.3).limit_length(4.0) * w
+		offset *= 1.0 + 0.25 * w
 	if _frame_weight > 0.0:
 		var eased: float = _frame_weight * _frame_weight * (3.0 - 2.0 * _frame_weight)
 		focus = focus.lerp(_frame_point, eased)

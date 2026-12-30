@@ -23,7 +23,7 @@ var _shake: float = 0.0
 func setup(prop_kind: String, id: String) -> void:
 	kind = prop_kind
 	prop_id = id
-	health = float(Models.PROPS[_model()]["health"])
+	health = float(Models.info(_model())["health"])
 
 func _ready() -> void:
 	collision_layer = 1
@@ -31,11 +31,12 @@ func _ready() -> void:
 	add_to_group("breakable")
 	_look = Models.build(_model())
 	_look.scale = Vector3.ONE * 1.15
-	_look.position.y = float(Models.PROPS[_model()].get("lift", 0.0))
-	var size: Vector3 = Models.PROPS[_model()]["solid"] * 1.15
+	_look.position.y = float(Models.info(_model()).get("lift", 0.0))
+	var size: Vector3 = Models.info(_model())["solid"] * 1.15
 	# A hung prop's hit box reaches the floor, so every shot and swing connects.
 	size.y += _look.position.y
 	add_child(_look)
+	preload("res://scripts/render/env/env_batch.gd").cheap_shadow(_look)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -45,7 +46,7 @@ func _ready() -> void:
 	set_process(false)
 
 func _model() -> String:
-	return kind if Models.PROPS.has(kind) else disguise
+	return kind if Models.has(kind) else disguise
 
 func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta, 0.0)
@@ -66,7 +67,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 	var room: Node = get_parent()
 	smashed.emit(at, kind == "oil-barrel", kind == "toxic-barrel")
 	BreakFx.spawn(room, _model(), at, rotation.y, Vector3(dir.x, 0.0, dir.y).limit_length(1.0) * 1.6, BLAST_RADIUS)
-	var blows: bool = kind == "explosive-barrel" or bool(Models.PROPS[_model()].get("blast", false))
+	var blows: bool = kind == "explosive-barrel" or bool(Models.info(_model()).get("blast", false))
 	var sound: AudioStreamPlayer = Sfx.play(room, Sfx.SHOT if blows else Sfx.HIT, "BreakSfx")
 	if sound != null:
 		sound.pitch_scale = 0.38 if blows else 0.75

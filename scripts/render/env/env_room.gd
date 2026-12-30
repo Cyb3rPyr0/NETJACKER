@@ -2,6 +2,8 @@ class_name EnvRoom
 extends RefCounted
 ## Builds one room from data. Gameplay nodes stay outside this builder.
 
+const Batch := preload("res://scripts/render/env/env_batch.gd")
+const DoorMark := preload("res://scripts/render/env/env_door_mark.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
@@ -22,9 +24,10 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvFloor.drains.clear()
 	EnvBiome.fittings.clear()
 	EnvPanels.use_biome(biome)
+	EnvPanels.Later.arena = EnvPanels.Later.look(biome).get("arena_walls", "") if theme == "boss" and EnvPanels.Later.has(biome) else ""
 	EnvInterior.biome = biome
 	EnvDoors.biome = biome
-	EnvPanels.set_lamps(EnvLights.COLOURS[theme][0])
+	EnvPanels.set_lamps(EnvLights.colours(theme)[0])
 	var walls: PackedVector2Array = EnvEdge.outer(outline)
 	var ways: Array = []
 	for door in doors:
@@ -34,7 +37,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		way.glow = str(way.get("kind", ""))
 		if way.glow == "" and EnvShapes.SPECIAL.has(theme):
 			way.style = "a"
-			way.glow = "fight"
+			way.glow = biome if EnvPanels.Later.has(biome) else "fight"
 		way.position = door.position + Vector2(door.dir) * EnvEdge.DEPTH
 		ways.append(way)
 	_fit_floor(parent, walls)
@@ -68,14 +71,24 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	Tiles.Vault.clear()
 	if biome == "vault":
 		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss"])
+	EnvPanels.Later.Path.clear()
+	if EnvPanels.Later.has(biome):
+		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
+	if EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
+		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
+		if EnvPanels.Later.arena != "":
+			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
+	var marks := DoorMark.paints(biome)
 	for i in range(ways.size()):
-		built.append(_door(parent, ways[i], i))
+		built.append(_door(parent, ways[i], i, marks))
+	EnvLights.bake(parent)
+	Batch.merge(parent)
 	return {"doors": built, "blocked": blocked, "middle": middle, "stash": spots.stash}
 
 static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
@@ -109,7 +122,7 @@ static func _hide_old(parent: Node3D) -> void:
 			col.disabled = true
 
 ## The door stands inside the wall slot and rises into the wall above it.
-static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
+static func _door(parent: Node3D, door: Dictionary, index: int, marks: Array[ShaderMaterial]) -> Dictionary:
 	var pos: Vector2 = door.position
 	var dir: Vector2i = door.dir
 	var outward := Vector3(dir.x, 0, dir.y)
@@ -129,13 +142,7 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	panel.name = "EnvDoor%d" % index
 	panel.material_override = EnvPanels.door_material(paint if kind == "" else EnvDoors.leaf_material(kind))
 	parent.add_child(panel)
-	var fill := OmniLight3D.new()
-	fill.name = "EnvDoorFill%d" % index
-	fill.light_color = Color(0.8, 0.84, 0.95)
-	fill.light_energy = 2.2
-	fill.omni_range = 4.2
-	fill.position = Vector3(pos.x, 2.0, pos.y) + outward * 1.4
-	parent.add_child(fill)
+	EnvLights.extra(parent, Vector3(pos.x, 2.0, pos.y) + outward * 1.4, Color(0.8, 0.84, 0.95), 2.2, 4.2)
 	var body := StaticBody3D.new()
 	body.name = "EnvDoorBody%d" % index
 	var shape := CollisionShape3D.new()
@@ -147,4 +154,11 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	body.rotation.y = yaw
 	body.position = closed
 	parent.add_child(body)
-	return {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
+	var made := {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
+	if kind == "":
+		var mark := DoorMark.build(EnvDoors.biome, door.style, dir.y > 0, place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5), marks[0])
+		mark.name = "EnvDoorMark%d" % index
+		parent.add_child(mark)
+		made["mark"] = mark
+		made["marks"] = marks
+	return made

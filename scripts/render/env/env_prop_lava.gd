@@ -7,6 +7,9 @@ const LOOK := {"speed": 0.25, "scale": 2.2, "glow": 0.8, "crust": 0.64}
 ## ["pool", at, radius, bubbles, embers, rise], ["trough", at, half, flow, bubbles, embers, rise],
 ## ["fall", from, to, width, turn] or ["embers", at, count, rise, spread].
 const SPOTS: Dictionary = {
+	"sewer-firebarrel": [
+		["embers", Vector3(0.0, 1.37, 0.0), 14, 1.6, 0.25],
+	],
 	"forge-furnace": [
 		["embers", Vector3(-0.6, 3.21, -0.5), 8, 1.3, 0.12],
 		["embers", Vector3(0.6, 3.21, -0.5), 8, 1.3, 0.12],
@@ -30,6 +33,24 @@ const SPOTS: Dictionary = {
 		["trough", Vector3(-0.6, 0.94, 0.0), Vector2(0.54, 0.3), Vector2(1.0, 0.0), 5, 8, 1.0],
 		["trough", Vector3(0.6, 0.94, 0.0), Vector2(0.54, 0.3), Vector2(1.0, 0.0), 5, 8, 1.0],
 		["trough", Vector3(1.8, 0.94, 0.0), Vector2(0.54, 0.3), Vector2(1.0, 0.0), 5, 8, 1.0],
+	],
+	"forge-ladle": [
+		["pool", Vector3(0.0, 1.52, 0.0), 0.47, 8, 16, 1.4],
+		["trough", Vector3(0.0, 0.325, 0.4), Vector2(0.12, 0.11), Vector2(1.0, 0.0), 2, 5, 0.7],
+		["trough", Vector3(0.4, 0.325, 0.4), Vector2(0.12, 0.11), Vector2(1.0, 0.0), 2, 5, 0.7],
+		["fall", Vector3(0.0, 1.63, 0.48), Vector3(0.0, 1.588, 0.76), 0.18, 0.0],
+		["fall", Vector3(0.0, 0.52, 0.4), Vector3(0.0, 0.32, 0.4), 0.08, 0.0],
+	],
+	"forge-shop-heap": [
+		["embers", Vector3(-0.3, 2.3, -0.25), 8, 1.3, 0.084],
+		["fall", Vector3(0.0, 1.18, 0.32), Vector3(0.0, 0.72, 0.32), 0.58, 0.0],
+		["trough", Vector3(0.0, 0.42, 0.38), Vector2(0.44, 0.1), Vector2(1.0, 0.0), 4, 8, 0.9],
+	],
+	"forge-boss-gate": [
+		["fall", Vector3(0.0, 2.18, 0.4), Vector3(0.0, 0.92, 0.4), 1.86, 0.0],
+		["fall", Vector3(0.0, 0.82, 0.5), Vector3(0.0, 0.5, 0.5), 0.3, 0.0],
+		["trough", Vector3(0.0, 0.51, 0.45), Vector2(1.23, 0.13), Vector2(1.0, 0.0), 7, 14, 1.3],
+		["embers", Vector3(0.0, 3.15, -0.05), 12, 1.2, 0.5],
 	],
 }
 

@@ -12,9 +12,11 @@ const UNLOCK: AudioStream = preload("res://assets/audio/unlock.ogg")
 const PICKUP: AudioStream = preload("res://assets/audio/pickup.ogg")
 const MENU: AudioStream = preload("res://assets/audio/menu-press.ogg")
 
+## Silenced while a floor loads.
+static var muted := false
 
 static func play(host: Node, stream: AudioStream, player_name: String = "Sfx") -> AudioStreamPlayer:
-	if host == null or stream == null or not host.is_inside_tree():
+	if muted or host == null or stream == null or not host.is_inside_tree():
 		return null
 	var player := AudioStreamPlayer.new()
 	player.name = player_name

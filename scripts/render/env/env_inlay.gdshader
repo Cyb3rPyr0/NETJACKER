@@ -1,6 +1,6 @@
 shader_type spatial;
 // Floor markings in the special rooms. Lit like env_tiles.gdshader.
-render_mode cull_disabled;
+render_mode cull_disabled, specular_disabled;
 
 uniform sampler2D art : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float self_light = 0.6;
@@ -18,6 +18,7 @@ void fragment() {
 	EMISSION = c.rgb * 0.95 * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0, 1.0, 0.0)));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

@@ -21,7 +21,7 @@ static func kind_between(room: String, beyond: String) -> String:
 
 static func material(kind: String) -> ShaderMaterial:
 	var paint: ShaderMaterial = EnvPanels.material().duplicate() as ShaderMaterial
-	paint.set_shader_parameter("lamp", EnvLights.COLOURS[kind][0])
+	paint.set_shader_parameter("lamp", EnvLights.colours(kind)[0])
 	return paint
 
 ## The keyhole is orange, so it stands out from the green frame around the locked door.
@@ -35,6 +35,8 @@ static func leaf(kind: String) -> ArrayMesh:
 	return EnvPanels.door_mesh(LEAVES[kind])
 
 static func frame(kind: String) -> ArrayMesh:
+	if EnvPanels.Later.has(biome):
+		return EnvPanels.Later.mesh(biome, "frame-" + kind)
 	var heavy: bool = kind == "boss" or kind == "cache"
 	var post: float = 0.24 if heavy else 0.16
 	var parts: Array = []

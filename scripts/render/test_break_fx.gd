@@ -58,10 +58,11 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 	if host.has_method("debris_holder"):
 		effect._holder = host.call("debris_holder")
 		effect.add_to_group("prop_break")
-	var info: Dictionary = Models.PROPS.get(kind, {})
-	_set_bits(effect, info.get("bits", []), "forgekit-" if kind.begins_with("forge") else "kit-")
+	var info: Dictionary = Models.info(kind)
+	var later: String = Models.Later.floor_of(kind)
+	_set_bits(effect, info.get("bits", []), "later:%s:" % later if later != "" else "forgekit-" if kind.begins_with("forge") else "kit-")
 	if info.get("blast", false):
-		if kind == "clinic-oxygen":
+		if kind == "clinic-oxygen" or info.get("fire", false):
 			effect._fireball(blast)
 		else:
 			effect._foam_burst(blast, 0.5 + float(info.get("lift", 0.0)), Vector3.BACK.rotated(Vector3.UP, turn) if info.has("lift") else Vector3.ZERO)
@@ -113,6 +114,7 @@ func _foam_burst(blast: float, up: float, away: Vector3) -> void:
 	_light.omni_range = blast * 2.4
 	_light.position = Vector3(0.0, 1.2, 0.0)
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(blast, true)
 	_puff(Vector3(0.0, up, 0.0), 1.8, Vector3.UP * 0.6, 0.8, FOAM)
 	for i in 12:
@@ -212,6 +214,7 @@ func _fireball(blast: float) -> void:
 	_light.omni_range = blast * 2.6
 	_light.position = Vector3(0.0, 1.2, 0.0)
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(blast)
 	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.62)
 	for i in 9:

@@ -49,6 +49,12 @@ var _warn: MeshInstance3D
 var _warn_mat: StandardMaterial3D
 var _mark: MeshInstance3D
 var _mark_mat: StandardMaterial3D
+var _core_light: OmniLight3D
+## Wandering: the heading wanted, how fast it goes now, and the time left in this walk or pause.
+var _heading := Vector3.ZERO
+var _pace := 0.0
+var _roam_left := 0.0
+var _resting := false
 const DRAW_LAYER: int = 2
 ## The sides mirror each other, so west shares the reach of east.
 const SECTORS: Array[String] = ["e", "se", "s", "se", "e", "ne", "n", "ne"]
@@ -62,10 +68,12 @@ func _ready() -> void:
 		var old: Node = $Body/Model
 		_body.remove_child(old)
 		old.queue_free()
-		_build_lights()
+		_build_core_light()
 		_build_warning()
 		_body.add_child(_rig)
-		_eye_light.position = Vector3(0.0, 0.95, 0.62)
+		_face = Vector2.from_angle(randf() * TAU)
+		_heading = Vector3(_face.x, 0.0, _face.y)
+		_roam_left = randf_range(1.0, 2.5)
 		_show_facing()
 		_body.rotation.y = _yaw()
 		return
@@ -134,11 +142,20 @@ func _aim(dir: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	if _state != State.DEAD:
-		_body.rotation.y = lerp_angle(_body.rotation.y, _yaw(), minf(1.0, TURN_SPEED * delta))
-		if _rig != null:
-			_rig.speed = velocity.length() if _state == State.WALK else 0.0
-			_rig.charge = 1.0 - clampf(_timer / CHARGE_TIME, 0.0, 1.0) if _state == State.CHARGE else 0.0
-			_rig.leap = sin((1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0)) * PI) if _state == State.JUMP else 0.0
+		if _rig == null:
+			_body.rotation.y = lerp_angle(_body.rotation.y, _yaw(), minf(1.0, TURN_SPEED * delta))
+			return
+		# Turns on its feet while wandering and snaps round to pounce.
+		var rate := 3.2 if _state == State.WALK else 14.0
+		var gap := angle_difference(_body.rotation.y, _yaw())
+		_body.rotation.y += clampf(gap * minf(1.0, delta * (5.0 if _state == State.WALK else 16.0)), -rate * delta, rate * delta)
+		_rig.speed = velocity.length() if _state == State.WALK else 0.0
+		_rig.charge = 1.0 - clampf(_timer / CHARGE_TIME, 0.0, 1.0) if _state == State.CHARGE else 0.0
+		_rig.air = 1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0) if _state == State.JUMP else -1.0
+		_rig.leap = sin(_rig.air * PI) if _state == State.JUMP else 0.0
+		_rig.hover = _body.position.y
+		var flicker := 0.08 * sin(Time.get_ticks_msec() * 0.0032 + _rig._time)
+		_core_light.light_energy = 1.1 + flicker + 1.8 * maxf(_rig.charge, _rig.leap * 0.6)
 
 const GLOW := Color(1.0, 0.55, 0.16)
 const FLASH: float = 0.6
@@ -160,7 +177,8 @@ func _build_lights() -> void:
 	_eye_light.position = EYE
 	_eye_light.rotation = Vector3(-0.27, PI, 0.0)
 	_body.add_child(_eye_light)
-	for foot in FEET:
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_eye_light)
+	for foot in FEET.slice(0, 0):
 		var leg := OmniLight3D.new()
 		leg.light_color = GLOW
 		leg.light_energy = 0.35
@@ -170,6 +188,20 @@ func _build_lights() -> void:
 		leg.position = foot
 		_body.add_child(leg)
 		_leg_lights.append(leg)
+
+## One warm light from the furnace. The rest of the glow is painted by the rig.
+func _build_core_light() -> void:
+	_core_light = OmniLight3D.new()
+	_core_light.light_color = _rig.light
+	_core_light.light_energy = 1.1
+	_core_light.omni_range = 3.6
+	_core_light.omni_attenuation = 1.4
+	_core_light.light_cull_mask = 1
+	_core_light.shadow_enabled = false
+	_core_light.position = Vector3(0.0, 1.5, 0.5)
+	_body.add_child(_core_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_core_light)
+	_leg_lights.append(_core_light)
 
 func _set_lights(on: bool) -> void:
 	if _eye_light != null:
@@ -189,7 +221,7 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3.ZERO
 	match _state:
 		State.WALK:
-			move = _walk()
+			move = _walk(delta)
 		State.CHARGE:
 			_update_charge()
 			if _timer <= 0.0:
@@ -256,14 +288,48 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if health <= 0.0:
 		_die()
 
-func _walk() -> Vector3:
+func _walk(delta: float) -> Vector3:
 	if _in_jump_range():
 		_begin_charge()
 		return Vector3.ZERO
+	if _rig != null:
+		return _roam(delta)
 	var drift: Vector3 = Vector3(sin(Time.get_ticks_msec() * 0.001), 0.0, cos(Time.get_ticks_msec() * 0.0013))
 	var move: Vector3 = drift.normalized() * Scale.metres(WALK_SPEED)
 	_aim(move)
 	return move
+
+## Each spider picks its own way, eases in and out of a walk, pauses now and then and turns from walls.
+func _roam(delta: float) -> Vector3:
+	_roam_left -= delta
+	if _roam_left <= 0.0:
+		if not _resting and randf() < 0.35:
+			_resting = true
+			_roam_left = randf_range(0.4, 0.9)
+		else:
+			_resting = false
+			_roam_left = randf_range(1.4, 2.8)
+			_heading = _open_way(_heading.rotated(Vector3.UP, randf_range(-1.4, 1.4)))
+	elif not _resting and _blocked(_heading):
+		_heading = _open_way(_heading.rotated(Vector3.UP, PI * 0.75 * (1.0 if randf() < 0.5 else -1.0)))
+	_aim(_heading)
+	var ahead := Vector3(sin(_body.rotation.y), 0.0, cos(_body.rotation.y))
+	# Slows to turn on the spot.
+	var want := 0.0 if _resting else clampf(ahead.dot(_heading), 0.0, 1.0)
+	_pace = move_toward(_pace, want, delta * 3.0)
+	return ahead * Scale.metres(WALK_SPEED) * 1.15 * _pace
+
+func _blocked(way: Vector3) -> bool:
+	return test_move(global_transform, way * 0.9)
+
+func _open_way(way: Vector3) -> Vector3:
+	var side := 1.0 if randf() < 0.5 else -1.0
+	for i in 8:
+		var turn: float = side * ceilf(i / 2.0) * PI / 4.0 * (1.0 if i % 2 == 1 else -1.0)
+		var other := way.rotated(Vector3.UP, turn)
+		if not _blocked(other):
+			return other
+	return way
 
 func _jump_reach() -> float:
 	return Scale.metres(JUMP_SPEED * JUMP_TIME) + _contact_reach()
@@ -276,6 +342,7 @@ func _in_jump_range() -> bool:
 
 func _begin_charge() -> void:
 	_state = State.CHARGE
+	_pace = 0.0
 	_timer = CHARGE_TIME
 	_face_player()
 	_set_warning(true)
@@ -331,7 +398,7 @@ func _start_jump() -> void:
 func _update_jump_pose() -> void:
 	var t: float = 1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0)
 	var hop: float = sin(t * PI)
-	_body.position.y = 0.35 * hop
+	_body.position.y = (0.55 if _rig != null else 0.35) * hop
 	if _rig == null:
 		_body.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
 	_paint(HIT)
@@ -339,6 +406,9 @@ func _update_jump_pose() -> void:
 func _begin_recover() -> void:
 	_state = State.RECOVER
 	_timer = RECOVER_TIME
+	_heading = _jump_dir
+	_resting = false
+	_roam_left = 0.0
 	_reset_pose()
 
 func _reset_pose() -> void:
@@ -351,6 +421,8 @@ func _reset_pose() -> void:
 
 func _die() -> void:
 	_state = State.DEAD
+	if _rig != null:
+		_body.position.y = 0.0
 	velocity = Vector3.ZERO
 	_set_warning(false)
 	_show_facing()

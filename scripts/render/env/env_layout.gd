@@ -4,6 +4,7 @@ extends RefCounted
 
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Vault := preload("res://scripts/render/env/env_vault.gd")
+const Path := preload("res://scripts/render/env/env_path.gd")
 const SCALE := 1.15
 const WALL_GAP := 0.12
 
@@ -26,6 +27,8 @@ static var _rng := RandomNumberGenerator.new()
 static var _small := false
 static var _arena := false
 static var _loose := false
+## How close to the middle a group may stand. Below zero keeps the usual distance.
+static var _core := -1.0
 static var _avoid: Array = []
 static var _large := false
 static var _spare := 1.0
@@ -41,7 +44,7 @@ static func clear() -> void:
 	hazards.clear()
 
 static func has(biome: String) -> bool:
-	return biome in ["forge", "clinic", "vault", "undercity"]
+	return biome in ["forge", "clinic", "vault", "undercity"] or Props.Later.FLOORS.has(biome)
 
 static func build(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary], seed_value: int, arena: bool = false) -> void:
 	_root = root
@@ -65,15 +68,19 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	_large = area > 500.0
 	var walls: Array = []
 	var open: Array = []
-	var store: Callable = {"forge": _forge_store, "vault": _vault_store, "clinic": _clinic_store, "undercity": _crate_pile}[biome]
+	var store: Callable = {"forge": _forge_store, "vault": _vault_store, "clinic": _clinic_store, "undercity": _crate_pile}.get(biome, _later_store)
 	if arena:
 		# Boss arenas keep their floor open, with supplies along the walls.
-		if biome != "forge":
-			_fill_arena()
+		_fill_arena()
 		if biome == "undercity":
 			_place_group(_barrel_pile)
-		for i in 3:
+		for i in (2 if biome == "forge" else 3):
 			_place_group(store)
+		_fill_hazards()
+		_finish()
+		return
+	if Props.Later.FLOORS.has(biome):
+		_fill_later(area)
 		_fill_hazards()
 		_finish()
 		return
@@ -149,7 +156,105 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	_fill_hazards()
 	_finish()
 
-## Machinery along the walls of the later floors' arenas, round the pillars and gates already there.
+# Later floors list their groups in themes/<id>.gd.
+
+static func _groups() -> Dictionary:
+	return Props.Later.FLOORS[_biome].GROUPS
+
+static func _named(short: String) -> String:
+	var ways := short.split("|")
+	return "%s-%s" % [_biome, ways[_rng.randi_range(0, ways.size() - 1)]]
+
+static func _later_groups(list: String) -> Array:
+	return (_groups().get(list, []) as Array).map(func(g: Array) -> Callable: return _later_group.bind(g))
+
+## Sets out a block of one kind of table: two rows of three now and then, else two rows of two or one row of four.
+static func _place_block(short: String) -> bool:
+	var kind := _named(short)
+	var shapes: Array = [[2, 2], [4, 1]]
+	if _rng.randf() < 0.35:
+		shapes.push_front([3, 2])
+	for shape in shapes:
+		var items: Array = []
+		for r in shape[1]:
+			var row: Array = []
+			for c in shape[0]:
+				row.append_array([kind, 0.2])
+			row.pop_back()
+			items.append_array(_line(row, 0.2, r * (_size(kind).y + 0.4)))
+		var make := func() -> Array: return items.duplicate(true)
+		if _place_free(make, 1.6, 1.8, [0]) or _place_free(make, 1.2, 1.4, [0, 1]):
+			return true
+	return false
+
+static func _later_group(group: Array) -> Array:
+	var kinds: Array = (group[1 if _small else 0] as Array).map(func(k) -> Variant: return k if k is float else _named(k))
+	var items := _line(kinds, 0.2)
+	var box := _extent(items)
+	if group.size() > 2:
+		# Out on the floor the pieces line up through their middles.
+		for item in items:
+			item.at.y = box.get_center().y
+	return _flip(items)
+
+static func _later_store() -> Array:
+	var big: Array = EnvFloor._shuffled(_groups().get("arena_store", _groups().store) if _arena else _groups().store, _rng)
+	var little: Array = EnvFloor._shuffled(_groups().get("arena_small", _groups().small) if _arena else _groups().small, _rng)
+	if _small:
+		return _flip(_line([_named(big[0]), _named(little[0])], 0.15))
+	var items := _line([_named(big[0]), _named(big[1]), _named(little[0])], 0.15)
+	if _arena:
+		return items
+	var front := _extent(items).end.y + 0.65
+	items.append(_item(_named(big[2]), -0.7, front, PI))
+	items.append(_item(_named(little[1]), 0.7, front))
+	for item in items:
+		item.yaw += _rng.randf_range(-0.1, 0.1)
+	return _flip(items)
+
+static func _fill_later(area: float) -> void:
+	_spread = true
+	for make in _later_groups("lead"):
+		_place_group(make)
+	# Tables and islands claim the open floor before the walls fill up.
+	var open: Array = EnvFloor._shuffled(_later_groups("open"), _rng)
+	# Blocks of furniture need the most floor, so they often get first pick.
+	for i in open.size():
+		if (open[i].get_bound_arguments()[0] as Array).size() > 3 and _rng.randf() < 0.3:
+			open.push_front(open.pop_at(i))
+	var most: int = clampi(roundi(area / 150.0), 1, 4)
+	var placed := 0
+	_inward = true
+	for make in open:
+		if placed >= most:
+			break
+		var group: Array = make.get_bound_arguments()[0]
+		if group.size() > 3:
+			if _place_block(group[0][0]):
+				placed += 1
+		elif _place_free(make, 2.2, 2.4, [0]) or _place_free(make, 1.6, 1.8, [0]):
+			placed += 1
+	_inward = false
+	var walls: Array = EnvFloor._shuffled(_later_groups("walls"), _rng)
+	var budget: int = clampi(roundi(area / 75.0), 3, 8)
+	for make in walls:
+		if budget <= 0:
+			break
+		if _place_group(make):
+			budget -= 1
+	var want: int = clampi(roundi(area / 40.0), 6, 16)
+	for i in 6:
+		if props.size() >= want:
+			break
+		if i % 2 == 0 and _place_free(_later_store, 1.8, 1.8):
+			continue
+		if not _place_group(_later_store):
+			_small = true
+			_place_wall(_later_store(), true)
+			_small = false
+	_spread = false
+
+## Machinery along the walls of each arena, round the pillars and gates already there.
 static func _fill_arena() -> void:
 	for f in EnvBiome.fittings:
 		var half: Vector2 = f.size * 0.5
@@ -163,6 +268,11 @@ static func _fill_arena() -> void:
 	_spare = 0.4
 	_spread = true
 	match _biome:
+		"forge":
+			_small = true
+			for make in [_ingot_store, _weld_bay, _steel_store, _scrap_bay, _power_stack, _cargo_stack]:
+				_place_wall(make.call(), true)
+			_small = false
 		"undercity":
 			for make in [_pipe_pair, func() -> Array: return _line(["pipe-pump"]), _pipe_run, func() -> Array: return _line(["pipe-manifold"]), _pipe_pair]:
 				_place_wall(make.call())
@@ -174,6 +284,13 @@ static func _fill_arena() -> void:
 				_place_bank()
 			_on_mat("console", "vault-ups", "")
 			_on_mat("cooler", "", "vault-battery")
+	if Props.Later.FLOORS.has(_biome):
+		_small = true
+		for i in 3:
+			_place_wall(_later_store(), true)
+		_small = false
+		for make in EnvFloor._shuffled(_later_groups("arena"), _rng):
+			_place_group(make)
 	_spread = false
 	_spare = 1.0
 
@@ -616,6 +733,7 @@ static func _fill_sewer(area: float) -> void:
 	var pipes: int = clampi(roundi(area / 110.0), 3, 6)
 	var crates: int = clampi(roundi(area / 35.0), 9, 16)
 	var laid := 0
+	_light_middle(area)
 	_open_pipes = EnvFloor._shuffled(["pipe-bend", "pipe-riser", "pipe-manifold", "pipe-pump"], _rng)
 	if _place_group(_pipe_run):
 		laid += 1
@@ -657,6 +775,45 @@ static func _fill_sewer(area: float) -> void:
 	if _rng.randf() < 0.6:
 		_place_wall(_line(["valve"]))
 	_small = false
+
+## Squatters' burn barrels near the middle, out of reach of the wall torches.
+## Rewards land in the middle itself, so they stand just off it.
+static func _light_middle(area: float) -> void:
+	var bounds := Rect2(_outline[0], Vector2.ZERO)
+	for p in _outline:
+		bounds = bounds.expand(p)
+	var spots: Array[Vector2] = []
+	var score: Dictionary = {}
+	var x := bounds.position.x + 2.0
+	while x <= bounds.end.x - 2.0:
+		var y := bounds.position.y + 2.0
+		while y <= bounds.end.y - 2.0:
+			var at := Vector2(x, y)
+			if Geometry2D.is_point_in_polygon(at, _outline):
+				spots.append(at)
+				score[at] = at.distance_to(_middle) - minf(EnvShapes.wall_distance(_outline, at), 6.0) * 1.2 + _rng.randf() * 1.5
+			y += 1.0
+		x += 1.0
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return score[a] < score[b])
+	var want: int = 1 if area < 420.0 else 2
+	var lit: Array[Vector2] = []
+	_loose = true
+	for tries in [[1.8, 1.8], [1.4, 1.2]]:
+		_core = tries[0]
+		for at in spots:
+			if lit.size() >= want:
+				break
+			if lit.any(func(o: Vector2) -> bool: return o.distance_to(at) < 8.0):
+				continue
+			var items := [_item("firebarrel", 0.0, 0.0, _rng.randf_range(-0.6, 0.6))]
+			var box := Rect2(-0.7, -0.7, 1.4, 1.4)
+			if _clear_spot(at, 0.0, box, tries[1], 1.0):
+				_commit(items, at, 0.0, box)
+				lit.append(at)
+		if not lit.is_empty():
+			break
+	_core = -1.0
+	_loose = false
 
 ## A pipe that rises out of the open floor and dives back into it.
 static func _place_free_pipe() -> bool:
@@ -728,7 +885,7 @@ static func pick(most: int) -> Array[Dictionary]:
 # Group building. Local x runs along the group, local z points out of its front, z 0 is its back.
 
 static func _size(kind: String) -> Vector2:
-	var s: Vector3 = EnvBiome.FITTINGS[kind] if EnvBiome.FITTINGS.has(kind) else Props.PROPS[kind]["solid"]
+	var s: Vector3 = EnvBiome.FITTINGS[kind] if EnvBiome.FITTINGS.has(kind) else Props.Later.FITTINGS[kind] if Props.Later.FITTINGS.has(kind) else Props.info(kind)["solid"]
 	return Vector2(s.x, s.z) * SCALE
 
 static func _item(kind: String, x: float, z: float, yaw: float = 0.0, extra: Dictionary = {}) -> Dictionary:
@@ -1085,6 +1242,9 @@ static func _drum_store() -> Array:
 	return _flip(items)
 
 static func _hazard_post() -> Array:
+	if Props.Later.FLOORS.has(_biome):
+		var h := _named(_groups().hazard)
+		return _line([h, h], 0.2)
 	match _biome:
 		"forge":
 			return _line(["explosive-barrel", "explosive-barrel"], 0.2)
@@ -1137,7 +1297,7 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 		if Geometry2D.is_point_in_polygon(p, shape):
 			return false
 	var core := _corners(origin, yaw, box)
-	if _near(core, _middle, 8.0 if _arena else (2.6 if _loose else 3.2)) or _near(core, _stash, 1.3):
+	if _near(core, _middle, 8.0 if _arena else (_core if _core >= 0.0 else (2.6 if _loose else 3.2))) or _near(core, _stash, 1.3):
 		return false
 	for other in _avoid:
 		if _biome == "undercity":
@@ -1171,6 +1331,12 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 			for y in range(from.y, to.y + 1):
 				if Vault.laid.has(Vector2i(x, y)):
 					return false
+	if Path.active():
+		var area := Rect2(core[0], Vector2.ZERO)
+		for p in core:
+			area = area.expand(p)
+		if Path.touches(area, 0.25):
+			return false
 	var spaced := _corners(origin, yaw, box.grow(gap))
 	for other in _taken:
 		if not Geometry2D.intersect_polygons(spaced, other.shape).is_empty():
@@ -1189,7 +1355,7 @@ static func _place_wall(items: Array, any_wall: bool = false) -> bool:
 	if items.is_empty():
 		return false
 	var box := _extent(items)
-	var gap: float = 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2, "forge": 2.0 if _arena else 1.5}.get(_biome, 2.0))
+	var gap: float = 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2, "forge": 1.2 if _arena else 1.5}.get(_biome, 1.3 if Props.Later.FLOORS.has(_biome) else 2.0))
 	var chosen := _wall_choice(box, any_wall, gap)
 	if chosen.is_empty():
 		return false
@@ -1307,9 +1473,9 @@ static func _commit(items: Array, origin: Vector2, yaw: float, box: Rect2) -> vo
 		var turn: float = yaw + float(item.yaw)
 		var spot := Vector3(at.x, 0.0, at.y)
 		var kind: String = item.kind
-		if EnvBiome.FITTINGS.has(kind):
+		if EnvBiome.FITTINGS.has(kind) or Props.Later.FITTINGS.has(kind):
 			var before := _solid.size()
-			EnvBiome._place(_root, kind, spot, rad_to_deg(turn), EnvBiome.FITTINGS[kind], _solid, _biome)
+			EnvBiome._place(_root, kind, spot, rad_to_deg(turn), EnvBiome.FITTINGS.get(kind, Vector3.ONE), _solid, _biome)
 			# Long furniture is covered by a chain of circles.
 			var s := _size(kind)
 			if s.x > s.y * 1.6 and _solid.size() > before:
@@ -1323,7 +1489,7 @@ static func _commit(items: Array, origin: Vector2, yaw: float, box: Rect2) -> vo
 		if kind == "vault-extinguisher":
 			EnvBiome.mounts.append(prop)
 			hazards.append(prop)
-		elif kind in ["clinic-oxygen", "toxic-barrel", "explosive-barrel"]:
+		elif kind in ["clinic-oxygen", "toxic-barrel", "explosive-barrel"] or Props.Later.PROPS.get(kind, {}).get("blast", false):
 			hazards.append(prop)
 		else:
 			props.append(prop)

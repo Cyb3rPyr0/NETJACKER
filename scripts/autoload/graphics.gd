@@ -106,11 +106,14 @@ func apply() -> void:
 	var view := tree.root
 	view.msaa_3d = MSAA[values.aa]
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	view.scaling_3d_scale = values.scale / 100.0
+	if not view.size_changed.is_connected(fit_scale):
+		view.size_changed.connect(fit_scale)
+	fit_scale()
+	view.mesh_lod_threshold = 3.0
 	Engine.max_fps = values.fps
 	if offered("vsync"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
-	RenderingServer.directional_shadow_atlas_set_size(2048 if values.shadows == 1 else 4096, true)
+	RenderingServer.directional_shadow_atlas_set_size(1024 if values.shadows == 1 else 2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if values.shadows == 1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	for group in [LIGHTS_GROUP, EFFECTS_GROUP, DEBRIS_GROUP, VIEW_GROUP]:
 		for node in tree.get_nodes_in_group(group):
@@ -120,12 +123,26 @@ func apply() -> void:
 	var key := _world.get_node_or_null("KeyLight") as DirectionalLight3D
 	if key != null:
 		key.shadow_enabled = values.shadows > 0
-		key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if values.shadows == 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		# The camera keeps one distance, so a single tight shadow map covers the view.
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		key.directional_shadow_max_distance = 42.0
+		key.directional_shadow_fade_start = 0.9
 	var holder := _world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if holder != null and holder.environment != null:
 		holder.environment.glow_enabled = values.glow
 		holder.environment.adjustment_enabled = values.brightness != 100
 		holder.environment.adjustment_brightness = values.brightness / 100.0
+
+## Most pixels the 3D view is drawn with, before the render scale.
+const CAP := 1920.0 * 1080.0
+const CAP_MOBILE := 1280.0 * 720.0
+
+func fit_scale() -> void:
+	var view := (Engine.get_main_loop() as SceneTree).root
+	var pixels := float(view.size.x * view.size.y)
+	var cap := CAP_MOBILE if mobile else CAP
+	var fit := sqrt(cap / pixels) if pixels > cap else 1.0
+	view.scaling_3d_scale = maxf(fit * values.scale / 100.0, 0.25)
 
 ## Puts a node under these options and applies them to it now.
 static func follow(node: Node, group: String) -> void:
@@ -135,13 +152,16 @@ static func follow(node: Node, group: String) -> void:
 
 func fit(node: Node) -> void:
 	if node.is_in_group(VIEW_GROUP):
-		(node as SubViewport).msaa_3d = MSAA[values.aa]
+		(node as SubViewport).msaa_3d = MSAA[mini(values.aa, 2)]
 		return
 	if node.is_in_group(EFFECTS_GROUP):
 		(node as Node3D).visible = values.effects == 1
 	elif node.is_in_group(DEBRIS_GROUP):
 		(node as Node3D).visible = values.debris
 	elif node.is_in_group(LIGHTS_GROUP):
+		if node.has_method("bake"):
+			node.bake(values.lights)
+			return
 		var i := 0
 		for child in node.get_children():
 			if child is OmniLight3D:

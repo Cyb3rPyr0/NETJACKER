@@ -63,7 +63,7 @@ func _strike(node: Node, origin: Vector2, amount: float) -> bool:
 	if body == null:
 		return false
 	var at := Vector2(body.global_position.x, body.global_position.z)
-	if origin.distance_to(at) > radius:
+	if origin.distance_to(at) > radius + float(body.get_meta("reach", 0.0)):
 		return false
 	var hit_dir: Vector2 = origin.direction_to(at)
 	if hit_dir == Vector2.ZERO:

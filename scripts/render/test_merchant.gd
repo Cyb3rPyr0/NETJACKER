@@ -32,5 +32,5 @@ static func line() -> String:
 static func build() -> Node3D:
 	var model: Node3D = MODEL.instantiate() as Node3D
 	model.name = "Merchant"
-	Toon.paint(model, BRIGHTEN, 0.006, TONES)
+	Toon.paint(model, BRIGHTEN, 0.006, TONES, 0.006)
 	return model

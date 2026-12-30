@@ -1,6 +1,8 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Four flat colour steps picked by a key light fixed to the view, so the player keeps
 // the drawn look from every facing. Room lights still add on top.
+// With `many`, one surface holds every paint of a model: UV.x picks one from `tones`.
 
 uniform vec3 step_dark : source_color;
 uniform vec3 step_mid : source_color;
@@ -8,21 +10,43 @@ uniform vec3 step_light : source_color;
 uniform vec3 step_high : source_color;
 uniform float self_light = 0.75;
 uniform vec3 tint = vec3(1.0);
+uniform bool many = false;
+uniform vec3 tones[64] : source_color;
+// How strongly each paint shines. Below zero it takes no tint.
+uniform float shine[16];
+uniform bool room_lit = true;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
+varying flat int slot;
+
+void vertex() {
+	slot = int(UV.x);
+	// hatch_hook
+}
+
+#include "res://scripts/render/env/env_lamps.gdshaderinc"
 
 void fragment() {
 	float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
-	vec3 tone = step_dark;
-	if (lit > 0.95) {
-		tone = step_high;
-	} else if (lit > 0.77) {
-		tone = step_light;
-	} else if (lit > 0.45) {
-		tone = step_mid;
+	int shade = lit > 0.95 ? 3 : (lit > 0.77 ? 2 : (lit > 0.45 ? 1 : 0));
+	vec3 tone;
+	float own = self_light;
+	vec3 dye = tint;
+	if (many) {
+		tone = tones[slot * 4 + shade];
+		own = shine[slot];
+		if (own < 0.0) {
+			own = -own;
+			dye = vec3(1.0);
+		}
+	} else {
+		tone = shade == 3 ? step_high : (shade == 2 ? step_light : (shade == 1 ? step_mid : step_dark));
 	}
-	ALBEDO = tone * tint;
-	EMISSION = tone * tint * self_light;
+	ALBEDO = tone * dye;
+	EMISSION = tone * dye * own;
+	if (room_lit) {
+		EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

@@ -38,8 +38,13 @@ const OUTLINES: Dictionary = {
 	],
 }
 
-## Later floors give their special rooms shapes of their own. Door walls stay where the Forge has them.
+## Each floor gives its special rooms shapes of their own. Door walls stay where the first outlines had them.
 const THEMED: Dictionary = {
+	"forge": {
+		"shop": [[-10, -7], [10, -7], [10, 7], [-10, 7]],
+		"item": [[-8, -10], [8, -10], [10, -8], [10, 8], [8, 10], [-8, 10], [-10, 8], [-10, -8]],
+		"boss": [[-14, -14], [14, -14], [18, -10], [18, 10], [14, 14], [-14, 14], [-18, 10], [-18, -10]],
+	},
 	"undercity": {
 		"shop": [[-6, -7], [6, -7], [10, -3], [10, 3], [6, 7], [-6, 7], [-10, 3], [-10, -3]],
 		"item": [[-4, -10], [4, -10], [10, -4], [10, 4], [4, 10], [-4, 10], [-10, 4], [-10, -4]],
@@ -65,6 +70,8 @@ const MIDDLE_SEARCH_GAP := 2.4
 static func outline(shape_name: String, biome: String = "forge") -> PackedVector2Array:
 	var points := PackedVector2Array()
 	var themed: Dictionary = THEMED.get(biome, {})
+	if EnvPanels.Later.has(biome):
+		themed = EnvPanels.Later.LOOKS[biome].SHAPES
 	for corner in themed.get(shape_name, OUTLINES.get(shape_name, WIDE)):
 		points.append(Vector2(corner[0], corner[1]))
 	return points

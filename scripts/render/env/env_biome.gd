@@ -11,7 +11,7 @@ const MODELS: Dictionary = {
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "surgery": "clinic-surgery", "pod": "clinic-pod",
 	"curtain": "clinic-curtain", "shelf": "clinic-shelf", "equip": "clinic-equip", "fridge": "clinic-fridge", "lockers": "clinic-lockers", "medcounter": "clinic-counter", "curtain-open": "clinic-curtain-open",
 	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "pipe-bend": "sewer-pipe-bend", "pipe-riser": "sewer-pipe-riser", "pipe-manifold": "sewer-pipe-manifold", "pipe-pump": "sewer-pipe-pump",
-	"bench": "forge-bench", "stock": "forge-stock", "lathe": "forge-lathe", "ladle": "forge-ladle", "control": "forge-control", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
+	"bench": "forge-bench", "stock": "forge-stock", "lathe": "forge-lathe", "ladle": "forge-ladle", "control": "forge-control", "hatch": "sewer-hatch", "firebarrel": "sewer-firebarrel", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
 	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
@@ -60,6 +60,7 @@ const FITTINGS: Dictionary = {
 	"bench": Vector3(1.9, 1.0, 0.8), "stock": Vector3(2.0, 2.0, 0.75),
 	"lathe": Vector3(2.2, 1.3, 0.8), "ladle": Vector3(1.7, 1.6, 1.3), "control": Vector3(1.5, 2.0, 0.7),
 	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
+	"firebarrel": Vector3(1.1, 1.2, 1.1),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const PropLava := preload("res://scripts/render/env/env_prop_lava.gd")
@@ -72,6 +73,9 @@ static var fittings: Array[Dictionary] = []
 
 static var _floors: Dictionary = {}
 static var _walls: Dictionary = {}
+
+static func title(id: String) -> String:
+	return Props.Later.FLOORS[id].NAME if Props.Later.FLOORS.has(id) else NAMES.get(id, "THE FORGE")
 
 static func tones(id: String) -> Dictionary:
 	return TONES.get(id, {})
@@ -449,6 +453,8 @@ static func _rack() -> Array:
 		parts.append([Vector3(0.38, 0.35 + row * 0.3, 0.33), Vector3(0.06, 0.06, 0.03), "orange"])
 	return parts
 
+static var _outlined: Dictionary = {}
+
 ## Same paints and ink as the room panels, so a prop matches the floor it stands on.
 static func _panel_paint(root: Node3D) -> void:
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -464,7 +470,10 @@ static func _panel_paint(root: Node3D) -> void:
 					var dull := paint.duplicate()
 					dull.resource_name = "gun"
 					source.surface_set_material(surface, dull)
-		var made: Array[ArrayMesh] = EnvPanels.outlined(source)
+		var key := [mesh.mesh, source != mesh.mesh]
+		if not _outlined.has(key):
+			_outlined[key] = EnvPanels.outlined(source)
+		var made: Array[ArrayMesh] = _outlined[key]
 		if made.is_empty():
 			continue
 		mesh.mesh = made[0]
@@ -476,7 +485,18 @@ static func _panel_paint(root: Node3D) -> void:
 			mesh.add_child(extra)
 
 static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary], biome: String) -> void:
-	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
+	if Props.Later.FITTINGS.has(kind):
+		var piece: Node3D = Props.later(kind)
+		var full: Vector3 = Props.Later.FITTINGS[kind] * 1.15
+		piece.scale = Vector3.ONE * 1.15
+		piece.position = at
+		piece.rotation.y = deg_to_rad(yaw)
+		root.add_child(piece)
+		fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(full.x, full.z)})
+		EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
+		solid.append({"at": at, "radius": maxf(full.x, full.z) * 0.45})
+		return
+	var packed: PackedScene = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % MODELS[kind])
 	var model: Node3D = packed.instantiate() as Node3D
 	if FITTINGS.has(kind):
 		Props.paint_kit(model, str(MODELS[kind]).begins_with("vault"), biome == "forge")
@@ -484,6 +504,9 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 	else:
 		Props.paint_kit(model, false, true)
 	PropLava.add(model, MODELS[kind])
+	if kind == "firebarrel":
+		EnvLights.flame(model, Vector3(0.0, 1.2, 0.0), 1.5, at)
+		EnvLights.flame(model, Vector3(0.1, 1.2, 0.08), 1.0, at + Vector3(3.0, 0.0, 1.0))
 	model.scale = Vector3.ONE * 1.15
 	var grown: Vector3 = size * 1.15
 	fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(grown.x, grown.z)})

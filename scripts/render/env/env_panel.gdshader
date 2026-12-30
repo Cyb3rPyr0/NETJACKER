@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Grey panels in four flat steps with drawn ink. The vertex colour picks the paint.
 
 uniform vec4 tones[36] : source_color;
@@ -36,6 +37,7 @@ void fragment() {
 	vec3 tone = paint == LAMP ? lamp.rgb : tones[paint * 4 + shade].rgb;
 	ALBEDO = tone;
 	EMISSION = tone * (paint == LAMP ? vec3(1.0) : self_light * mood(world_at));
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

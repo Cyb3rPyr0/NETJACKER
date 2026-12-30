@@ -1,8 +1,9 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Damp sewer wood, iron and rope for the Undercity crates.
 // UV runs along the grain in metres. UV2 packs the spot on the board, its tint and a bevel flag.
 
-uniform int kind = 0; // 0 wood, 1 iron, 2 rope, 3 hollow, 4 stencil
+uniform int kind = 0; // -1: joined by mesh_join.gd, kind in COLOR.r. 0 wood, 1 iron, 2 rope, 3 hollow, 4 stencil
 uniform bool loose = false; // plain boxes thrown off when a crate breaks
 uniform float self_light = 0.7;
 uniform vec3 c12 : source_color = vec3(0.30, 0.21, 0.15);
@@ -22,10 +23,12 @@ uniform vec3 c11 : source_color = vec3(0.36, 0.26, 0.17);
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying vec3 local_at;
 varying vec3 local_n;
+varying flat int what;
 
 void vertex() {
 	local_at = VERTEX;
 	local_n = NORMAL;
+	what = kind >= 0 ? kind : int(round(COLOR.r * 16.0));
 }
 
 float hash(vec2 p) {
@@ -68,7 +71,7 @@ void fragment() {
 	vec2 w = local_at.xz + vec2(local_at.y * 1.3, local_at.y * 0.7);
 	vec3 tone;
 
-	if (kind == 0) {
+	if (what == 0) {
 		vec3 deep = c0;
 		vec3 pale = c1;
 		tone = mix(deep, pale, tint);
@@ -104,22 +107,22 @@ void fragment() {
 			float moss = smoothstep(0.66, 0.72, fbm(w * 9.0 + 3.0) + damp * 0.2 - 0.2 * step(0.5, local_n.y));
 			tone = mix(tone, c3 * (0.8 + 0.4 * noise(w * 60.0)), moss * 0.6);
 		}
-	} else if (kind == 1) {
+	} else if (what == 1) {
 		tone = mix(c4, c5, tint);
 		float rust = smoothstep(0.5, 0.62, fbm(w * 22.0));
 		tone = mix(tone, c6, rust * 0.75 * (1.0 - tint * 0.6));
 		tone = mix(tone, tone * 1.5 + c0 * 0.15, bevel);
-	} else if (kind == 2) {
+	} else if (what == 2) {
 		float twist = step(0.5, fract(g.x * 28.0 + g.y * 30.0));
 		tone = mix(c7, c8, twist);
-	} else if (kind == 3) {
+	} else if (what == 3) {
 		tone = c9;
-	} else if (kind == 5) {
+	} else if (what == 5) {
 		tone = c12 * (0.8 + tint * 0.5);
 		float rust = smoothstep(0.48, 0.6, fbm(w * 12.0) + (0.3 - local_at.y) * 0.3);
 		tone = mix(tone, mix(c6, c12, 0.4) * 1.1, rust * 0.8);
 		tone *= 0.8 + 0.35 * noise(vec2((local_at.x + local_at.z) * 30.0, local_at.y * 4.0));
-	} else if (kind == 6) {
+	} else if (what == 6) {
 		tone = c13;
 		shade = 1.0;
 	} else {
@@ -127,7 +130,8 @@ void fragment() {
 	}
 	vec3 c = tone * shade;
 	ALBEDO = c;
-	EMISSION = kind == 6 ? c * self_light : c * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	EMISSION = what == 6 ? c * self_light : c * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

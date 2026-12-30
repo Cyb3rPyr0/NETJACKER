@@ -18,6 +18,9 @@ const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
 const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
+const Foe := preload("res://scripts/render/foes/foe.gd")
+const FoeData := preload("res://scripts/render/foes/foe_data.gd")
+const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
@@ -25,6 +28,7 @@ const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tsc
 const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
 const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
+const FloorLoader := preload("res://scripts/render/floor_loader.gd")
 const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
@@ -42,8 +46,6 @@ const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
-## Chance that a dead boss leaves a health module next to its item.
-const BOSS_MODULE_CHANCE: float = 0.5
 ## Chance of a key from each enemy, and from clearing a fight while a locked room waits.
 const ENEMY_KEY_CHANCE: float = 0.03
 const CLEAR_KEY_CHANCE: float = 0.10
@@ -122,7 +124,10 @@ var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
 var _biome: String = "forge"
+## Floors played this run, in order.
+var _floors_done: Array[String] = []
 var _music: Node
+var _loader: FloorLoader
 var _fight_started_msec: int = 0
 var _fight_hurt: bool = false
 var _fight_health: int = 0
@@ -160,6 +165,9 @@ func _ready() -> void:
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
+	_loader = FloorLoader.new()
+	_loader.name = "Loader"
+	add_child(_loader)
 	Graphics.live.attach(self)
 	_show_main_menu()
 
@@ -185,6 +193,8 @@ func _show_main_menu() -> void:
 	_kinds.clear()
 	Run.reset()
 	_player.call("revive")
+	$Player/Weapon.call("set_weapon", PISTOL)
+	_drop_portal()
 	_player.visible = false
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	$Hud.visible = false
@@ -256,6 +266,8 @@ func _build_lounge() -> void:
 		item.open = 0.0
 		_doors.append(item)
 	_build_lounge_furniture(north_z)
+	EnvLights.bake(self)
+	EnvRoom.Batch.merge(self)
 	$Hud.set_room("LOUNGE")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
 	$Hud.show_prompt("WALK THROUGH THE DOOR TO START")
@@ -314,12 +326,7 @@ func _lounge_table(parent: Node3D, at: Vector3) -> void:
 
 func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
 	_lounge_model(parent, "lamp", at, Vector3(0.12, 1.4, 0.12))
-	var glow := OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.55, 0.22)
-	glow.light_energy = 1.8
-	glow.omni_range = 4.4
-	glow.position = at + Vector3(0, 1.55, 0)
-	parent.add_child(glow)
+	EnvLights.extra(self, at + Vector3(0, 1.55, 0), Color(1.0, 0.55, 0.22), 1.8, 4.4)
 
 
 func _lounge_screen(parent: Node3D, at: Vector3) -> void:
@@ -327,7 +334,7 @@ func _lounge_screen(parent: Node3D, at: Vector3) -> void:
 	_lounge_model(parent, "screen", at, Vector3(Scale.metres(180.0), height, 0.12), 1.55 - height * 0.5)
 
 
-func _start_floor() -> void:
+func _start_floor(load_first: bool = false) -> void:
 	_in_lounge = false
 	_pause.set("in_lounge", false)
 	_run_seed = int(Time.get_unix_time_from_system())
@@ -337,19 +344,97 @@ func _start_floor() -> void:
 	_layout = FloorGeneratorScript.generate(rng)
 	var pick := RandomNumberGenerator.new()
 	pick.seed = _run_seed + 17
-	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
+	var biomes: Array[String] = _all_floors()
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
+	_floors_done = [_biome]
+	_read_layout()
+	_play_floor_music()
+	Run.stats.begin(EnvBiome.title(_biome))
+	_pause.set("run_seed", _run_seed)
+	$Hud.hide_summary()
+	_begin_floor(load_first, func() -> void: _enter_room(Vector2i(0, 1)))
+
+## Enters the first room of a floor, behind the loading screen when `load_first` is set.
+func _begin_floor(load_first: bool, enter: Callable) -> void:
+	if not load_first:
+		enter.call()
+		return
+	_drop_portal()
+	_wipe_content()
+	_clear_enemies()
+	_doors.clear()
+	_pause.call("set_allow_pause", false)
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	# One room of each look, and a few fights for their props.
+	var rooms: Array[Callable] = []
+	var seen: Dictionary = {}
+	for cell: Vector2i in _layout.cells:
+		if cell == _layout.start_cell:
+			continue
+		var kind := _kind_for(cell)
+		var look := kind if kind in EnvShapes.SPECIAL else "fight"
+		if int(seen.get(look, 0)) >= (3 if look == "fight" else 1):
+			continue
+		seen[look] = int(seen.get(look, 0)) + 1
+		rooms.append(_sample_room.bind(cell))
+	_loader.run(self, _biome, EnvBiome.title(_biome), rooms, func() -> void:
+		_cell = _layout.start_cell
+		_player.process_mode = Node.PROCESS_MODE_INHERIT
+		_pause.call("set_allow_pause", true)
+		enter.call())
+
+func _sample_room(cell: Vector2i) -> Dictionary:
+	_cell = cell
+	EnvRoom.clear(self)
+	var spec := _room_spec(cell)
+	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
+	_plan_props(spec.outline, int(spec.seed), true)
+	var at := Vector3(built.middle.x, 0.0, built.middle.y)
+	_player.global_position = at
+	$Camera.call("_snap")
+	return {"at": at, "props": _props.map(func(p: Dictionary) -> String: return str(p.kind))}
+
+func _all_floors() -> Array[String]:
+	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
+	biomes.append_array(EnvPanels.Later.LOOKS.keys())
+	return biomes
+
+func _floors_left() -> Array[String]:
+	var left: Array[String] = []
+	for b in _all_floors():
+		if not _floors_done.has(b):
+			left.append(b)
+	return left
+
+func _read_layout() -> void:
 	_cell = _layout.start_cell
 	_kinds.clear()
 	var cells: Array = _layout.cells
 	var kinds: Array = _layout.room_kinds
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
-	_play_floor_music()
-	Run.stats.begin(str(EnvBiome.NAMES.get(_biome, "THE FORGE")))
-	_pause.set("run_seed", _run_seed)
-	$Hud.hide_summary()
-	_enter_room(Vector2i(0, 1))
+
+## Moves on to a floor not yet played this run. Gear, scrap and health come along.
+func _next_floor(load_first: bool = false) -> void:
+	_layout = null
+	_wipe_content()
+	_state.clear()
+	_drop_debris()
+	_cleared.clear()
+	_visited.clear()
+	_locked = false
+	var left := _floors_left()
+	_biome = left[Run.rng.randi_range(0, left.size() - 1)]
+	_floors_done.append(_biome)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _run_seed + _floors_done.size() * 7919
+	_layout = FloorGeneratorScript.generate(rng)
+	_read_layout()
+	Run.stats.floor_name = EnvBiome.title(_biome)
+	_begin_floor(load_first, func() -> void:
+		_enter_room(Vector2i(0, 1))
+		_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
+		_prompt_left = 3.0)
 
 func _enter_room(from_dir: Vector2i) -> void:
 	_entry_dir = from_dir
@@ -391,7 +476,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
 	if kind == "boss" and bool(_room_state().get("boss_drop", false)):
 		_raise_portal(true)
-	$Hud.set_room("%s  %s %d,%d" % [str(EnvBiome.NAMES.get(_biome, "THE FORGE")), kind.to_upper(), _cell.x, _cell.y])
+	$Hud.set_room("%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
 
@@ -503,6 +588,7 @@ func _clear_enemies() -> void:
 		if is_instance_valid(enemy):
 			enemy.free()
 	_enemies.clear()
+	FoeFx.clear(get_tree())
 
 func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -512,45 +598,57 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	if kind == "boss":
 		_spawn_boss()
 		return
+	var floor_foes: Dictionary = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge)
 	if kind == "miniboss":
-		_spawn_group(SPIDER_SCENE, "Spider", 1, outline, rng, spots)
-		if not _enemies.is_empty() and _enemies[0].has_method("make_miniboss"):
-			_enemies[0].call("make_miniboss")
+		var chief: Node3D = Foe.make(floor_foes.chief)
+		add_child(chief)
+		chief.global_position = _enemy_spot(outline, rng, spots)
+		chief.call("make_miniboss")
+		adopt_enemy(chief)
 		return
-	var spiders: int = SPIDER_COUNT + (2 if kind == "challenge" else 0)
-	var drones: int = DRONE_COUNT + (1 if kind == "challenge" else 0)
-	_spawn_group(SPIDER_SCENE, "Spider", spiders, outline, rng, spots)
-	_spawn_group(DRONE_SCENE, "Drone", drones, outline, rng, spots)
-	if rng.randf() < 0.55:
-		_spawn_group(CHARGER_SCENE, "Charger", 1, outline, rng, spots)
-	elif rng.randf() < 0.7:
-		_spawn_group(SHOOTER_SCENE, "Shooter", 1, outline, rng, spots)
-	if rng.randf() < 0.4:
-		_spawn_group(BEETLE_SCENE, "Beetle", 1, outline, rng, spots)
-	if rng.randf() < 0.35:
-		_spawn_group(LASER_SCENE, "Laser", 1, outline, rng, spots)
+	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
+	var pack := Vector3.INF
+	for id in FoeData.pick(_biome, rng, 3.0 if kind == "challenge" else 0.0):
+		if old.has(id):
+			_spawn_group(old[id], id.capitalize(), 1, outline, rng, spots)
+			continue
+		var enemy: Node3D = Foe.make(id)
+		add_child(enemy)
+		if FoeData.FOES[id].has("pack"):
+			if pack == Vector3.INF:
+				pack = _enemy_spot(outline, rng, spots)
+			enemy.global_position = pack + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.8, 0.8))
+			enemy.set("minion", _enemies.any(func(o): return o.get("id") == id))
+		else:
+			enemy.global_position = _enemy_spot(outline, rng, spots)
+		adopt_enemy(enemy)
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
+func adopt_enemy(enemy: Node3D) -> void:
+	enemy.connect("died", _on_enemy_died.bind(enemy))
+	_enemies.append(enemy)
+
 func _make_one_elite() -> void:
 	for enemy in _enemies:
-		if enemy != null and enemy.has_method("make_elite"):
+		if enemy != null and enemy.has_method("make_elite") and not FoeData.FOES.get(enemy.get("id"), {}).has("pack"):
 			enemy.call("make_elite")
 			return
 
 
 ## The boss waits on the far side of the arena from the door the player came through.
 func _spawn_boss() -> void:
-	var enemy: Node3D = BOSS_SCENE.instantiate() as Node3D
+	var id: String = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).boss
+	if _biome != "transit" and Run.rng.randf() < FoeData.VISIT:
+		id = FoeData.FLOORS.market.boss
+	var enemy: Node3D = Foe.make(id)
 	enemy.name = "Boss"
 	add_child(enemy)
 	enemy.global_position = -_player.global_position.limit_length(BOSS_REACH)
-	_enemies.append(enemy)
-	if enemy.has_signal("died"):
-		enemy.died.connect(_on_enemy_died.bind(enemy))
-	if enemy.has_signal("health_changed"):
-		enemy.health_changed.connect(_on_boss_health)
-		$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("MAX_HEALTH")))
+	adopt_enemy(enemy)
+	enemy.connect("health_changed", _on_boss_health)
+	$Hud.call("name_boss", enemy.get("title"))
+	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	for i in range(count):
@@ -565,10 +663,13 @@ func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: Packe
 func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
+	preload("res://scripts/render/test_death_fx.gd").blow(self, enemy)
 	Run.kills += 1
 	Run.stats.add("kills")
 	if _player != null and _player.has_method("note_kill"):
 		_player.call("note_kill")
+	if enemy.get("minion") == true:
+		return
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
@@ -643,7 +744,7 @@ func _has_room(cell: Vector2i) -> bool:
 	return false
 
 func _physics_process(delta: float) -> void:
-	if _player == null or _on_main_menu:
+	if _player == null or _on_main_menu or _loader.busy:
 		return
 	if _death_left >= 0.0:
 		_death_left -= delta
@@ -675,7 +776,7 @@ func _physics_process(delta: float) -> void:
 		var outward: Vector3 = door.outward
 		if (_player.global_position - door.at).dot(outward) > 0.15:
 			if _in_lounge:
-				_start_floor()
+				_start_floor(true)
 				return
 			if _has_room(_cell + door.dir):
 				_cell += door.dir
@@ -726,6 +827,10 @@ func _move_doors(delta: float) -> void:
 		door.door.position = door.closed + Vector3.UP * DOOR_LIFT * shown
 		# Solid from the moment the room locks, so nobody is caught in the doorway.
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
+		if door.has("mark"):
+			var lit: Material = door.marks[0 if wanted or _in_lounge else 1]
+			if door.mark.material_override != lit:
+				door.mark.material_override = lit
 	if opening:
 		Sfx.play(self, Sfx.DOOR_OPEN, "DoorOpenSfx")
 	if closing:
@@ -772,6 +877,7 @@ func _on_died() -> void:
 	_death_left = 2.6
 
 func _on_room_cleared() -> void:
+	FoeFx.clear(get_tree())
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
 	Run.stats.add("rooms")
@@ -782,8 +888,13 @@ func _on_room_cleared() -> void:
 			var choices: Array = POOL.pick_choices(1, Run.rng)
 			if not choices.is_empty():
 				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
-			if Run.rng.randf() < BOSS_MODULE_CHANCE:
-				_spawn_pickup(_player.global_position + Vector3(-1.2, 0, 0), "module", 1)
+			# Every dead boss leaves a heart container opposite its item.
+			var spot: Vector3 = _player.global_position + Vector3(-1.2, 0, 0)
+			for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				spot = _player.global_position + way * 1.2
+				if debris_fits(spot + way * 0.4) and debris_fits(spot):
+					break
+			_spawn_pickup(spot, "container", 1)
 		_state[_cell] = saved
 		_raise_portal(false)
 		return
@@ -875,7 +986,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 12 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, (8 if _theme() == "boss" else 18) if EnvPanels.Later.has(_biome) else 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:
@@ -1073,8 +1184,9 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	# In an arranged room the mimic takes the place of one of its crates.
 	var hiding: Dictionary = {}
 	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
+		var masks: Array = EnvPanels.Later.LOOKS[_biome].GROUPS.mimic.map(func(k: String) -> String: return _biome + "-" + k) if EnvPanels.Later.has(_biome) else []
 		for i in range(_props.size() - 1, -1, -1):
-			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases", "vault-boxes", "vault-flight"]:
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases", "vault-boxes", "vault-flight"] or str(_props[i].kind) in masks:
 				hiding = _props[i]
 				_props.remove_at(i)
 				break
@@ -1090,6 +1202,8 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	prop.call("setup", "mimic", "mimic")
 	if _biome == "undercity":
 		prop.set("disguise", "wood-crate")
+	elif EnvPanels.Later.has(_biome):
+		prop.set("disguise", _biome + "-" + EnvPanels.Later.LOOKS[_biome].GROUPS.mimic[0])
 	elif KIT_PROPS.has(_biome):
 		prop.set("disguise", _biome + "-case")
 	if not hiding.is_empty():
@@ -1105,8 +1219,9 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 
 
 func reveal_mimic(at: Vector3) -> void:
-	var enemy: Node3D = SPIDER_SCENE.instantiate() as Node3D
-	enemy.name = "MimicSpider"
+	var chief: String = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).chief
+	var enemy: Node3D = SPIDER_SCENE.instantiate() as Node3D if _biome in ["forge", "undercity"] else Foe.make(chief)
+	enemy.name = "Mimic"
 	add_child(enemy)
 	enemy.global_position = at
 	if enemy.has_signal("died"):
@@ -1131,7 +1246,7 @@ func barrel_blast(at: Vector3, radius: float) -> void:
 		if body == null or not body.has_method("take_damage"):
 			continue
 		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
-		if offset.length() <= radius:
+		if offset.length() <= radius + float(body.get_meta("reach", 0.0)):
 			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
 	if _player != null and _flat_distance(at) <= radius:
 		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)
@@ -1225,6 +1340,7 @@ func _spawn_market(saved: Dictionary) -> void:
 	if data != null:
 		weapon_id = data.resource_path.get_file().get_basename()
 	stand.call("setup", look, "%s  1 HEART" % str(choice.get("display_name", "ITEM")).to_upper(), weapon_id)
+	stand.call("set_price", 1, true)
 	add_child(stand)
 	stand.global_position = EnvInterior.MARKET_SPOT
 	_content.append(stand)
@@ -1345,7 +1461,9 @@ func _spawn_shop(saved: Dictionary) -> void:
 			var weapon: Resource = data.get("weapon") as Resource
 			if weapon != null:
 				weapon_id = weapon.resource_path.get_file().get_basename()
-		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), _shop_price(int(data.get("price")))], weapon_id)
+		var cost: int = _shop_price(int(data.get("price")))
+		stand.call("setup", look_kind, "%s  %d SCRAP" % [str(data.get("display_name")).to_upper(), cost], weapon_id)
+		stand.call("set_price", cost)
 		add_child(stand)
 		stand.global_position = EnvInterior.shop_slot(i)
 		_content.append(stand)
@@ -1607,7 +1725,10 @@ func _check_portal() -> void:
 	if _portal == null or not is_instance_valid(_portal) or _floor_clear_left >= 0.0:
 		return
 	if bool(_portal.call("contains", _player.global_position)):
-		_show_run_summary("FLOOR CLEAR")
+		if not _floors_left().is_empty():
+			_next_floor(true)
+			return
+		_show_run_summary("RUN COMPLETE")
 		Run.stats.finish("wins")
 		_floor_clear_left = 2.8
 
@@ -1629,7 +1750,7 @@ func _stop_music() -> void:
 
 func _show_run_summary(title: String) -> void:
 	var seconds: int = int(Run.stats.now("time"))
-	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
+	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, int(Run.stats.now("visited")) if Run.stats.now("visited") > 0 else _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
 
 
 func _flash(text: String) -> void:
@@ -1643,7 +1764,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
 	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
-		_flash("HEALTH MODULE" if kind == "module" else kind.to_upper())
+		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
 func _beside_solid(at: Vector3) -> Vector3:

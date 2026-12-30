@@ -1,9 +1,14 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Painted Clinic and Server vault props. UV2.x picks a palette colour, UV2.y marks bevelled edges.
 
 uniform vec4 palette[28] : source_color;
 uniform int pick = -1; // one colour for loose debris
 uniform float self_light = 0.6;
+// Later floors use the weathered slots as plain colours.
+uniform bool clean = false;
+// Many props joined into one mesh by env_batch.gd, with each prop's own height in UV.y.
+uniform bool joined = false;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -13,7 +18,7 @@ varying vec3 local_at;
 void vertex() {
 	slot = pick >= 0 ? pick : int(UV2.x);
 	bevel = pick >= 0 ? 0.0 : UV2.y;
-	local_at = VERTEX;
+	local_at = joined ? vec3(UV.x, UV.y, 0.0) : VERTEX;
 }
 
 float hash(vec2 p) {
@@ -44,7 +49,7 @@ void fragment() {
 			float band = step(0.7, fract((local_at.x + local_at.z) * 2.0 + local_at.y * 1.2));
 			tone *= 1.0 + band * 0.25;
 		}
-		if (slot >= 20 && slot < 27) {
+		if (slot >= 20 && slot < 27 && !clean) {
 			// Weathered sewer iron, brass and stone.
 			vec2 w = local_at.xz + vec2(local_at.y * 1.3, local_at.y * 0.7);
 			float n = noise(w * 7.0) * 0.6 + noise(w * 19.0) * 0.3 + noise(w * 45.0) * 0.1;
@@ -74,6 +79,7 @@ void fragment() {
 		ALBEDO = c;
 		EMISSION = c * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	}
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

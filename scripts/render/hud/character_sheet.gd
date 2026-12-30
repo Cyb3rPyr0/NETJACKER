@@ -236,12 +236,13 @@ func _pose(weapon_id: String) -> void:
 	if _body == null:
 		_body = Body.new()
 		_view.add_child(_body)
-		_body.set_tint(Color(1.7, 1.7, 1.8))
+		_body.set_tint(Color(1.15, 1.15, 1.2) if Body.ROBOT else Color(1.7, 1.7, 1.8))
 		_body.face(Vector2(0.45, 1.0))
 		_body.set("_yaw", _body.get("_target_yaw"))
 	if _held != weapon_id:
 		_held = weapon_id
 		_body.equip(weapon_id)
+		preload("res://scripts/render/test_toon.gd").unlit(_body)
 		for i in 20:
 			_body.animate(0.05, Vector2.ZERO, false)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS

@@ -12,10 +12,20 @@ const LOOK := {"speed": 0.4, "scale": 1.5, "glow": 0.52, "crust": 0.58}
 ## How much of an opening each grate covers.
 const COVER := 0.58
 const STYLES := 8
+## Set routes round the furniture and floor markings of the special rooms, as the corners each tube passes.
+const ROUTES: Dictionary = {
+	"shop": [[Vector2(-9, -2), Vector2(9, -2)]],
+	"item": [[Vector2(-7, -9), Vector2(-7, 9)], [Vector2(7, -9), Vector2(7, 9)]],
+	"boss": [[Vector2(-13, -13), Vector2(-13, 9), Vector2(17, 9)], [Vector2(13, -13), Vector2(13, 13)]],
+}
 
 ## Plans the tubes through `cells` (cell -> centre). Returns a list of {cells, into, out}.
 ## `into` and `out` are the ways the lava flows at either end. A zero end is capped or joins another tube.
 static func plan(cells: Dictionary, outline: PackedVector2Array, doors: Array, spots: Dictionary, theme: String, rng: RandomNumberGenerator) -> Array:
+	if ROUTES.has(theme):
+		var routed := _routed(cells, ROUTES[theme])
+		if not routed.is_empty():
+			return routed
 	var cost: Dictionary = {}
 	for cell in cells:
 		var at: Vector2 = cells[cell]
@@ -89,6 +99,29 @@ static func plan(cells: Dictionary, outline: PackedVector2Array, doors: Array, s
 		if more.is_empty():
 			break
 		tubes.append(more)
+	return tubes
+
+## Lays tubes along set routes. Returns nothing when the floor does not hold them.
+static func _routed(cells: Dictionary, routes: Array) -> Array:
+	var at: Dictionary = {}
+	for cell in cells:
+		at[Vector2i((cells[cell] as Vector2).round())] = cell
+	var tubes: Array = []
+	for route: Array in routes:
+		var run: Array = []
+		for i in route.size() - 1:
+			var a := Vector2i(route[i])
+			var b := Vector2i(route[i + 1])
+			var step := (b - a).sign() * 2
+			var p := a if i == 0 else a + step
+			while true:
+				if not at.has(p):
+					return []
+				run.append(at[p])
+				if p == b:
+					break
+				p += step
+		tubes.append({"cells": run, "into": run[1] - run[0], "out": run[-1] - run[-2]})
 	return tubes
 
 ## Axis of every straight cell inside a tube: 0 along x, 1 along y. Bends, ends and joints hold -1.

@@ -154,6 +154,12 @@ func _update_fire(delta: float) -> void:
 			_fire_timer = FIRE_INTERVAL
 		return
 	_fire_timer -= delta
+	if _rig != null and EnvPanels.biome == "station" and _fire_timer <= 0.0 and randf() < 0.5:
+		_fire_timer = FIRE_INTERVAL + 1.0
+		var way := Vector3(_player.global_position.x - global_position.x, 0, _player.global_position.z - global_position.z).normalized()
+		var s := 1.0 if randf() < 0.5 else -1.0
+		preload("res://scripts/render/foes/foe_zone.gd").make(get_parent(), global_position, way.rotated(Vector3.UP, -0.7 * s), {"shape": 1, "length": 9.0, "width": 0.5, "warn": 0.7, "live": 1.4, "spin": s, "beam": 1.0, "colour": Color(1, 0.25, 0.2), "follow": self})
+		return
 	if _fire_timer <= 0.0 and _player != null:
 		_charging = true
 		_charge_left = TELEGRAPH
@@ -268,7 +274,8 @@ func _build_lights() -> void:
 	_eye_light.shadow_enabled = false
 	_eye_light.light_cull_mask = 1
 	add_child(_eye_light)
-	for i in range(4):
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_eye_light)
+	for i in range(0):
 		var lamp := OmniLight3D.new()
 		lamp.light_color = GLOW
 		lamp.light_energy = 0.35

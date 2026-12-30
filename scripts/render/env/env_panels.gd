@@ -10,6 +10,7 @@ const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.png"
 const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-sewage.png")
 const GRATE_TEX: Texture2D = preload("res://assets/textures/undercity-grate.png")
 const Toon := preload("res://scripts/render/test_toon.gd")
+const Later := preload("res://scripts/render/env/env_theme.gd")
 const DIR := "res://assets/models/panels/"
 
 ## Size the models were built to, in metres.
@@ -87,6 +88,8 @@ static func floor_material() -> ShaderMaterial:
 	return _calm
 
 static func material() -> ShaderMaterial:
+	if _paint == null and Later.has(biome):
+		_paint = Later.material(biome)
 	if _paint == null:
 		var tones := PackedColorArray()
 		var palette: Dictionary = EnvBiome.tones(biome)
@@ -337,6 +340,7 @@ static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D], p
 		var drawn := MultiMeshInstance3D.new()
 		drawn.multimesh = many
 		drawn.material_override = paint if paint != null else material()
+		drawn.set_meta("places", chunks[key])
 		root.add_child(drawn)
 
 static func single(mesh: ArrayMesh, place: Transform3D) -> MeshInstance3D:
@@ -373,6 +377,8 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, turn: Basis, paint
 		_vertex(st, at + turn * points[i], turn * normals[i], paint)
 
 static func _mesh(stem: String, face: Vector3, lit: bool = false) -> ArrayMesh:
+	if Later.has(biome) and not stem.begins_with("floor-"):
+		return Later.mesh(biome, stem, lit or stem.begins_with("edge"))
 	var key: String = stem + " lit" if lit else stem
 	if not _meshes.has(key):
 		_meshes[key] = _build(stem, face, lit)
@@ -570,6 +576,8 @@ static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVec
 		var size: Vector3 = (bounds[_root(parent, spots[index[i]])] as AABB).size
 		size -= face * size.dot(face)
 		var width: float = minf(most, minf(size.x if size.x > 0.0 else 9.0, maxf(size.y, size.z)) * 0.3)
+		var grows := Vector3.ZERO
+		var line: Array[Vector3] = []
 		for j in 3:
 			var out: Vector3 = sums[spots[index[i + j]]]
 			out -= face * out.dot(face)
@@ -580,7 +588,12 @@ static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVec
 				grow.y = 0.0
 			if absf(out.z) < 0.2:
 				grow.z = 0.0
-			_vertex(st, points[index[i + j]] + grow - face * INK_DROP, face, INK)
+			grows += grow.abs()
+			line.append(points[index[i + j]] + grow - face * INK_DROP)
+		# A line that never leaves its face stays hidden under it.
+		if grows != Vector3.ZERO:
+			for p in line:
+				_vertex(st, p, face, INK)
 
 static func _root(parent: Dictionary, spot: Vector3i) -> Vector3i:
 	while parent[spot] != spot:

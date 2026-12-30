@@ -80,6 +80,11 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
+	if EnvPanels.Later.has(biome):
+		# Later floors are laid after their furniture, in env_theme.gd.
+		var none: Array[Dictionary] = []
+		var dark: Array[Dictionary] = []
+		return {"holes": none, "lamps": dark}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	var bounds := Rect2(outline[0], Vector2.ZERO)
@@ -213,7 +218,7 @@ static func _plan_crushers(root: Node3D, open: Dictionary, walk: Dictionary, bou
 			return
 
 ## Lays the Forge's detailed tiles, never the same one twice side by side. Returns its floor lamps.
-## Special rooms keep the lamps of their shell.
+## Special rooms are lit by their own fittings.
 static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int, theme: String, outline: PackedVector2Array, doors: Array, spots: Dictionary) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 13 + 611

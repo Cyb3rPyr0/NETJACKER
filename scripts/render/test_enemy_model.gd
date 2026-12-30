@@ -4,6 +4,8 @@ extends Node3D
 
 const SHADER: Shader = preload("res://scripts/render/test_enemy.gdshader")
 const Toon := preload("res://scripts/render/test_toon.gd")
+const SPIDER: Shader = preload("res://scripts/render/test_spider.gdshader")
+const Gait := preload("res://scripts/render/test_spider_gait.gd")
 
 const MODELS: Dictionary = {
 	"forge": {
@@ -13,6 +15,12 @@ const MODELS: Dictionary = {
 	},
 	"clinic": {
 		"drone": preload("res://assets/models/enemies/clinic-drone.glb"),
+	},
+	"undercity": {
+		"spider": preload("res://assets/models/enemies/forge-spider.glb"),
+	},
+	"station": {
+		"drone": preload("res://assets/models/enemies/forge-drone.glb"),
 	},
 	# Kept for companions, which are not in the game yet. No floor uses this key.
 	"companion": {
@@ -24,11 +32,23 @@ const LOOKS: Dictionary = {
 	"forge": {
 		"tones": ["5c5c60", "2c2c30", "8a8a8e", "141416", "38383c", "c09a34", "9a7a3a", "f06a10", "ffb040", "c09a34", "444448", "a02c08"],
 		"light": Color(1.0, 0.55, 0.16), "wear": 1.0,
+		# The spider has no silver: its light shell and steel take the darker metal.
+		"swaps": {"spider": {0: "444448", 2: "38383c"}},
 	},
 	# Clinical white metal. Its glow is the cyan of the Clinic's wall lamps.
 	"clinic": {
 		"tones": ["d6dcde", "343a42", "8a949c", "1a1d22", "b4bcc0", "a2abb1", "8a949c", "35d6ff", "a8eeff", "b4bcc0", "c2c9cc", "1a7c9c"],
 		"light": Color(0.4, 0.82, 1.0), "wear": 0.3,
+	},
+	# Rusty scrap spider.
+	"undercity": {
+		"tones": ["6e4630", "2a2420", "5a3c2a", "141210", "7a4a2a", "8a6a3a", "5a7a68", "f0b030", "ffe090", "8a6a3a", "4a3a2e", "8a5a18"],
+		"light": Color(1.0, 0.7, 0.25), "wear": 1.0,
+	},
+	# Survey drone in station colours.
+	"station": {
+		"tones": ["aaa69a", "303236", "80848a", "18191b", "c8682a", "b48e30", "9a6a3e", "ff4030", "ffb0a0", "b48e30", "66686a", "2a70a0"],
+		"light": Color(1.0, 0.3, 0.25), "wear": 0.7,
 	},
 	"companion": {
 		"tones": ["d4dada", "3a424e", "848e98", "1a1d24", "3e8a88", "c03a32", "aab4be", "f03028", "ff9a88", "c03a32", "b8c0c0", "901818"],
@@ -37,7 +57,7 @@ const LOOKS: Dictionary = {
 }
 ## While floors lack enemies of their own, every variant spawns on every floor.
 ## Turn this off to keep each variant on its own floor.
-const ANYWHERE := true
+const ANYWHERE := false
 const TURN_SPEED := 14.0
 ## Where the laser launcher's middle barrel is, and the gap between barrels.
 const LASER_MUZZLE := Vector3(0.0, 1.12, 0.64)
@@ -52,6 +72,11 @@ var speed := 0.0
 var drift := Vector3.ZERO
 var charge := 0.0
 var leap := 0.0
+## How far through a leap the spider is, or below zero on the ground.
+var air := -1.0
+## Height the body has been lifted off the floor.
+var hover := 0.0
+var _gait: Gait
 var _parts: Dictionary = {}
 var _rest: Dictionary = {}
 var _paints: Array[ShaderMaterial] = []
@@ -73,7 +98,7 @@ static func make(what: String, biome: String = "") -> Node3D:
 			if not variants.is_empty():
 				biome = variants.pick_random()
 	if not MODELS.has(biome) or not MODELS[biome].has(what):
-		return null
+		biome = "forge"
 	var body: Node3D = load("res://scripts/render/test_enemy_model.gd").new()
 	body._build(what, biome)
 	return body
@@ -86,9 +111,14 @@ func _build(what: String, biome: String) -> void:
 	var tones := PackedColorArray()
 	for tone in look["tones"]:
 		tones.append(Color(tone))
-	for i in 2:
+	var swaps: Dictionary = look.get("swaps", {}).get(what, {})
+	for slot in swaps:
+		tones[slot] = Color(swaps[slot])
+	for i in (5 if what == "spider" else 2):
 		var paint := ShaderMaterial.new()
-		paint.shader = SHADER
+		paint.shader = SPIDER if what == "spider" else SHADER
+		if i > 1:
+			paint.set_shader_parameter("part", i - 1)
 		paint.set_shader_parameter("palette", tones)
 		paint.set_shader_parameter("wear", look["wear"])
 		_paints.append(paint)
@@ -96,26 +126,37 @@ func _build(what: String, biome: String) -> void:
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
 	_paints[0].next_pass = outline
+	for i in range(2, _paints.size()):
+		_paints[i].next_pass = outline
 	var model: Node3D = (MODELS[biome][what] as PackedScene).instantiate()
 	add_child(model)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
-		for i in mesh.mesh.get_surface_count():
-			var lit: bool = mesh.mesh.surface_get_material(i).resource_name == "kitglow"
-			mesh.set_surface_override_material(i, _paints[1 if lit else 0])
+		var lit: bool = preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow"
+		var slot := 1 if lit else 0
+		if what == "spider" and not lit:
+			var part := String(mesh.name)
+			slot = 2 if part.begins_with("leg") else 3 if part.begins_with("shin") else 4 if part.begins_with("fang") else 0
+		mesh.set_surface_override_material(0, _paints[slot])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
 	_time = randf() * 10.0
+	if what == "spider":
+		_gait = Gait.new(self, _parts, _rest)
 
 func hit() -> void:
 	_flash = 0.12
+	if _gait != null:
+		_gait._drop_v -= 1.6
 
 func kick() -> void:
 	_kick = 1.0
 
 func die() -> void:
 	_dead = 0.0
+	if _gait != null:
+		_gait.die()
 	_shade("glow_power", 0.0)
 	_shade("heat", 0.0)
 
@@ -154,31 +195,17 @@ func _process(delta: float) -> void:
 	_shade("heat", maxf(_crouch, _kick))
 	match kind:
 		"spider":
-			_spider()
+			_spider(delta)
 		"drone":
 			_drone()
 		"laser":
 			_laser()
 
-func _spider() -> void:
-	var bob := absf(sin(_stride)) * 0.04 * _walk + sin(_time * 3.0) * 0.012
-	var shiver := sin(_time * 70.0) * 0.015 * _crouch
-	_pose("hull", Vector3(shiver, bob - 0.22 * _crouch, -0.1 * _crouch), Vector3(0.12 * _crouch - 0.2 * leap, 0.0, sin(_stride) * 0.04 * _walk))
+func _spider(delta: float) -> void:
+	_gait.step(delta, _crouch, air, global_position.y - hover)
 	var gape := 0.15 + sin(_time * 5.0) * 0.08 + 0.5 * maxf(_crouch, leap)
 	_pose("fang_l", Vector3.ZERO, Vector3(0, -gape, 0))
 	_pose("fang_r", Vector3.ZERO, Vector3(0, gape, 0))
-	for i in 4:
-		var hip: Vector3 = _rest["leg%d" % i]
-		var side := signf(hip.x)
-		var front := signf(hip.z)
-		var phase := _stride + (0.0 if i == 0 or i == 3 else PI)
-		var swing := sin(phase) * 0.32 * _walk
-		var lift := maxf(cos(phase), 0.0) * 0.3 * _walk
-		# Legs splay to crouch and reach out in the air.
-		var splay := 0.3 * _crouch
-		var reach := leap * 0.5 * front
-		_pose("leg%d" % i, Vector3(0, 0.1 * _crouch, 0), Vector3(0, swing * side + reach * -side, (lift + splay) * side))
-		_pose("shin%d" % i, Vector3.ZERO, Vector3(0, 0, (-splay * 0.6 + leap * 0.5) * side))
 
 func _drone() -> void:
 	var local := global_transform.basis.inverse() * drift

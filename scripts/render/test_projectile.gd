@@ -35,6 +35,7 @@ var _material: ShaderMaterial
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	monitoring = true
+	collision_mask |= 16
 	_material = ShotFx.bolt_material()
 	_material.set_shader_parameter("glow", bolt_glow)
 	$Mesh.material_override = _material

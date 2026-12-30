@@ -6,6 +6,11 @@ uniform float width = 0.009;
 
 void vertex() {
 	VERTEX += NORMAL * width;
+	// mesh_join.gd marks faces that get no line.
+	if (COLOR.g < 0.5) {
+		VERTEX = vec3(0.0);
+	}
+	// hatch_hook
 }
 
 void fragment() {
