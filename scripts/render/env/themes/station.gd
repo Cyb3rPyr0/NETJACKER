@@ -40,7 +40,7 @@ const LOOK: Dictionary = {
 	},
 }
 
-## Furniture groups, each [full, small]. Pieces stand side by side; a number leaves a gap and "a|b" picks one, "/" starts another row.
+## Furniture groups, each [full, small]. Pieces stand side by side; a number leaves a gap and "a|b" picks one.
 const GROUPS: Dictionary = {
 	"lead": [[["console", "comms", "cells"], ["console2", "cells"]]],
 	"walls": [
@@ -56,8 +56,8 @@ const GROUPS: Dictionary = {
 		[["chart"], ["chart"], true],
 		[["core", "cells"], ["core"], true],
 		[["hydro", "pot"], ["hydro"], true],
-		# Dining tables always stand together.
-		[["mess", 0.5, "mess", "/", "mess", 0.5, "mess"], ["mess", "/", "mess"], true, true],
+		# Dining tables stand in blocks of four, or now and then six.
+		[["mess", "mess", "mess", "mess"], ["mess", "mess", "mess", "mess"], true, true],
 		[["engine", "cart"], ["dock"], true],
 		[["scrap", "dock", "drums"], ["dock", "scrap"], true],
 	],

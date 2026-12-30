@@ -168,19 +168,28 @@ static func _named(short: String) -> String:
 static func _later_groups(list: String) -> Array:
 	return (_groups().get(list, []) as Array).map(func(g: Array) -> Callable: return _later_group.bind(g))
 
+## Sets out a block of one kind of table: two rows of three now and then, else two rows of two or one row of four.
+static func _place_block(short: String) -> bool:
+	var kind := _named(short)
+	var shapes: Array = [[2, 2], [4, 1]]
+	if _rng.randf() < 0.35:
+		shapes.push_front([3, 2])
+	for shape in shapes:
+		var items: Array = []
+		for r in shape[1]:
+			var row: Array = []
+			for c in shape[0]:
+				row.append_array([kind, 0.2])
+			row.pop_back()
+			items.append_array(_line(row, 0.2, r * (_size(kind).y + 0.4)))
+		var make := func() -> Array: return items.duplicate(true)
+		if _place_free(make, 1.6, 1.8, [0]) or _place_free(make, 1.2, 1.4, [0, 1]):
+			return true
+	return false
+
 static func _later_group(group: Array) -> Array:
-	var kinds: Array = (group[1 if _small else 0] as Array).map(func(k) -> Variant: return k if k is float or k == "/" else _named(k))
-	var items: Array = []
-	var back := 0.0
-	# "/" starts another row in front.
-	while not kinds.is_empty():
-		var cut: int = kinds.find("/")
-		var row := _line(kinds.slice(0, cut) if cut >= 0 else kinds, 0.2, back)
-		kinds = kinds.slice(cut + 1) if cut >= 0 else []
-		back = _extent(row).end.y + 0.6
-		items.append_array(row)
-	if group.size() > 3:
-		return _flip(items)
+	var kinds: Array = (group[1 if _small else 0] as Array).map(func(k) -> Variant: return k if k is float else _named(k))
+	var items := _line(kinds, 0.2)
 	var box := _extent(items)
 	if group.size() > 2:
 		# Out on the floor the pieces line up through their middles.
@@ -209,15 +218,21 @@ static func _fill_later(area: float) -> void:
 		_place_group(make)
 	# Tables and islands claim the open floor before the walls fill up.
 	var open: Array = EnvFloor._shuffled(_later_groups("open"), _rng)
+	# Blocks of furniture need the most floor, so they often get first pick.
+	for i in open.size():
+		if (open[i].get_bound_arguments()[0] as Array).size() > 3 and _rng.randf() < 0.3:
+			open.push_front(open.pop_at(i))
 	var most: int = clampi(roundi(area / 150.0), 1, 4)
 	var placed := 0
 	_inward = true
 	for make in open:
 		if placed >= most:
 			break
-		if _place_free(make, 2.2, 2.4, [0]) or _place_free(make, 1.6, 1.8, [0]):
-			placed += 1
-		elif (make.get_bound_arguments()[0] as Array).size() > 3 and _place_free(make, 1.3, 1.5, [0, 1]):
+		var group: Array = make.get_bound_arguments()[0]
+		if group.size() > 3:
+			if _place_block(group[0][0]):
+				placed += 1
+		elif _place_free(make, 2.2, 2.4, [0]) or _place_free(make, 1.6, 1.8, [0]):
 			placed += 1
 	_inward = false
 	var walls: Array = EnvFloor._shuffled(_later_groups("walls"), _rng)
