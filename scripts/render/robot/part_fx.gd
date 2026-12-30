@@ -37,6 +37,11 @@ var _mark: Node3D
 var stab := 0.0
 var snacks := 0.0
 var _snack_wait := 0.0
+## The snack about to leave the dispenser, its target and the wait for the flap.
+var _snack := ""
+var _snack_foe: Node3D
+var _snack_way := Vector3.BACK
+var _snack_left := -1.0
 var _stab_wait := 0.0
 var _stab_left := -1.0
 var _stab_foe: Node3D
@@ -65,6 +70,8 @@ func set_effects(effects: Dictionary) -> void:
 	snacks = float(effects.get("snacks", 0.0))
 	if effects.is_empty():
 		_snack_wait = 0.0
+	if snacks <= 0.0:
+		_snack_left = -1.0
 	var was := stab
 	stab = float(effects.get("stab", 0.0))
 	if stab != was or effects.is_empty():
@@ -125,6 +132,13 @@ func _physics_process(delta: float) -> void:
 ## The vending machine throws a random snack in place of the shove.
 func _update_snacks(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -> void:
 	_snack_wait -= delta
+	if _snack_left >= 0.0:
+		_snack_left -= delta
+		if off:
+			_snack_left = -1.0
+		elif _snack_left < 0.0:
+			_launch_snack(host)
+		return
 	if off or _snack_wait > 0.0 or host.get("invulnerable") == true:
 		return
 	var best: Node3D = null
@@ -139,16 +153,38 @@ func _update_snacks(delta: float, host: Node3D, alive: Array[Node3D], off: bool)
 	if best == null:
 		return
 	_snack_wait = SNACK_EVERY
-	var d := K.off(host.global_position, best.global_position).normalized()
+	_snack_way = K.off(host.global_position, best.global_position).normalized()
+	_snack = SNACK_BAG.pick_random()
+	if _snack == "donut" and not host.call("can_heal"):
+		_snack = "soda"
+	_snack_foe = best
+	_snack_left = host.get_node("Body").call("open_dispenser", K.v2(_snack_way), Shot.SNACKS[_snack][1])
+	Fx.Sfx.cue(host, "hatch-open", -12.0, 1.6, 0.08, 0.2)
+
+func _launch_snack(host: Node3D) -> void:
+	var foe: Node3D = _snack_foe if K.alive(_snack_foe) else null
+	_snack_foe = null
+	var d := _snack_way
+	if foe != null:
+		d = K.off(host.global_position, foe.global_position).normalized()
 	var from: Vector3 = host.get_node("Body").call("dispense", K.v2(d))
-	var what: String = SNACK_BAG.pick_random()
-	if what == "donut" and not host.call("can_heal"):
-		what = "soda"
+	if foe != null:
+		d = K.off(from, foe.global_position).normalized()
 	var power := snacks * float(host.get("gun_damage_mult")) * float(host.get("melee_mult"))
-	Shot.fire(host.get_parent(), "snack", from, d, {"snack": what, "target": best, "owner_body": host,
-		"speed": 16.0, "reach": SNACK_REACH + 5.0, "damage": power, "radius": 0.3, "lift": from.y - K.FLY})
-	Fx.flash(host.get_parent(), from, Shot.SNACKS[what][1], 1.6, 0.15)
+	var room := host.get_parent()
+	Shot.fire(room, "snack", from, d, {"snack": _snack, "target": foe, "owner_body": host,
+		"speed": 24.0, "reach": SNACK_REACH + 5.0, "damage": power, "radius": 0.3, "lift": from.y - K.FLY})
+	var c: Color = Shot.SNACKS[_snack][1]
+	var out := from + d * 0.25
+	Fx.flash(room, out, c, 2.6, 0.2)
+	Fx.blast(room, out, c, 1.3, 0.2)
+	Fx.spray(room, out, c, 10, 11.0, d * 1.5, 0.4)
+	for i in 3:
+		Fx.puff(room, out, d.rotated(Vector3.UP, (i - 1) * 0.9) * 3.0 + Vector3.UP * 0.5, c.lerp(Color(0.8, 0.8, 0.85), 0.6), 0.6, 0.4, 0.55)
+	Fx.cut(room, out, out + d * 2.2, c, 1.0, 0.14, Fx.STREAK)
+	Fx.jolt(host, 0.05)
 	Fx.Sfx.cue(host, "vend", -7.0, 1.0, 0.08, 0.2)
+	Fx.Sfx.cue(host, "lob", -10.0, 1.1, 0.08, 0.2)
 
 func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -> void:
 	_stab_wait -= delta

@@ -27,6 +27,7 @@ var _detail_text: Label
 var _cells: Array[Control] = []
 var _worn: Dictionary = {}
 var _past := false
+var _painted := 0
 ## Set when the sheet sits inside another screen.
 var bare := false
 
@@ -69,6 +70,7 @@ static func snapshot(player: Node) -> Dictionary:
 	for key in ["health", "max_health", "shielded", "gun_damage_mult", "melee_mult", "fire_interval_mult", "_speed_mult",
 			"dodge_max", "_dodge_refresh_mult", "_damage_mult", "_radius_mult"]:
 		body[key] = player.get(key)
+	body["reload"] = float((player.get("parts") as Dictionary).get("reload", 1.0))
 	body["cooldown"] = float(player.call("_ability_cooldown"))
 	body["ammo"] = int(gun.get("ammo"))
 	body["magazine"] = int(gun.call("_magazine"))
@@ -85,6 +87,10 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	for icon in _icons.values():
 		if icon.get_parent() != null:
 			icon.get_parent().remove_child(icon)
+	if _painted != Parts.Paint.stamp:
+		_painted = Parts.Paint.stamp
+		_exit_tree()
+		_icons.clear()
 	for child in _col.get_children():
 		_col.remove_child(child)
 		child.queue_free()
@@ -139,7 +145,7 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	_fact(facts, "SWINGS" if data.melee else "FIRE RATE", "%.1f/S" % (1.0 / maxf(data.fire_interval * float(_v(player, "fire_interval_mult")), 0.01)))
 	if not data.melee:
 		_fact(facts, "AMMO", str(int(_v(player, "magazine"))) if past else "%d / %d" % [int(_v(player, "ammo")), int(_v(player, "magazine"))])
-		_fact(facts, "RELOAD", "%.1fS" % data.reload_time)
+		_fact(facts, "RELOAD", "%.1fS" % (data.reload_time * _v(player, "reload")))
 
 	var parts: Array[Resource] = []
 	var owned: Array[Resource] = []
@@ -327,6 +333,7 @@ func _pose(weapon_id: String, chips: Array) -> void:
 	var worn := Parts.worn(chips)
 	for slot in Parts.SLOTS:
 		_body.fit_part(slot, str(worn.get(slot, "")))
+	_body.repaint()
 	Toon.unlit(_body)
 	var crawls: bool = _body.get("spider") != null
 	_frame_size = WIDE if crawls else PORTRAIT

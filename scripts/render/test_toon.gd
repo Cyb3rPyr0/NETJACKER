@@ -74,6 +74,8 @@ static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.
 				keys.append(key)
 	if fits and not keys.is_empty() and keys.size() <= SLOTS:
 		var one := many(keys, brighten, outline_width, tones)
+		one.set_meta("keys", keys)
+		one.set_meta("brighten", brighten)
 		tinted.append(one)
 		for node in meshes:
 			var mesh := node as MeshInstance3D
@@ -102,6 +104,19 @@ static func paint(root: Node3D, brighten: float = 1.0, outline_width: float = 0.
 
 ## One material holding every paint in `keys`. UV.x of each vertex picks its paint.
 static func many(keys: Array[String], brighten: float, outline_width: float, palette: Dictionary) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = TOON
+	material.set_shader_parameter("many", true)
+	fill(material, keys, brighten, palette)
+	if outline_width > 0.0:
+		var outline := ShaderMaterial.new()
+		outline.shader = OUTLINE
+		outline.set_shader_parameter("width", outline_width)
+		material.next_pass = outline
+	return material
+
+## Writes the paints of a material made by `many`.
+static func fill(material: ShaderMaterial, keys: Array[String], brighten: float, palette: Dictionary) -> void:
 	var steps := PackedColorArray()
 	var shine := PackedFloat32Array()
 	steps.resize(SLOTS * 4)
@@ -114,17 +129,8 @@ static func many(keys: Array[String], brighten: float, outline_width: float, pal
 			var tone := Color(str(tones[i]))
 			steps[k * 4 + i] = tone if lit else Color(tone.r * brighten, tone.g * brighten, tone.b * brighten)
 		shine[k] = (-1.0 if key in SOFT else -1.6) if lit else 0.75
-	var material := ShaderMaterial.new()
-	material.shader = TOON
-	material.set_shader_parameter("many", true)
 	material.set_shader_parameter("tones", steps)
 	material.set_shader_parameter("shine", shine)
-	if outline_width > 0.0:
-		var outline := ShaderMaterial.new()
-		outline.shader = OUTLINE
-		outline.set_shader_parameter("width", outline_width)
-		material.next_pass = outline
-	return material
 
 ## Models shown in menus stand apart from the room and take none of its light.
 static func unlit(root: Node3D) -> void:

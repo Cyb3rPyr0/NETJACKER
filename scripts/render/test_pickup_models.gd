@@ -16,10 +16,11 @@ const MODELS: Dictionary = {
 	"container": preload("res://assets/models/pickups/heart-container.glb"),
 	"key": preload("res://assets/models/pickups/key.glb"),
 	"ammo": preload("res://assets/models/pickups/ammo.glb"),
+	"data": preload("res://assets/models/pickups/data.glb"),
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.2, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "data": 0.2, "ammo": 0.16, "shield": 0.2}
 ## The heart that beats inside the canister, and where it hangs.
 const CORE: PackedScene = preload("res://assets/models/pickups/container-heart.glb")
 const CORE_AT := Vector3(-0.0176, 0.1734, 0.0542)
@@ -77,7 +78,7 @@ const TONES: Dictionary = {
 }
 
 ## The detailed pickups take a thinner ink line and paints of their own.
-const FINE: Array[String] = ["scrap", "heart", "half", "key", "container"]
+const FINE: Array[String] = ["scrap", "heart", "half", "key", "container", "data"]
 ## Tipped less, so the camera sees them as solid objects.
 const SOLID_TILT: float = deg_to_rad(-28.0)
 const FINE_TONES: Dictionary = {
@@ -98,6 +99,10 @@ const FINE_TONES: Dictionary = {
 	"heart2": ["8e1618", "c02424", "e63a34", "f4706a"],
 	"copper": ["5a2a14", "8a4420", "b0602e", "c87c44"],
 	"copperdark": ["3a1a0c", "5a2a14", "74381a", "8a4824"],
+	"data": ["5a28b0", "7c40e0", "9a60ff", "b080ff"],
+	"datadark": ["341470", "4a2098", "5e2cb8", "7038cc"],
+	"datalit": ["8a58e8", "a878ff", "c09aff", "d4b8ff"],
+	"dataglow": ["ecd8ff", "ecd8ff", "ecd8ff", "ecd8ff"],
 	"brass": ["5a4416", "846622", "a8882e", "c0a044"],
 }
 
@@ -112,7 +117,7 @@ static func build(kind: String) -> Node3D:
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
 	if fine and kind != "key":
 		var idle := Idle.new()
-		idle.beats = kind != "scrap"
+		idle.beats = kind != "scrap" and kind != "data"
 		if kind == "container":
 			idle.core = CORE.instantiate() as Node3D
 			Toon.paint(idle.core, BRIGHTEN, 0.0035, tones)

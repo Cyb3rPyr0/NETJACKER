@@ -159,7 +159,7 @@ func _physics_process(delta: float) -> void:
 
 	if invulnerable:
 		_dodge_time_left -= delta
-		_move_velocity = _dodge_direction * DODGE_SPEED
+		_move_velocity = _dodge_direction * DODGE_SPEED * float(parts.get("glide", 1.0))
 		_knockback = Vector2.ZERO
 		_dodge_strike()
 		if _dodge_time_left <= 0.0:
@@ -207,6 +207,10 @@ func _update_body(delta: float) -> void:
 			if get_tree().get_first_node_in_group("enemy") != null:
 				Sfx.cue(self, "low-health", -8.0, 1.0, 0.0)
 	_floor_glow.rotation.y = _body.rotation.y
+
+func repaint() -> void:
+	_body.repaint()
+	_floor_glow.repaint()
 
 func hold_weapon(weapon_id: String) -> void:
 	if _body == null:
@@ -256,7 +260,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	if from_direction != Vector2.ZERO and not parts.has("steady"):
 		_knockback = from_direction.normalized() * KNOCKBACK_SPEED
 	hit_invulnerable = true
-	_hit_invuln_left = HIT_INVULNERABLE_TIME
+	_hit_invuln_left = HIT_INVULNERABLE_TIME + float(parts.get("grace", 0.0))
 	_hit_flash_left = HIT_FLASH_TIME
 	_paint_body(HIT_TINT)
 	Sfx.cue(self, "hurt", -2.0)
@@ -302,7 +306,7 @@ func _dodge_strike() -> void:
 		if dist > 1.15 + float(body.get_meta("reach", 0.0)) or not body.has_method("take_damage"):
 			continue
 		_dodge_hits[body] = true
-		body.call("take_damage", 1.0, _dodge_direction, 40.0)
+		body.call("take_damage", 1.0 + float(parts.get("ram", 0.0)), _dodge_direction, 40.0)
 
 
 func _try_dodge(input_dir: Vector2) -> void:
@@ -459,7 +463,13 @@ func equip_chip(data: Resource) -> void:
 	if slot != "":
 		var id: String = str(data.get("id"))
 		var effects: Dictionary = Parts.info(slot, id).get("effects", {})
-		parts.merge(effects, true)
+		for key: String in effects:
+			# Melee bonuses from several parts add up.
+			if key == "melee" and parts.has(key):
+				parts[key] = float(parts[key]) * float(effects[key])
+			else:
+				parts[key] = effects[key]
+		_damage_mult *= float(effects.get("pulse", 1.0))
 		_read_parts()
 		_body.fit_part(slot, id)
 		Sfx.cue(self, "install", -6.0)

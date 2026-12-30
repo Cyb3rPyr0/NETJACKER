@@ -61,6 +61,7 @@ var _scrap_label: Label
 var _ability_label: Label
 var _ability_bar: HudBar
 var _gun: TextureRect
+var _gun_live: Control
 var _weapon_label: Label
 var _ammo_label: Label
 var _ammo_row: HudAmmo
@@ -81,6 +82,9 @@ var _reroll: RerollChoice
 var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
+var _data_label: Label
+## In the workshop the data count is what is stored. In a run it is what is carried.
+var _data_home := false
 var _summary_panel: PanelContainer
 var _summary: Label
 var _summary_rows: GridContainer
@@ -120,6 +124,9 @@ func bind(player: Node, weapon: Node) -> void:
 		Run.cybernetics_changed.connect(_on_cybernetics)
 	if not Run.keys_changed.is_connected(_on_keys):
 		Run.keys_changed.connect(_on_keys)
+	if not Run.data_changed.is_connected(_on_data):
+		Run.data_changed.connect(_on_data)
+	_on_data()
 	_scrap = Run.scrap
 	_on_keys(Run.keys)
 	_on_cybernetics()
@@ -239,7 +246,7 @@ func show_head_prompt(text: String, action: String) -> void:
 func show_summary(text: String) -> void:
 	_build()
 	_summary.text = text.get_slice("\n", 0)
-	var won := _summary.text.contains("COMPLETE")
+	var won := _summary.text.contains("COMPLETE") or _summary.text.contains("EXTRACTED")
 	Art.shadow(_summary, 5.0, Art.CYAN if won else Art.PINK)
 	for row in _summary_rows.get_children():
 		_summary_rows.remove_child(row)
@@ -293,6 +300,19 @@ func _on_scrap(scrap: int) -> void:
 	_scrap = scrap
 	_refresh()
 
+func set_data_home(home: bool) -> void:
+	_build()
+	_data_home = home
+	_data_label.text = ""
+	_on_data()
+
+func _on_data() -> void:
+	_build()
+	var now := str(Run.records.data if _data_home else Run.data)
+	if _data_label.text != "" and _data_label.text != now:
+		_pop(_data_label)
+	_data_label.text = now
+
 func _on_keys(keys: int) -> void:
 	_build()
 	if _key_label.text != "" and _key_label.text != str(keys):
@@ -320,6 +340,20 @@ func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_weapon_label.text = display_name.to_upper()
 	var id: String = Models.model_id(weapon_id)
 	_gun.texture = GUNS[id] if GUNS.has(id) else load("res://assets/ui/hud/gun_%s.png" % id)
+	# Custom colours need the model itself.
+	var painted: bool = not Models.Paint.chosen("weapon").is_empty()
+	if painted and _gun_live == null:
+		_gun_live = preload("res://scripts/render/hud/item_view.gd").new(Vector2i(248, 132), true)
+		_gun_live.set("zoom", 1.22)
+		_gun_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_gun.add_child(_gun_live)
+	_gun.self_modulate.a = 0.0 if painted else 1.0
+	if _gun_live != null:
+		_gun_live.visible = painted
+		if painted:
+			_gun_live.call("show_item", load("res://data/weapons/%s.tres" % id))
+		else:
+			_gun_live.call("clear")
 
 func _on_health(health: int, max_health: int) -> void:
 	var before := _health
@@ -542,7 +576,12 @@ func _build_vitals(root: Control) -> void:
 	scrap.add_child(Art.icon(Art.KEY, 34.0))
 	_key_label = Art.slant("", 26, Art.GOLD)
 	_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_key_label.custom_minimum_size = Vector2(36, 0)
 	scrap.add_child(_key_label)
+	scrap.add_child(Art.icon(Art.DATA, 34.0))
+	_data_label = Art.slant("", 26, Art.VIOLET)
+	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	scrap.add_child(_data_label)
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:

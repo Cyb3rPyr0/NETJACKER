@@ -166,6 +166,10 @@ func _fill_side() -> void:
 	for i in rows.size():
 		_fact(a if i < 7 else b, rows[i][1], figure(record, rows[i][0]), Art.PALE, px)
 	_section(b, "LOOT")
+	var carried := int(record.get("data", 0))
+	if carried > 0:
+		var kept := Records.won(record) or Records.extracted(record)
+		_fact(b, "DATA KEPT" if kept else "DATA LOST", str(carried), Art.VIOLET if kept else Art.PINK, px)
 	for row in Table.LOOT:
 		if row[0] != "scrap":
 			_fact(b, row[1], figure(record, row[0]), Art.PALE, px)

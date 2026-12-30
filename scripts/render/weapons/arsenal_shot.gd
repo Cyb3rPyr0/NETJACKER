@@ -7,16 +7,17 @@ const Fx := K.Fx
 const Kit := preload("res://scripts/render/foes/shot_kit.gd")
 const Glow := preload("res://scripts/render/test_shot_fx.gd")
 
-## Snack: model, colour.
+## Snack: model, the colour of its effect, trail.
 const SNACKS := {
-	"soda": ["can", Color(0.3, 0.7, 1.0)],
-	"crisps": ["crisps", Color(1.0, 0.35, 0.1)],
-	"bar": ["bar", Color(0.75, 0.4, 1.0)],
-	"gum": ["gum", Color(1.0, 0.45, 0.75)],
-	"ice": ["capsule", Color(0.6, 0.9, 1.0)],
-	"donut": ["donut", Color(1.0, 0.6, 0.8)],
-	"energy": ["can", Color(0.6, 1.0, 0.2)],
+	"soda": ["snack_can", Color(0.15, 0.4, 1.0), Glow.RIBBON], # knockback
+	"crisps": ["crisps", Color(1.0, 0.4, 0.05), Glow.RIBBON], # burn
+	"bar": ["bar", Color(1.0, 0.1, 0.12), Glow.RIBBON], # heavy hit
+	"gum": ["gum", Color(1.0, 0.3, 0.85), Glow.RIBBON], # slow
+	"ice": ["ice_pop", Color(0.5, 0.92, 1.0), Glow.HELIX], # freeze
+	"donut": ["donut", Color(0.25, 1.0, 0.35), Glow.HELIX], # heal
+	"energy": ["snack_can", Color(1.0, 0.88, 0.1), Glow.HELIX], # speed and ammo
 }
+const SNACK_SIZE := 1.6
 const LOOKS := {
 	"grenade": ["grenade", 1.5, Color(1.0, 0.6, 0.2)],
 	"rocket": ["missile", 1.3, Color(1.0, 0.5, 0.15)],
@@ -61,6 +62,8 @@ var _state := "fly"
 var _held: Node3D
 var _carry := 0.0
 var _done := false
+var _span := 5.0
+var _sway := 0.0
 
 static func fire(host: Node, what: String, at: Vector3, way: Vector3, o: Dictionary) -> Node3D:
 	var s = load("res://scripts/render/weapons/arsenal_shot.gd").new()
@@ -85,7 +88,7 @@ func _build() -> void:
 	rotation.y = Fx.yaw(dir)
 	var look: Array = LOOKS.get(kind, ["", 1.0, Color.WHITE])
 	if kind == "snack":
-		look = [SNACKS[snack][0], 1.4, SNACKS[snack][1]]
+		look = [SNACKS[snack][0], SNACK_SIZE, SNACKS[snack][1]]
 	colour = look[2]
 	if look[0] != "":
 		_model = Kit.make(_look, look[0], colour, look[1])
@@ -99,6 +102,13 @@ func _build() -> void:
 			Fx.glow(_model, Fx.HALO, colour, 3.2)
 			Fx.bit(_model, "ball", Vector3.ONE * 0.6, Color(1.0, 0.85, 1.0))
 			_tail = Glow.trail(_look, Glow.HELIX, colour, 1.4, 3.0)
+		"snack":
+			if K.alive(target):
+				_span = maxf(K.off(_start, target.global_position).length(), 1.5)
+			_sway = (1.0 if randf() < 0.5 else -1.0) * clampf(_span * 0.12, 0.2, 0.8)
+			_model.scale = Vector3.ONE * 0.6
+			Fx.glow(_look, Fx.HALO, colour, 1.7)
+			_tail = Glow.trail(_look, SNACKS[snack][2], colour, 0.7 if SNACKS[snack][2] == Glow.HELIX else 1.0, 3.0)
 		"toast":
 			_tail = Glow.trail(_look, Glow.FLAME, colour, 0.7, 1.8)
 		"grenade":
@@ -168,6 +178,9 @@ func _fly(delta: float) -> void:
 		_steer(delta)
 	if kind == "rocket":
 		speed = minf(speed + 10.0 * delta, 20.0)
+	elif kind == "snack":
+		# Bursts out, hangs at the top of its arc, then slams down.
+		speed = lerpf(26.0, 11.0, clampf(_age / 0.12, 0.0, 1.0)) + maxf(_flown / _span - 0.55, 0.0) * 30.0
 	var step := speed * delta
 	var from := global_position
 	var w := K.wall(self, from, from + dir * (step + radius))
@@ -208,7 +221,7 @@ func _move(step: float, delta: float) -> void:
 		"disc", "chakram", "toast":
 			_model.rotation.y += delta * 25.0
 		"snack":
-			_model.rotation += Vector3(10.0, 6.0, 0.0) * delta
+			_tumble(delta)
 		"plasma":
 			_model.scale = Vector3.ONE * (1.0 + sin(_age * 20.0) * 0.08)
 	if _tick <= 0.0 and kind in ["rocket", "toast"]:
@@ -217,6 +230,24 @@ func _move(step: float, delta: float) -> void:
 			Fx.puff(get_parent(), _look.global_position - dir * 0.7, Vector3.UP * 0.5, Color(0.6, 0.6, 0.62), 0.6, 0.6, 0.6)
 		else:
 			Fx.mote(get_parent(), _look.global_position, Vector3.UP * 2.0, colour, 0.35, 0.4)
+
+func _tumble(delta: float) -> void:
+	var t := clampf(_flown / _span, 0.0, 1.0)
+	var arc := sin(t * PI)
+	var was := _look.position
+	_look.position = Vector3(_sway * arc, lift + arc * clampf(_span * 0.3, 0.6, 1.8), 0.0)
+	var pop := clampf(_age / 0.12, 0.0, 1.0)
+	_model.scale = Vector3.ONE * lerpf(0.6, SNACK_SIZE, pop) * (1.0 + 0.15 * arc)
+	_model.rotation += Vector3(22.0, 9.0, 5.0) * delta
+	# Lean the trail along the arc.
+	var climb := (_look.position.y - was.y) / maxf(speed * delta, 0.001)
+	_tail.rotation.x = -atan(climb)
+	if _tick <= 0.0:
+		_tick = 0.03 if Fx.Bits.Graphics.full_effects else 0.07
+		var at := _look.global_position
+		var v := Vector3(randf_range(-1.5, 1.5), randf_range(-0.5, 1.5), randf_range(-1.5, 1.5)) - dir * 2.0
+		Fx.mote(get_parent(), at, v, colour, 0.35, 0.45, Fx.Bits.PLUS if snack == "donut" else Fx.Bits.MOTE)
+		Fx.mote(get_parent(), at, v * 3.0, colour.lerp(Color.WHITE, 0.5), 0.25, 0.12, Fx.Bits.SPARK)
 
 func _spark(n: Node3D) -> void:
 	Fx.sparks(get_parent(), _look.global_position, colour, dir)
@@ -426,8 +457,12 @@ func _snack(n: Node3D) -> void:
 	var host := get_parent()
 	var at := K.up(n.global_position, 0.9)
 	var me := owner_body if is_instance_valid(owner_body) else null
-	Fx.flash(host, at, colour, 2.4, 0.18)
-	Fx.chunks(host, at, colour, 6, 5.0, 0.18)
+	Fx.flash(host, at, colour, 3.2, 0.2)
+	Fx.blast(host, at, colour, 2.2, 0.28)
+	Fx.shock(host, at, colour, 1.9 if snack == "soda" else 1.3, 0.3)
+	Fx.chunks(host, at, colour, 9, 6.0, 0.2)
+	Fx.sparks(host, at, colour, -dir)
+	Fx.jolt(host, 0.08 if snack == "bar" else 0.04)
 	match snack:
 		"soda":
 			# Bursts and throws the enemy back.
@@ -457,9 +492,10 @@ func _snack(n: Node3D) -> void:
 			var killed := K.hit(n, damage, dir, 100.0)
 			if me != null and (killed or randf() < 0.35):
 				me.call("heal", 1)
-				Fx.rise(host, me.global_position, Color(0.4, 1.0, 0.5), 0.7, 5, 3.0, Fx.Bits.PLUS)
+				Fx.rise(host, me.global_position, colour, 0.7, 6, 3.0, Fx.Bits.PLUS)
 		"energy":
 			Fx.Sfx.cue(host, "zap", -8.0)
+			Fx.arcs(host, at, colour, 1.8, 3)
 			K.hit(n, damage, dir, 100.0)
 			if me != null:
 				me.call("rush", 1.35, 3.0)

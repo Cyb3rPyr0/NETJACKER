@@ -81,6 +81,7 @@ func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	var previous: Resource = weapon
 	var changed: bool = previous != null and previous.resource_path != data.resource_path
 	weapon = data
+	Run.note_held(data)
 	if _reloading:
 		_reloading = false
 		reload_finished.emit()
@@ -293,7 +294,7 @@ func _start_reload() -> void:
 		return
 	_reloading = true
 	_reload_target = _reload_fill()
-	_reload_left = float(weapon.get("reload_time"))
+	_reload_left = float(weapon.get("reload_time")) * float((_player.get("parts") as Dictionary).get("reload", 1.0))
 	_reload_time = maxf(_reload_left, 0.01)
 	var id := _weapon_id()
 	var out := "reload-heavy-out" if id in HEAVY else "reload-out"

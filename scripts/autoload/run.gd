@@ -4,6 +4,7 @@ extends Node
 signal scrap_changed(scrap: int)
 signal cybernetics_changed
 signal keys_changed(keys: int)
+signal data_changed
 
 var scrap: int = 0
 ## Scrap picked up this run, including scrap later spent.
@@ -16,6 +17,12 @@ var cybernetics: Array[Resource] = []
 var keys: int = 0
 var chips: Array[Resource] = []
 var kills: int = 0
+## Data carried this run. It is kept only when the run ends through a portal home.
+var data: int = 0
+## Path of every weapon held this run. None of them drops again.
+var held: Dictionary = {}
+## Gear already on offer elsewhere on this floor. Filled by the room before it rolls more.
+var offered: Dictionary = {}
 var stats := preload("res://scripts/autoload/run_stats.gd").new()
 var records := preload("res://scripts/autoload/run_records.gd").new()
 
@@ -60,6 +67,40 @@ func spend_scrap(amount: int) -> bool:
 	return true
 
 
+func add_data(amount: int) -> void:
+	data += amount
+	data_changed.emit()
+
+
+## Moves carried data into the permanent store and returns how much.
+func bank_data() -> int:
+	var kept := data
+	data = 0
+	if kept > 0:
+		records.add_data(kept)
+	data_changed.emit()
+	return kept
+
+
+func note_held(weapon: Resource) -> void:
+	if weapon != null and stats.active:
+		held[weapon.resource_path] = true
+
+
+## Whether this gear was equipped at any point in the run.
+func was_equipped(item: Resource) -> bool:
+	if item == null:
+		return false
+	if item is WeaponData:
+		return held.has(item.resource_path)
+	if item is ChipData:
+		return has_chip((item as ChipData).id)
+	for owned: Resource in cybernetics:
+		if owned == item or (owned != null and owned.resource_path == item.resource_path):
+			return true
+	return false
+
+
 func add_key() -> void:
 	keys += 1
 	keys_changed.emit(keys)
@@ -102,6 +143,10 @@ func reset() -> void:
 	cybernetics.clear()
 	chips.clear()
 	kills = 0
+	data = 0
+	held.clear()
+	offered.clear()
+	data_changed.emit()
 	scrap_changed.emit(scrap)
 	keys_changed.emit(keys)
 	cybernetics_changed.emit()

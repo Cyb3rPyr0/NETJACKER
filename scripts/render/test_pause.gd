@@ -24,6 +24,8 @@ var in_lounge: bool = false
 var _resume_button: Button
 var _no_button: Button
 var _lounge_button: Button
+var _menu_button: Button
+var _to_menu := false
 var _seed_label: Label
 var _confirm: Control
 ## The pause bind on the keyboard and on the controller.
@@ -73,7 +75,8 @@ func _ready() -> void:
 	col.add_child(_graphics_button)
 	_lounge_button = _button("BACK TO WORKSHOP", _lounge)
 	col.add_child(_lounge_button)
-	col.add_child(_button("MAIN MENU", _menu))
+	_menu_button = _button("MAIN MENU", _menu)
+	col.add_child(_menu_button)
 	var hint := HBoxContainer.new()
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	hint.add_theme_constant_override("separation", 8)
@@ -234,6 +237,7 @@ func _draw_strip() -> void:
 	Art.slashes(_strip, Vector2(s.x - 90, s.y - 38), 14, 5, Art.CYAN)
 
 func _lounge() -> void:
+	_to_menu = false
 	if _confirm == null:
 		resume()
 		lounge_requested.emit()
@@ -244,12 +248,15 @@ func _lounge() -> void:
 
 func _confirm_lounge() -> void:
 	resume()
-	lounge_requested.emit()
+	if _to_menu:
+		main_menu_requested.emit()
+	else:
+		lounge_requested.emit()
 
 func _cancel_lounge() -> void:
 	_confirm.visible = false
 	_main_panel.visible = true
-	_lounge_button.grab_focus()
+	(_menu_button if _to_menu else _lounge_button).grab_focus()
 
 func _build_confirm(wrap: Control) -> void:
 	_confirm = _panel(wrap)
@@ -259,11 +266,20 @@ func _build_confirm(wrap: Control) -> void:
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Art.shadow(ask, 3.0)
 	col.add_child(ask)
-	col.add_child(_text("All items and stats from this run will be lost.", 17, Art.DIM))
+	var warning := _text("All progress and currency from this run will be lost.", 17, Art.DIM)
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warning.custom_minimum_size.x = 360
+	col.add_child(warning)
 	col.add_child(_button("YES", _confirm_lounge))
 	_no_button = _button("NO", _cancel_lounge)
 	col.add_child(_no_button)
 
 func _menu() -> void:
+	if not in_lounge:
+		_to_menu = true
+		_main_panel.visible = false
+		_confirm.visible = true
+		_no_button.grab_focus()
+		return
 	resume()
 	main_menu_requested.emit()
