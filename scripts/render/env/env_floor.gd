@@ -412,7 +412,8 @@ static func _rim_turn(mask: int) -> Array:
 		for _i in quarter:
 			turned = ((turned & 1) << 1) | ((turned & 2) << 1) | ((turned & 4) << 1) | ((turned & 8) >> 3)
 		if canon.has(turned):
-			return [canon[turned], quarter]
+			# Godot turns the other way from this mask, so the lip would face away from the water.
+			return [canon[turned], (4 - quarter) % 4]
 	return ["rim-4", 0]
 
 ## Round, so a walker that runs into a hole slides past it.

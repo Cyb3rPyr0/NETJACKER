@@ -201,7 +201,7 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 				if at.distance_to(door.position) < 3.6 + radius:
 					clear = false
 			for other in placed:
-				if at.distance_to(other) < radius + 1.6:
+				if at.distance_to(other) < 4.8:
 					clear = false
 			if not clear:
 				continue
@@ -257,7 +257,7 @@ static func _place_arms(root: Node3D, outline: PackedVector2Array, doors: Array,
 				if at.distance_to(door.position) < 4.0:
 					ok = false
 			for other in placed:
-				if at.distance_to(other) < 2.6:
+				if at.distance_to(other) < 4.6:
 					ok = false
 			spots.append(at)
 		if not ok:
