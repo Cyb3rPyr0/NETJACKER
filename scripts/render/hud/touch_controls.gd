@@ -7,7 +7,7 @@ signal pause_pressed
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const MOVES: Array[String] = ["move_left", "move_right", "move_up", "move_down"]
-const PRESSES: Array[String] = ["dodge", "ability", "interact"]
+const PRESSES: Array[String] = ["dodge", "ability", "reload", "interact"]
 const STICK_REACH: float = 96.0
 const KNOB: float = 40.0
 ## A stick counts as pushed past this share of its reach. The aim stick fires a little further out.
@@ -28,6 +28,7 @@ var touch: bool = false
 
 var _player: Node3D
 var _hud: CanvasLayer
+var _weapon: Node
 ## Every finger on the screen: {part, from, at}. The part is empty for fingers that do not steer the game.
 var _fingers: Dictionary = {}
 ## Actions the sticks hold down.
@@ -48,6 +49,7 @@ func _init() -> void:
 func setup(player: Node3D, hud: CanvasLayer) -> void:
 	_player = player
 	_hud = hud
+	_weapon = player.get_node_or_null("Weapon")
 	_player.connect("ability_changed", func(progress: float, ready: bool) -> void: _ability_share = 1.0 if ready else progress)
 	_player.connect("dodge_charges_changed", func(charges: int) -> void: _dodge_share = 1.0 if charges > 0 else 0.0)
 	_player.connect("dodge_refresh_changed", func(progress: float, charges: int, _most: int) -> void: _dodge_share = 1.0 if charges > 0 else progress)
@@ -149,7 +151,9 @@ func _set_touch(on: bool) -> void:
 
 func _part_at(at: Vector2) -> String:
 	var places: Dictionary = _places()
-	for part in ["pause", "dodge", "ability", "interact"]:
+	for part in ["pause", "dodge", "ability", "reload", "interact"]:
+		if part == "reload" and not _can_show_reload():
+			continue
 		if (part != "interact" or not _offer.is_empty()) and at.distance_to(places[part]) < _button_size(part) + SLACK:
 			return part
 	if not _offer.is_empty() and (_hud.call("prompt_rect") as Rect2).grow(SLACK).has_point(at):
@@ -169,8 +173,13 @@ func _places() -> Dictionary:
 		"dodge": Vector2(size.x - 400.0, size.y - 90.0),
 		"ability": Vector2(size.x - 370.0, size.y - 245.0),
 		"interact": Vector2(size.x - 235.0, size.y - 375.0),
+		"reload": Vector2(size.x - 90.0, size.y - 370.0),
 		"pause": Vector2(330.0, 52.0),
 	}
+
+## Blades have nothing to reload.
+func _can_show_reload() -> bool:
+	return _weapon != null and bool(_weapon.call("uses_ammo"))
 
 func _button_size(part: String) -> float:
 	return SMALL_BUTTON if part == "pause" else BUTTON
@@ -244,6 +253,11 @@ func _draw_face() -> void:
 	_draw_stick("aim", "AIM + FIRE", places.aim)
 	_draw_button("dodge", "DODGE", places.dodge, _dodge_share)
 	_draw_button("ability", "PULSE", places.ability, _ability_share)
+	if _can_show_reload():
+		var done: float = _weapon.call("reload_progress")
+		if done < 0.0:
+			done = 1.0 if bool(_weapon.call("can_reload")) else 0.0
+		_draw_button("reload", "RELOAD", places.reload, done)
 	if not _offer.is_empty():
 		_draw_button("interact", _offer.verb, places.interact, 1.0, Art.GOLD)
 	_ring(places.pause, SMALL_BUTTON, Art.CYAN, FAINT)

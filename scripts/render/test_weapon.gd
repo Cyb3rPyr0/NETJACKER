@@ -37,6 +37,7 @@ var _loose: float = 0.0
 var _reloading: bool = false
 var _reload_left: float = 0.0
 var _reload_target: int = 0
+var _reload_time: float = 1.0
 
 @onready var _player: CharacterBody3D = get_parent() as CharacterBody3D
 
@@ -126,7 +127,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("reload"):
 		_start_reload()
-		return
+		if _reloading:
+			return
 	if Input.is_action_pressed("shoot") and _cooldown <= 0.0:
 		_fire()
 
@@ -237,14 +239,25 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	body.call("take_damage", damage, aim, knockback)
 
 
+func uses_ammo() -> bool:
+	return _uses_ammo()
+
+func can_reload() -> bool:
+	return not _reloading and _uses_ammo() and ammo < _reload_fill()
+
+## How far the current reload has come, from 0 to 1, or -1 when there is none.
+func reload_progress() -> float:
+	return clampf(1.0 - _reload_left / _reload_time, 0.0, 1.0) if _reloading else -1.0
+
+func _reload_fill() -> int:
+	return _magazine() if ammo <= 0 else _capacity()
+
 func _start_reload() -> void:
-	if _reloading or not _uses_ammo():
-		return
-	var target: int = _magazine() if ammo <= 0 else _capacity()
-	if ammo >= target:
+	if not can_reload():
 		return
 	_reloading = true
-	_reload_target = target
+	_reload_target = _reload_fill()
 	_reload_left = float(weapon.get("reload_time"))
+	_reload_time = maxf(_reload_left, 0.01)
 	Sfx.play(self, Sfx.RELOAD, "PistolReloadSfx")
 	reload_started.emit(_reload_left)
