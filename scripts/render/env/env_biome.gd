@@ -7,11 +7,11 @@ const NAMES: Dictionary = {"forge": "THE FORGE", "undercity": "UNDERCITY", "clin
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Culvert := preload("res://scripts/render/env/env_culvert.gd")
 const MODELS: Dictionary = {
-	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
+	"furnace": "forge-furnace", "press": "forge-press",
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "surgery": "clinic-surgery", "pod": "clinic-pod",
 	"curtain": "clinic-curtain", "shelf": "clinic-shelf", "equip": "clinic-equip", "fridge": "clinic-fridge", "lockers": "clinic-lockers", "medcounter": "clinic-counter", "curtain-open": "clinic-curtain-open",
 	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "pipe-bend": "sewer-pipe-bend", "pipe-riser": "sewer-pipe-riser", "pipe-manifold": "sewer-pipe-manifold", "pipe-pump": "sewer-pipe-pump",
-	"bench": "forge-bench", "stock": "forge-stock", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
+	"bench": "forge-bench", "stock": "forge-stock", "lathe": "forge-lathe", "ladle": "forge-ladle", "control": "forge-control", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
 	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
@@ -58,6 +58,7 @@ const FITTINGS: Dictionary = {
 	"server": Vector3(0.8, 2.0, 0.8), "row": Vector3(2.45, 2.0, 0.8), "cooler": Vector3(1.5, 1.5, 0.9), "console": Vector3(1.8, 1.0, 0.8),
 	"pipe-bend": Vector3(1.8, 1.0, 1.8), "pipe-riser": Vector3(1.5, 1.8, 1.0), "pipe-manifold": Vector3(2.4, 1.1, 1.1), "pipe-pump": Vector3(2.7, 1.2, 1.0),
 	"bench": Vector3(1.9, 1.0, 0.8), "stock": Vector3(2.0, 2.0, 0.75),
+	"lathe": Vector3(2.2, 1.3, 0.8), "ladle": Vector3(1.7, 1.6, 1.3), "control": Vector3(1.5, 2.0, 0.7),
 	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
@@ -206,91 +207,15 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 404
-	var placed: Array[Vector2] = []
-	var middle := Vector2.ZERO
-	for point in outline:
-		middle += point
-	middle /= float(outline.size())
-	_place_crushers(root, outline, doors, middle, rng, solid, placed)
-	_place_arms(root, outline, doors, middle, rng, solid, placed)
-	for kind in ["furnace"]:
-		var radius: float = 1.6
-		for _try in 80:
-			var at := middle + Vector2(rng.randf_range(-7.5, 7.5), rng.randf_range(-6.0, 6.0))
-			if not Geometry2D.is_point_in_polygon(at, outline):
-				continue
-			if at.distance_to(middle) < 3.2:
-				continue
-			var clear := true
-			for door in doors:
-				if at.distance_to(door.position) < 3.6 + radius:
-					clear = false
-			for other in placed:
-				if at.distance_to(other) < 4.8:
-					clear = false
-			if not clear:
-				continue
-			var yaw: float = float(rng.randi_range(0, 3)) * 90.0
-			_place(root, kind, Vector3(at.x, 0.0, at.y), yaw, _forge_size(kind), solid, "forge")
-			if kind == "furnace":
-				lamps.append({"at": Vector3(at.x, 1.4, at.y), "kind": {"energy": 0.7, "reach": 3.6}})
-			placed.append(at)
-			break
-
-## Three to six crushers in one line. The gap is too small to walk through.
-static func _place_crushers(root: Node3D, outline: PackedVector2Array, doors: Array, middle: Vector2, rng: RandomNumberGenerator, solid: Array[Dictionary], placed: Array[Vector2]) -> void:
-	var count: int = rng.randi_range(3, 6)
-	var step: float = 1.7 * 1.15 + 0.28
-	for _try in 80:
-		var yaw: float = 0.0 if rng.randf() < 0.5 else 180.0
-		var origin := middle + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-4.5, 4.5))
-		var span: float = step * float(count - 1)
-		var start := origin - Vector2(0.0, span * 0.5)
-		var ok := true
-		var spots: Array[Vector2] = []
-		for i in count:
-			var at := start + Vector2(0.0, step * float(i))
-			if not Geometry2D.is_point_in_polygon(at, outline) or at.distance_to(middle) < 3.0:
-				ok = false
-				break
-			for door in doors:
-				if at.distance_to(door.position) < 4.2:
-					ok = false
-			spots.append(at)
-		if not ok:
-			continue
-		for at in spots:
-			_place(root, "press", Vector3(at.x, 0.0, at.y), yaw, _forge_size("press"), solid, "forge")
-			placed.append(at)
-		return
-
-## Three robot arms in one line, spaced so each base stays clear.
-static func _place_arms(root: Node3D, outline: PackedVector2Array, doors: Array, middle: Vector2, rng: RandomNumberGenerator, solid: Array[Dictionary], placed: Array[Vector2]) -> void:
-	var step: float = 2.35
-	for _try in 80:
-		var yaw: float = 90.0 if rng.randf() < 0.5 else 270.0
-		var origin := middle + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-4.5, 4.5))
-		var start := origin - Vector2(step, 0.0)
-		var ok := true
-		var spots: Array[Vector2] = []
-		for i in 3:
-			var at := start + Vector2(step * float(i), 0.0)
-			if not Geometry2D.is_point_in_polygon(at, outline) or at.distance_to(middle) < 3.0:
-				ok = false
-				break
-			for door in doors:
-				if at.distance_to(door.position) < 4.0:
-					ok = false
-			for other in placed:
-				if at.distance_to(other) < 4.6:
-					ok = false
-			spots.append(at)
-		if not ok:
-			continue
-		for at in spots:
-			_place(root, "arm", Vector3(at.x, 0.0, at.y), yaw, _forge_size("arm"), solid, "forge")
-			placed.append(at)
-		return
+	for at in EnvFloor.crushers:
+		_place(root, "press", Vector3(at.x, 0.0, at.y), 0.0, _forge_size("press"), solid, "forge")
+	var spot: Dictionary = Layout.wall_spot(outline, doors, _forge_size("furnace"), rng)
+	if not spot.is_empty():
+		var hearth: Vector2 = spot.at
+		var yaw: float = spot.yaw
+		_place(root, "furnace", Vector3(hearth.x, 0.0, hearth.y), rad_to_deg(yaw), _forge_size("furnace"), solid, "forge")
+		var glow: Vector2 = hearth + Vector2(sin(yaw), cos(yaw)) * 1.8
+		lamps.append({"at": Vector3(glow.x, 1.4, glow.y), "kind": {"energy": 0.7, "reach": 3.6}})
 
 static func _forge_size(kind: String) -> Vector3:
 	match kind:
@@ -298,8 +223,6 @@ static func _forge_size(kind: String) -> Vector3:
 			return Vector3(3.0, 2.6, 1.7)
 		"furnace":
 			return Vector3(2.7, 3.2, 2.2)
-		"arm":
-			return Vector3(1.8, 2.3, 1.2)
 		"tank":
 			return Vector3(2.4, 1.6, 1.6)
 		"conveyor":
@@ -469,6 +392,18 @@ static func dress(root: Node3D, biome: String, outline: PackedVector2Array, door
 	if Layout.has(biome):
 		Layout.build(root, biome, outline, doors, solid, seed_value)
 
+## Claims a 3x2 pad of vents near `at` and returns its middle, where the rack stands.
+static func vault_pad(at: Vector3, yaw: float) -> Vector3:
+	var vault = Layout.Vault
+	var pad: Rect2i = vault.pad_near(Vector2(at.x, at.z), yaw, 3, 2)
+	for shift in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -2), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(2, 0)]:
+		var tried := Rect2i(pad.position + shift, pad.size)
+		if vault.is_open(tried):
+			vault.claim(tried, vault.VENT)
+			var c: Vector2 = vault.rect(tried).get_center()
+			return Vector3(c.x, 0.0, c.y)
+	return at
+
 static func special(root: Node3D, biome: String, theme: String, free: Array[Vector2i], solid: Array[Dictionary]) -> void:
 	if biome == "forge":
 		return
@@ -481,7 +416,10 @@ static func special(root: Node3D, biome: String, theme: String, free: Array[Vect
 			"clinic":
 				_place(root, "bed" if theme != "shop" else "cabinet", at, yaw, Vector3(1.8, 0.8, 0.9), solid, biome)
 			"vault":
-				_place(root, "row", at, yaw, Vector3(2.45, 2.0, 0.8), solid, biome)
+				# Only the item room has space for a rack on its pad. The boss arena places its own.
+				if theme == "item" and side != Vector2i(0, 1):
+					var spot := Vector3(side.x * 7.0, 0.0, side.y * 6.5)
+					_place(root, "row", vault_pad(spot, deg_to_rad(yaw)), yaw, Vector3(2.45, 2.0, 0.8), solid, biome)
 
 static func _pipe() -> Array:
 	return [
@@ -570,27 +508,10 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 		model.rotation.y = deg_to_rad(yaw)
 		root.add_child(model)
 		return
-	if kind == "arm":
-		var body := StaticBody3D.new()
-		body.set_script(preload("res://scripts/render/test_robot_arm.gd"))
-		body.position = at
-		body.rotation.y = deg_to_rad(yaw)
-		root.add_child(body)
-		model.position = Vector3.ZERO
-		model.rotation.y = 0.0
-		body.add_child(model)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = grown
-		shape.shape = box
-		shape.position = Vector3(0.0, grown.y * 0.5, 0.0)
-		body.add_child(shape)
-		body.set("look", model)
-	else:
-		model.position = at
-		model.rotation.y = deg_to_rad(yaw)
-		root.add_child(model)
-		EnvWalls.box(root, at + Vector3.UP * grown.y * 0.5, grown, deg_to_rad(yaw))
+	model.position = at
+	model.rotation.y = deg_to_rad(yaw)
+	root.add_child(model)
+	EnvWalls.box(root, at + Vector3.UP * grown.y * 0.5, grown, deg_to_rad(yaw))
 	solid.append({"at": at, "radius": maxf(grown.x, grown.z) * 0.45})
 
 static func _stand(root: Node3D, parts: Array, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary]) -> void:

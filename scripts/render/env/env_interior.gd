@@ -158,6 +158,8 @@ static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictio
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * 8.0, 0.0, z * 5.6)
 			var kind: String = "row" if biome == "vault" else ("bed" if biome == "clinic" else ("pipe-pump" if z < 0.0 else "pipe-manifold"))
+			if biome == "vault":
+				at = EnvBiome.vault_pad(at, 0.0)
 			EnvBiome._place(root, kind, at, 0.0, Vector3(1.6, 2.0, 1.0), solid, biome)
 			lamps.append({"at": at + Vector3(0.0, 1.6, 0.0), "kind": PILLAR_LIGHT})
 	for side in free:
@@ -165,6 +167,8 @@ static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictio
 			continue
 		var reach := Vector3(side.x * 12.0, 0.0, side.y * 10.0)
 		var extra: String = "cabinet" if biome == "clinic" else ("hatch" if biome == "undercity" else "row")
+		if biome == "vault":
+			reach = EnvBiome.vault_pad(reach, deg_to_rad(_facing_in(side)))
 		EnvBiome._place(root, extra, reach, _facing_in(side), Vector3(1.4, 1.6, 0.8), solid, biome)
 
 static func _facing_in(side: Vector2i) -> float:

@@ -37,7 +37,18 @@ const LAMP_OFF := 4
 ## Side of an octagon next to its width.
 const OCTAGON_SIDE := 0.414
 
+## Plainer Forge floor tiles: the frame of a modelled tile with these plates inside, as [x, z, width, depth].
+const PLAIN: Dictionary = {
+	"plain": [[0.0, 0.0, 1.56, 1.56]],
+	"split": [[-0.41, 0.0, 0.74, 1.56], [0.41, 0.0, 0.74, 1.56]],
+	"quad": [[-0.41, -0.41, 0.74, 0.74], [0.41, -0.41, 0.74, 0.74], [-0.41, 0.41, 0.74, 0.74], [0.41, 0.41, 0.74, 0.74]],
+}
+## How far Forge floor tones are pulled toward the middle grey, so the floor sits behind the props.
+const CALM := 0.25
+const CALM_INK := 0.016
+
 static var _meshes: Dictionary = {}
+static var _calm: ShaderMaterial
 static var _shafts: Dictionary = {}
 static var _paint: ShaderMaterial
 ## Active floor look. The Forge keeps the grey panels.
@@ -48,6 +59,21 @@ static func use_biome(id: String) -> void:
 		return
 	biome = id
 	_paint = null
+	_calm = null
+
+## Softer paint for Forge floor tiles.
+static func floor_material() -> ShaderMaterial:
+	if biome != "forge":
+		return material()
+	if _calm == null:
+		_calm = material().duplicate() as ShaderMaterial
+		var tones: PackedColorArray = (_calm.get_shader_parameter("tones") as PackedColorArray).duplicate()
+		var mid: Color = tones[4 + 2].lerp(tones[2], 0.5)
+		for i in tones.size():
+			if i / 4 != LAMP:
+				tones[i] = tones[i].lerp(mid, CALM * (0.6 if i / 4 == INK else 1.0))
+		_calm.set_shader_parameter("tones", tones)
+	return _calm
 
 static func material() -> ShaderMaterial:
 	if _paint == null:
@@ -75,11 +101,99 @@ static func set_grid(corner: Vector2) -> void:
 ## Sets the colour of every lamp in the room.
 static func set_lamps(colour: Color) -> void:
 	material().set_shader_parameter("lamp", colour)
+	if biome == "forge":
+		floor_material().set_shader_parameter("lamp", colour)
 
 static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	if biome != "forge" and EnvBiome.TONES.has(biome):
 		return EnvBiome.floor_mesh(biome, id, lit)
+	if PLAIN.has(id):
+		if not _meshes.has(id):
+			_meshes[id] = _plain(PLAIN[id])
+		return _meshes[id]
 	return _mesh("floor-" + id, Vector3.UP, lit)
+
+static func _plain(plates: Array) -> ArrayMesh:
+	var st := _build_into("floor-i", Vector3.UP, false, true)
+	for plate in plates:
+		var at := Vector3(plate[0], 0.087, plate[1])
+		var size := Vector3(plate[2], 0.012, plate[3])
+		_box(st, at, size, Basis.IDENTITY, 1, false)
+		_box(st, at - Vector3(0, INK_DROP * 1.5, 0), size + Vector3(CALM_INK * 2.0, 0, CALM_INK * 2.0), Basis.IDENTITY, INK, false)
+		if plates.size() == 1:
+			for corner in [Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+				_box(st, corner * 0.66 + Vector3(0, 0.096, 0), Vector3(0.05, 0.008, 0.05), Basis.IDENTITY, 2, false)
+	return st.commit()
+
+## Heavy plating for a line of `count` crushers: three cells wide, one cell longer than the line,
+## with a striped border and a bolted bed under each crusher.
+static func crusher_pad(count: int) -> ArrayMesh:
+	var key := "pad-%d" % count
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := _start()
+	var half := Vector2(TILE * 1.5, TILE * (count + 1) * 0.5)
+	_box(st, Vector3(0, FLOOR_THICK * 0.5, 0), Vector3(half.x * 2.0, FLOOR_THICK, half.y * 2.0), Basis.IDENTITY, INK, false)
+	var y := FLOOR_THICK + 0.002
+	_flat(st, Vector2.ZERO, half - Vector2(0.04, 0.04), y, 4)
+	# Striped border.
+	var edge := half - Vector2(0.12, 0.12)
+	var band := 0.3
+	for k in 4:
+		var turn := k * PI * 0.5
+		var run: float = edge.x if k % 2 == 0 else edge.y
+		var out: float = edge.y if k % 2 == 0 else edge.x
+		var n := roundi(run * 2.0 / 0.5)
+		var w := run * 2.0 / n
+		for i in n:
+			var a := -run + i * w
+			var quad := PackedVector2Array()
+			for p in [Vector2(a, out - band), Vector2(a + w * 0.5, out - band), Vector2(a + w * 0.5 + band, out), Vector2(a + band, out)]:
+				quad.append(Vector2(minf(p.x, run), p.y).rotated(turn))
+			_face(st, quad, y + 0.002, 8)
+	y += 0.004
+	var inner := edge - Vector2(band + 0.06, band + 0.06)
+	_flat(st, Vector2.ZERO, inner + Vector2(0.04, 0.04), y, INK)
+	y += 0.002
+	# Plates on the 2 m grid.
+	for i in 3:
+		for j in count + 1:
+			var lo := Vector2(-half.x + i * TILE, -half.y + j * TILE).max(-inner) + Vector2(0.03, 0.03)
+			var hi := Vector2(-half.x + (i + 1) * TILE, -half.y + (j + 1) * TILE).min(inner) - Vector2(0.03, 0.03)
+			var c := (lo + hi) * 0.5
+			_flat(st, c, (hi - lo) * 0.5, y, 0)
+			for s in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				_flat(st, c + s * ((hi - lo) * 0.5 - Vector2(0.1, 0.1)), Vector2(0.035, 0.035), y + 0.002, 2)
+	# A bed under each crusher, with a grate at either side.
+	y += 0.004
+	for i in count:
+		var z := (i - (count - 1) * 0.5) * TILE
+		_flat(st, Vector2(0, z), Vector2(1.98, 0.97), y, INK)
+		_flat(st, Vector2(0, z), Vector2(1.94, 0.93), y + 0.002, 2)
+		for s in [-1.0, 1.0]:
+			_flat(st, Vector2(s * 2.24, z), Vector2(0.16, 0.7), y, INK)
+			for g in 7:
+				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.04), y + 0.002, 1)
+	_meshes[key] = st.commit()
+	return _meshes[key]
+
+static func _flat(st: SurfaceTool, c: Vector2, h: Vector2, y: float, paint: int) -> void:
+	_face(st, PackedVector2Array([c + Vector2(-h.x, -h.y), c + Vector2(h.x, -h.y), c + Vector2(h.x, h.y), c + Vector2(-h.x, h.y)]), y, paint)
+
+static func _face(st: SurfaceTool, quad: PackedVector2Array, y: float, paint: int) -> void:
+	for i in [0, 1, 2, 0, 2, 3]:
+		_vertex(st, Vector3(quad[i].x, y, quad[i].y), Vector3.UP, paint)
+
+## Floor paint with worn safety yellow in place of water, for the crusher flooring.
+static func pad_material() -> ShaderMaterial:
+	if not _meshes.has("pad-paint"):
+		var paint := floor_material().duplicate() as ShaderMaterial
+		var tones: PackedColorArray = (paint.get_shader_parameter("tones") as PackedColorArray).duplicate()
+		for i in 4:
+			tones[32 + i] = Color("5a4620")
+		paint.set_shader_parameter("tones", tones)
+		_meshes["pad-paint"] = paint
+	return _meshes["pad-paint"]
 
 static func wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	if biome != "forge" and EnvBiome.TONES.has(biome):
@@ -126,7 +240,7 @@ static func door_material(base: ShaderMaterial) -> ShaderMaterial:
 	return paint
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.
-static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D]) -> void:
+static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D], paint: Material = null) -> void:
 	var chunks: Dictionary = {}
 	for place in places:
 		var key := Vector2i(floori(place.origin.x / CHUNK), floori(place.origin.z / CHUNK))
@@ -142,7 +256,7 @@ static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D]) -
 			many.set_instance_transform(i, chunks[key][i])
 		var drawn := MultiMeshInstance3D.new()
 		drawn.multimesh = many
-		drawn.material_override = material()
+		drawn.material_override = paint if paint != null else material()
 		root.add_child(drawn)
 
 static func single(mesh: ArrayMesh, place: Transform3D) -> MeshInstance3D:
@@ -185,6 +299,10 @@ static func _mesh(stem: String, face: Vector3, lit: bool = false) -> ArrayMesh:
 	return _meshes[key]
 
 static func _build(stem: String, face: Vector3, lit: bool) -> ArrayMesh:
+	return _build_into(stem, face, lit).commit()
+
+## With `frame_only`, everything inside the rim of a floor tile is left out.
+static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool = false) -> SurfaceTool:
 	var scene: Node = (load(DIR + stem + ".glb") as PackedScene).instantiate()
 	var source: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	var st := _start()
@@ -194,6 +312,15 @@ static func _build(stem: String, face: Vector3, lit: bool) -> ArrayMesh:
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if frame_only and paint != 0:
+			var kept := PackedInt32Array()
+			for i in range(0, index.size(), 3):
+				var mid: Vector3 = (points[index[i]] + points[index[i + 1]] + points[index[i + 2]]) / 3.0
+				if maxf(absf(mid.x), absf(mid.z)) > 0.89:
+					kept.append_array(index.slice(i, i + 3))
+			index = kept
+			if index.is_empty():
+				continue
 		if paint == INK and stem.begins_with("wall-door"):
 			_deepen(points)
 		if paint == LAMP and not lit:
@@ -206,9 +333,9 @@ static func _build(stem: String, face: Vector3, lit: bool) -> ArrayMesh:
 			for j in 3:
 				_vertex(st, points[index[i + j]], flat, paint)
 		if paint != INK:
-			_ink(st, points, normals, index, face)
+			_ink(st, points, normals, index, face, CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH)
 	scene.free()
-	return st.commit()
+	return st
 
 ## A model seen from every side, with an ink line around each of its parts.
 ## Cut into squares of `chunk` metres, so each stretch of a big model gets its own lamps.
@@ -292,7 +419,7 @@ static func _spot(point: Vector3) -> Vector3i:
 	return Vector3i((point * 5000.0).round())
 
 ## A flat dark copy of every raised part, slightly larger and just behind it, so each edge gets a drawn line.
-static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVector3Array, index: PackedInt32Array, face: Vector3) -> void:
+static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVector3Array, index: PackedInt32Array, face: Vector3, most: float = INK_WIDTH) -> void:
 	var sums: Dictionary = {}
 	var parent: Dictionary = {}
 	var spots: Array[Vector3i] = []
@@ -315,7 +442,7 @@ static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVec
 			continue
 		var size: Vector3 = (bounds[_root(parent, spots[index[i]])] as AABB).size
 		size -= face * size.dot(face)
-		var width: float = minf(INK_WIDTH, minf(size.x if size.x > 0.0 else 9.0, maxf(size.y, size.z)) * 0.3)
+		var width: float = minf(most, minf(size.x if size.x > 0.0 else 9.0, maxf(size.y, size.z)) * 0.3)
 		for j in 3:
 			var out: Vector3 = sums[spots[index[i + j]]]
 			out -= face * out.dot(face)

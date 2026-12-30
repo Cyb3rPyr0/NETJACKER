@@ -1,6 +1,6 @@
 extends RefCounted
 ## Textured floors for the Clinic and the Server vault. Each patch of flooring belongs to what stands on it:
-## mosaic round the operating table, vents in front of server racks, a walkway from the doors.
+## mosaic round the operating table, vents under server racks, a walkway from the doors.
 ## The vault also gets loose cables, which are only drawn and stop nobody.
 
 const SHADER: Shader = preload("res://scripts/render/env/env_tiles.gdshader")
@@ -9,12 +9,14 @@ const ATLAS: Dictionary = {
 	"vault": preload("res://assets/textures/vault-floor.png"),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
+const Guide := preload("res://scripts/render/env/env_guide.gd")
+const Vault := preload("res://scripts/render/env/env_vault.gd")
 const TOP := 0.008
 
 ## Tiles in each atlas, as [tile, weight].
 const BASE: Dictionary = {
 	"clinic": [[0, 40], [1, 30], [2, 9], [3, 6], [4, 6], [13, 2], [12, 1]],
-	"vault": [[0, 40], [1, 28], [2, 8], [3, 6], [8, 6], [10, 3], [11, 2], [15, 2]],
+	"vault": [[0, 40], [1, 28], [3, 5]],
 }
 ## Flooring for each kind of furniture: [tiles, reach in metres].
 const ZONES: Dictionary = {
@@ -23,16 +25,12 @@ const ZONES: Dictionary = {
 		"shelf": [[8], 1.9], "equip": [[8], 1.9], "cabinet": [[8], 1.7], "fridge": [[11], 1.8],
 		"lockers": [[14], 1.9], "medcounter": [[4], 1.9],
 	},
-	"vault": {
-		"row": [[4, 4, 5], 2.2], "server": [[4, 5], 1.8], "cooler": [[5, 5, 13], 2.0], "console": [[9], 1.9],
-	},
+	"vault": {},
 }
 ## Patches laid on bare floor.
-const PATCHES: Dictionary = {"clinic": [4, 14, 5], "vault": [2, 8, 14, 7]}
-const WALK: Dictionary = {"clinic": 9, "vault": 7}
-const STRIPE := 10
+const PATCHES: Dictionary = {"clinic": [4, 14, 5], "vault": []}
+const WALK: Dictionary = {"clinic": 9}
 const CROSS := 15
-const TRENCH := 6
 const GROMMET := 12
 const CABLES: Array[String] = ["blue", "yellow", "grey", "dark", "orange", "blue", "teal", "grey"]
 
@@ -51,6 +49,10 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 		bounds = bounds.expand(p)
 	var count := Vector2i((bounds.size / EnvPanels.TILE).round())
 	var step := Vector2(bounds.size.x / count.x, bounds.size.y / count.y)
+	if biome == "vault":
+		bounds.position = Vault.origin
+		count = Vault.count
+		step = Vector2.ONE * Vault.TILE
 	var cells: Dictionary = {}
 	var whole: Dictionary = {}
 	for x in count.x:
@@ -68,27 +70,27 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 	# cell -> [tile, quarter]
 	var laid: Dictionary = {}
 	var special: bool = theme in EnvShapes.SPECIAL
-	var centre := Vector2i(((middle - bounds.position) / step).floor())
+	var guided: bool = biome == "clinic" and not special and not doors.is_empty()
+	Guide.clear()
 
 	# Walkways.
-	if not special or theme == "boss":
+	if guided:
+		Guide.plan(outline, doors, middle, fittings, EnvBiome.Layout.props + EnvBiome.Layout.hazards, rng)
 		for cell in cells:
-			if EnvFloor.on_path(cells[cell], doors, middle, -0.4 if biome == "vault" else 0.0):
+			if Guide.touches(cells[cell], step * 0.5):
+				laid[cell] = [WALK[biome], rng.randi_range(0, 3), true]
+		if Guide.lone:
+			var end := Vector2i(((Vector2(Guide.stop) - bounds.position) / step).floor())
+			laid[end] = [CROSS, 0, true]
+			Guide.trim_end()
+	elif biome == "vault":
+		for cell in Vault.laid:
+			if cells.has(cell):
+				laid[cell] = [Vault.laid[cell], 0, true]
+	elif not special or theme == "boss":
+		for cell in cells:
+			if EnvFloor.on_path(cells[cell], doors, middle):
 				laid[cell] = [WALK[biome], 0]
-		if biome == "clinic" and not special:
-			for door in doors:
-				var dir: Vector2i = -door.dir
-				var walk := Vector2i(((door.position + Vector2(dir) * 0.5 - bounds.position) / step).floor())
-				var run: Array[Vector2i] = []
-				while whole.has(walk) and (centre - walk).x * dir.x + (centre - walk).y * dir.y > 0:
-					run.append(walk)
-					walk += dir
-				# Only stripe a walk that leads to the middle.
-				if run.size() >= 2 and whole.has(walk) and (walk - centre).length() < 1.5:
-					for cell in run:
-						laid[cell] = [STRIPE, 1 if dir.x != 0 else 0]
-			if whole.has(centre):
-				laid[centre] = [CROSS, 0]
 
 	# Flooring that belongs to the furniture.
 	var zones: Dictionary = ZONES[biome]
@@ -108,8 +110,6 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 				var half: Vector2 = f.size * 0.5
 				var behind: float = half.y + (reach if kind == "surgery" else 1.0)
 				if along < half.x + (reach if kind == "surgery" else 0.8) and out < half.y + reach and out > -behind:
-					if laid.has(cell) and laid[cell][0] in [STRIPE, CROSS] and biome == "clinic":
-						continue
 					if laid.has(cell) and laid[cell].size() > 2:
 						continue
 					laid[cell] = [tiles[rng.randi_range(0, tiles.size() - 1)], quarter, true]
@@ -119,7 +119,7 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 	var patches: Array = EnvFloor._shuffled(PATCHES[biome], rng)
 	var made := 0
 	for cell in free:
-		if made >= clampi(cells.size() / 40, 1, 4):
+		if patches.is_empty() or made >= clampi(cells.size() / 40, 1, 4):
 			break
 		var span := Vector2i(rng.randi_range(2, 3), 2)
 		var block: Array[Vector2i] = []
@@ -135,20 +135,6 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 			laid[c] = [tile, 0]
 		made += 1
 
-	if biome == "vault" and not special:
-		# One covered cable trench across the floor.
-		for cell in EnvFloor._shuffled(free, rng):
-			var dir := Vector2i(1, 0) if rng.randf() < 0.5 else Vector2i(0, 1)
-			var run: Array[Vector2i] = []
-			var walk: Vector2i = cell
-			while whole.has(walk) and not laid.has(walk) and run.size() < 5:
-				run.append(walk)
-				walk += dir
-			if run.size() >= 3:
-				for c in run:
-					laid[c] = [TRENCH, 1 if dir.x != 0 else 0]
-				break
-
 	var wires: Array = []
 	if biome == "vault" and theme in ["vault", "boss"]:
 		wires = _plan_wires(fittings, cells, whole, laid, bounds, step, outline, doors, middle, rng, theme == "boss")
@@ -158,6 +144,12 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 			laid[cell] = [_weighted(BASE[biome], rng), rng.randi_range(0, 3)]
 
 	var paint := _paint(biome, theme)
+	if guided:
+		paint = paint.duplicate()
+		paint.set_shader_parameter("guided", true)
+		paint.set_shader_parameter("guide", Guide.mask())
+		paint.set_shader_parameter("guide_origin", Vector2(Guide.origin))
+		paint.set_shader_parameter("guide_size", Vector2(Guide.size))
 	var chunks: Dictionary = {}
 	for cell in cells:
 		var key := Vector2i(cell.x / 4, cell.y / 4)
@@ -170,7 +162,7 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 	for lamp in lamps:
 		var at := Vector2(lamp.at.x, lamp.at.z)
 		var cell := Vector2i(((at - bounds.position) / step).floor())
-		if not whole.has(cell):
+		if not whole.has(cell) or (guided and Guide.touches(cells[cell], step * 0.5)):
 			continue
 		var st: SurfaceTool = chunks[Vector2i(cell.x / 4, cell.y / 4)]
 		var c: Vector2 = cells[cell]
@@ -270,7 +262,7 @@ static func _plan_wires(fittings: Array, cells: Dictionary, whole: Dictionary, l
 			var heading: Vector2 = front.rotated(rng.randf_range(-1.1, 1.1))
 			var goal: Vector2 = from + heading * rng.randf_range(3.0, 5.5)
 			var cell := Vector2i(((goal - bounds.position) / step).floor())
-			if not whole.has(cell):
+			if not whole.has(cell) or laid.has(cell):
 				continue
 			var to: Vector2 = cells[cell]
 			var plugged := rng.randf() < 0.65

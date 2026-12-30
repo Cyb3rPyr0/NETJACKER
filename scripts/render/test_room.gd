@@ -31,6 +31,8 @@ const REROLL_PRICE := 3
 const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
+## Rooms with more props than this drop loot less often from each one, so a full room pays about the same.
+const FULL_LOOT_PROPS := 6.0
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const HEART_ICON: Texture2D = preload("res://assets/sprites/heart.png")
 const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
@@ -870,7 +872,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 10}.get(_biome, 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18}.get(_biome, 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:
@@ -1066,7 +1068,7 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	var hiding: Dictionary = {}
 	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
 		for i in range(_props.size() - 1, -1, -1):
-			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "vault-case", "vault-cases"]:
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases"]:
 				hiding = _props[i]
 				_props.remove_at(i)
 				break
@@ -1248,6 +1250,8 @@ func _buy_market(stand: Dictionary) -> void:
 func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
 	if always_scrap:
 		_spawn_pickup(at, "scrap", Run.rng.randi_range(2, 4))
+		return
+	if Run.rng.randf() >= minf(1.0, FULL_LOOT_PROPS / maxf(1.0, _props.size())):
 		return
 	var drops: Array = BREAK_DROPS.roll(Run.rng)
 	for drop in drops:

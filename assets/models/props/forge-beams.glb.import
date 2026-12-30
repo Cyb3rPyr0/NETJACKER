@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bwdh4x3osgny0"
-path="res://.godot/imported/forge-arm.glb-2d8fd9f6ed7ef15384378836389d2f5f.scn"
+uid="uid://bnqka4xhecjj6"
+path="res://.godot/imported/forge-beams.glb-f0ff319a9d37064e1caea5eed4aa8c37.scn"
 
 [deps]
 
-source_file="res://assets/models/props/forge-arm.glb"
-dest_files=["res://.godot/imported/forge-arm.glb-2d8fd9f6ed7ef15384378836389d2f5f.scn"]
+source_file="res://assets/models/props/forge-beams.glb"
+dest_files=["res://.godot/imported/forge-beams.glb-f0ff319a9d37064e1caea5eed4aa8c37.scn"]
 
 [params]
 
