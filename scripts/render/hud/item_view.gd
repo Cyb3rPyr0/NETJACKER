@@ -19,7 +19,7 @@ func _init(pixels: Vector2i = Vector2i(640, 400), still: bool = false) -> void:
 	_view.size = pixels
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.msaa_3d = Viewport.MSAA_2X
+	_view.msaa_3d = Viewport.MSAA_4X
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
 	_view.add_child(turn)

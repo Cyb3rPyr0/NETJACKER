@@ -31,7 +31,7 @@ func _init() -> void:
 	_view.size = Vector2i(PORTRAIT * 1.5)
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.msaa_3d = Viewport.MSAA_2X
+	_view.msaa_3d = Viewport.MSAA_4X
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
 	var camera := Camera3D.new()
