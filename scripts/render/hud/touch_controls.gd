@@ -40,7 +40,6 @@ var _touched_at: int = 0
 var _dodge_share: float = 1.0
 var _ability_share: float = 1.0
 var _face: Control
-var _turn: Label
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -58,12 +57,6 @@ func setup(player: Node3D, hud: CanvasLayer) -> void:
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.draw.connect(_draw_face)
 	add_child(_face)
-	_turn = Art.label("TURN YOUR PHONE SIDEWAYS", 52, Art.CYAN, true)
-	_turn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_turn.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_turn.anchor_top = 0.16
-	_turn.visible = false
-	add_child(_turn)
 	_set_touch(OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"))
 
 ## Says what an interact tap would do, and where the thing is.
@@ -116,8 +109,6 @@ func _process(_delta: float) -> void:
 		_let_go()
 	_face.visible = playing
 	_face.queue_redraw()
-	var size: Vector2 = _face.size
-	_turn.visible = touch and size.y > size.x
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
