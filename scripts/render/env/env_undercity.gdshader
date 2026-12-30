@@ -1,5 +1,5 @@
 shader_type spatial;
-// Undercity stone, wall panels, grate and sewage. Paint comes from the vertex colour.
+// Undercity stone, grate and sewage. Paint comes from the vertex colour.
 
 uniform vec4 tones[36] : source_color;
 uniform sampler2D stone : source_color, filter_linear_mipmap, repeat_enable;
@@ -48,10 +48,6 @@ bool through_mouth() {
 	float t = (local_cam.z - MOUTH_Z) / max(local_cam.z - local_at.z, 0.0001);
 	vec2 hit = mix(local_cam, local_at, t).xy;
 	return hit.y > MOUTH_Y ? length(hit - vec2(0.0, MOUTH_Y)) < MOUTH_R : abs(hit.x) < MOUTH_R;
-}
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
 vec2 face_uv(vec3 at, vec3 n) {
@@ -103,20 +99,18 @@ void fragment() {
 	vec3 tone = tones[min(paint, 8) * 4 + shade].rgb;
 	float step_light = 0.72 + float(shade) * 0.14;
 	if (paint == MASONRY) {
-		vec2 size = vec2(0.7, 0.4);
-		vec2 q = face_uv(world_at, world_n);
-		q += (texture(stone, q * 0.11 + 0.05).rg - 0.1) * 0.25;
-		vec2 p = q / size;
-		float row = floor(p.y);
-		p.x += hash(vec2(row, 3.0)) * 0.8 + mod(row, 2.0) * 0.5;
-		vec2 id = floor(p);
-		vec2 f = fract(p);
-		vec2 edge = min(f, 1.0 - f) * size;
-		float joint = min(edge.x, edge.y);
-		float pick = hash(id);
-		vec3 tex = stone_patch(f * size + pick, pick) * (0.86 + pick * 0.24);
-		tex *= mix(0.3, 1.0, smoothstep(0.006, 0.018, joint));
-		ALBEDO = tex * light * step_light * 1.1;
+		// The floor's slabs, lined up with the floor grid. One slab fills the height of the wall.
+		vec2 g = world_at.xz - grid;
+		vec2 uv;
+		if (abs(world_n.y) > 0.6) {
+			uv = g / 8.0;
+		} else {
+			vec2 n = normalize(world_n.xz);
+			float along = abs(n.x) > 0.99 ? g.y : (abs(n.y) > 0.99 ? g.x : dot(g, vec2(-n.y, n.x)));
+			float up = world_at.y >= 0.0 ? (2.4 - world_at.y) / 2.4 : 1.0 - world_at.y / 2.0;
+			uv = vec2(along / 2.0, up) / 4.0;
+		}
+		ALBEDO = texture(stone, uv).rgb * light * (1.04 + float(shade) * 0.04);
 		EMISSION = ALBEDO * 0.32;
 	} else if (paint == CURB) {
 		vec2 g = abs(world_n.x) > abs(world_n.z) ? vec2(world_at.z - grid.y, 0.3 - world_at.y) : vec2(world_at.x - grid.x, 0.3 - world_at.y);
@@ -125,7 +119,7 @@ void fragment() {
 	} else if (paint == BLOCK) {
 		vec2 p = face_uv(world_at, world_n);
 		vec3 tex = stone_patch(p * 0.9 + patch_at * 3.0, patch_at);
-		ALBEDO = tex * light * step_light * 1.2;
+		ALBEDO = tex * light * (1.1 + float(shade) * 0.06);
 		EMISSION = ALBEDO * 0.32;
 	} else if (paint == IRON) {
 		float rust = texture(stone, face_uv(world_at, world_n) * 0.7).r;

@@ -87,9 +87,13 @@ static func wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	return _mesh("wall-" + id, Vector3.BACK, lit)
 
 static func corner_mesh() -> ArrayMesh:
+	if biome == "undercity":
+		return EnvBiome.wall_mesh(biome, "corner", false)
 	return _mesh("wall-corner", Vector3.BACK)
 
 static func edge_mesh(id: String) -> ArrayMesh:
+	if biome == "undercity":
+		return EnvBiome.edge_mesh(id, EnvEdge.DEPTH)
 	return _mesh("edge-" + id, Vector3.UP)
 
 ## The dark shaft of a hole tile, measured on the model.
@@ -108,6 +112,8 @@ static func hole_bounds(id: String) -> AABB:
 	return _shafts[id]
 
 static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	if biome == "undercity":
+		return EnvBiome.wall_mesh(biome, "door", lit)
 	return _mesh("wall-door-" + id, Vector3.BACK, lit)
 
 static func door_mesh(id: String) -> ArrayMesh:

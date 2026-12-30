@@ -163,6 +163,41 @@ static func curb(sides: Array[int], top: bool = true) -> ArrayMesh:
 		_fade(a, b, b + drop, a + drop, out if top else -out, CURB, 1.0, 0.5)
 	return _end()
 
+# Walls
+
+## Plain stone wall. The shader draws one large slab per 2 m, matching the floor.
+static func plain_wall() -> ArrayMesh:
+	_begin()
+	_box(-HALF, HALF, 0.0, TOP, -0.08, 0.08, MASONRY)
+	return _end()
+
+static func corner() -> ArrayMesh:
+	_begin()
+	_box(-0.09, 0.09, 0.0, TOP + 0.004, -0.09, 0.09, MASONRY)
+	return _end()
+
+## Stone wall around a doorway, with a dark recess behind the door.
+static func doorway(opening: float, height: float, recess: float) -> ArrayMesh:
+	_begin()
+	var h := opening * 0.5
+	_box(-HALF, -h, 0.0, TOP, -0.08, 0.08, MASONRY)
+	_box(h, HALF, 0.0, TOP, -0.08, 0.08, MASONRY)
+	_box(-h, h, height, TOP, -0.08, 0.08, MASONRY)
+	var back := -0.08 - recess
+	_quad(Vector3(-h, 0, back), Vector3(h, 0, back), Vector3(h, height, back), Vector3(-h, height, back), Vector3.BACK, INK)
+	for s in [-1.0, 1.0]:
+		var x: float = s * h
+		_quad(Vector3(x, 0, -0.08), Vector3(x, 0, back), Vector3(x, height, back), Vector3(x, height, -0.08), Vector3(-s, 0, 0), INK)
+	_quad(Vector3(-h, height, -0.08), Vector3(h, height, -0.08), Vector3(h, height, back), Vector3(-h, height, back), Vector3.DOWN, INK)
+	_flat(-h, h, back, -0.08, 0.0, INK)
+	return _end()
+
+## Low stone strip between the floor and the wall.
+static func border(length: float, depth: float, rise: float) -> ArrayMesh:
+	_begin()
+	_box(-length * 0.5, length * 0.5, 0.0, rise, -depth * 0.5, depth * 0.5, MASONRY, 0.9)
+	return _end()
+
 # Culvert
 
 static func _arc(r: float, t: float) -> Vector2:
@@ -181,8 +216,12 @@ static func _mouth(r: float) -> PackedVector2Array:
 	return pts
 
 static func _wedge(r0: float, r1: float, t0: float, t1: float) -> PackedVector2Array:
-	var mid := (t0 + t1) * 0.5
-	return PackedVector2Array([_arc(r0, t0), _arc(r1, t0), _arc(r1, mid), _arc(r1, t1), _arc(r0, t1), _arc(r0, mid)])
+	var pts := PackedVector2Array()
+	for i in 5:
+		pts.append(_arc(r1, lerpf(t0, t1, i / 4.0)))
+	for i in 5:
+		pts.append(_arc(r0, lerpf(t1, t0, i / 4.0)))
+	return pts
 
 static func _cap(mouth: PackedVector2Array, z: float, n: Vector3, paint: int, light: float) -> void:
 	var index := Geometry2D.triangulate_polygon(mouth)
@@ -203,9 +242,9 @@ static func wall() -> ArrayMesh:
 	var body := PackedVector2Array([Vector2(HALF, FOOT), Vector2(HALF, cap), Vector2(-HALF, cap), Vector2(-HALF, FOOT)])
 	for i in range(mouth.size() - 1, -1, -1):
 		body.append(mouth[i])
-	_prism(body, REAR, FACE, MASONRY, 0.84, 0.0, true, false)
+	_prism(body, REAR, FACE, MASONRY, 1.0, 0.0, true, false)
 	# Closed back, so the outside of the wall looks solid.
-	_quad(Vector3(-HALF, 0.0, REAR), Vector3(HALF, 0.0, REAR), Vector3(HALF, cap, REAR), Vector3(-HALF, cap, REAR), Vector3.FORWARD, MASONRY, 0.8)
+	_quad(Vector3(-HALF, 0.0, REAR), Vector3(HALF, 0.0, REAR), Vector3(HALF, cap, REAR), Vector3(-HALF, cap, REAR), Vector3.FORWARD, MASONRY, 1.0)
 
 	# Tunnel lining. The shader only draws it through the mouth, so it can run behind the wall.
 	for i in mouth.size() - 1:
@@ -229,7 +268,7 @@ static func wall() -> ArrayMesh:
 		_fade(Vector3(x, 0.12, FLOOR_EDGE), Vector3(x, 0.12, FACE), Vector3(x, FOOT, FACE), Vector3(x, FOOT, FLOOR_EDGE), Vector3(-s, 0, 0), CURB, 1.0, 0.5)
 
 	# Arch stones.
-	var count := 13
+	var count := 7
 	var from := -SWEEP
 	var to := PI + SWEEP
 	for i in count:
@@ -239,22 +278,18 @@ static func wall() -> ArrayMesh:
 		var outer := RADIUS + RING + (0.1 if key else rng.randf_range(-0.01, 0.01))
 		var z1 := FACE + (0.1 if key else rng.randf_range(0.05, 0.07))
 		var stone := _wedge(RADIUS - 0.01, outer, t0, t1)
-		_prism(stone, FACE - 0.02, z1, BLOCK, 1.0 if key else rng.randf_range(0.86, 0.98), rng.randf(), true, false)
+		_prism(stone, FACE - 0.02, z1, BLOCK, 1.0 if key else rng.randf_range(0.92, 1.0), rng.randf(), true, false)
 		_hull(_grow(stone, 0.01), FACE - 0.02, z1 + 0.006)
 	# Legs of the arch run down into the water.
 	var foot := _arc(RADIUS, -SWEEP)
 	var outer_foot := _arc(RADIUS + RING, -SWEEP)
 	for s in [-1.0, 1.0]:
-		var rows := [outer_foot.y + 0.06, -0.34, FOOT]
-		for r in 2:
-			var xa: float = s * (foot.x - 0.01)
-			var xb: float = s * (outer_foot.x + rng.randf_range(0.0, 0.03))
-			_inked(minf(xa, xb), maxf(xa, xb), rows[r + 1] + 0.01, rows[r] - 0.01, FACE - 0.02, FACE + 0.04, BLOCK, rng.randf_range(0.84, 0.96), rng.randf())
+		var xa: float = s * (foot.x - 0.01)
+		var xb: float = s * (outer_foot.x + 0.02)
+		_inked(minf(xa, xb), maxf(xa, xb), FOOT, outer_foot.y + 0.06, FACE - 0.02, FACE + 0.04, BLOCK, 0.95, rng.randf())
 
-	# Capstones along the top.
-	var cuts := [-1.02, -0.38, 0.36, 1.02]
-	for i in 3:
-		_inked(cuts[i] + 0.01, cuts[i + 1] - 0.01, cap, TOP + 0.06 + rng.randf_range(-0.01, 0.02), REAR - 0.03, FACE + 0.07, BLOCK, rng.randf_range(0.85, 0.97), rng.randf())
+	# One capstone along the top.
+	_inked(-1.01, 1.01, cap, TOP + 0.06, REAR - 0.03, FACE + 0.07, BLOCK, 0.95, 0.4)
 
 	# Iron grate set back inside the mouth. Bars end under the water.
 	var gz := FACE - 0.1

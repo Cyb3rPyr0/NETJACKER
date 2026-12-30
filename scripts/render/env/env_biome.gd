@@ -142,16 +142,12 @@ static func _rim(id: String) -> ArrayMesh:
 static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "culvert":
 		return Culvert.wall()
+	if biome == "undercity":
+		return _stone_wall(id, lit)
 	var parts: Array = [[Vector3(0.0, 1.2, 0.0), Vector3(2.0, 2.4, 0.16), "gun"]]
 	parts.append([Vector3(0.0, 2.32, 0.02), Vector3(2.0, 0.16, 0.2), "gunlight"])
 	parts.append([Vector3(0.0, 0.1, 0.02), Vector3(2.0, 0.2, 0.2), "dark"])
 	match biome:
-		"undercity":
-			parts.append([Vector3(0.0, 0.38, 0.22), Vector3(2.0, 0.2, 0.2), "gunlight"])
-			parts.append([Vector3(0.0, 0.62, 0.2), Vector3(2.0, 0.08, 0.12), "gunlight"])
-			if id == "c":
-				parts.append([Vector3(0.0, 1.35, 0.1), Vector3(0.7, 0.7, 0.05), "dark"])
-				parts.append([Vector3(0.0, 1.35, 0.13), Vector3(0.46, 0.46, 0.04), "gun"])
 		"clinic":
 			parts.append([Vector3(0.0, 1.3, 0.1), Vector3(1.6, 0.06, 0.05), "metal"])
 			parts.append([Vector3(0.0, 1.3, 0.11), Vector3(0.06, 0.7, 0.05), "metal"])
@@ -165,6 +161,37 @@ static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "b" or id == "d":
 		parts.append([Vector3(0.0, 1.2, 0.1), Vector3(0.7, 1.1, 0.04), "polymer"])
 	return EnvPanels.boxes(parts)
+
+static func _stone_wall(id: String, lit: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var extra: Array = []
+	if id == "corner":
+		return Culvert.corner()
+	if id.begins_with("door"):
+		st.create_from(Culvert.doorway(EnvPanels.DOOR_OPENING, EnvPanels.DOOR_HEIGHT, EnvPanels.VOID_DEPTH), 0)
+		if lit:
+			extra.append([Vector3(0.0, 2.22, 0.1), Vector3(0.9, 0.06, 0.04), "orange"])
+	else:
+		st.create_from(Culvert.plain_wall(), 0)
+		extra.append([Vector3(0.0, 0.38, 0.22), Vector3(2.0, 0.2, 0.2), "gunlight"])
+		extra.append([Vector3(0.0, 0.62, 0.2), Vector3(2.0, 0.08, 0.12), "gunlight"])
+	if not extra.is_empty():
+		st.append_from(EnvPanels.boxes(extra), 0, Transform3D.IDENTITY)
+	return st.commit()
+
+static func edge_mesh(id: String, depth: float) -> ArrayMesh:
+	var key := "edge-" + id
+	if not _walls.has(key):
+		match id:
+			"straight-4m":
+				_walls[key] = Culvert.border(4.0, depth, 0.18)
+			"corner":
+				_walls[key] = Culvert.border(depth, depth, 0.18)
+			"door":
+				_walls[key] = Culvert.border(2.0, depth, 0.115)
+			_:
+				_walls[key] = Culvert.border(2.0, depth, 0.18)
+	return _walls[key]
 
 ## Large unbreakable forge machines. Their places change with the room seed.
 static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
