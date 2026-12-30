@@ -171,13 +171,13 @@ static func bridge() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var count := 10
-	var pitch := 0.24
+	var pitch := 0.245
 	for i in count:
-		var z := -1.2 + pitch * i
+		var z := -1.225 + pitch * i
 		var lift := rng.randf_range(-0.006, 0.006)
-		_inked(-0.86, 0.86, 0.07, 0.15 + lift, z + 0.012, z + pitch - 0.012, PLANK, rng.randf_range(0.78, 1.0), rng.randf() * 0.45, 0.012)
+		_inked(-0.86, 0.86, 0.09, 0.15 + lift, z + 0.03, z + pitch - 0.03, PLANK, rng.randf_range(0.78, 1.0), rng.randf() * 0.45, 0.008)
 	for x in [-0.5, 0.5]:
-		_box(x - 0.08, x + 0.08, -0.06, 0.07, -1.0, 1.0, PLANK, 0.5, 0.7)
+		_box(x - 0.06, x + 0.06, -0.04, 0.09, -1.0, 1.0, PLANK, 0.5, 0.7)
 	for side in [-1.0, 1.0]:
 		var x: float = side * 0.87
 		_inked(x - 0.06, x + 0.06, 0.02, 0.32, -1.24, 1.24, PLANK, 0.72, 0.6 + side * 0.05)

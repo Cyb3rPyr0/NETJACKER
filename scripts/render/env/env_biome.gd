@@ -8,7 +8,8 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const Culvert := preload("res://scripts/render/env/env_culvert.gd")
 const MODELS: Dictionary = {
 	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
-	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
+	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "surgery": "clinic-surgery", "pod": "clinic-pod",
+	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
 	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
@@ -47,6 +48,19 @@ const TONES: Dictionary = {
 		"orange": ["35d6ff", "35d6ff", "35d6ff", "35d6ff"],
 	},
 }
+
+## Solid Clinic and Server vault furniture, sized in model units.
+const FITTINGS: Dictionary = {
+	"bed": Vector3(2.0, 0.9, 0.95), "cabinet": Vector3(1.15, 1.85, 0.6), "surgery": Vector3(1.9, 0.9, 0.8), "pod": Vector3(1.2, 2.0, 1.2),
+	"server": Vector3(0.8, 2.0, 0.8), "row": Vector3(2.45, 2.0, 0.8), "cooler": Vector3(1.5, 1.5, 0.9), "console": Vector3(1.8, 1.0, 0.8),
+	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
+}
+const WALL_FITTINGS: Dictionary = {"clinic": ["bed", "cabinet", "pod", "bed"], "vault": ["row", "server", "cooler", "console", "server"]}
+const OPEN_FITTINGS: Dictionary = {"clinic": ["surgery", "pod"], "vault": ["row", "server"]}
+const Props := preload("res://scripts/render/test_prop_models.gd")
+
+## Where fire extinguishers may go in the current room: {kind, at, turn}.
+static var mounts: Array[Dictionary] = []
 
 static var _floors: Dictionary = {}
 static var _walls: Dictionary = {}
@@ -442,9 +456,115 @@ static func _ingot_rack() -> Array:
 	parts.append([Vector3(0.0, 1.72, 0.4), Vector3(1.2, 0.06, 0.05), "orange"])
 	return parts
 
+## Points along the walls every `step` metres, as {at, along, inward, room}. `room` is the distance to the nearer corner.
+static func _along_walls(outline: PackedVector2Array, step: float) -> Array[Dictionary]:
+	var spots: Array[Dictionary] = []
+	for i in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		var length: float = a.distance_to(b)
+		var along: Vector2 = (b - a) / length
+		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
+		var count: int = int(length / step)
+		for k in count:
+			var d: float = (k + 0.5) * length / count
+			spots.append({"at": a + along * d, "along": along, "inward": inward, "room": minf(d, length - d)})
+	return spots
+
+static func _furnish(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary], seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 517
+	var middle: Vector2 = EnvShapes.middle(outline)
+	var stash: Vector2 = EnvShapes.stash(outline, doors, middle)
+	var bounds := Rect2(outline[0], Vector2.ZERO)
+	var area := 0.0
+	for i in outline.size():
+		bounds = bounds.expand(outline[i])
+		area += outline[i].cross(outline[(i + 1) % outline.size()]) * 0.5
+	area = absf(area)
+	var walls: Array = EnvFloor._shuffled(_along_walls(outline, 1.5), rng)
+	var kinds: Array = EnvFloor._shuffled(WALL_FITTINGS[biome], rng)
+	var want: int = clampi(roundi(area / 90.0), 2, 6)
+	var placed := 0
+	for spot in walls:
+		if placed >= want:
+			break
+		var kind: String = kinds[placed % kinds.size()]
+		var inward: Vector2 = spot.inward
+		# Tall furniture on the south wall would hide the fight.
+		if inward.y < -0.3 and (FITTINGS[kind] as Vector3).y > 1.0:
+			continue
+		var size: Vector3 = FITTINGS[kind] * 1.15
+		if float(spot.room) < size.x * 0.5 + 1.2:
+			continue
+		var at: Vector2 = spot.at + inward * (size.z * 0.5 + 0.15)
+		if not _fits(at, size.x * 0.5, outline, doors, middle, stash, solid, 2.5):
+			continue
+		_fit(root, kind, at, atan2(inward.x, inward.y), solid, biome, outline, doors, middle)
+		placed += 1
+	var open: Array = EnvFloor._shuffled(OPEN_FITTINGS[biome], rng)
+	var loose: int = clampi(roundi(area / 250.0), 0, 2)
+	for i in loose:
+		var kind: String = open[i % open.size()]
+		var size: Vector3 = FITTINGS[kind] * 1.15
+		for _try in 40:
+			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+			if not Geometry2D.is_point_in_polygon(at, outline) or EnvShapes.wall_distance(outline, at) < size.x * 0.5 + 2.5:
+				continue
+			if not _fits(at, size.x * 0.5, outline, doors, middle, stash, solid, 3.5):
+				continue
+			_fit(root, kind, at, 0.0, solid, biome, outline, doors, middle)
+			break
+	if biome != "vault":
+		return
+	for spot in walls:
+		var inward: Vector2 = spot.inward
+		if inward.y < -0.3 or float(spot.room) < 1.2:
+			continue
+		var at: Vector2 = spot.at
+		if not _fits(at + inward * 0.5, 0.3, outline, doors, middle, stash, solid, 1.0, false):
+			continue
+		# Hung on the wall face, which stands behind the floor border.
+		var hang: Vector2 = at - inward * (EnvEdge.DEPTH - 0.27)
+		mounts.append({"kind": "vault-extinguisher-wall", "at": Vector3(hang.x, 0.0, hang.y), "turn": atan2(inward.x, inward.y)})
+
+static func _fits(at: Vector2, reach: float, outline: PackedVector2Array, doors: Array, middle: Vector2, stash: Vector2, solid: Array[Dictionary], gap: float, off_path: bool = true) -> bool:
+	if not Geometry2D.is_point_in_polygon(at, outline) or at.distance_to(stash) < reach + 1.3:
+		return false
+	if off_path and (at.distance_to(middle) < reach + 3.5 or EnvFloor.on_path(at, doors, middle, reach)):
+		return false
+	for door in doors:
+		if at.distance_to(door.position) < reach + 3.0:
+			return false
+	for other in solid:
+		if at.distance_to(Vector2(other.at.x, other.at.z)) < reach + float(other.radius) + gap:
+			return false
+	return true
+
+static func _fit(root: Node3D, kind: String, at: Vector2, yaw: float, solid: Array[Dictionary], biome: String, outline: PackedVector2Array, doors: Array, middle: Vector2) -> void:
+	var size: Vector3 = FITTINGS[kind]
+	_place(root, kind, Vector3(at.x, 0.0, at.y), rad_to_deg(yaw), size, solid, biome)
+	if kind != "server" and kind != "row":
+		return
+	var side := Vector2(cos(yaw), -sin(yaw))
+	var front := Vector2(sin(yaw), cos(yaw))
+	for way in [1.0, -1.0]:
+		# The rack would hide one standing behind it.
+		if (side * way).y < -0.3:
+			continue
+		var spot: Vector2 = at + side * way * (size.x * 1.15 * 0.5 + 0.4) + front * 0.1
+		if not Geometry2D.is_point_in_polygon(spot, outline) or EnvShapes.wall_distance(outline, spot) < 0.35:
+			continue
+		if EnvFloor.on_path(spot, doors, middle, 0.0) or doors.any(func(door: Dictionary) -> bool: return spot.distance_to(door.position) < 3.0):
+			continue
+		mounts.append({"kind": "vault-extinguisher", "at": Vector3(spot.x, 0.0, spot.y), "turn": yaw})
+
 ## Solid dressing for a fight room. Keeps the middle and the doors clear.
-static func dress(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary]) -> void:
+static func dress(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary], seed_value: int = 1) -> void:
 	if biome == "forge":
+		return
+	if WALL_FITTINGS.has(biome):
+		_furnish(root, biome, outline, doors, solid, seed_value)
 		return
 	var spots: Array[Vector3] = _wall_spots(outline, doors)
 	for i in spots.size():
@@ -457,10 +577,6 @@ static func dress(root: Node3D, biome: String, outline: PackedVector2Array, door
 				var fitting: String = ["pipe", "hatch", "valve"][i % 3]
 				var size := Vector3(0.7, 1.0, 0.7) if fitting == "valve" else Vector3(1.8, 1.1, 0.6)
 				_place(root, fitting, at, yaw, size, solid, biome)
-			"clinic":
-				_place(root, "bed" if i % 2 == 0 else "cabinet", at, yaw, Vector3(1.8, 0.8, 0.9), solid, biome)
-			"vault":
-				_place(root, "server", at, yaw, Vector3(1.1, 2.2, 0.7), solid, biome)
 
 static func special(root: Node3D, biome: String, theme: String, free: Array[Vector2i], solid: Array[Dictionary]) -> void:
 	if biome == "forge":
@@ -571,7 +687,11 @@ static func _panel_paint(root: Node3D) -> void:
 static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary], biome: String) -> void:
 	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
 	var model: Node3D = packed.instantiate() as Node3D
-	_panel_paint(model)
+	if FITTINGS.has(kind):
+		Props.paint_kit(model, str(MODELS[kind]).begins_with("vault"))
+		size = FITTINGS[kind]
+	else:
+		_panel_paint(model)
 	model.scale = Vector3.ONE * 1.15
 	var grown: Vector3 = size * 1.15
 	if kind == "arm":

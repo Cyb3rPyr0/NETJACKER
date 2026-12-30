@@ -74,6 +74,10 @@ const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
 const SEWER_FIGHT: Array[String] = ["wood-crate", "wood-stack", "wood-pile", "toxic-barrel"]
 const SEWER_EXTRA: Array[String] = ["wood-crate", "wood-stack", "wood-tall"]
 const SEWER_QUIET: Array[String] = ["wood-stack", "wood-tall"]
+const KIT_PROPS: Dictionary = {
+	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
+	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-spool", "vault-cart"],
+}
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -865,25 +869,47 @@ func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fig
 					kind = {"boxes-a": "wood-crate", "boxes-b": "wood-stack"}.get(kind, "wood-pile")
 				elif kind == "oil-barrel" or kind == "explosive-barrel":
 					continue
+			elif KIT_PROPS.has(_biome):
+				kind = _biome + ("-cases" if kind.begins_with("boxes") and kind != "boxes-a" else ("-case" if kind == "boxes-a" else ("-cart" if _biome == "clinic" else "-ups")))
 			_props.append({"kind": kind, "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	var sewer: bool = _biome == "undercity"
 	var kinds: Array[String] = (SEWER_QUIET if sewer else QUIET_PROPS).duplicate()
-	if fight:
+	if KIT_PROPS.has(_biome):
+		var pool: Array = EnvFloor._shuffled(KIT_PROPS[_biome], rng)
+		kinds.assign(pool.slice(0, rng.randi_range(3, 5) if fight else 2))
+		if fight and _biome == "clinic":
+			for i in rng.randi_range(1, 2):
+				kinds.append("clinic-oxygen")
+		elif fight:
+			_plan_extinguishers(rng)
+	elif fight:
 		kinds = (SEWER_FIGHT if sewer else FIGHT_PROPS).duplicate()
 		var extra: Array[String] = SEWER_EXTRA if sewer else EXTRA_PROPS
 		for i in rng.randi_range(0, 2):
 			kinds.append(extra[rng.randi_range(0, extra.size() - 1)])
 	var bounds := _outline_bounds(outline)
 	for kind in kinds:
-		var by_wall: bool = kind.begins_with("boxes") or kind.begins_with("wood")
+		var by_wall: bool = kind.begins_with("boxes") or kind.begins_with("wood") or (KIT_PROPS.has(_biome) and kind != "clinic-oxygen")
 		for _try in range(60):
 			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
 			var turn: float = rng.randf_range(-0.5, 0.5)
 			if _prop_fits(at, outline, doors, by_wall and _try < 40):
 				_props.append({"kind": kind, "at": Vector3(at.x, 0.0, at.y), "turn": turn})
+				break
+
+## Extinguishers only hang on walls or stand right beside a server rack.
+func _plan_extinguishers(rng: RandomNumberGenerator) -> void:
+	var hung: Array = EnvFloor._shuffled(EnvBiome.mounts.filter(func(m: Dictionary) -> bool: return m.kind == "vault-extinguisher-wall"), rng)
+	var stood: Array = EnvFloor._shuffled(EnvBiome.mounts.filter(func(m: Dictionary) -> bool: return m.kind == "vault-extinguisher"), rng)
+	var first: Array = stood if rng.randf() < 0.5 else hung
+	var second: Array = hung if is_same(first, stood) else stood
+	for group in [first, second + first]:
+		for mount in group:
+			if _props.all(func(prop: Dictionary) -> bool: return (prop.at as Vector3).distance_to(mount.at) > 4.0):
+				_props.append(mount.duplicate())
 				break
 
 func _prop_fits(at: Vector2, outline: PackedVector2Array, doors: Array, by_wall: bool) -> bool:
@@ -1087,6 +1113,8 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	prop.call("setup", "mimic", "mimic")
 	if _biome == "undercity":
 		prop.set("disguise", "wood-crate")
+	elif KIT_PROPS.has(_biome):
+		prop.set("disguise", _biome + "-case")
 	add_child(prop)
 	prop.global_position = _enemy_spot(outline, rng, spots)
 	prop.smashed.connect(_on_smashed.bind("mimic"))

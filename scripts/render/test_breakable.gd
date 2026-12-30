@@ -31,7 +31,10 @@ func _ready() -> void:
 	add_to_group("breakable")
 	_look = Models.build(_model())
 	_look.scale = Vector3.ONE * 1.15
+	_look.position.y = float(Models.PROPS[_model()].get("lift", 0.0))
 	var size: Vector3 = Models.PROPS[_model()]["solid"] * 1.15
+	# A hung prop's hit box reaches the floor, so every shot and swing connects.
+	size.y += _look.position.y
 	add_child(_look)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -63,16 +66,19 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 	var room: Node = get_parent()
 	smashed.emit(at, kind == "oil-barrel", kind == "toxic-barrel")
 	BreakFx.spawn(room, _model(), at, rotation.y, Vector3(dir.x, 0.0, dir.y).limit_length(1.0) * 1.6, BLAST_RADIUS)
-	var sound: AudioStreamPlayer = Sfx.play(room, Sfx.SHOT if kind == "explosive-barrel" else Sfx.HIT, "BreakSfx")
+	var blows: bool = kind == "explosive-barrel" or bool(Models.PROPS[_model()].get("blast", false))
+	var sound: AudioStreamPlayer = Sfx.play(room, Sfx.SHOT if blows else Sfx.HIT, "BreakSfx")
 	if sound != null:
-		sound.pitch_scale = 0.38 if kind == "explosive-barrel" else 0.75
+		sound.pitch_scale = 0.38 if blows else 0.75
+	if blows:
+		_tell(room, "barrel_blast", [at, BLAST_RADIUS])
+		queue_free()
+		return
 	match kind:
 		"mimic":
 			_tell(room, "reveal_mimic", [at])
 		"secret":
 			_tell(room, "spawn_secret_loot", [at])
-		"explosive-barrel":
-			_tell(room, "barrel_blast", [at, BLAST_RADIUS])
 		"oil-barrel", "toxic-barrel":
 			pass
 		_:

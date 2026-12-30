@@ -15,6 +15,7 @@ const SHRINK_TIME: float = 0.28
 const DUST: Array[Color] = [Color("6a6a6a"), Color("4a4a4a"), Color("303030")]
 const OIL: Array[Color] = [Color("4c4c5c"), Color("1a1a22"), Color("0c0c12")]
 const ACID: Array[Color] = [Color("a6f06a"), Color("6cc43a"), Color("3a7a22")]
+const FOAM: Array[Color] = [Color("ffffff"), Color("d8e4ec"), Color("a8b8c8")]
 const FIRE: Array[Color] = [Color("fff2b8"), Color("ffb52e"), Color("f0660f")]
 const EMBER: Array[Color] = [Color("ff9a2a"), Color("c23a0c"), Color("4a1a12")]
 const SMOKE: Array[Color] = [Color("3c3a3a"), Color("282626"), Color("171616")]
@@ -43,6 +44,7 @@ var _waiting: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
 var _light: OmniLight3D
 var _holder: Node3D
+var _bits: Array = []
 
 ## `push` is the way the shot was travelling, flat on the floor. `blast` is only used by the explosive barrel.
 static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vector3, blast: float = 0.0) -> void:
@@ -55,6 +57,17 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 	if host.has_method("debris_holder"):
 		effect._holder = host.call("debris_holder")
 		effect.add_to_group("prop_break")
+	var info: Dictionary = Models.PROPS.get(kind, {})
+	_set_bits(effect, info.get("bits", []))
+	if info.get("blast", false):
+		if kind == "clinic-oxygen":
+			effect._fireball(blast)
+		else:
+			effect._foam_burst(blast, 0.5 + float(info.get("lift", 0.0)), Vector3.BACK.rotated(Vector3.UP, turn) if info.has("lift") else Vector3.ZERO)
+		return
+	if info.has("bits"):
+		effect._smash(info["solid"], turn, push)
+		return
 	match kind:
 		"boxes-a", "wood-crate", "wood-tall":
 			effect._burst_open(kind, turn, push)
@@ -68,6 +81,47 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 			effect._fireball(blast)
 		"door":
 			effect._dust(Vector3.ZERO, 9, 0.5, 2.1)
+
+static func _set_bits(effect, bits: Array) -> void:
+	for bit in bits:
+		effect._bits.append("kit-" + str(bit))
+
+func _bit(i: int) -> String:
+	return _bits[i % _bits.size()]
+
+## Clinic and vault props: panels, rods and chips in the prop's own colours.
+func _smash(size: Vector3, turn: float, push: Vector3) -> void:
+	var centre := Vector3(0.0, size.y * 0.5, 0.0)
+	_flash(centre, 1.2, 6.0, 0.1, DUST[0])
+	_dust(Vector3.ZERO, 6, 0.5, 1.5)
+	for i in 12:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, turn + i * TAU / 12.0 + randf() * 0.4)
+		var shape := Vector3(randf_range(0.2, 0.4), 0.03, randf_range(0.15, 0.3))
+		if i % 4 == 3:
+			shape = Vector3(randf_range(0.3, 0.5), 0.035, 0.035)
+		elif i % 4 == 2:
+			shape = Vector3(0.1, 0.05, 0.08)
+		var at: Vector3 = out * size.x * 0.3 + Vector3.UP * randf_range(0.2, size.y)
+		_throw(_box(shape, _bit(i), Vector3.ZERO), at, out * randf_range(1.4, 3.0) + push * 0.6 + Vector3.UP * randf_range(1.2, 3.4), Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9)), 0.03)
+
+## Fire extinguisher: a pressure burst and a cloud of white foam.
+func _foam_burst(blast: float, up: float, away: Vector3) -> void:
+	_flash(Vector3(0.0, up, 0.0), blast * 1.6, 9.0, 0.12, Color("cfe8ff"))
+	_light = OmniLight3D.new()
+	_light.light_color = Color(0.8, 0.9, 1.0)
+	_light.omni_range = blast * 2.4
+	_light.position = Vector3(0.0, 1.2, 0.0)
+	add_child(_light)
+	_ring(blast, true)
+	_puff(Vector3(0.0, up, 0.0), 1.8, Vector3.UP * 0.6, 0.8, FOAM)
+	for i in 12:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.4)
+		_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, up + 0.3), 0.0), randf_range(0.8, 1.3), out * blast * randf_range(1.5, 2.6) + Vector3.UP * randf_range(0.2, 1.2), randf_range(0.6, 1.0), FOAM)
+	for i in 10:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 10.0 + randf() * 0.3)
+		if away != Vector3.ZERO:
+			out = away.rotated(Vector3.UP, (i / 9.0 - 0.5) * 2.4)
+		_throw(_box(Vector3(randf_range(0.1, 0.2), randf_range(0.15, 0.3), 0.03), _bit(i), Vector3.ZERO), away * 0.6 + out * 0.2 + Vector3(0.0, up, 0.0), out * randf_range(3.0, 5.5) + Vector3.UP * randf_range(2.0, 4.0), Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), 0.04)
 
 ## Single crate: the lid jumps straight up and the four sides fall open.
 func _burst_open(kind: String, turn: float, push: Vector3) -> void:
@@ -157,19 +211,7 @@ func _fireball(blast: float) -> void:
 	_light.omni_range = blast * 2.6
 	_light.position = Vector3(0.0, 1.2, 0.0)
 	add_child(_light)
-	var ring := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * blast * 2.15
-	ring.mesh = plane
-	var paint := ShaderMaterial.new()
-	paint.shader = SHOCK
-	paint.set_shader_parameter("seed", randf() * TAU)
-	ring.material_override = paint
-	ring.layers = DRAW_LAYER
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.position = Vector3(0.0, 0.05, 0.0)
-	add_child(ring)
-	_flashes.append({"node": ring, "born": 0.0, "life": 0.42})
+	_ring(blast)
 	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.62)
 	for i in 9:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 9.0 + randf() * 0.4)
@@ -179,10 +221,28 @@ func _fireball(blast: float) -> void:
 	for i in 12:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.3)
 		var hot: bool = i % 3 == 0
-		var chunk: MeshInstance3D = _box(Vector3(0.07, 0.07, 0.07) if hot else Vector3(randf_range(0.10, 0.20), randf_range(0.2, 0.42), 0.03), "orange" if hot else ["gunlight", "polymer"][i % 2], Vector3.ZERO)
+		var chunk: MeshInstance3D = _box(Vector3(0.07, 0.07, 0.07) if hot else Vector3(randf_range(0.10, 0.20), randf_range(0.2, 0.42), 0.03), "orange" if hot else (_bit(i) if not _bits.is_empty() else ["gunlight", "polymer"][i % 2]), Vector3.ZERO)
 		if hot:
 			chunk.set_meta("ember", true)
 		_throw(chunk, out * 0.3 + Vector3(0.0, 0.5, 0.0), out * randf_range(3.5, 6.5) + Vector3.UP * randf_range(2.5, 5.0), Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), 0.04)
+
+func _ring(blast: float, cold: bool = false) -> void:
+	var ring := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * blast * 2.15
+	ring.mesh = plane
+	var paint := ShaderMaterial.new()
+	paint.shader = SHOCK
+	paint.set_shader_parameter("seed", randf() * TAU)
+	if cold:
+		paint.set_shader_parameter("hot", Color("ffffff"))
+		paint.set_shader_parameter("body", Color("9cc8e8"))
+	ring.material_override = paint
+	ring.layers = DRAW_LAYER
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(0.0, 0.05, 0.0)
+	add_child(ring)
+	_flashes.append({"node": ring, "born": 0.0, "life": 0.42})
 
 func _placed(crate: Array, turn: float) -> Array:
 	return [(crate[0] as Vector3).rotated(Vector3.UP, turn), crate[1], turn + deg_to_rad(float(crate[2]))]

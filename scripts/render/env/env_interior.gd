@@ -38,6 +38,7 @@ const PROPS: Dictionary = {
 ## A `shell` has its own floor markings, so only the shop keeps the pads under its wares.
 static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false, outline: PackedVector2Array = PackedVector2Array(), seed_value: int = 1) -> Array[Dictionary]:
 	var solid: Array[Dictionary] = []
+	EnvBiome.mounts.clear()
 	if not theme in EnvShapes.SPECIAL:
 		var room := Node3D.new()
 		room.name = "EnvInterior"
@@ -45,7 +46,7 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 		if biome == "forge":
 			EnvBiome.forge(room, outline, doors, seed_value, solid, lamps)
 		else:
-			EnvBiome.dress(room, biome, outline, doors, solid)
+			EnvBiome.dress(room, biome, outline, doors, solid, seed_value)
 		return solid
 	var root := Node3D.new()
 	root.name = "EnvInterior"

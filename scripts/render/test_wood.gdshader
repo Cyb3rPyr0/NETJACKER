@@ -5,7 +5,7 @@ shader_type spatial;
 uniform int kind = 0; // 0 wood, 1 iron, 2 rope, 3 hollow, 4 stencil
 uniform bool loose = false; // plain boxes thrown off when a crate breaks
 uniform float self_light = 0.7;
-uniform vec3 c12 : source_color = vec3(0.20, 0.36, 0.14);
+uniform vec3 c12 : source_color = vec3(0.30, 0.21, 0.15);
 uniform vec3 c13 : source_color = vec3(0.45, 0.82, 0.25);
 uniform vec3 c0 : source_color = vec3(0.34, 0.23, 0.14);
 uniform vec3 c1 : source_color = vec3(0.58, 0.41, 0.25);
@@ -114,8 +114,9 @@ void fragment() {
 		tone = c9;
 	} else if (kind == 5) {
 		tone = c12 * (0.8 + tint * 0.5);
-		float rust = smoothstep(0.55, 0.65, fbm(w * 14.0) + (0.3 - local_at.y) * 0.4);
-		tone = mix(tone, c6 * 0.8, rust * 0.8);
+		float rust = smoothstep(0.48, 0.6, fbm(w * 12.0) + (0.3 - local_at.y) * 0.3);
+		tone = mix(tone, mix(c6, c12, 0.4) * 1.1, rust * 0.8);
+		tone *= 0.8 + 0.35 * noise(vec2((local_at.x + local_at.z) * 30.0, local_at.y * 4.0));
 	} else if (kind == 6) {
 		tone = c13;
 		shade = 1.0;
