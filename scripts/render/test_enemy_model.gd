@@ -4,6 +4,8 @@ extends Node3D
 
 const SHADER: Shader = preload("res://scripts/render/test_enemy.gdshader")
 const Toon := preload("res://scripts/render/test_toon.gd")
+const SPIDER: Shader = preload("res://scripts/render/test_spider.gdshader")
+const Gait := preload("res://scripts/render/test_spider_gait.gd")
 
 const MODELS: Dictionary = {
 	"forge": {
@@ -54,6 +56,11 @@ var speed := 0.0
 var drift := Vector3.ZERO
 var charge := 0.0
 var leap := 0.0
+## How far through a leap the spider is, or below zero on the ground.
+var air := -1.0
+## Height the body has been lifted off the floor.
+var hover := 0.0
+var _gait: Gait
 var _parts: Dictionary = {}
 var _rest: Dictionary = {}
 var _paints: Array[ShaderMaterial] = []
@@ -91,9 +98,11 @@ func _build(what: String, biome: String) -> void:
 	var swaps: Dictionary = look.get("swaps", {}).get(what, {})
 	for slot in swaps:
 		tones[slot] = Color(swaps[slot])
-	for i in 2:
+	for i in (5 if what == "spider" else 2):
 		var paint := ShaderMaterial.new()
-		paint.shader = SHADER
+		paint.shader = SPIDER if what == "spider" else SHADER
+		if i > 1:
+			paint.set_shader_parameter("part", i - 1)
 		paint.set_shader_parameter("palette", tones)
 		paint.set_shader_parameter("wear", look["wear"])
 		_paints.append(paint)
@@ -101,6 +110,8 @@ func _build(what: String, biome: String) -> void:
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
 	_paints[0].next_pass = outline
+	for i in range(2, _paints.size()):
+		_paints[i].next_pass = outline
 	var model: Node3D = (MODELS[biome][what] as PackedScene).instantiate()
 	add_child(model)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -108,19 +119,29 @@ func _build(what: String, biome: String) -> void:
 		mesh.layers = Toon.DRAW_LAYER
 		for i in mesh.mesh.get_surface_count():
 			var lit: bool = mesh.mesh.surface_get_material(i).resource_name == "kitglow"
-			mesh.set_surface_override_material(i, _paints[1 if lit else 0])
+			var slot := 1 if lit else 0
+			if what == "spider" and not lit:
+				var part := String(mesh.name)
+				slot = 2 if part.begins_with("leg") else 3 if part.begins_with("shin") else 4 if part.begins_with("fang") else 0
+			mesh.set_surface_override_material(i, _paints[slot])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
 	_time = randf() * 10.0
+	if what == "spider":
+		_gait = Gait.new(self, _parts, _rest)
 
 func hit() -> void:
 	_flash = 0.12
+	if _gait != null:
+		_gait._drop_v -= 1.6
 
 func kick() -> void:
 	_kick = 1.0
 
 func die() -> void:
 	_dead = 0.0
+	if _gait != null:
+		_gait.die()
 	_shade("glow_power", 0.0)
 	_shade("heat", 0.0)
 
@@ -159,31 +180,17 @@ func _process(delta: float) -> void:
 	_shade("heat", maxf(_crouch, _kick))
 	match kind:
 		"spider":
-			_spider()
+			_spider(delta)
 		"drone":
 			_drone()
 		"laser":
 			_laser()
 
-func _spider() -> void:
-	var bob := absf(sin(_stride)) * 0.04 * _walk + sin(_time * 3.0) * 0.012
-	var shiver := sin(_time * 70.0) * 0.015 * _crouch
-	_pose("hull", Vector3(shiver, bob - 0.22 * _crouch, -0.1 * _crouch), Vector3(0.12 * _crouch - 0.2 * leap, 0.0, sin(_stride) * 0.04 * _walk))
+func _spider(delta: float) -> void:
+	_gait.step(delta, _crouch, air, global_position.y - hover)
 	var gape := 0.15 + sin(_time * 5.0) * 0.08 + 0.5 * maxf(_crouch, leap)
 	_pose("fang_l", Vector3.ZERO, Vector3(0, -gape, 0))
 	_pose("fang_r", Vector3.ZERO, Vector3(0, gape, 0))
-	for i in 4:
-		var hip: Vector3 = _rest["leg%d" % i]
-		var side := signf(hip.x)
-		var front := signf(hip.z)
-		var phase := _stride + (0.0 if i == 0 or i == 3 else PI)
-		var swing := sin(phase) * 0.32 * _walk
-		var lift := maxf(cos(phase), 0.0) * 0.3 * _walk
-		# Legs splay to crouch and reach out in the air.
-		var splay := 0.3 * _crouch
-		var reach := leap * 0.5 * front
-		_pose("leg%d" % i, Vector3(0, 0.1 * _crouch, 0), Vector3(0, swing * side + reach * -side, (lift + splay) * side))
-		_pose("shin%d" % i, Vector3.ZERO, Vector3(0, 0, (-splay * 0.6 + leap * 0.5) * side))
 
 func _drone() -> void:
 	var local := global_transform.basis.inverse() * drift
