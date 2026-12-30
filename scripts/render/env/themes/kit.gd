@@ -4,6 +4,7 @@ extends RefCounted
 const FLOORS: Dictionary = {
 	"casino": preload("res://scripts/render/env/themes/casino.gd"),
 	"transit": preload("res://scripts/render/env/themes/transit.gd"),
+	"station": preload("res://scripts/render/env/themes/station.gd"),
 }
 const FITTINGS: Dictionary = {
 	"casino-slots": Vector3(2.3, 2.2, 1.5),
@@ -37,6 +38,22 @@ const FITTINGS: Dictionary = {
 	"transit-planter": Vector3(1.65, 1.0, 0.75),
 	"transit-barrier": Vector3(2.3, 1.0, 0.35),
 	"transit-unit": Vector3(2.6, 0.85, 1.0),
+	"station-console": Vector3(2.7, 2.0, 1.0),
+	"station-console2": Vector3(1.5, 2.0, 1.0),
+	"station-bunks": Vector3(2.5, 2.3, 1.1),
+	"station-tanks": Vector3(2.6, 2.4, 1.2),
+	"station-suits": Vector3(2.2, 2.35, 0.9),
+	"station-bench": Vector3(2.6, 2.2, 1.0),
+	"station-cargo": Vector3(2.8, 2.0, 1.4),
+	"station-comms": Vector3(1.6, 2.2, 0.9),
+	"station-galley": Vector3(2.0, 2.2, 0.9),
+	"station-chart": Vector3(2.2, 1.0, 2.2),
+	"station-hydro": Vector3(3.0, 1.0, 1.4),
+	"station-core": Vector3(2.1, 2.7, 2.1),
+	"station-mess": Vector3(2.0, 0.9, 2.1),
+	"station-engine": Vector3(3.2, 1.9, 1.4),
+	"station-dock": Vector3(1.4, 1.9, 1.4),
+	"station-cover": Vector3(2.4, 1.0, 0.6),
 }
 const PROPS: Dictionary = {
 	"casino-case": {"solid": Vector3(0.8, 0.58, 0.56), "health": 2.0, "bits": ["dark", "yellow", "chrome"]},
@@ -59,6 +76,16 @@ const PROPS: Dictionary = {
 	"transit-crate": {"solid": Vector3(0.95, 0.78, 0.7), "health": 3.0, "bits": ["grey", "dark", "orange"]},
 	"transit-table": {"solid": Vector3(0.75, 0.95, 0.75), "health": 2.0, "bits": ["brass", "chrome", "white"]},
 	"transit-cell": {"solid": Vector3(0.7, 1.25, 0.7), "health": 2.0, "bits": ["red", "black", "yellow"], "blast": true, "fire": true},
+	"station-crate": {"solid": Vector3(0.9, 0.7, 0.7), "health": 2.0, "bits": ["white", "orange", "dark"]},
+	"station-crates": {"solid": Vector3(1.4, 1.1, 0.75), "health": 3.0, "bits": ["sewage", "grey", "paintred", "dark"]},
+	"station-drums": {"solid": Vector3(1.25, 0.95, 0.7), "health": 3.0, "bits": ["sewage", "grey", "orange"]},
+	"station-cells": {"solid": Vector3(1.0, 0.75, 0.7), "health": 2.0, "bits": ["white", "grey", "orange"]},
+	"station-sacks": {"solid": Vector3(0.9, 0.7, 0.6), "health": 2.0, "bits": ["cloth", "sewage", "dark"]},
+	"station-cart": {"solid": Vector3(1.1, 1.1, 0.65), "health": 3.0, "bits": ["paintred", "dark", "yellow"]},
+	"station-scrap": {"solid": Vector3(0.9, 0.8, 0.7), "health": 2.0, "bits": ["grey", "brass", "steel"]},
+	"station-pot": {"solid": Vector3(0.6, 1.0, 0.6), "health": 2.0, "bits": ["white", "green"]},
+	"station-tripod": {"solid": Vector3(0.65, 1.2, 0.65), "health": 2.0, "bits": ["yellow", "steel", "dark"]},
+	"station-fuel": {"solid": Vector3(0.7, 1.25, 0.7), "health": 2.0, "bits": ["red", "yellow", "black"], "blast": true, "fire": true},
 }
 
 ## The later floor a model belongs to, or nothing.

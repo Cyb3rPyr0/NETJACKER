@@ -37,6 +37,7 @@ static func material(biome: String) -> ShaderMaterial:
 	paint.set_shader_parameter("palette", palette(biome))
 	var l := look(biome)
 	paint.set_shader_parameter("chase", Props.KIT_TONES.keys().find(l.get("chase", "")))
+	paint.set_shader_parameter("view", l.get("view", 0))
 	paint.set_shader_parameter("rush", Props.KIT_TONES.keys().find(l.get("rush", "")))
 	paint.set_shader_parameter("wear", l.get("wear", 0.1))
 	paint.set_shader_parameter("self_light", l.get("wall_light", 0.6))

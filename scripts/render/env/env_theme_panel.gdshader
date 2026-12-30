@@ -12,6 +12,8 @@ uniform int chase = -1;
 uniform float wear = 0.1;
 // Slot showing a train rushing past behind glass, or -1.
 uniform int rush = -1;
+// What shows through that slot: 0 a passing train, 1 deep space.
+uniform int view = 0;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -46,6 +48,32 @@ void fragment() {
 	if (slot == 29) {
 		ALBEDO = vec3(0.006);
 		EMISSION = vec3(0.004);
+	} else if (slot == rush && view == 1) {
+		// Stars drift past, and now and then a banded planet.
+		vec2 p = vec2(world_at.x + world_at.z + TIME * 0.08, world_at.y);
+		float neb = noise(p * vec2(0.35, 0.8)) * noise(p * 1.3 + 4.0);
+		vec3 c = vec3(0.02, 0.03, 0.08) + vec3(0.25, 0.1, 0.3) * smoothstep(0.2, 0.6, neb);
+		for (int i = 0; i < 2; i++) {
+			float k = i == 0 ? 7.0 : 13.0;
+			vec2 q = p * k + float(i) * 17.0;
+			vec2 id = floor(q);
+			float h = hash(id);
+			vec2 o = vec2(hash(id + 3.1), hash(id + 7.7)) * 0.6 + 0.2;
+			float s = 1.0 - smoothstep(0.05, 0.22, length(fract(q) - o));
+			float tw = 0.7 + 0.3 * sin(TIME * 2.0 + h * 90.0);
+			c += mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.7), hash(id + 1.3)) * s * step(0.7, h) * tw;
+		}
+		vec2 cell = vec2(mod(p.x, 11.0) - 5.5, p.y - 0.5);
+		float d = length(cell) / 1.3;
+		if (d < 1.0) {
+			float bands = noise(vec2(cell.x * 0.8 + TIME * 0.05, cell.y * 5.0));
+			vec3 pl = mix(vec3(0.55, 0.3, 0.16), vec3(0.8, 0.62, 0.42), bands);
+			float lit = smoothstep(-0.6, 0.8, dot(cell / 1.3, vec2(-0.7, 0.7)));
+			c = pl * (0.08 + 0.8 * lit);
+		}
+		c += vec3(0.2, 0.4, 0.7) * (1.0 - smoothstep(0.0, 0.12, abs(d - 1.0))) * 0.6;
+		ALBEDO = c * 0.3;
+		EMISSION = c;
 	} else if (slot == rush) {
 		float u = world_at.x + world_at.z;
 		float y = world_at.y;
