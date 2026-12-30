@@ -17,6 +17,7 @@ const KIT_TONES: Dictionary = {
 	"glow_red": "ff4040", "glow_amber": "ffb030", "screen": "1c6c9a", "glass": "5a9aa8",
 	"purple": "6a4a9a", "chrome": "aab4be",
 	"iron": "55585a", "rust": "6e4630", "brass": "9a7a3a", "stone": "6e6252", "sewage": "2c4024", "verdigris": "56685a", "paintred": "7a3a2e",
+	"cloth": "5f9cb0",
 }
 ## Darker casing for the Server vault.
 const VAULT_TONES: Dictionary = {"grey": "4a5466", "steel": "66728a", "dark": "2a303c", "white": "a0a8b4"}
@@ -63,7 +64,6 @@ const PROPS: Dictionary = {
 	"vault-case": {"model": preload("res://assets/models/props/vault-case.glb"), "solid": Vector3(0.82, 0.6, 0.58), "health": 2.0, "bits": ["blue", "black", "steel"]},
 	"vault-cases": {"model": preload("res://assets/models/props/vault-cases.glb"), "solid": Vector3(0.92, 0.92, 0.62), "health": 3.0, "bits": ["grey", "blue", "black"]},
 	"vault-ups": {"model": preload("res://assets/models/props/vault-ups.glb"), "solid": Vector3(0.52, 0.88, 0.72), "health": 2.0, "bits": ["dark", "grey", "yellow"]},
-	"vault-spool": {"model": preload("res://assets/models/props/vault-spool.glb"), "solid": Vector3(0.6, 0.85, 0.85), "health": 2.0, "bits": ["orange", "blue", "dark"]},
 	"vault-cart": {"model": preload("res://assets/models/props/vault-cart.glb"), "solid": Vector3(0.92, 0.9, 0.62), "health": 2.0, "bits": ["steel", "grey", "dark"]},
 	"vault-extinguisher": {"model": preload("res://assets/models/props/vault-extinguisher.glb"), "solid": Vector3(0.5, 1.05, 0.45), "health": 2.0, "bits": ["red", "black", "white"], "blast": true},
 	"vault-extinguisher-wall": {"model": preload("res://assets/models/props/vault-extinguisher-wall.glb"), "solid": Vector3(0.6, 1.0, 0.4), "health": 2.0, "bits": ["red", "black", "white"], "blast": true, "lift": 0.5},

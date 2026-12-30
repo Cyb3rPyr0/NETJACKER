@@ -24,6 +24,7 @@ static var _taken: Array[Dictionary] = []
 static var _rng := RandomNumberGenerator.new()
 static var _small := false
 static var _arena := false
+static var _loose := false
 static var _avoid: Array = []
 static var _large := false
 ## The first mirrored set on the open floor, so a second rank lines up with it.
@@ -56,9 +57,11 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	_large = area > 500.0
 	var walls: Array = []
 	var open: Array = []
-	var store: Callable = {"forge": _forge_store, "vault": _vault_store, "clinic": _clinic_store, "undercity": _wood_store}[biome]
+	var store: Callable = {"forge": _forge_store, "vault": _vault_store, "clinic": _clinic_store, "undercity": _crate_pile}[biome]
 	if arena:
 		# Boss arenas keep their floor open, with supplies along the walls.
+		if biome == "undercity":
+			_place_group(_barrel_pile)
 		for i in 3:
 			_place_group(store)
 		_fill_hazards()
@@ -71,20 +74,23 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 			walls = [_rack_bank, _rack_bank, _cooling_bay, _workstation, _vault_store]
 			open = [_rack_aisle]
 		"clinic":
-			walls = [_ward, _pharmacy, _pod_bay, _clinic_store, _pharmacy]
+			walls = [_ward, _pharmacy, _pod_bay, _clinic_store, _equip_bay, _locker_row]
 			open = [_theatre]
 		"undercity":
-			walls = [_pipe_run, _valve_post, _wood_store]
+			walls = [_pipe_run]
 			open = [_manhole]
 	var budget: int = clampi(roundi(area / 100.0), 3, 6)
 	# The signature group always gets the best wall.
 	var lead: Callable = walls.pop_front()
 	var order: Array = EnvFloor._shuffled(walls, _rng)
 	if biome == "undercity":
-		order.push_front(_wood_store)
+		_fill_sewer(area)
+		_fill_hazards()
+		_finish()
+		return
 	var placed: int = 1 if _place_group(lead) else 0
 	if area > 300.0 and not open.is_empty() and _place_open(open[0], area > 420.0 and biome == "vault"):
-		if budget > 3:
+		if budget > 3 and biome != "undercity":
 			budget -= 1
 		# The biggest vaults get a second rank of aisles.
 		if _large and biome == "vault" and not _rank.is_empty():
@@ -103,6 +109,23 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 			break
 		if _place_group(make):
 			placed += 1
+	if biome == "clinic":
+		if area > 340.0:
+			_place_open(_supply_island, false)
+		# Storage lines the walls that are left.
+		var more: int = clampi(roundi(area / 120.0), 3, 6)
+		for make in EnvFloor._shuffled([_pharmacy, _equip_bay, _cold_store, _prep_counter, _pharmacy, _equip_bay], _rng):
+			if more <= 0:
+				break
+			if _place_group(make):
+				more -= 1
+		_small = true
+		for make in [_prep_counter, _cold_store, _equip_bay]:
+			if more <= 0:
+				break
+			if _place_wall(make.call()):
+				more -= 1
+		_small = false
 	# Rooms short of breakables get a stack of supplies.
 	if props.size() < 4 and not _place_group(store):
 		_small = true
@@ -125,6 +148,74 @@ static func _finish() -> void:
 	_root = null
 	_solid = []
 	_avoid = []
+
+## The sewer is crowded with pipes along the walls and clusters of crates anywhere on the floor.
+static func _fill_sewer(area: float) -> void:
+	var pipes: int = clampi(roundi(area / 110.0), 3, 6)
+	var crates: int = clampi(roundi(area / 35.0), 9, 16)
+	var laid := 0
+	if _place_group(_pipe_run):
+		laid += 1
+	# Every barrel has crates beside it.
+	_scatter(_barrel_pile)
+	var held := _solid.size()
+	if _place_group(_pipe_pair):
+		laid += maxi(1, (_solid.size() - held) / 4)
+	_scatter(_crate_pile)
+	if area > 300.0:
+		_place_open(_manhole, false)
+	var no_pipe := false
+	var no_crate := false
+	for i in 12:
+		var want_pipe: bool = laid < pipes and not no_pipe
+		var want_crate: bool = props.size() < crates and not no_crate
+		if not want_pipe and not want_crate:
+			break
+		if want_pipe and (not want_crate or float(laid) / pipes < float(props.size()) / crates + 0.25):
+			var before := _solid.size()
+			if _place_group(_pipe_pair if pipes - laid > 1 else _pipe_single):
+				laid += maxi(1, (_solid.size() - before) / 4)
+			else:
+				no_pipe = true
+		elif not _scatter(_crate_pile):
+			no_crate = true
+	if _rng.randf() < 0.6:
+		_place_wall(_line(["valve"]))
+	_small = false
+
+## Drops a cluster at any free spot in the room, now and then against a wall.
+static func _scatter(make: Callable) -> bool:
+	var bounds := Rect2(_outline[0], Vector2.ZERO)
+	for p in _outline:
+		bounds = bounds.expand(p)
+	var spots: Array = []
+	for x in range(ceili(bounds.position.x), floori(bounds.end.x) + 1):
+		for y in range(ceili(bounds.position.y), floori(bounds.end.y) + 1):
+			if Geometry2D.is_point_in_polygon(Vector2(x, y), _outline):
+				spots.append(Vector2(x, y))
+	spots = EnvFloor._shuffled(spots, _rng)
+	for small in [false, true]:
+		_small = small
+		var items: Array = make.call()
+		if not small and _rng.randf() < 0.3 and _place_wall(items):
+			return true
+		var box := _extent(items)
+		var yaw: float = _rng.randf_range(-PI, PI)
+		_loose = true
+		for at in spots:
+			var origin: Vector2 = at - _world(Vector2.ZERO, yaw, box.get_center())
+			# Keep clear of the south wall, which would hide them.
+			if not Geometry2D.is_point_in_polygon(at + Vector2(0.0, 2.6), _outline):
+				continue
+			if _clear_spot(origin, yaw, box, 0.1, 1.0 if small else 1.6):
+				_commit(items, origin, yaw, box)
+				_loose = false
+				_small = false
+				return true
+		_loose = false
+	var last: Array = make.call()
+	_small = false
+	return _place_wall(last)
 
 ## Tries a smaller version of the group when the full one has no room.
 static func _place_group(make: Callable) -> bool:
@@ -218,7 +309,7 @@ static func _rack_aisle() -> Array:
 		items.append(item)
 	_beside(items, "vault-extinguisher", 1.0, 0.12)
 	if not _small:
-		_beside(items, "vault-spool", -1.0, 0.2)
+		_beside(items, _pick(["vault-ups", "vault-case"]), -1.0, 0.2)
 	for item in items:
 		if not EnvBiome.FITTINGS.has(item.kind):
 			item.at.y = 0.92 - _size(item.kind).y * 0.5
@@ -240,29 +331,81 @@ static func _vault_store() -> Array:
 	if _small:
 		return _flip(_line(["vault-cases", "vault-case"], 0.12))
 	var items := _line(["vault-cases", "vault-case", "vault-case"], 0.12)
-	items.append(_item("vault-spool", -0.9, 1.35, PI * 0.5))
+	items.append(_item("vault-ups", -0.9, 1.35))
 	items.append(_item("vault-case", 0.15, 1.2))
 	return _flip(items)
 
 static func _ward() -> Array:
-	# Beds stand head to the wall with a monitor or cart between them.
+	# Beds stand head to the wall, each in its own bay between curtain rails.
 	var head := -PI * 0.5
-	var list: Array = [["bed", head], 0.1, "clinic-monitor", 0.1, ["bed", head]]
-	if _small:
-		var pair := _line([["bed", head], 0.1, "clinic-monitor"], 0.1)
-		return _flip(pair)
-	if _rng.randf() < 0.6:
-		list.append_array([0.1, "clinic-cart", 0.1, ["bed", head]])
-	var items := _line(list, 0.1)
-	_beside(items, "clinic-oxygen", 1.0, 0.2)
-	return _flip(items)
+	var count: int = 1 if _small else (3 if _large or _rng.randf() < 0.4 else 2)
+	var bay := 2.75
+	var depth := _size("curtain").x
+	var items: Array = []
+	var kit: Array = ["clinic-monitor", "clinic-cart", "clinic-monitor"]
+	for i in count:
+		# Each rail runs down one side of its bed and bends round the foot.
+		var x: float = (i + 1 - count * 0.5) * bay
+		items.append(_item("curtain-open" if _rng.randf() < 0.35 else "curtain", x, depth * 0.5, head))
+	for i in count:
+		var left: float = (i - count * 0.5) * bay
+		var s := _size(kit[i])
+		var turn := 0.0
+		if s.x > 0.8:
+			s = Vector2(s.y, s.x)
+			turn = PI * 0.5
+		items.append(_item(kit[i], left + 0.25 + s.x * 0.5, 0.2 + s.y * 0.5, turn))
+		items.append(_item("bed", left + bay - 0.5 - _size("bed").y * 0.5, _size("bed").x * 0.5 + 0.1, head))
+	if not _small:
+		_beside(items, "clinic-oxygen", 1.0, 0.25)
+	return items
 
 static func _pharmacy() -> Array:
-	var list: Array = ["cabinet"] if _small else ["cabinet", "cabinet"]
-	var items := _line(list, 0.05)
+	var list: Array = [_pick(["cabinet", "shelf"])] if _small else [["shelf", "cabinet"], ["shelf", "shelf"], ["cabinet", "fridge", "shelf"]][_rng.randi_range(0, 2)]
+	var items := _line(list, 0.1)
 	if not _small:
 		_beside(items, "clinic-cases", -1.0, 0.2)
 	_beside(items, "clinic-bin", 1.0, 0.2)
+	return _flip(items)
+
+## Back to back counters standing on the open floor.
+static func _supply_island() -> Array:
+	var front: Array = ["medcounter"] if _small else ["medcounter", "medcounter"]
+	var items := _line(front, 0.05)
+	for item in _line(front, 0.05):
+		item.at = Vector2(-item.at.x, -item.at.y - 0.05)
+		item.yaw = PI
+		items.append(item)
+	if not _small:
+		_beside(items, "clinic-cases", 1.0, 0.25)
+	return _flip(items)
+
+static func _equip_bay() -> Array:
+	if _small:
+		return _line(["equip"])
+	var items := _line(["equip", _pick(["equip", "shelf", "medcounter"])], 0.15)
+	_beside(items, _pick(["clinic-cases", "clinic-cart"]), 1.0, 0.2)
+	return _flip(items)
+
+static func _locker_row() -> Array:
+	if _small:
+		return _line(["lockers"])
+	var items := _line(["lockers", "lockers"], 0.05)
+	_beside(items, "clinic-bin", 1.0, 0.2)
+	return _flip(items)
+
+static func _cold_store() -> Array:
+	if _small:
+		return _line(["fridge"])
+	var items := _line(["fridge", "fridge"], 0.1)
+	_beside(items, "clinic-case", 1.0, 0.2)
+	return _flip(items)
+
+static func _prep_counter() -> Array:
+	if _small:
+		return _line(["medcounter"])
+	var items := _line(["medcounter", _pick(["fridge", "cabinet"])], 0.15)
+	_beside(items, "clinic-cart", -1.0, 0.2)
 	return _flip(items)
 
 static func _pod_bay() -> Array:
@@ -292,23 +435,35 @@ static func _theatre() -> Array:
 static func _pipe_run() -> Array:
 	if _small:
 		return _line(["pipe"])
-	var items := _line(["pipe", 0.2, "valve"])
-	_beside(items, "toxic-barrel", 1.0, 0.5)
+	return _flip(_line(["pipe", 0.2, "valve"]))
+
+static func _pipe_single() -> Array:
+	return _line(["pipe"])
+
+static func _pipe_pair() -> Array:
+	if _small:
+		return _line(["pipe"])
+	return _flip(_line(["pipe", "pipe"], 0.15))
+
+## A loose heap of two to four crates.
+static func _crate_pile() -> Array:
+	var kinds: Array = ["wood-crate", "wood-stack", "wood-tall", "wood-crate"]
+	var items := _line([_pick(kinds), _pick(["wood-stack", "wood-crate" if _small else "wood-pile", "wood-crate"])], 0.25)
+	if not _small:
+		items.append(_item(_pick(kinds), _rng.randf_range(-0.6, 0.6), 1.75))
+		if _rng.randf() < 0.4:
+			_beside(items, _pick(kinds), 1.0, 0.25)
+	for item in items:
+		item.yaw = _rng.randf_range(-0.2, 0.2) if _small else _rng.randf_range(-0.3, 0.3)
 	return _flip(items)
 
-static func _valve_post() -> Array:
-	if _small:
-		return _flip(_line(["valve", 0.5, "wood-tall"]))
-	return _flip(_line(["wood-crate", 0.3, "valve", 0.5, "wood-tall"]))
-
-static func _wood_store() -> Array:
-	if _small:
-		return _flip(_line(["wood-stack", "wood-crate"], 0.2))
-	var items := _line(["wood-stack", _pick(["wood-crate", "wood-tall"]), "wood-crate"], 0.2)
+static func _barrel_pile() -> Array:
+	var items := _line(["wood-crate", "toxic-barrel", "wood-tall"], 0.25)
+	if not _small:
+		items.append(_item(_pick(["wood-stack", "wood-crate"]), -0.5, 1.7))
 	for item in items:
-		item.yaw = _rng.randf_range(-0.12, 0.12)
-	items.append(_item(_pick(["wood-pile", "wood-crate"]), -0.7, 1.75, _rng.randf_range(-0.15, 0.15)))
-	items.append(_item("toxic-barrel", 0.9, 1.7))
+		if item.kind != "toxic-barrel":
+			item.yaw = _rng.randf_range(-0.3, 0.3)
 	return _flip(items)
 
 static func _manhole() -> Array:
@@ -342,7 +497,7 @@ static func _hazard_post() -> Array:
 			return _line(_racks(2) + [0.1, "vault-extinguisher"], 0.04)
 		"clinic":
 			return _line(["clinic-oxygen", "clinic-oxygen"], 0.15)
-	return _line(["toxic-barrel"])
+	return _line(["wood-crate", "toxic-barrel", "wood-crate"], 0.25)
 
 static func _extent(items: Array) -> Rect2:
 	var box := Rect2()
@@ -387,9 +542,11 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 		if Geometry2D.is_point_in_polygon(p, shape):
 			return false
 	var core := _corners(origin, yaw, box)
-	if _near(core, _middle, 8.0 if _arena else 3.2) or _near(core, _stash, 1.3):
+	if _near(core, _middle, 8.0 if _arena else (2.6 if _loose else 3.2)) or _near(core, _stash, 1.3):
 		return false
 	for other in _avoid:
+		if _biome == "undercity":
+			break
 		if _near(core, Vector2(other.at.x, other.at.z), float(other.radius) + 1.0):
 			return false
 	for door in _doors:
@@ -397,13 +554,13 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 			return false
 		var steps := ceili((door.position as Vector2).distance_to(_middle))
 		for i in steps:
-			if _near(core, (door.position as Vector2).lerp(_middle, float(i) / steps), 1.3):
+			if _near(core, (door.position as Vector2).lerp(_middle, float(i) / steps), 1.0 if _loose else 1.3):
 				return false
 	for cell in EnvFloor.wet_cells:
-		if _near(core, cell, 1.8):
+		if _near(core, cell, 1.4):
 			return false
 	for bridge in EnvFloor.bridges_at:
-		if _near(core, bridge, 3.2):
+		if _near(core, bridge, 2.6):
 			return false
 	var spaced := _corners(origin, yaw, box.grow(gap))
 	for other in _taken:
@@ -460,7 +617,7 @@ static func _place_wall(items: Array, any_wall: bool = false) -> bool:
 					continue
 				var origin: Vector2 = a + along * float(option[0]) + inward * (WALL_GAP - box.position.y)
 				origin -= Vector2(cos(yaw), -sin(yaw)) * box.get_center().x
-				if _clear_spot(origin, yaw, box, 0.05, 1.2 if any_wall else 2.0):
+				if _clear_spot(origin, yaw, box, 0.05, 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2}.get(_biome, 2.0))):
 					best = score
 					chosen = {"origin": origin, "yaw": yaw}
 	if chosen.is_empty():
@@ -536,7 +693,7 @@ static func _commit(items: Array, origin: Vector2, yaw: float, box: Rect2) -> vo
 			EnvBiome._place(_root, kind, spot, rad_to_deg(turn), EnvBiome.FITTINGS[kind], _solid, _biome)
 			# Long furniture is covered by a chain of circles.
 			var s := _size(kind)
-			if s.x > s.y * 1.6:
+			if s.x > s.y * 1.6 and _solid.size() > before:
 				_solid.resize(before)
 				var n := ceili(s.x / s.y)
 				for i in n:

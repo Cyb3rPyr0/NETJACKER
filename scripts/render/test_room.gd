@@ -70,7 +70,7 @@ const TALK_RANGE: float = 2.6
 ## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
 const KIT_PROPS: Dictionary = {
 	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
-	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-spool", "vault-cart"],
+	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-cart"],
 }
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
@@ -870,7 +870,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick((6 if _biome == "forge" else 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 6, "undercity": 22, "clinic": 10}.get(_biome, 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:

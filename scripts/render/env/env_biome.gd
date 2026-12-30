@@ -9,6 +9,7 @@ const Culvert := preload("res://scripts/render/env/env_culvert.gd")
 const MODELS: Dictionary = {
 	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "surgery": "clinic-surgery", "pod": "clinic-pod",
+	"curtain": "clinic-curtain", "shelf": "clinic-shelf", "equip": "clinic-equip", "fridge": "clinic-fridge", "lockers": "clinic-lockers", "medcounter": "clinic-counter", "curtain-open": "clinic-curtain-open",
 	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
@@ -52,6 +53,7 @@ const TONES: Dictionary = {
 ## Solid Clinic and Server vault furniture, sized in model units.
 const FITTINGS: Dictionary = {
 	"bed": Vector3(2.0, 0.9, 0.95), "cabinet": Vector3(1.15, 1.85, 0.6), "surgery": Vector3(1.9, 0.9, 0.8), "pod": Vector3(1.2, 2.0, 1.2),
+	"curtain": Vector3(2.5, 1.8, 0.2), "shelf": Vector3(1.75, 1.9, 0.65), "equip": Vector3(1.65, 1.75, 0.7), "fridge": Vector3(1.2, 1.95, 0.7), "lockers": Vector3(1.5, 1.9, 0.55), "medcounter": Vector3(1.65, 1.45, 0.7), "curtain-open": Vector3(2.5, 1.8, 0.2),
 	"server": Vector3(0.8, 2.0, 0.8), "row": Vector3(2.45, 2.0, 0.8), "cooler": Vector3(1.5, 1.5, 0.9), "console": Vector3(1.8, 1.0, 0.8),
 	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
 }
@@ -556,6 +558,12 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 		_panel_paint(model)
 	model.scale = Vector3.ONE * 1.15
 	var grown: Vector3 = size * 1.15
+	if kind.begins_with("curtain"):
+		# Cloth hangs between the beds and stops nobody.
+		model.position = at
+		model.rotation.y = deg_to_rad(yaw)
+		root.add_child(model)
+		return
 	if kind == "arm":
 		var body := StaticBody3D.new()
 		body.set_script(preload("res://scripts/render/test_robot_arm.gd"))

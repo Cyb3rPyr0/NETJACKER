@@ -1,7 +1,7 @@
 shader_type spatial;
 // Painted Clinic and Server vault props. UV2.x picks a palette colour, UV2.y marks bevelled edges.
 
-uniform vec4 palette[27] : source_color;
+uniform vec4 palette[28] : source_color;
 uniform int pick = -1; // one colour for loose debris
 uniform float self_light = 0.6;
 
@@ -42,7 +42,7 @@ void fragment() {
 			float band = step(0.7, fract((local_at.x + local_at.z) * 2.0 + local_at.y * 1.2));
 			tone *= 1.0 + band * 0.25;
 		}
-		if (slot >= 20) {
+		if (slot >= 20 && slot < 27) {
 			// Weathered sewer iron, brass and stone.
 			vec2 w = local_at.xz + vec2(local_at.y * 1.3, local_at.y * 0.7);
 			float n = noise(w * 7.0) * 0.6 + noise(w * 19.0) * 0.3 + noise(w * 45.0) * 0.1;
