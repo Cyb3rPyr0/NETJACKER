@@ -262,16 +262,18 @@ func _draw_face() -> void:
 		_draw_button("interact", _offer.verb, places.interact, 1.0, Art.GOLD)
 	_ring(places.pause, SMALL_BUTTON, Art.CYAN, FAINT)
 	for side in [-1.0, 1.0]:
-		var bar := Rect2(places.pause + Vector2(side * 8.0 - 4.0, -13.0), Vector2(8.0, 26.0))
-		_face.draw_rect(bar.grow(2.0), Art.INK)
-		_face.draw_rect(bar, Art.CYAN)
+		Art.slab(_face, Rect2(places.pause + Vector2(side * 8.0 - 7.0, -13.0), Vector2(14.0, 26.0)), Art.CYAN, 2.0, 6.0)
 
 func _draw_stick(part: String, text: String, rest: Vector2) -> void:
 	var finger: Dictionary = _finger(part)
 	var held: bool = not finger.is_empty()
 	var base: Vector2 = finger.from if held else rest
-	_ring(base, STICK_REACH, Art.CYAN, 0.8 if held else 0.4)
-	_ring(base + _push(part) * STICK_REACH, KNOB, Art.CYAN, 1.0 if held else FAINT)
+	var tone := Art.PINK if part == "aim" else Art.CYAN
+	for i in 4:
+		var a := i * TAU / 4.0 + 0.2
+		_face.draw_arc(base, STICK_REACH, a, a + TAU / 4.0 - 0.4, 14, Color(Art.INK, 0.6 if held else 0.3), 9.0, true)
+		_face.draw_arc(base, STICK_REACH, a, a + TAU / 4.0 - 0.4, 14, Color(tone, 0.8 if held else 0.45), 4.0, true)
+	_ring(base + _push(part) * STICK_REACH, KNOB, tone, 1.0 if held else FAINT)
 	if not held:
 		_words(text, base + Vector2(0.0, STICK_REACH + 26.0), Art.DIM)
 
@@ -289,5 +291,5 @@ func _ring(at: Vector2, radius: float, color: Color, alpha: float, share: float 
 
 func _words(text: String, at: Vector2, color: Color) -> void:
 	var from: Vector2 = at - Vector2(120.0, 0.0)
-	_face.draw_string_outline(Art.FONT_BOLD, from, text, HORIZONTAL_ALIGNMENT_CENTER, 240.0, 18, 7, Art.INK)
-	_face.draw_string(Art.FONT_BOLD, from, text, HORIZONTAL_ALIGNMENT_CENTER, 240.0, 18, color)
+	_face.draw_string_outline(Art.FONT_SLANT, from, text, HORIZONTAL_ALIGNMENT_CENTER, 240.0, 20, 7, Art.INK)
+	_face.draw_string(Art.FONT_SLANT, from, text, HORIZONTAL_ALIGNMENT_CENTER, 240.0, 20, color)

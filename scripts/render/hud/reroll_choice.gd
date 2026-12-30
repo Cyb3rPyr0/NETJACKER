@@ -4,8 +4,8 @@ extends Control
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const SIZE := Vector2(280.0, 108.0)
-const LIFT: float = 18.0
-const TOUCH_LIFT: float = 112.0
+const LIFT: float = 24.0
+const TOUCH_LIFT: float = 124.0
 
 signal purchased
 signal dismissed
@@ -17,7 +17,7 @@ var _price: int = 3
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	_buy = _button()
+	_buy = _button(Art.GOLD)
 	_buy.pressed.connect(func() -> void: purchased.emit())
 	add_child(_buy)
 	var row := HBoxContainer.new()
@@ -26,11 +26,11 @@ func _init() -> void:
 	row.add_theme_constant_override("separation", 6)
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_buy.add_child(row)
-	row.add_child(Art.label("Purchase Reroll", 16, Art.PALE, true))
-	row.add_child(Art.label("3", 16, Art.GOLD, true))
-	row.add_child(Art.icon(Art.SCRAP, 22.0))
-	_dismiss = _button()
-	_dismiss.text = "Dismiss"
+	row.add_child(Art.slant("PURCHASE REROLL", 20))
+	row.add_child(Art.slant("3", 22, Art.GOLD))
+	row.add_child(Art.icon(Art.SCRAP, 26.0))
+	_dismiss = _button(Art.DIM)
+	_dismiss.text = "DISMISS"
 	_dismiss.pressed.connect(func() -> void: dismissed.emit())
 	add_child(_dismiss)
 
@@ -75,18 +75,23 @@ func _lay_out() -> void:
 	_dismiss.position = Vector2(0.0, 56.0)
 	_dismiss.size = Vector2(SIZE.x, 52.0)
 
-func _button() -> Button:
+func _button(edge: Color) -> Button:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	var look := StyleBoxFlat.new()
-	look.bg_color = Color(0.02, 0.02, 0.03, 0.94)
-	look.border_color = Color("ffd45a")
-	look.set_border_width_all(2)
-	look.set_corner_radius_all(4)
-	for state in ["normal", "hover", "pressed", "focus"]:
-		button.add_theme_stylebox_override(state, look)
-	button.add_theme_font_override("font", Art.FONT_BOLD)
-	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_color_override("font_color", Art.PALE)
+	Art.bare_button(button, Art.FONT_SLANT, 18, Art.PALE, Art.PINK, "")
+	var back := Control.new()
+	back.show_behind_parent = true
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(back)
+	button.draw.connect(back.queue_redraw)
+	back.draw.connect(func() -> void:
+		var shape := Art.leaning(Rect2(Vector2.ZERO, back.size).grow(-2), 14.0)
+		var lit := button.is_hovered()
+		back.draw_colored_polygon(shape, Color(Art.SHADE, 0.92))
+		if lit:
+			back.draw_colored_polygon(shape, Color(edge, 0.18))
+		Art.ring(back, shape, Art.PALE if lit else edge, 2.5)
+		Art.slab(back, Rect2(10, 10, 12, back.size.y - 20), edge, 0.0, 8.0))
 	return button

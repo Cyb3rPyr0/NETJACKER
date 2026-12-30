@@ -14,7 +14,7 @@ const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 
 ## One see-through strip behind the menu, from the top of the screen to the bottom.
-const STRIP := Color(0.02, 0.025, 0.04, 0.72)
+const STRIP := Color(0.03, 0.025, 0.07, 0.78)
 const STRIP_WIDTH := 440.0
 
 var allow_pause: bool = true
@@ -51,6 +51,8 @@ func _ready() -> void:
 	strip.offset_right = STRIP_WIDTH * 0.5
 	add_child(strip)
 	_strip = strip
+	strip.draw.connect(_draw_strip)
+	strip.resized.connect(strip.queue_redraw)
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -58,8 +60,8 @@ func _ready() -> void:
 	var panel := _panel(wrap)
 	_main_panel = panel
 	var col := _column(panel)
-	col.add_child(_text("PAUSED", 34, Art.CYAN, true))
-	_seed_label = _text("", 14, Art.DIM)
+	col.add_child(Art.title("PAUSED", 52))
+	_seed_label = _text("", 15, Art.CYAN, true)
 	col.add_child(_seed_label)
 	_resume_button = _button("RESUME", resume)
 	col.add_child(_resume_button)
@@ -100,7 +102,7 @@ func _panel(wrap: Control) -> PanelContainer:
 
 func _column(panel: Control) -> VBoxContainer:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
 	return col
 
@@ -163,6 +165,14 @@ func pause() -> void:
 		_sheet.show_sheet(player)
 	Run.stats.save()
 	_resume_button.grab_focus()
+	_strip.modulate.a = 0.0
+	_main_panel.modulate.a = 0.0
+	_main_panel.pivot_offset = _main_panel.get_combined_minimum_size() * 0.5
+	_main_panel.scale = Vector2.ONE * 1.08
+	var intro := create_tween().set_parallel()
+	intro.tween_property(_strip, "modulate:a", 1.0, 0.15)
+	intro.tween_property(_main_panel, "modulate:a", 1.0, 0.15)
+	intro.tween_property(_main_panel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func resume() -> void:
 	if visible:
@@ -204,7 +214,20 @@ func _set_wide(wide: bool) -> void:
 	_strip.anchor_right = 1.0 if wide else 0.5
 	_strip.offset_left = 0.0 if wide else -STRIP_WIDTH * 0.5
 	_strip.offset_right = 0.0 if wide else STRIP_WIDTH * 0.5
-	_strip.color = Color(STRIP, 0.88) if wide else STRIP
+	_strip.color = Color(STRIP, 0.9) if wide else STRIP
+	_strip.queue_redraw()
+
+func _draw_strip() -> void:
+	var s := _strip.size
+	if s.x > STRIP_WIDTH + 1.0:
+		Art.brackets(_strip, Rect2(Vector2.ZERO, s).grow(-22), 34, Color(Art.CYAN, 0.6), 3.0)
+		return
+	for x in [0.0, s.x - 2.0]:
+		_strip.draw_rect(Rect2(x, 0, 2, s.y), Color(Art.CYAN, 0.35))
+	_strip.draw_rect(Rect2(0, 0, 5, 120), Art.PINK)
+	_strip.draw_rect(Rect2(s.x - 5, s.y - 120, 5, 120), Art.CYAN)
+	Art.slashes(_strip, Vector2(24, 24), 14, 5, Art.PINK)
+	Art.slashes(_strip, Vector2(s.x - 90, s.y - 38), 14, 5, Art.CYAN)
 
 func _lounge() -> void:
 	if _confirm == null:
@@ -228,8 +251,11 @@ func _build_confirm(wrap: Control) -> void:
 	_confirm = _panel(wrap)
 	_confirm.visible = false
 	var col := _column(_confirm)
-	col.add_child(_text("END THIS RUN?", 20, Art.PALE, true))
-	col.add_child(_text("All progress and items will be lost.", 15, Art.DIM))
+	var ask := Art.slant("END THIS RUN?", 34)
+	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Art.shadow(ask, 3.0)
+	col.add_child(ask)
+	col.add_child(_text("All progress and items will be lost.", 17, Art.DIM))
 	col.add_child(_button("YES", _confirm_lounge))
 	_no_button = _button("NO", _cancel_lounge)
 	col.add_child(_no_button)

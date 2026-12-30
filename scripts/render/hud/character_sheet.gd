@@ -23,7 +23,7 @@ var _cells: Array[Control] = []
 var _worn: Dictionary = {}
 
 func _init() -> void:
-	color = Color(0.02, 0.025, 0.04, 0.86)
+	color = Color(Art.SHADE, 0.9)
 	anchor_bottom = 1.0
 	offset_right = WIDTH
 	var pad := Art.group(24, 12, 10)
@@ -65,7 +65,10 @@ func show_sheet(player: Node) -> void:
 			icon.get_parent().remove_child(icon)
 	var gun: Node = player.get_node("Weapon")
 	var data := gun.get("weapon") as WeaponData
-	_col.add_child(Art.label("CHARACTER", 22, Art.CYAN, true))
+	var head := Art.slant("CHARACTER", 26)
+	Art.shadow(head, 2.0)
+	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 10), 14, 5, Art.PINK))
+	_col.add_child(head)
 	_pose(data.resource_path.get_file().get_basename())
 
 	var top := HBoxContainer.new()
@@ -75,9 +78,11 @@ func show_sheet(player: Node) -> void:
 	frame.custom_minimum_size = PORTRAIT
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.draw.connect(func() -> void:
+		Art.brackets(frame, Rect2(Vector2.ZERO, PORTRAIT), 18, Color(Art.CYAN, 0.7), 2.0)
+		Art.slab(frame, Rect2(14, 20, 122, 190), Color(Art.PINK, 0.1), 0.0, 50)
 		frame.draw_set_transform(Vector2(PORTRAIT.x * 0.5, PORTRAIT.y * 0.96), 0.0, Vector2(1, 0.2))
-		frame.draw_circle(Vector2.ZERO, 62, Color(Art.CYAN, 0.16))
-		frame.draw_arc(Vector2.ZERO, 62, 0, TAU, 48, Color(Art.CYAN, 0.7), 4.0))
+		frame.draw_circle(Vector2.ZERO, 62, Color(Art.CYAN, 0.2))
+		frame.draw_arc(Vector2.ZERO, 62, 0, TAU, 48, Color(Art.CYAN, 0.8), 5.0))
 	top.add_child(frame)
 	var portrait := Art.icon(_view.get_texture(), 0)
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -99,7 +104,7 @@ func show_sheet(player: Node) -> void:
 	facts.alignment = BoxContainer.ALIGNMENT_CENTER
 	facts.add_theme_constant_override("separation", 0)
 	row.add_child(facts)
-	facts.add_child(Art.label(data.display_name.to_upper(), 17, Art.GOLD, true))
+	facts.add_child(Art.slant(data.display_name.to_upper(), 19, Art.GOLD))
 	var hit := data.damage * _damage_mult(player) * (float(player.get("melee_mult")) if data.melee else 1.0)
 	_fact(facts, "DAMAGE", _num(hit) + (" x %d" % data.pellets if data.pellets > 1 and not data.melee else ""))
 	_fact(facts, "SWINGS" if data.melee else "FIRE RATE", "%.1f/S" % (1.0 / maxf(data.fire_interval * float(player.get("fire_interval_mult")), 0.01)))
@@ -149,7 +154,7 @@ func show_sheet(player: Node) -> void:
 	if _cells.is_empty():
 		_col.add_child(Art.label("None installed yet.", 15, Art.DIM))
 	else:
-		_detail_name = Art.label("", 16, Art.PALE, true)
+		_detail_name = Art.slant("", 17, Art.GOLD)
 		_detail_text = _wrapped("")
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
@@ -159,7 +164,7 @@ func _empty_slot(text: String) -> Control:
 	var cell := Control.new()
 	cell.custom_minimum_size = Vector2(50, 66)
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cell.draw.connect(func() -> void: cell.draw_rect(Rect2(1, 1, 48, 48), Color(Art.DIM, 0.35), false, 1.5))
+	cell.draw.connect(func() -> void: Art.ring(cell, Art.cut(Rect2(1, 1, 48, 48), 9), Color(Art.DIM, 0.3), 1.5))
 	_caption(cell, text, Color(Art.DIM, 0.7))
 	return cell
 
@@ -186,12 +191,12 @@ func _cell(item: Resource, caption: String = "", side: float = 50.0) -> Button:
 	cell.mouse_entered.connect(cell.grab_focus)
 	cell.focus_entered.connect(_detail.bind(item))
 	cell.draw.connect(func() -> void:
-		var box := Rect2(1, 1, side - 2, side - 2)
+		var box := Art.cut(Rect2(1, 1, side - 2, side - 2), 9)
 		if cell.get_meta("lit", false):
-			cell.draw_rect(box, Color(Art.CYAN, 0.18))
-			cell.draw_rect(box, Art.CYAN, false, 2.0)
+			cell.draw_colored_polygon(box, Color(Art.PINK, 0.22))
+			Art.ring(cell, box, Art.PINK, 2.5)
 		elif caption != "":
-			cell.draw_rect(box, Color(Art.CYAN, 0.4), false, 1.5))
+			Art.ring(cell, box, Color(Art.CYAN, 0.45), 1.5))
 	cell.set_meta("item", item)
 	cell.pressed.connect(_detail.bind(item))
 	_cells.append(cell)
@@ -253,15 +258,12 @@ func _fact(box: Control, text: String, value: String, change: float = 0.0) -> vo
 	elif change < -0.005:
 		tint = Art.PINK
 	row.add_child(Art.label(value, 14, tint, true))
-	box.add_child(row)
+	box.add_child(Art.ruled(row))
 
 func _section(text: String) -> void:
-	var line := ColorRect.new()
-	line.color = Color(Art.CYAN, 0.35)
-	line.custom_minimum_size.y = 2
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_col.add_child(line)
-	_col.add_child(Art.label(text, 16, Art.CYAN, true))
+	var head := Art.section(text, 17)
+	head.custom_minimum_size.y = 26
+	_col.add_child(head)
 
 func _wrapped(text: String) -> Label:
 	var label := Art.label(text, 13, Art.DIM)
@@ -304,3 +306,7 @@ func _exit_tree() -> void:
 	for icon in _icons.values():
 		if is_instance_valid(icon) and icon.get_parent() == null:
 			icon.free()
+
+func _draw() -> void:
+	draw_rect(Rect2(size.x - 2, 0, 2, size.y), Color(Art.CYAN, 0.35))
+	draw_rect(Rect2(size.x - 5, 0, 5, 120), Art.PINK)

@@ -1,26 +1,15 @@
 extends "res://scripts/ui/minimap.gd"
-## The floor map with the 3D room tiles.
+## The floor map as cut-corner tiles with a mark for each special room.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
-const ROOM_TILE: Texture2D = preload("res://assets/ui/hud/map_room.png")
-const CURRENT_TILE: Texture2D = preload("res://assets/ui/hud/map_current.png")
-const TILES: Dictionary = {
-	"shop": preload("res://assets/ui/hud/map_shop.png"),
-	"boss": preload("res://assets/ui/hud/map_boss.png"),
-	"item": preload("res://assets/ui/hud/map_item.png"),
+const MARKS: Dictionary = {
+	"shop": Art.GOLD, "boss": Art.PINK, "item": Art.CYAN,
+	"challenge": Color(1.0, 0.5, 0.2), "miniboss": Color(1.0, 0.5, 0.2),
+	"cache": Color(0.4, 0.95, 0.55), "curse": Color(0.72, 0.4, 1.0),
 }
-const TINTS: Dictionary = {
-	"challenge": Color(1.9, 0.75, 0.35), "miniboss": Color(1.9, 0.75, 0.35),
-	"cache": Color(0.6, 1.5, 0.8), "curse": Color(1.5, 0.45, 1.0),
-}
-const TILE_AREA := Rect2(7, 6, 82, 82)
-const FRAME_AREA := Rect2(1, 4, 94, 92)
-const FRAME_EDGE := Vector3(13.0, 13.0, 13.0)
-const UNSEEN := Color(0.55, 0.6, 0.7, 0.4)
-const INK := Color(0.012, 0.012, 0.031)
+const PLAIN := Color(0.36, 0.45, 0.6)
 ## How much larger this map is than the base grid.
 const ZOOM := 1.25
-const SCANNED := Color(0.8, 0.85, 0.95, 0.75)
 
 ## Shows every room of the floor.
 var whole := false
@@ -50,21 +39,52 @@ func _draw() -> void:
 		_draw_links(cell, bounds)
 	for cell in unseen:
 		var kind: String = str(_kinds.get(cell, "room"))
-		if whole and (TILES.has(kind) or TINTS.has(kind)):
-			draw_texture_rect_region(TILES.get(kind, ROOM_TILE), _cell_rect(cell, bounds), TILE_AREA, TINTS.get(kind, Color.WHITE) * SCANNED)
+		var rect := _cell_rect(cell, bounds)
+		if whole and MARKS.has(kind):
+			_tile(rect, kind, false, 0.6)
 		else:
-			draw_texture_rect_region(ROOM_TILE, _cell_rect(cell, bounds), TILE_AREA, UNSEEN)
+			var shape := Art.cut(rect.grow(-1.0), 5.0)
+			draw_colored_polygon(shape, Color(Art.INK, 0.55))
+			Art.ring(self, shape, Color(Art.DIM, 0.6), 1.5)
 	for cell in _visited:
-		_draw_tile(cell, _cell_rect(cell, bounds))
+		_tile(_cell_rect(cell, bounds), str(_kinds.get(cell, "room")), cell == _current, 1.0)
 
-func _draw_tile(cell: Vector2i, rect: Rect2) -> void:
-	var kind: String = str(_kinds.get(cell, "room"))
-	if cell == _current and not TILES.has(kind):
-		draw_texture_rect_region(CURRENT_TILE, rect.grow(2.0), FRAME_AREA)
-		return
-	draw_texture_rect_region(TILES.get(kind, ROOM_TILE), rect, TILE_AREA, TINTS.get(kind, Color.WHITE))
-	if cell == _current:
-		Art.slices(self, CURRENT_TILE, FRAME_AREA, FRAME_EDGE, rect.grow(2.0), 0.28, false)
+func _tile(rect: Rect2, kind: String, here: bool, alpha: float) -> void:
+	var special := MARKS.has(kind)
+	var color: Color = MARKS.get(kind, PLAIN)
+	draw_colored_polygon(Art.cut(rect.grow(1.5), 6.0), Color(Art.INK, alpha))
+	var face := color if special else (Art.PALE if here else color)
+	draw_colored_polygon(Art.cut(rect, 5.0), Color(face, alpha))
+	var c := rect.get_center()
+	var ink := Color(Art.INK, alpha)
+	match kind:
+		"boss":
+			draw_circle(c + Vector2(0, -1.5), 6.5, ink)
+			draw_rect(Rect2(c + Vector2(-3.5, 2), Vector2(7, 5.5)), ink)
+			for x in [-2.7, 2.7]:
+				draw_circle(c + Vector2(x, -1.5), 1.9, Color(color, alpha))
+		"shop":
+			draw_circle(c, 6.5, ink)
+			draw_circle(c, 3.0, Color(color, alpha))
+		"item":
+			var star := PackedVector2Array()
+			for i in 8:
+				star.append(c + Vector2.from_angle(i * TAU / 8.0) * (8.0 if i % 2 == 0 else 2.8))
+			draw_colored_polygon(star, ink)
+		"challenge", "miniboss":
+			draw_line(c + Vector2(-5, -5), c + Vector2(5, 5), ink, 3.0)
+			draw_line(c + Vector2(5, -5), c + Vector2(-5, 5), ink, 3.0)
+		"cache":
+			draw_rect(Rect2(c - Vector2(6, 4), Vector2(12, 9)), ink, false, 2.5)
+			draw_rect(Rect2(c - Vector2(1.5, 1.5), Vector2(3, 4)), ink)
+		"curse":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, 7), c + Vector2(-7, -5), c + Vector2(7, -5)]), ink)
+		_:
+			if here:
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), Art.PINK)
+	if here:
+		Art.brackets(self, rect.grow(2.5), 7.0, Art.INK, 4.5)
+		Art.brackets(self, rect.grow(2.5), 7.0, Art.PINK if not special or kind != "boss" else Art.PALE, 2.5)
 
 func _draw_links(cell: Vector2i, bounds: Rect2i) -> void:
 	var middle: Vector2 = _cell_rect(cell, bounds).get_center()
@@ -75,5 +95,5 @@ func _draw_links(cell: Vector2i, bounds: Rect2i) -> void:
 		_draw_link(Rect2(middle.x - LINK * 0.5, middle.y, LINK, reach))
 
 func _draw_link(rect: Rect2) -> void:
-	draw_rect(rect.grow(1.5), INK)
-	draw_rect(rect, Art.CYAN)
+	draw_rect(rect.grow(1.5), Art.INK)
+	draw_rect(rect, PLAIN)

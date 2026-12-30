@@ -3,6 +3,7 @@ extends CanvasLayer
 ## and drawn once, so models are in memory and shaders are compiled before the first fight.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
+const HudBar := preload("res://scripts/render/hud/hud_bar.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Foe := preload("res://scripts/render/foes/foe.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
@@ -43,7 +44,7 @@ var busy := false
 var _cover: ColorRect
 var _title: Label
 var _step: Label
-var _bar: ColorRect
+var _bar: HudBar
 var _stage: Stage
 var _slice := 0
 
@@ -61,26 +62,33 @@ func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cover = ColorRect.new()
-	_cover.color = Art.INK
+	_cover.color = Art.SHADE
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover.draw.connect(func() -> void:
+		var s := _cover.size
+		Art.slab(_cover, Rect2(s.x * 0.5 - 420, 0, 520, s.y), Color(Art.PINK, 0.07), 0.0, 260)
+		Art.slab(_cover, Rect2(s.x * 0.5 - 120, 0, 300, s.y), Color(Art.CYAN, 0.05), 0.0, 260)
+		Art.brackets(_cover, Rect2(Vector2.ZERO, s).grow(-22), 34, Color(Art.CYAN, 0.6), 3.0)
+		Art.slashes(_cover, Vector2(s.x - 150, s.y - 56), 16, 6, Art.PINK))
 	add_child(_cover)
+	var logo := Art.icon(Art.LOGO, 0)
+	logo.position = Vector2(40, 36)
+	logo.size = Vector2(240, 98)
+	_cover.add_child(logo)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.custom_minimum_size = Vector2(420, 0)
-	box.add_theme_constant_override("separation", 14)
+	box.custom_minimum_size = Vector2(560, 0)
+	box.add_theme_constant_override("separation", 16)
 	_cover.add_child(box)
-	_title = _label(box, Art.FONT_BOLD, 40, Art.PALE)
-	var track := ColorRect.new()
-	track.color = Color(Art.CYAN, 0.15)
-	track.custom_minimum_size = Vector2(420, 4)
-	box.add_child(track)
-	_bar = ColorRect.new()
-	_bar.color = Art.CYAN
-	_bar.size = Vector2(0, 4)
-	track.add_child(_bar)
-	_step = _label(box, Art.FONT, 16, Art.DIM)
+	_title = _label(box, Art.FONT_SLANT, 64, Art.PALE)
+	Art.shadow(_title, 5.0)
+	_bar = HudBar.new(560.0, 20.0)
+	_bar.cells = 20
+	_bar.fill = "pink"
+	box.add_child(_bar)
+	_step = _label(box, Art.FONT_BOLD, 18, Art.CYAN)
 	visible = false
 
 func _label(box: Control, font: Font, size: int, colour: Color) -> Label:
@@ -178,7 +186,7 @@ func run(room: Node3D, biome: String, title: String, rooms: Array[Callable], ent
 	fade.tween_callback(func() -> void: visible = busy)
 
 func _show(share: float, text: String) -> void:
-	_bar.size.x = 420.0 * share
+	_bar.share = share
 	_step.text = text
 	await get_tree().process_frame
 	_slice = Time.get_ticks_msec()

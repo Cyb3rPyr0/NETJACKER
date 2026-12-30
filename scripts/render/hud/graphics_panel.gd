@@ -44,9 +44,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	add_child(col)
-	var title := Art.label("GRAPHICS", 32, Art.CYAN, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	col.add_child(Art.title("GRAPHICS"))
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 60)
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -58,7 +56,7 @@ func _ready() -> void:
 		for key: String in keys:
 			if _offered(key):
 				side.add_child(_row(key))
-	_hint = Art.label("", 16, Art.GOLD, true)
+	_hint = Art.label("", 17, Art.GOLD, true)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_hint)
 	var foot := HBoxContainer.new()
@@ -77,8 +75,8 @@ func _offered(key: String) -> bool:
 		return not OS.has_feature("mobile") and not OS.has_feature("web_ios")
 	return Graphics.offered(key)
 
-func _button(text: String, callback: Callable) -> Button:
-	var button := HudButton.new(text)
+func _button(text: String, callback: Callable, mark: String = "sides") -> Button:
+	var button := HudButton.new(text, mark)
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
@@ -90,7 +88,8 @@ func _row(key: String) -> Control:
 	name_label.custom_minimum_size.x = 250
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(name_label)
-	var value := _button("", _step.bind(key, 1))
+	Art.ruled(row)
+	var value := _button("", _step.bind(key, 1), "under")
 	value.custom_minimum_size.x = 170
 	value.add_theme_font_size_override("font_size", 20)
 	value.add_theme_color_override("font_color", Art.CYAN)
@@ -112,10 +111,11 @@ func _row(key: String) -> Control:
 
 func _arrow(text: String, key: String, by: int) -> Button:
 	var arrow := Button.new()
-	arrow.text = text
+	var way := -1.0 if text == "<" else 1.0
+	arrow.draw.connect(func() -> void: Art.chevron(arrow, arrow.size * 0.5, 7.0 * way, Art.PINK if arrow.is_hovered() else Art.DIM, 3.5))
 	arrow.custom_minimum_size = Vector2(56, 42)
 	arrow.focus_mode = Control.FOCUS_NONE
-	Art.bare_button(arrow, Art.FONT_BOLD, 22, Art.DIM, Art.PINK)
+	Art.bare_button(arrow, Art.FONT_BOLD, 22, Art.DIM, Art.PINK, "")
 	arrow.mouse_entered.connect(func() -> void: (_rows[key] as Button).grab_focus())
 	arrow.pressed.connect(func() -> void:
 		Sfx.play(self, Sfx.MENU, "MenuSfx")
