@@ -43,6 +43,15 @@ const PLAIN: Dictionary = {
 	"split": [[-0.41, 0.0, 0.74, 1.56], [0.41, 0.0, 0.74, 1.56]],
 	"quad": [[-0.41, -0.41, 0.74, 0.74], [0.41, -0.41, 0.74, 0.74], [-0.41, 0.41, 0.74, 0.74], [0.41, 0.41, 0.74, 0.74]],
 }
+## Forge tiles built on the plain ones with small details added. The letter picks the detail.
+const DETAILED: Dictionary = {
+	"plain-vent": "plain", "plain-hatch": "plain", "plain-tread": "plain", "plain-seam": "plain",
+	"plain-patch": "plain", "plain-mark": "plain", "plain-slots": "plain", "plain-handle": "plain",
+	"split-vent": "split", "split-slots": "split", "split-handle": "split",
+	"quad-vent": "quad", "quad-bolts": "quad", "quad-hatch": "quad",
+	"vent-a": "plain", "vent-b": "plain", "vent-c": "plain",
+}
+const DETAIL_Y := 0.0955
 ## How far Forge floor tones are pulled toward the middle grey, so the floor sits behind the props.
 const CALM := 0.25
 const CALM_INK := 0.016
@@ -72,6 +81,9 @@ static func floor_material() -> ShaderMaterial:
 		for i in tones.size():
 			if i / 4 != LAMP:
 				tones[i] = tones[i].lerp(mid, CALM * (0.6 if i / 4 == INK else 1.0))
+		# Forge floors hold no water, so that paint marks worn safety stripes.
+		for i in 4:
+			tones[32 + i] = Color("4a3c22")
 		_calm.set_shader_parameter("tones", tones)
 	return _calm
 
@@ -107,6 +119,10 @@ static func set_lamps(colour: Color) -> void:
 static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	if biome != "forge" and EnvBiome.TONES.has(biome):
 		return EnvBiome.floor_mesh(biome, id, lit)
+	if DETAILED.has(id):
+		if not _meshes.has(id):
+			_meshes[id] = _detailed(id)
+		return _meshes[id]
 	if PLAIN.has(id):
 		if not _meshes.has(id):
 			_meshes[id] = _plain(PLAIN[id])
@@ -114,6 +130,9 @@ static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	return _mesh("floor-" + id, Vector3.UP, lit)
 
 static func _plain(plates: Array) -> ArrayMesh:
+	return _plain_into(plates).commit()
+
+static func _plain_into(plates: Array) -> SurfaceTool:
 	var st := _build_into("floor-i", Vector3.UP, false, true)
 	for plate in plates:
 		var at := Vector3(plate[0], 0.087, plate[1])
@@ -123,7 +142,118 @@ static func _plain(plates: Array) -> ArrayMesh:
 		if plates.size() == 1:
 			for corner in [Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
 				_box(st, corner * 0.66 + Vector3(0, 0.096, 0), Vector3(0.05, 0.008, 0.05), Basis.IDENTITY, 2, false)
+	return st
+
+static func _detailed(id: String) -> ArrayMesh:
+	var st := _plain_into(PLAIN[DETAILED[id]])
+	var y := DETAIL_Y
+	match id:
+		"plain-vent":
+			_vent(st, Vector2(0.0, 0.46), Vector2(0.42, 0.13), 3)
+			_seam(st, Vector2(0.0, 0.22), Vector2(0.78, 0.012))
+		"plain-hatch":
+			_inset(st, Vector2(0.18, -0.12), Vector2(0.3, 0.26), 3)
+			_flat(st, Vector2(0.18, 0.06), Vector2(0.1, 0.025), y + 0.004, INK)
+			for s in [-1.0, 1.0]:
+				_flat(st, Vector2(0.18 + s * 0.16, -0.38), Vector2(0.06, 0.03), y + 0.004, 2)
+		"plain-tread":
+			for i in 5:
+				for j in 5:
+					var c := Vector2((i - 2) * 0.2, (j - 2) * 0.2)
+					_bar(st, c, 0.07, 0.018, PI * (0.25 if (i + j) % 2 == 0 else -0.25), y, 3)
+		"plain-seam":
+			_seam(st, Vector2(0.0, -0.3), Vector2(0.78, 0.012))
+			_seam(st, Vector2(0.25, 0.24), Vector2(0.012, 0.54))
+			for i in 4:
+				_flat(st, Vector2(-0.5 + i * 0.2, -0.2), Vector2(0.022, 0.022), y, 2)
+			_inset(st, Vector2(0.5, 0.3), Vector2(0.12, 0.2), 0)
+		"plain-patch":
+			_inset(st, Vector2(-0.25, 0.2), Vector2(0.26, 0.2), 0)
+			for s in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				_flat(st, Vector2(-0.25, 0.2) + s * Vector2(0.2, 0.14), Vector2(0.022, 0.022), y + 0.004, 2)
+			_bar(st, Vector2(0.3, -0.3), 0.2, 0.01, 0.5, y, 4)
+			_bar(st, Vector2(0.38, -0.18), 0.12, 0.01, 0.6, y, 4)
+		"plain-mark":
+			for i in 3:
+				_bar(st, Vector2(-0.36 + i * 0.16, 0.5), 0.1, 0.035, 1.0, y, 8)
+			_flat(st, Vector2(0.38, -0.5), Vector2(0.16, 0.025), y, 2)
+			_flat(st, Vector2(0.32, -0.42), Vector2(0.1, 0.02), y, 3)
+		"plain-slots":
+			for s in [-1.0, 1.0]:
+				_vent(st, Vector2(s * 0.42, 0.0), Vector2(0.1, 0.36), 6)
+			_seam(st, Vector2(0.0, 0.0), Vector2(0.012, 0.5))
+		"plain-handle":
+			_ring(st, Vector2.ZERO, Vector2(0.5, 0.5), 0.012, 4)
+			_inset(st, Vector2(0.0, 0.3), Vector2(0.16, 0.06), 4)
+			_flat(st, Vector2(0.0, 0.3), Vector2(0.12, 0.015), y + 0.004, 2)
+		"split-vent":
+			_vent(st, Vector2(0.41, 0.0), Vector2(0.2, 0.5), 7)
+			for s in [-1.0, 1.0]:
+				_flat(st, Vector2(-0.41, s * 0.62), Vector2(0.025, 0.025), y, 2)
+		"split-slots":
+			for s in [-1.0, 1.0]:
+				_vent(st, Vector2(s * 0.41, 0.5), Vector2(0.22, 0.1), 2)
+				_flat(st, Vector2(s * 0.41, -0.62), Vector2(0.025, 0.025), y, 2)
+		"split-handle":
+			for s in [-1.0, 1.0]:
+				_inset(st, Vector2(s * 0.2, 0.0), Vector2(0.05, 0.16), 4)
+				_seam(st, Vector2(s * 0.41, s * 0.4), Vector2(0.37, 0.012))
+		"quad-vent":
+			_vent(st, Vector2(0.41, 0.41), Vector2(0.22, 0.22), 4)
+			_vent(st, Vector2(-0.41, -0.41), Vector2(0.22, 0.22), 4)
+		"quad-bolts":
+			for c in [Vector2(0.41, 0.41), Vector2(0.41, -0.41), Vector2(-0.41, 0.41), Vector2(-0.41, -0.41)]:
+				for s in [-1.0, 1.0]:
+					_flat(st, c + Vector2(s, s) * 0.26, Vector2(0.022, 0.022), y, 2)
+			_ring(st, Vector2(0.41, -0.41), Vector2(0.16, 0.16), 0.012, 4)
+		"quad-hatch":
+			_inset(st, Vector2(-0.41, 0.41), Vector2(0.2, 0.2), 3)
+			_flat(st, Vector2(-0.41, 0.41), Vector2(0.08, 0.02), y + 0.004, INK)
+			_bar(st, Vector2(0.41, -0.41), 0.2, 0.012, PI * 0.25, y, 4)
+		"vent-a":
+			_vent(st, Vector2.ZERO, Vector2(0.5, 0.34), 5)
+		"vent-b":
+			for s in [-1.0, 1.0]:
+				_vent(st, Vector2(s * 0.27, 0.0), Vector2(0.2, 0.46), 7)
+		"vent-c":
+			_inset(st, Vector2.ZERO, Vector2(0.52, 0.52), 3)
+			for i in 4:
+				for j in 4:
+					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24), Vector2(0.08, 0.08), y + 0.004, 4)
+					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24 - 0.02), Vector2(0.08, 0.06), y + 0.006, INK)
 	return st.commit()
+
+## A small grille sunk into a plate: a rim, a dark well and `slats` bars across it.
+static func _vent(st: SurfaceTool, c: Vector2, h: Vector2, slats: int) -> void:
+	var y := DETAIL_Y
+	_flat(st, c, h + Vector2(0.05, 0.05), y, INK)
+	_flat(st, c, h + Vector2(0.035, 0.035), y + 0.002, 3)
+	_flat(st, c, h, y + 0.004, INK)
+	var pitch := h.y * 2.0 / slats
+	for i in slats:
+		var z := c.y - h.y + (i + 0.5) * pitch
+		_flat(st, Vector2(c.x, z), Vector2(h.x - 0.02, pitch * 0.24), y + 0.006, 1)
+		_flat(st, Vector2(c.x, z - pitch * 0.16), Vector2(h.x - 0.02, pitch * 0.08), y + 0.008, 2)
+	if h.x > 0.3:
+		_flat(st, c, Vector2(0.02, h.y), y + 0.01, 3)
+
+static func _inset(st: SurfaceTool, c: Vector2, h: Vector2, paint: int) -> void:
+	_flat(st, c, h + Vector2(0.016, 0.016), DETAIL_Y, INK)
+	_flat(st, c, h, DETAIL_Y + 0.002, paint)
+
+static func _seam(st: SurfaceTool, c: Vector2, h: Vector2) -> void:
+	_flat(st, c, h, DETAIL_Y, INK)
+
+static func _ring(st: SurfaceTool, c: Vector2, h: Vector2, w: float, paint: int) -> void:
+	for s in [-1.0, 1.0]:
+		_flat(st, c + Vector2(0, s * h.y), Vector2(h.x + w, w), DETAIL_Y, paint)
+		_flat(st, c + Vector2(s * h.x, 0), Vector2(w, h.y), DETAIL_Y, paint)
+
+static func _bar(st: SurfaceTool, c: Vector2, long: float, wide: float, turn: float, y: float, paint: int) -> void:
+	var quad := PackedVector2Array()
+	for p in [Vector2(-long, -wide), Vector2(long, -wide), Vector2(long, wide), Vector2(-long, wide)]:
+		quad.append(c + (p as Vector2).rotated(turn))
+	_face(st, quad, y, paint)
 
 ## Heavy plating for a line of `count` crushers: three cells wide, one cell longer than the line,
 ## with a striped border and a bolted bed under each crusher.

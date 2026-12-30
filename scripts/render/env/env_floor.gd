@@ -31,9 +31,15 @@ const THEMES: Dictionary = {
 const CALM_TILES: Array[String] = [
 	"plain", "plain", "plain", "plain", "plain",
 	"split", "split", "split", "quad", "quad", "quad", "quad",
-	"g", "g", "j", "j", "i", "i", "h", "b", "a", "a", "c", "e",
+	"vent-a", "vent-b", "j", "j", "i", "i", "h", "vent-c", "a", "a", "c", "e",
 ]
 const CALM_PATH: Array[String] = ["plain", "plain", "quad", "split"]
+## Detailed versions of the plain tiles. Repeats of the bare tile keep the floor calm.
+const DETAILS: Dictionary = {
+	"plain": ["plain", "plain", "plain", "plain-vent", "plain-hatch", "plain-tread", "plain-seam", "plain-patch", "plain-mark", "plain-slots", "plain-handle"],
+	"split": ["split", "split-vent", "split-slots", "split-handle"],
+	"quad": ["quad", "quad-vent", "quad-bolts", "quad-hatch"],
+}
 ## Share of unlit large tiles the Forge keeps.
 const CALM_LARGE := 0.65
 const HOLES: Dictionary = {
@@ -218,7 +224,12 @@ static func _calm(places: Dictionary, walk: Dictionary, bounds: Rect2, step: Vec
 				continue
 			for cell in _cover(id, place, bounds, step):
 				var mix: Array[String] = CALM_PATH if walk.has(cell) else CALM_TILES
-				_lay(out, mix[rng.randi_range(0, mix.size() - 1)], _place(_middle(cell, Vector2i.ONE, bounds, step), rng.randi_range(0, 3), step))
+				var pick: String = mix[rng.randi_range(0, mix.size() - 1)]
+				var turn := rng.randi_range(0, 3)
+				if DETAILS.has(pick):
+					var kinds: Array = DETAILS[pick]
+					pick = kinds[posmod(hash(Vector3i(cell.x, cell.y, seed_value)), kinds.size())]
+				_lay(out, pick, _place(_middle(cell, Vector2i.ONE, bounds, step), turn, step))
 	return out
 
 static func _draw(root: Node3D, places: Dictionary, lit: bool) -> void:
