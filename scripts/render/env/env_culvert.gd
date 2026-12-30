@@ -10,6 +10,7 @@ const IRON := 11
 const TUNNEL := 12
 const FLOW := 13
 const CURB := 14
+const PLANK := 15
 
 ## Floor tiles are laid FLOOR_DROP below the ground.
 const FLOOR_TOP := 0.115
@@ -161,6 +162,28 @@ static func curb(sides: Array[int], top: bool = true) -> ArrayMesh:
 		var b: Vector3 = turn * Vector3(1.0, FLOOR_TOP, 1.0)
 		var drop := Vector3(0.0, WATER_TOP - 0.1 - FLOOR_TOP, 0.0)
 		_fade(a, b, b + drop, a + drop, out if top else -out, CURB, 1.0, 0.5)
+	return _end()
+
+## Wooden footbridge over one channel cell. Local +Z is the way across.
+## Planks run into both side beams and the deck rests on the floor at either end.
+static func bridge() -> ArrayMesh:
+	_begin()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var count := 10
+	var pitch := 0.24
+	for i in count:
+		var z := -1.2 + pitch * i
+		var lift := rng.randf_range(-0.006, 0.006)
+		_inked(-0.86, 0.86, 0.07, 0.15 + lift, z + 0.012, z + pitch - 0.012, PLANK, rng.randf_range(0.78, 1.0), rng.randf() * 0.45, 0.012)
+	for x in [-0.5, 0.5]:
+		_box(x - 0.08, x + 0.08, -0.06, 0.07, -1.0, 1.0, PLANK, 0.5, 0.7)
+	for side in [-1.0, 1.0]:
+		var x: float = side * 0.87
+		_inked(x - 0.06, x + 0.06, 0.02, 0.32, -1.24, 1.24, PLANK, 0.72, 0.6 + side * 0.05)
+		for z in [-1.12, 0.0, 1.12]:
+			_inked(x - 0.08, x + 0.08, 0.02, 0.4, z - 0.08, z + 0.08, PLANK, 0.62, 0.8)
+			_box(x - 0.09, x + 0.09, 0.24, 0.3, z - 0.09, z + 0.09, IRON, 1.0)
 	return _end()
 
 # Walls

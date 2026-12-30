@@ -14,6 +14,8 @@ signal smashed(at: Vector3, oil: bool, acid: bool)
 var kind: String = "boxes-a"
 var health: float = 2.0
 var prop_id: String = ""
+## The prop a mimic pretends to be.
+var disguise: String = "boxes-a"
 
 var _look: Node3D
 var _shake: float = 0.0
@@ -40,7 +42,7 @@ func _ready() -> void:
 	set_process(false)
 
 func _model() -> String:
-	return kind if Models.PROPS.has(kind) else "boxes-a"
+	return kind if Models.PROPS.has(kind) else disguise
 
 func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta, 0.0)

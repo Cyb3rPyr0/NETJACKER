@@ -71,9 +71,9 @@ const TALK_RANGE: float = 2.6
 const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
 const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
 const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
-const SEWER_FIGHT: Array[String] = ["wood-crate", "wood-stack", "wood-crate", "toxic-barrel"]
-const SEWER_EXTRA: Array[String] = ["wood-crate", "wood-stack"]
-const SEWER_QUIET: Array[String] = ["wood-stack", "wood-crate"]
+const SEWER_FIGHT: Array[String] = ["wood-crate", "wood-stack", "wood-pile", "toxic-barrel"]
+const SEWER_EXTRA: Array[String] = ["wood-crate", "wood-stack", "wood-tall"]
+const SEWER_QUIET: Array[String] = ["wood-stack", "wood-tall"]
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -98,6 +98,9 @@ var _stands: Array[Dictionary] = []
 var _reroll_dismissed: bool = false
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
+## Debris left by broken props, one holder per room so it is still there on return.
+var _debris: Dictionary = {}
+var _debris_outline := PackedVector2Array()
 ## Holes and fixed furniture, as {at, radius}.
 var _blocked: Array[Dictionary] = []
 var _middle: Vector3 = Vector3.ZERO
@@ -165,6 +168,7 @@ func _show_main_menu() -> void:
 	_doors.clear()
 	_layout = null
 	_state.clear()
+	_drop_debris()
 	_cleared.clear()
 	_visited.clear()
 	_kinds.clear()
@@ -208,6 +212,7 @@ func _enter_lounge() -> void:
 	_locked = false
 	_layout = null
 	_state.clear()
+	_drop_debris()
 	_cleared.clear()
 	_visited.clear()
 	_kinds.clear()
@@ -837,6 +842,8 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
 	_spawn_breakables(saved)
+	if _debris.has(_cell):
+		debris_holder()
 	_restore_pickups(saved)
 	_restore_slicks(saved)
 	_state[_cell] = saved
@@ -849,12 +856,13 @@ func _room_state() -> Dictionary:
 ## Chooses where props stand: clear of doors, walkways, holes and each other. Crates keep to the walls.
 func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fight: bool) -> void:
 	_props.clear()
+	_debris_outline = outline
 	if EnvInterior.PROPS.has(_theme()):
 		for prop in EnvInterior.PROPS[_theme()]:
 			var kind: String = prop[0]
 			if _biome == "undercity":
 				if kind.begins_with("boxes"):
-					kind = "wood-stack" if kind != "boxes-a" else "wood-crate"
+					kind = {"boxes-a": "wood-crate", "boxes-b": "wood-stack"}.get(kind, "wood-pile")
 				elif kind == "oil-barrel" or kind == "explosive-barrel":
 					continue
 			_props.append({"kind": kind, "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
@@ -919,6 +927,47 @@ func _spawn_breakables(saved: Dictionary) -> void:
 		prop.rotation.y = float(_props[i]["turn"])
 		prop.smashed.connect(_on_smashed.bind(id))
 		_content.append(prop)
+
+func debris_holder() -> Node3D:
+	if not _debris.has(_cell):
+		var made := Node3D.new()
+		made.name = "Debris"
+		_debris[_cell] = made
+	var holder: Node3D = _debris[_cell]
+	if holder.get_parent() == null:
+		add_child(holder)
+	return holder
+
+func debris_inside(at: Vector3) -> bool:
+	var flat := Vector2(at.x, at.z)
+	return _debris_outline.is_empty() or (_inside(_debris_outline, flat) and EnvShapes.wall_distance(_debris_outline, flat) > 0.25)
+
+## Debris only stays where there is floor under it.
+func debris_fits(at: Vector3) -> bool:
+	if not _debris_outline.is_empty() and not _inside(_debris_outline, Vector2(at.x, at.z)):
+		return false
+	for cell in EnvFloor.wet_cells:
+		if absf(at.x - cell.x) < 1.15 and absf(at.z - cell.y) < 1.15:
+			return false
+	for hole in _blocked:
+		if Vector2(at.x - hole.at.x, at.z - hole.at.z).length() < float(hole.radius):
+			return false
+	return true
+
+func _drop_debris() -> void:
+	for node in get_tree().get_nodes_in_group("prop_break"):
+		node.remove_from_group("prop_break")
+		node.free()
+	for holder in _debris.values():
+		if is_instance_valid(holder):
+			holder.free()
+	_debris.clear()
+
+func _exit_tree() -> void:
+	for holder in _debris.values():
+		if is_instance_valid(holder) and holder.get_parent() == null:
+			holder.free()
+	_debris.clear()
 
 func _on_smashed(at: Vector3, oil: bool, acid: bool, id: String) -> void:
 	var saved: Dictionary = _room_state()
@@ -1036,6 +1085,8 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
 	prop.name = "Mimic"
 	prop.call("setup", "mimic", "mimic")
+	if _biome == "undercity":
+		prop.set("disguise", "wood-crate")
 	add_child(prop)
 	prop.global_position = _enemy_spot(outline, rng, spots)
 	prop.smashed.connect(_on_smashed.bind("mimic"))
@@ -1600,6 +1651,12 @@ func _save_room() -> void:
 	_state[_cell] = saved
 
 func _wipe_content() -> void:
+	for node in get_tree().get_nodes_in_group("prop_break"):
+		node.remove_from_group("prop_break")
+		node.call("finish")
+	for holder in _debris.values():
+		if holder.get_parent() == self:
+			remove_child(holder)
 	for node in _content:
 		if node != null and is_instance_valid(node):
 			node.free()

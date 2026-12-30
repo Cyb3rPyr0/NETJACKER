@@ -14,6 +14,7 @@ const SHRINK_TIME: float = 0.28
 
 const DUST: Array[Color] = [Color("6a6a6a"), Color("4a4a4a"), Color("303030")]
 const OIL: Array[Color] = [Color("4c4c5c"), Color("1a1a22"), Color("0c0c12")]
+const ACID: Array[Color] = [Color("a6f06a"), Color("6cc43a"), Color("3a7a22")]
 const FIRE: Array[Color] = [Color("fff2b8"), Color("ffb52e"), Color("f0660f")]
 const EMBER: Array[Color] = [Color("ff9a2a"), Color("c23a0c"), Color("4a1a12")]
 const SMOKE: Array[Color] = [Color("3c3a3a"), Color("282626"), Color("171616")]
@@ -41,6 +42,7 @@ var _puffs: Array[Puff] = []
 var _waiting: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
 var _light: OmniLight3D
+var _holder: Node3D
 
 ## `push` is the way the shot was travelling, flat on the floor. `blast` is only used by the explosive barrel.
 static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vector3, blast: float = 0.0) -> void:
@@ -50,15 +52,18 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 	effect.name = "PropBreak"
 	host.add_child(effect)
 	effect.global_position = at
+	if host.has_method("debris_holder"):
+		effect._holder = host.call("debris_holder")
+		effect.add_to_group("prop_break")
 	match kind:
-		"boxes-a", "wood-crate":
+		"boxes-a", "wood-crate", "wood-tall":
 			effect._burst_open(kind, turn, push)
-		"boxes-b", "wood-stack":
+		"boxes-b", "wood-stack", "wood-pile":
 			effect._knock_down(kind, turn, push)
 		"boxes-c":
 			effect._chain_pop(turn, push)
 		"oil-barrel", "toxic-barrel":
-			effect._spill(push)
+			effect._spill(push, kind == "toxic-barrel")
 		"explosive-barrel":
 			effect._fireball(blast)
 		"door":
@@ -68,7 +73,7 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 func _burst_open(kind: String, turn: float, push: Vector3) -> void:
 	var crate: Array = _placed(Models.PROPS[kind]["crates"][0], turn)
 	_flash(crate[0], 1.3, 6.0, 0.11, DUST[0])
-	_shatter(crate, push * 0.6, 1.0, true, "wood" if kind.begins_with("wood") else "polymer")
+	_shatter(crate, push * 0.6, 1.0, true, "plank" if kind.begins_with("wood") else "polymer")
 	_dust(crate[0] * Vector3(1, 0, 1), 7, 0.55, 1.6)
 
 ## Stack of two: the bottom crate breaks at once, the top one is knocked off and breaks where it lands.
@@ -77,18 +82,27 @@ func _knock_down(kind: String, turn: float, push: Vector3) -> void:
 	var low: Array = _placed(crates[0], turn)
 	var top: Array = _placed(crates[1], turn)
 	_flash(low[0], 1.2, 5.0, 0.10, DUST[0])
-	_shatter(low, push * 0.5, 0.8, false, "wood" if kind.begins_with("wood") else "polymer")
+	_shatter(low, push * 0.5, 0.8, false, "plank" if kind.begins_with("wood") else "polymer")
 	_dust(low[0] * Vector3(1, 0, 1), 5, 0.5, 1.4)
 	var whole := Node3D.new()
 	var size: Vector3 = top[1]
-	whole.add_child(_box(size, "wood" if kind.begins_with("wood") else "polymer", Vector3.ZERO))
-	whole.add_child(_box(Vector3(size.x * 1.03, 0.05, size.z * 1.03), "gun", Vector3(0.0, size.y * 0.5, 0.0)))
-	whole.add_child(_box(Vector3(size.x * 0.56, size.y * 0.46, 0.02), "dark", Vector3(0.0, 0.0, size.z * 0.5)))
-	whole.add_child(_box(Vector3(0.05, 0.03, 0.05), "orange", Vector3(-0.18, size.y * 0.5 + 0.03, 0.14)))
+	var wooden: bool = kind.begins_with("wood")
+	if wooden:
+		whole.add_child(_box(size * 0.94, "plank", Vector3.ZERO))
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				whole.add_child(_box(Vector3(0.09, size.y, 0.09), "plank", Vector3(sx * (size.x * 0.5 - 0.045), 0.0, sz * (size.z * 0.5 - 0.045))))
+		for sy in [-1.0, 1.0]:
+			whole.add_child(_box(Vector3(size.x * 0.99, 0.08, size.z * 0.99), "plank", Vector3(0.0, sy * (size.y * 0.5 - 0.045), 0.0)))
+	else:
+		whole.add_child(_box(size, "polymer", Vector3.ZERO))
+		whole.add_child(_box(Vector3(size.x * 1.03, 0.05, size.z * 1.03), "gun", Vector3(0.0, size.y * 0.5, 0.0)))
+		whole.add_child(_box(Vector3(size.x * 0.56, size.y * 0.46, 0.02), "dark", Vector3(0.0, 0.0, size.z * 0.5)))
+		whole.add_child(_box(Vector3(0.05, 0.03, 0.05), "orange", Vector3(-0.18, size.y * 0.5 + 0.03, 0.14)))
 	var away: Vector3 = push if push.length() > 0.1 else Vector3(1.0, 0.0, 0.3).normalized()
 	var piece: Piece = _throw(whole, top[0], away * 2.6 + Vector3.UP * 3.4, away.cross(Vector3.DOWN) * 5.5, size.y * 0.5)
 	whole.rotation.y = top[2]
-	piece.breaks = [top[1], top[2]]
+	piece.breaks = [top[1], top[2], "plank" if wooden else "polymer"]
 	piece.life = 3.0
 
 ## Pile of three: they pop one after another, each with its own flash.
@@ -108,14 +122,15 @@ func _chain_pop(turn: float, push: Vector3) -> void:
 			_dust(crate[0] * Vector3(1, 0.6, 1), 3, 0.42, 1.6))
 
 ## Oil drum: the lid flips up, hoops roll off, and black drops splash out over the growing puddle.
-func _spill(push: Vector3) -> void:
-	_flash(Vector3(0.0, 0.45, 0.0), 1.0, 5.0, 0.09, OIL[0])
+func _spill(push: Vector3, toxic: bool = false) -> void:
+	var liquid: Array[Color] = ACID if toxic else OIL
+	_flash(Vector3(0.0, 0.45, 0.0), 1.0, 5.0, 0.09, liquid[0])
 	var lid := CylinderMesh.new()
 	lid.top_radius = 0.275
 	lid.bottom_radius = 0.275
 	lid.height = 0.035
 	lid.radial_segments = 14
-	_throw(Models.piece(lid, "gunlight"), Vector3(0.0, 0.86, 0.0), push * 0.6 + Vector3(0.3, 5.2, 0.0), Vector3(11.0, 1.0, 3.0), 0.03)
+	_throw(Models.piece(lid, "plank-toxic" if toxic else "gunlight"), Vector3(0.0, 0.86, 0.0), push * 0.6 + Vector3(0.3, 5.2, 0.0), Vector3(11.0, 1.0, 3.0), 0.03)
 	for i in 2:
 		var hoop := TorusMesh.new()
 		hoop.inner_radius = 0.265
@@ -123,15 +138,15 @@ func _spill(push: Vector3) -> void:
 		hoop.rings = 14
 		hoop.ring_segments = 5
 		var side: Vector3 = Vector3(1.0 - 2.0 * i, 0.0, 0.5 - i).normalized()
-		_throw(Models.piece(hoop, "metal"), Vector3(0.0, 0.25 + 0.4 * i, 0.0), side * 2.0 + push * 0.8 + Vector3.UP * 2.4, Vector3(4.0, 2.0, 7.0 * (1 - 2 * i)), 0.05)
+		_throw(Models.piece(hoop, "plank-iron" if toxic else "metal"), Vector3(0.0, 0.25 + 0.4 * i, 0.0), side * 2.0 + push * 0.8 + Vector3.UP * 2.4, Vector3(4.0, 2.0, 7.0 * (1 - 2 * i)), 0.05)
 	for i in 6:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6.0 + 0.3)
-		var stave: MeshInstance3D = _box(Vector3(0.24, 0.62, 0.025), "gun", Vector3.ZERO)
+		var stave: MeshInstance3D = _box(Vector3(0.24, 0.62, 0.025), "plank-toxic" if toxic else "gun", Vector3.ZERO)
 		_throw(stave, out * 0.27 + Vector3(0.0, 0.42, 0.0), out * randf_range(1.3, 2.2) + push * 0.7 + Vector3.UP * randf_range(0.6, 1.6), out.cross(Vector3.DOWN) * randf_range(3.0, 5.0), 0.03)
 		stave.rotation.y = atan2(out.x, out.z)
 	for i in 18:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
-		var drop: Puff = _puff(Vector3(0.0, 0.5, 0.0), randf_range(0.10, 0.26), out * randf_range(0.8, 2.8) + push * 0.6 + Vector3.UP * randf_range(2.0, 4.6), randf_range(0.5, 0.75), OIL)
+		var drop: Puff = _puff(Vector3(0.0, 0.5, 0.0), randf_range(0.10, 0.26), out * randf_range(0.8, 2.8) + push * 0.6 + Vector3.UP * randf_range(2.0, 4.6), randf_range(0.5, 0.75), liquid)
 		drop.fire = false
 
 ## Explosive barrel: a white-hot flash, a rolling fireball, a ring over the floor, then dark smoke.
@@ -165,6 +180,8 @@ func _fireball(blast: float) -> void:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.3)
 		var hot: bool = i % 3 == 0
 		var chunk: MeshInstance3D = _box(Vector3(0.07, 0.07, 0.07) if hot else Vector3(randf_range(0.10, 0.20), randf_range(0.2, 0.42), 0.03), "orange" if hot else ["gunlight", "polymer"][i % 2], Vector3.ZERO)
+		if hot:
+			chunk.set_meta("ember", true)
 		_throw(chunk, out * 0.3 + Vector3(0.0, 0.5, 0.0), out * randf_range(3.5, 6.5) + Vector3.UP * randf_range(2.5, 5.0), Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), 0.04)
 
 func _placed(crate: Array, turn: float) -> Array:
@@ -175,6 +192,9 @@ func _shatter(crate: Array, push: Vector3, force: float, fall_open: bool, paint:
 	var centre: Vector3 = crate[0]
 	var size: Vector3 = crate[1]
 	var turn: float = crate[2]
+	if paint == "plank":
+		_splinter(centre, size, turn, push, force)
+		return
 	for i in 4:
 		var out := Vector3.BACK.rotated(Vector3.UP, turn + i * PI * 0.5)
 		var wide: float = size.x if i % 2 == 0 else size.z
@@ -199,6 +219,28 @@ func _shatter(crate: Array, push: Vector3, force: float, fall_open: bool, paint:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, turn + i * TAU / 6.0)
 		_throw(_box(Vector3.ONE * 0.06, "gunlight", Vector3.ZERO), centre + out * size.x * 0.4 + Vector3.UP * randf_range(-0.2, 0.2), out * randf_range(2.0, 3.6) * force + push + Vector3.UP * randf_range(1.5, 3.8), Vector3(randf_range(-12, 12), randf_range(-12, 12), 0.0), 0.035)
 
+## A wooden crate comes apart into loose boards and a few iron brackets.
+func _splinter(centre: Vector3, size: Vector3, turn: float, push: Vector3, force: float) -> void:
+	for i in 4:
+		var out := Vector3.BACK.rotated(Vector3.UP, turn + i * PI * 0.5)
+		var wide: float = size.x if i % 2 == 0 else size.z
+		var deep: float = (size.z if i % 2 == 0 else size.x) * 0.5
+		for row in 3:
+			var board: Node3D = _box(Vector3(wide * randf_range(0.45, 0.95), 0.03, 0.12), "plank", Vector3.ZERO)
+			var at: Vector3 = centre + out * deep + Vector3.UP * (row - 1) * size.y * 0.3
+			_throw(board, at, out * randf_range(1.4, 2.8) * force + push + Vector3.UP * randf_range(1.2, 3.4) * force, Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9)), 0.02)
+			board.rotation.y = turn + i * PI * 0.5
+		var bracket: Node3D = _box(Vector3(0.12, 0.02, 0.05), "plank-iron", Vector3.ZERO)
+		_throw(bracket, centre + out * deep, out * randf_range(2.0, 3.4) * force + push + Vector3.UP * randf_range(2.0, 3.8), Vector3(randf_range(-12, 12), randf_range(-12, 12), 0.0), 0.02)
+	for i in 3:
+		var lid: Node3D = _box(Vector3(size.x * 0.9, 0.03, size.z * 0.28), "plank", Vector3.ZERO)
+		var off := Vector3(0.0, size.y * 0.5, (i - 1) * size.z * 0.32).rotated(Vector3.UP, turn)
+		_throw(lid, centre + off, push * 0.5 + off * Vector3(3.0, 0.0, 3.0) + Vector3(randf_range(-0.6, 0.6), 4.0, randf_range(-0.6, 0.6)) * force, Vector3(randf_range(4.0, 7.0), randf_range(-2.0, 2.0), randf_range(-3.0, 3.0)), 0.02)
+		lid.rotation.y = turn
+	for i in 6:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, turn + i * TAU / 6.0)
+		_throw(_box(Vector3(0.16, 0.02, 0.03), "plank", Vector3.ZERO), centre + out * size.x * 0.3, out * randf_range(2.0, 3.6) * force + push + Vector3.UP * randf_range(1.5, 3.8), Vector3(randf_range(-12, 12), randf_range(-12, 12), 0.0), 0.015)
+
 func _box(size: Vector3, paint: String, at: Vector3) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -215,7 +257,7 @@ func _throw(node: Node3D, at: Vector3, speed: Vector3, spin: Vector3, rest: floa
 	piece.spin = spin
 	piece.rest = rest
 	piece.born = _age
-	piece.life = PIECE_LIFE * randf_range(0.8, 1.1)
+	piece.life = PIECE_LIFE * randf_range(0.8, 1.1) if _holder == null else 2.5
 	_pieces.append(piece)
 	return piece
 
@@ -300,11 +342,20 @@ func _process(delta: float) -> void:
 func _move_piece(piece: Piece, delta: float) -> void:
 	var age: float = _age - piece.born
 	if age >= piece.life:
-		_pieces.erase(piece)
-		piece.node.queue_free()
+		if _holder == null:
+			_pieces.erase(piece)
+			piece.node.queue_free()
+		elif not piece.breaks.is_empty():
+			_land(piece)
+		else:
+			_keep(piece)
 		return
 	piece.speed.y -= GRAVITY * delta
+	var before: Vector3 = piece.node.position
 	piece.node.position += piece.speed * delta
+	if _holder != null and not get_parent().call("debris_inside", global_position + piece.node.position) and get_parent().call("debris_inside", global_position + before):
+		piece.node.position = Vector3(before.x, piece.node.position.y, before.z)
+		piece.speed = Vector3(-piece.speed.x * 0.4, piece.speed.y, -piece.speed.z * 0.4)
 	var turn: float = piece.spin.length()
 	if turn > 0.01:
 		piece.node.global_rotate(piece.spin / turn, turn * delta)
@@ -318,28 +369,83 @@ func _move_piece(piece: Piece, delta: float) -> void:
 		if piece.speed.y < 0.7:
 			piece.speed.y = 0.0
 			_settle(piece)
-	var left: float = piece.life - age
-	piece.node.scale = Vector3.ONE * maxf(minf(left / SHRINK_TIME, 1.0), 0.01)
+			if _holder != null:
+				_keep(piece)
+				return
+	if _holder == null:
+		var left: float = piece.life - age
+		piece.node.scale = Vector3.ONE * maxf(minf(left / SHRINK_TIME, 1.0), 0.01)
+
+func _size_of(piece: Piece) -> Vector3:
+	var flat: Mesh = (piece.node as MeshInstance3D).mesh if piece.node is MeshInstance3D else (piece.node.get_child(0) as MeshInstance3D).mesh
+	return flat.get_aabb().size
 
 ## Lies the piece flat on its widest side once it stops bouncing.
 func _settle(piece: Piece) -> void:
 	piece.spin = Vector3.ZERO
 	var basis: Basis = piece.node.basis.orthonormalized()
 	var up: Vector3 = basis.y
-	var flat: Mesh = (piece.node as MeshInstance3D).mesh if piece.node is MeshInstance3D else (piece.node.get_child(0) as MeshInstance3D).mesh
-	var size: Vector3 = flat.get_aabb().size
+	var size: Vector3 = _size_of(piece)
 	if size.z < size.y:
 		up = basis.z
 	var want: Vector3 = Vector3.UP if up.y >= 0.0 else Vector3.DOWN
 	if up.cross(want).length() > 0.001:
 		piece.node.basis = Basis(Quaternion(up, want).slerp(Quaternion.IDENTITY, 0.35)) * basis
 
+## Leaves a landed piece on the floor for good. Debris is only drawn, so nothing collides with it.
+func _keep(piece: Piece) -> void:
+	_pieces.erase(piece)
+	var at: Vector3 = global_position + piece.node.position
+	if not get_parent().call("debris_fits", at):
+		piece.node.queue_free()
+		return
+	var size: Vector3 = _size_of(piece)
+	var basis: Basis = piece.node.basis.orthonormalized()
+	var up: Vector3 = basis.z if size.z < size.y else basis.y
+	var want: Vector3 = Vector3.UP if up.y >= 0.0 else Vector3.DOWN
+	if up.cross(want).length() > 0.001:
+		basis = Basis(Quaternion(up, want)) * basis
+	# A slight lift and tilt per piece keeps overlapping debris from flickering.
+	basis = Basis(Vector3.RIGHT, randf_range(-0.05, 0.05)) * Basis(Vector3.BACK, randf_range(-0.05, 0.05)) * basis
+	at.y = global_position.y + 0.03 + minf(size.y, size.z) * 0.5 + randf() * 0.02
+	if piece.node.has_meta("ember"):
+		(piece.node as MeshInstance3D).material_override = _cooled()
+	remove_child(piece.node)
+	_holder.add_child(piece.node)
+	piece.node.global_transform = Transform3D(basis, at)
+	for part in piece.node.find_children("*", "GeometryInstance3D", true, false) + [piece.node]:
+		if part is GeometryInstance3D:
+			(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _cooled() -> Material:
+	var spare: MeshInstance3D = Models.piece(BoxMesh.new(), "gun")
+	var paint: Material = spare.material_override
+	spare.free()
+	return paint
+
+## Lands everything still in the air, for when the player leaves mid-break.
+func finish() -> void:
+	if _holder != null:
+		for item in _waiting.duplicate():
+			_waiting.erase(item)
+			(item["do"] as Callable).call()
+		while not _pieces.is_empty():
+			var piece: Piece = _pieces[0]
+			if piece.breaks.is_empty():
+				_keep(piece)
+			else:
+				_land(piece)
+	_holder = null
+	_pieces.clear()
+	_waiting.clear()
+	queue_free()
+
 func _land(piece: Piece) -> void:
 	var at: Vector3 = piece.node.position
 	_pieces.erase(piece)
 	piece.node.queue_free()
 	_flash(at, 1.1, 6.0, 0.10, DUST[0])
-	_shatter([at, piece.breaks[0], piece.breaks[1]], piece.speed * Vector3(0.5, 0.0, 0.5), 0.9, false)
+	_shatter([at, piece.breaks[0], piece.breaks[1]], piece.speed * Vector3(0.5, 0.0, 0.5), 0.9, false, piece.breaks[2])
 	_dust(at * Vector3(1, 0, 1), 5, 0.45, 1.5)
 
 func _move_puff(puff: Puff, delta: float) -> void:

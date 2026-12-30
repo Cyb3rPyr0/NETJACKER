@@ -26,6 +26,8 @@ const int IRON = 11;
 const int TUNNEL = 12;
 const int FLOW = 13;
 const int CURB = 14;
+const int PLANK = 15;
+uniform vec3 plank_tone : source_color = vec3(0.46, 0.32, 0.2);
 
 varying flat int paint;
 varying vec3 world_at;
@@ -126,6 +128,15 @@ void fragment() {
 		vec3 tex = mix(vec3(0.10, 0.11, 0.12), vec3(0.17, 0.15, 0.13), smoothstep(0.08, 0.14, rust));
 		ALBEDO = tex * light * step_light;
 		EMISSION = tex * light * 0.8;
+	} else if (paint == PLANK) {
+		// Grain runs along X on deck planks and along Z on beams.
+		vec2 g = patch_at < 0.5 ? vec2(local_at.x, local_at.z + local_at.y) : vec2(local_at.z, local_at.x + local_at.y);
+		g += patch_at * 17.0;
+		float warp = texture(stone, g * vec2(0.05, 0.2)).r;
+		float grain = sin(g.y * 70.0 + warp * 30.0 + sin(g.x * 4.0) * 1.5);
+		vec3 tex = plank_tone * light * (0.86 + 0.14 * smoothstep(-0.2, 0.8, grain));
+		ALBEDO = tex * step_light;
+		EMISSION = ALBEDO * 0.5;
 	} else if (paint == TUNNEL) {
 		vec3 tex = stone_patch(face_uv(world_at, world_n), 0.3);
 		ALBEDO = tex * light * light * 0.8;

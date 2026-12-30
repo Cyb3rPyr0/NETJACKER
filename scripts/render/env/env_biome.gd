@@ -70,7 +70,7 @@ static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "lake":
 		return Culvert.water()
 	if id == "bridge":
-		var deck := EnvPanels.boxes(_bridge())
+		var deck := Culvert.bridge()
 		var st := SurfaceTool.new()
 		# Banks under both ends of the deck.
 		var under: Array[int] = [0, 2]
@@ -113,15 +113,6 @@ static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector
 				parts.append([at + Vector3(0.4, 0.13, 0.0), Vector3(0.08, 0.016, 1.3), "metal"])
 			elif lit or id == "b" or id == "4x4-a":
 				parts.append([at + Vector3(0.0, 0.13, 0.0), Vector3(0.08, 0.016, 1.2), "orange" if lit else "gunlight"])
-
-## One tile the player can walk. Local +Z is the way across the water.
-static func _bridge() -> Array:
-	var parts: Array = []
-	for i in 7:
-		parts.append([Vector3(0.0, 0.07, -0.78 + i * 0.26), Vector3(1.48, 0.05, 0.08), "metal"])
-	for x in [-0.86, 0.86]:
-		parts.append([Vector3(x, 0.2, 0.0), Vector3(0.08, 0.2, 1.92), "gun"])
-	return parts
 
 ## Floor beside water. The id names which local sides drop: rim-1 is +Z, rim-c is a corner.
 static func _rim(id: String) -> ArrayMesh:
