@@ -1,15 +1,11 @@
 extends Object
 ## Short 3D-build sounds. Players use Master so Options volume applies.
 
-const SHOT: AudioStream = preload("res://assets/audio/pistol-shot.ogg")
-const RELOAD: AudioStream = preload("res://assets/audio/pistol-reload.ogg")
 const DEATH: AudioStream = preload("res://assets/audio/death-powerdown.ogg")
-const HIT: AudioStream = preload("res://assets/audio/hit.ogg")
 const DOOR_OPEN: AudioStream = preload("res://assets/audio/door-open.ogg")
 const DOOR_CLOSE: AudioStream = preload("res://assets/audio/door-close.ogg")
 const DOOR_BANG: AudioStream = preload("res://assets/audio/door-bang.ogg")
 const UNLOCK: AudioStream = preload("res://assets/audio/unlock.ogg")
-const PICKUP: AudioStream = preload("res://assets/audio/pickup.ogg")
 const MENU: AudioStream = preload("res://assets/audio/menu-press.ogg")
 
 ## Silenced while a floor loads.

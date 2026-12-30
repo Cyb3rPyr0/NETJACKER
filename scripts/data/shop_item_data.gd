@@ -13,4 +13,3 @@ enum Kind { HEALTH, WEAPON, CYBERNETIC, HEALTH_MODULE }
 @export var heal_amount: int = 2
 @export var weapon: WeaponData
 @export var cybernetic: Resource
-@export var icon: Texture2D

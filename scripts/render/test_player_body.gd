@@ -2,18 +2,13 @@ extends Node3D
 ## 3D player drawing. Turns to face travel and plays idle, run and dash.
 ## The run rate follows real ground speed so planted feet do not slide.
 
-const MODEL: PackedScene = preload("res://assets/models/player.glb")
-const Toon := preload("res://scripts/render/test_toon.gd")
+## Skeleton and clips only. The robot parts are fitted onto it.
+const MODEL: PackedScene = preload("res://assets/models/player-rig.scn")
 const Hold := preload("res://scripts/render/test_player_hold.gd")
-const Coat := preload("res://scripts/render/test_player_coat.gd")
-const Glow := preload("res://scripts/render/test_player_glow.gd")
 const Trail := preload("res://scripts/render/test_dodge_trail.gd")
 const Rig := preload("res://scripts/render/robot/robot_rig.gd")
 const Spider := preload("res://scripts/render/robot/spider_legs.gd")
 const Cabinet := preload("res://scripts/render/robot/cabinet.gd")
-
-## True draws the modular robot. False brings back the original coated character.
-const ROBOT := true
 
 ## Ground speed of the run clip at normal rate, in metres per second.
 const RUN_CLIP_SPEED: float = 5.897
@@ -23,16 +18,14 @@ const BLEND: float = 0.1
 const FALL_TIME: float = 0.45
 
 var _anim: AnimationPlayer
-var _materials: Array[ShaderMaterial] = []
 var _yaw: float = 0.0
 var _target_yaw: float = 0.0
 var _dead: bool = false
 var _fall: float = 0.0
 var _hold: Hold
-var _coat: Coat
 var _skeleton: Skeleton3D
 var _trail: Trail
-## The robot's fitted parts, or null for the original character.
+## The robot's fitted parts.
 var rig: Rig
 ## Drives the spider legs while they are worn.
 var spider: Spider
@@ -50,21 +43,9 @@ func _ready() -> void:
 	_anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("run").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("dash").loop_mode = Animation.LOOP_NONE
-	var parts: Array[MeshInstance3D] = []
-	parts.assign(model.find_children("*", "MeshInstance3D", true, false))
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	if ROBOT:
-		# Only the skeleton and its clips are kept.
-		for part in parts:
-			part.get_parent().remove_child(part)
-			part.free()
-		rig = Rig.new(_skeleton)
-		parts = rig.bodies()
-	else:
-		_materials = Toon.paint(model)
-		Toon.mark(model)
-		Glow.add(model)
-		_coat = Coat.new(_skeleton)
+	rig = Rig.new(_skeleton)
+	var parts: Array[MeshInstance3D] = rig.bodies()
 	_hold = Hold.new(_skeleton)
 	_hold.equip("pistol")
 	_trail = Trail.new()
@@ -82,8 +63,6 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 			return
 		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
 		position.y = 0.16 * _fall
-		if _coat != null:
-			_coat.advance(delta, 0.0)
 		_trail.advance(delta, false, _hold.model())
 		return
 	var speed: float = travel.length()
@@ -120,8 +99,6 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	if cabinet != null:
 		cabinet.advance(delta, 0.0 if spider != null else speed, spider != null)
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing and spider == null)
-	if _coat != null:
-		_coat.advance(delta, speed)
 	_trail.advance(delta, dashing, _hold.model())
 
 ## Swaps one robot part. See robot/robot_rig.gd.
@@ -245,8 +222,6 @@ func face(direction: Vector2) -> void:
 func set_tint(color: Color) -> void:
 	if rig != null:
 		rig.set_tint(Vector3(color.r, color.g, color.b))
-	for material in _materials:
-		material.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
 
 func die() -> void:
 	_dead = true
@@ -260,8 +235,6 @@ func reset() -> void:
 	_fall = 0.0
 	rotation = Vector3(0.0, _yaw, 0.0)
 	position.y = 0.0
-	if _coat != null:
-		_coat.reset()
 	if spider != null:
 		spider.reset()
 	_trail.clear()

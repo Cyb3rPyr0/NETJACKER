@@ -3,8 +3,6 @@ extends AudioStreamPlayer
 ## Plays looping music. Each floor has a calm track and a fight track, and the lounge has its own.
 ## Changes crossfade. The main menu stays silent.
 
-const FLOOR_1: String = "floor_1"
-const SCRAPYARD_LOOP: AudioStream = preload("res://assets/audio/scrapyard-loop.ogg")
 const DIR := "res://assets/audio/music/%s.ogg"
 const FALLBACK := "forge"
 const SILENT := -60.0
@@ -28,20 +26,6 @@ func _ready() -> void:
 	_old.bus = "Master"
 	add_child(_old)
 	stop_music()
-
-
-func play_location(location_id: String) -> void:
-	current_location = location_id
-	if location_id != FLOOR_1:
-		stop_music()
-		return
-	var loop: AudioStream = SCRAPYARD_LOOP
-	if loop is AudioStreamOggVorbis:
-		(loop as AudioStreamOggVorbis).loop = true
-	if stream != loop:
-		stream = loop
-	if not playing:
-		play()
 
 
 func play_floor(biome: String, fight: bool = false) -> void:

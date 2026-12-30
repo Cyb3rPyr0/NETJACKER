@@ -23,10 +23,6 @@ const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
-const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
-const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tscn")
-const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
-const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
 const FloorLoader := preload("res://scripts/render/floor_loader.gd")
 const BreakFx := preload("res://scripts/render/test_break_fx.gd")
@@ -43,8 +39,6 @@ const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 ## Rooms with more props than this drop loot less often from each one, so a full room pays about the same.
 const FULL_LOOT_PROPS := 6.0
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
-const HEART_ICON: Texture2D = preload("res://assets/sprites/heart.png")
-const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
@@ -829,10 +823,7 @@ func _on_enemy_died(enemy: Node3D) -> void:
 		_spawn_pickup(enemy.global_position + Vector3(0.2, 0, -0.4), "key", 1)
 
 func _drop_kind(drop: Dictionary) -> String:
-	var scene: PackedScene = drop.get("scene") as PackedScene
-	if scene != null and str(scene.resource_path).contains("heart"):
-		return "health"
-	return "scrap"
+	return str(drop.get("kind", "scrap"))
 
 func _enemy_spot(outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> Vector3:
 	var bounds := _outline_bounds(outline)

@@ -2,27 +2,24 @@
 
 [ext_resource type="Script" path="res://scripts/data/drop_table.gd" id="1_table"]
 [ext_resource type="Script" path="res://scripts/data/drop_entry.gd" id="2_entry"]
-[ext_resource type="PackedScene" path="res://scenes/pickups/scrap_pickup.tscn" id="3_scrap"]
-[ext_resource type="PackedScene" path="res://scenes/pickups/half_heart_pickup.tscn" id="4_half"]
-[ext_resource type="PackedScene" path="res://scenes/pickups/heart_pickup.tscn" id="5_heart"]
 
 [sub_resource type="Resource" id="Resource_scrap"]
 script = ExtResource("2_entry")
-pickup_scene = ExtResource("3_scrap")
+kind = "scrap"
 weight = 80.0
 min_amount = 1
 max_amount = 2
 
 [sub_resource type="Resource" id="Resource_half"]
 script = ExtResource("2_entry")
-pickup_scene = ExtResource("4_half")
+kind = "health"
 weight = 15.0
 min_amount = 1
 max_amount = 1
 
 [sub_resource type="Resource" id="Resource_heart"]
 script = ExtResource("2_entry")
-pickup_scene = ExtResource("5_heart")
+kind = "health"
 weight = 5.0
 min_amount = 2
 max_amount = 2

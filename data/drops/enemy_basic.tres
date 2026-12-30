@@ -2,11 +2,10 @@
 
 [ext_resource type="Script" path="res://scripts/data/drop_table.gd" id="1_table"]
 [ext_resource type="Script" path="res://scripts/data/drop_entry.gd" id="2_entry"]
-[ext_resource type="PackedScene" path="res://scenes/pickups/scrap_pickup.tscn" id="3_scrap"]
 
 [sub_resource type="Resource" id="Resource_scrap"]
 script = ExtResource("2_entry")
-pickup_scene = ExtResource("3_scrap")
+kind = "scrap"
 weight = 1.0
 min_amount = 1
 max_amount = 1

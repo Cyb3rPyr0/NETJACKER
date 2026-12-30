@@ -4,11 +4,6 @@ extends RefCounted
 ## on the only path into the boss, and the reward room is a dead-end side trip.
 
 const FloorLayoutScript = preload("res://scripts/data/floor_layout.gd")
-const COMBAT_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_room.tscn")
-const SHOP_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_shop.tscn")
-const ITEM_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_item.tscn")
-const BOSS_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_boss.tscn")
-
 const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const MIN_ROOMS: int = 6
 const MAX_ROOMS: int = 9
@@ -84,7 +79,6 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 
 	var layout: Resource = FloorLayoutScript.new()
 	var layout_cells: Array[Vector2i] = []
-	var layout_rooms: Array[PackedScene] = []
 	var kinds: Array[String] = []
 	var seeds: Array[int] = []
 	var shapes: Array[String] = []
@@ -92,23 +86,18 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 		layout_cells.append(cell)
 		seeds.append(rng.randi())
 		if cell == boss:
-			layout_rooms.append(BOSS_SCENE)
 			kinds.append("boss")
 			shapes.append("wide")
 		elif cell == shop:
-			layout_rooms.append(SHOP_SCENE)
 			kinds.append("shop")
 			shapes.append("wide")
 		elif cell == reward:
-			layout_rooms.append(ITEM_SCENE)
 			kinds.append("item")
 			shapes.append("wide")
 		else:
-			layout_rooms.append(COMBAT_SCENE)
 			kinds.append("combat")
 			shapes.append(_pick_shape(rng, cell == start, _open_dirs(cell, occupied), shapes))
 	layout.set("cells", layout_cells)
-	layout.set("rooms", layout_rooms)
 	layout.set("start_cell", start)
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)
@@ -172,7 +161,6 @@ static func _assign_side(rng: RandomNumberGenerator, layout: Resource, kind: Str
 	var cell: Vector2i = spots[rng.randi_range(0, spots.size() - 1)]
 	var host: Vector2i = _neighbors(cell, occupied)[0]
 	occupied[cell] = true
-	var rooms: Array = layout.get("rooms")
 	var seeds: Array = layout.get("room_seeds")
 	var shapes: Array[String] = []
 	shapes.assign(layout.get("room_shapes"))
@@ -183,11 +171,9 @@ static func _assign_side(rng: RandomNumberGenerator, layout: Resource, kind: Str
 	shapes.append(_pick_shape(rng, false, _open_dirs(cell, occupied), shapes))
 	cells.append(cell)
 	kinds.append(kind)
-	rooms.append(COMBAT_SCENE)
 	seeds.append(rng.randi())
 	layout.set("cells", cells)
 	layout.set("room_kinds", kinds)
-	layout.set("rooms", rooms)
 	layout.set("room_seeds", seeds)
 	layout.set("room_shapes", shapes)
 
@@ -198,16 +184,12 @@ static func _fallback(rng: RandomNumberGenerator) -> Resource:
 		Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, -1), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)
 	]
 	var kinds: Array[String] = ["combat", "combat", "item", "combat", "shop", "boss"]
-	var scenes: Array[PackedScene] = [
-		COMBAT_SCENE, COMBAT_SCENE, ITEM_SCENE, COMBAT_SCENE, SHOP_SCENE, BOSS_SCENE
-	]
 	var shapes: Array[String] = ["wide", "l", "wide", "t", "wide", "wide"]
 	var seeds: Array[int] = []
 	for i: int in cells.size():
 		seeds.append(rng.randi())
 	var layout: Resource = FloorLayoutScript.new()
 	layout.set("cells", cells)
-	layout.set("rooms", scenes)
 	layout.set("start_cell", Vector2i(0, 0))
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)
