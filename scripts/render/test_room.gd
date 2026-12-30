@@ -572,6 +572,7 @@ func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: Packe
 func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
+	preload("res://scripts/render/test_death_fx.gd").blow(self, enemy)
 	Run.kills += 1
 	Run.stats.add("kills")
 	if _player != null and _player.has_method("note_kill"):
