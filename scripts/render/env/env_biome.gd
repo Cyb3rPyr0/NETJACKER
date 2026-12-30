@@ -213,29 +213,13 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 	middle /= float(outline.size())
 	_place_crushers(root, outline, doors, middle, rng, solid, placed)
 	_place_arms(root, outline, doors, middle, rng, solid, placed)
-	for kind in ["furnace"]:
-		var radius: float = 1.6
-		for _try in 80:
-			var at := middle + Vector2(rng.randf_range(-7.5, 7.5), rng.randf_range(-6.0, 6.0))
-			if not Geometry2D.is_point_in_polygon(at, outline):
-				continue
-			if at.distance_to(middle) < 3.2:
-				continue
-			var clear := true
-			for door in doors:
-				if at.distance_to(door.position) < 3.6 + radius:
-					clear = false
-			for other in placed:
-				if at.distance_to(other) < 4.8:
-					clear = false
-			if not clear:
-				continue
-			var yaw: float = float(rng.randi_range(0, 3)) * 90.0
-			_place(root, kind, Vector3(at.x, 0.0, at.y), yaw, _forge_size(kind), solid, "forge")
-			if kind == "furnace":
-				lamps.append({"at": Vector3(at.x, 1.4, at.y), "kind": {"energy": 0.7, "reach": 3.6}})
-			placed.append(at)
-			break
+	var spot: Dictionary = Layout.wall_spot(outline, doors, _forge_size("furnace"), rng)
+	if not spot.is_empty():
+		var hearth: Vector2 = spot.at
+		var yaw: float = spot.yaw
+		_place(root, "furnace", Vector3(hearth.x, 0.0, hearth.y), rad_to_deg(yaw), _forge_size("furnace"), solid, "forge")
+		var glow: Vector2 = hearth + Vector2(sin(yaw), cos(yaw)) * 1.8
+		lamps.append({"at": Vector3(glow.x, 1.4, glow.y), "kind": {"energy": 0.7, "reach": 3.6}})
 
 ## Three to six crushers in one line. The gap is too small to walk through.
 static func _place_crushers(root: Node3D, outline: PackedVector2Array, doors: Array, middle: Vector2, rng: RandomNumberGenerator, solid: Array[Dictionary], placed: Array[Vector2]) -> void:

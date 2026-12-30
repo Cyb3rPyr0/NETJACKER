@@ -27,6 +27,15 @@ const THEMES: Dictionary = {
 	"clinic": {"small": ["a", "b", "c"], "large": ["4x4-b"], "holes": false},
 	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"], "holes": false},
 }
+## What the Forge draws in place of each small tile. Repeats make a tile more common.
+const CALM_TILES: Array[String] = [
+	"plain", "plain", "plain", "plain", "plain",
+	"split", "split", "split", "quad", "quad", "quad", "quad",
+	"g", "g", "j", "j", "i", "i", "h", "b", "a", "a", "c", "e",
+]
+const CALM_PATH: Array[String] = ["plain", "plain", "quad", "split"]
+## Share of unlit large tiles the Forge keeps.
+const CALM_LARGE := 0.65
 const HOLES: Dictionary = {
 	"hole-2x2": Vector2i(1, 1),
 	"hole-2x4": Vector2i(1, 2),
@@ -80,6 +89,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var step := Vector2(bounds.size.x / count.x, bounds.size.y / count.y)
 	var places: Dictionary = {}
 	var open: Dictionary = {}
+	var walk: Dictionary = {}
 	for x in count.x:
 		for y in count.y:
 			var at := bounds.position + Vector2((x + 0.5) * step.x, (y + 0.5) * step.y)
@@ -95,6 +105,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 				_cut_tile(root, _place(at, rng.randi_range(0, 3), step), at, outline)
 			elif on_path(at, doors, spots.middle):
 				_lay(places, PATH_TILE, _place(at, rng.randi_range(0, 3), step))
+				walk[Vector2i(x, y)] = true
 			else:
 				open[Vector2i(x, y)] = true
 	var broken: Array[Dictionary] = []
@@ -124,6 +135,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	if biome == "undercity" and theme == "undercity":
 		broken.append_array(_lakes(root, places, lit, open, bounds, step, outline, doors, spots, rng))
 	# The Clinic and the vault draw their own floor in env_tiles.gd.
+	if biome == "forge":
+		places = _calm(places, walk, bounds, step, seed_value)
 	if not biome in ["clinic", "vault"]:
 		_draw(root, places, false)
 		_draw(root, lit, true)
@@ -131,11 +144,26 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		_block_hole(root, hole)
 	return {"holes": broken, "lamps": lamps}
 
+## Swaps many busy tiles for plainer ones. Holes and lamps stay where they were.
+static func _calm(places: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 13 + 611
+	var out: Dictionary = {}
+	for id in places:
+		for place in places[id]:
+			if HOLES.has(id) or (LARGE.has(id) and rng.randf() < CALM_LARGE):
+				_lay(out, id, place)
+				continue
+			for cell in _cover(id, place, bounds, step):
+				var mix: Array[String] = CALM_PATH if walk.has(cell) else CALM_TILES
+				_lay(out, mix[rng.randi_range(0, mix.size() - 1)], _place(_middle(cell, Vector2i.ONE, bounds, step), rng.randi_range(0, 3), step))
+	return out
+
 static func _draw(root: Node3D, places: Dictionary, lit: bool) -> void:
 	for id in places:
 		var laid: Array[Transform3D] = []
 		laid.assign(places[id])
-		EnvPanels.scatter(root, EnvPanels.floor_mesh(id, lit), laid)
+		EnvPanels.scatter(root, EnvPanels.floor_mesh(id, lit), laid, EnvPanels.material() if HOLES.has(id) else EnvPanels.floor_material())
 
 ## Lays a tile with its lamp on, unless another floor lamp is too close.
 static func _light(lit: Dictionary, lamps: Array[Dictionary], id: String, place: Transform3D) -> bool:
@@ -596,7 +624,8 @@ static func _block_hole(root: Node3D, hole: Dictionary) -> void:
 
 ## A tile under a slanted wall. Only the half inside the room is drawn.
 static func _cut_tile(root: Node3D, place: Transform3D, at: Vector2, outline: PackedVector2Array) -> void:
-	var tile: MeshInstance3D = EnvPanels.single(EnvPanels.floor_mesh("a"), place)
+	var tile: MeshInstance3D = EnvPanels.single(EnvPanels.floor_mesh("plain" if EnvPanels.biome == "forge" else "a"), place)
+	tile.material_override = EnvPanels.floor_material()
 	var best: float = INF
 	for i in outline.size():
 		var a: Vector2 = outline[i]
@@ -606,7 +635,7 @@ static func _cut_tile(root: Node3D, place: Transform3D, at: Vector2, outline: Pa
 			continue
 		best = away
 		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
-		var paint: ShaderMaterial = EnvPanels.material().duplicate() as ShaderMaterial
+		var paint: ShaderMaterial = EnvPanels.floor_material().duplicate() as ShaderMaterial
 		paint.set_shader_parameter("cut", Vector3(inward.x, inward.y, inward.dot(a)))
 		tile.material_override = paint
 	root.add_child(tile)

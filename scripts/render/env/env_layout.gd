@@ -171,6 +171,8 @@ static func _fill_forge(area: float) -> void:
 	_avoid = holes
 	for m in machines:
 		_taken.append({"shape": _corners(m.at, m.turn, Rect2(-m.size * 0.5, m.size))})
+		if m.kind == "furnace":
+			_fuel_beside(m)
 	_place_group(_forge_store)
 	_place_group(_work_bay)
 	var stacks := 0
@@ -182,7 +184,7 @@ static func _fill_forge(area: float) -> void:
 	# Supplies stand at the ends of each machine line.
 	var served: Array[Vector2] = []
 	for m in machines:
-		if served.any(func(s: Vector2) -> bool: return s.distance_to(m.at) < 7.0):
+		if m.kind == "furnace" or served.any(func(s: Vector2) -> bool: return s.distance_to(m.at) < 7.0):
 			continue
 		var line: Array = machines.filter(func(o: Dictionary) -> bool: return o.kind == m.kind)
 		if _beside_machines(line):
@@ -212,6 +214,60 @@ static func _fill_forge(area: float) -> void:
 			break
 	_spare = 1.0
 	_spread = false
+
+## A spot against a wall for one machine, with its back to that wall. Returns {at, yaw}, or nothing.
+static func wall_spot(outline: PackedVector2Array, doors: Array, size: Vector3, rng: RandomNumberGenerator) -> Dictionary:
+	_biome = "forge"
+	_outline = outline
+	_doors = doors
+	_middle = EnvShapes.middle(outline)
+	_stash = EnvShapes.stash(outline, doors, _middle)
+	_taken = []
+	for m in EnvBiome.fittings:
+		_taken.append({"shape": _corners(m.at, m.turn, Rect2(-m.size * 0.5, m.size))})
+	_arena = false
+	_avoid = holes
+	_spare = 0.6
+	_hubs = []
+	_spread = false
+	_rng.seed = rng.randi()
+	var s := Vector2(size.x, size.z) * SCALE
+	var box := Rect2(Vector2(-s.x * 0.5, 0.0), s)
+	var spot: Dictionary = {}
+	for loose in [false, true]:
+		_loose = loose
+		spot = _wall_choice(box, false, 1.4 if loose else 2.0, 3.0 if loose else 4.0)
+		if not spot.is_empty():
+			break
+	_loose = false
+	_spare = 1.0
+	_taken = []
+	_avoid = []
+	if spot.is_empty():
+		return {}
+	return {"at": _world(spot.origin, spot.yaw, box.get_center()), "yaw": spot.yaw}
+
+## Fuel stands beside the furnace, against the same wall, and its mouth stays clear.
+static func _fuel_beside(m: Dictionary) -> void:
+	var front := Vector2(sin(m.turn), cos(m.turn))
+	var side := Vector2(front.y, -front.x)
+	var mouth := Rect2(Vector2(-m.size.x * 0.5 + 0.3, m.size.y * 0.5), Vector2(m.size.x - 0.6, 1.6))
+	var ways: Array = EnvFloor._shuffled([1.0, -1.0], _rng)
+	var done := false
+	for small in [false, true]:
+		_small = small
+		var items: Array = _fuel_store()
+		var ext := _extent(items)
+		for way in ways:
+			if done:
+				break
+			var at: Vector2 = m.at + side * way * (m.size.x * 0.5 + 0.6 + ext.size.x * 0.5) - front * (m.size.y * 0.5 - ext.size.y * 0.5)
+			var origin: Vector2 = at - _world(Vector2.ZERO, m.turn, ext.get_center())
+			if _clear_spot(origin, m.turn, ext, 0.05, 0.5):
+				_commit(items, origin, m.turn, ext)
+				done = true
+	_small = false
+	_taken.append({"shape": _corners(m.at, m.turn, mouth)})
 
 ## How far `at` is from the nearest group already placed.
 static func _room_around(at: Vector2) -> float:
@@ -787,6 +843,21 @@ static func _place_wall(items: Array, any_wall: bool = false) -> bool:
 	if items.is_empty():
 		return false
 	var box := _extent(items)
+	var gap: float = 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2, "forge": 2.0 if _arena else 1.5}.get(_biome, 2.0))
+	var chosen := _wall_choice(box, any_wall, gap)
+	if chosen.is_empty():
+		return false
+	# On a side wall the extinguisher goes on the end the camera can see.
+	for item in items:
+		if item.kind == "vault-extinguisher" and _world(Vector2.ZERO, chosen.yaw, Vector2(signf(item.at.x), 0.0)).y < -0.3:
+			items = _mirrored(items)
+			box = _extent(items)
+			break
+	_commit(items, chosen.origin, chosen.yaw, box)
+	return true
+
+## The best free spot along the walls for `box`, as {origin, yaw}. `ahead` keeps that much floor open in front.
+static func _wall_choice(box: Rect2, any_wall: bool, spacing: float, ahead: float = 0.0) -> Dictionary:
 	var best := -INF
 	var chosen := {}
 	for i in _outline.size():
@@ -826,19 +897,12 @@ static func _place_wall(items: Array, any_wall: bool = false) -> bool:
 					continue
 				var origin: Vector2 = a + along * float(option[0]) + inward * (WALL_GAP - box.position.y)
 				origin -= Vector2(cos(yaw), -sin(yaw)) * box.get_center().x
-				if _clear_spot(origin, yaw, box, 0.05, 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2, "forge": 2.0 if _arena else 1.5}.get(_biome, 2.0))):
+				if ahead > 0.0 and not Array(_corners(origin, yaw, box.grow_side(SIDE_BOTTOM, ahead))).all(func(p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, _outline)):
+					continue
+				if _clear_spot(origin, yaw, box, 0.05, spacing):
 					best = score
 					chosen = {"origin": origin, "yaw": yaw}
-	if chosen.is_empty():
-		return false
-	# On a side wall the extinguisher goes on the end the camera can see.
-	for item in items:
-		if item.kind == "vault-extinguisher" and _world(Vector2.ZERO, chosen.yaw, Vector2(signf(item.at.x), 0.0)).y < -0.3:
-			items = _mirrored(items)
-			box = _extent(items)
-			break
-	_commit(items, chosen.origin, chosen.yaw, box)
-	return true
+	return chosen
 
 static func _mirrored(items: Array) -> Array:
 	var twin: Array = []

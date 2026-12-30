@@ -31,6 +31,8 @@ const REROLL_PRICE := 3
 const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
+## Rooms with more props than this drop loot less often from each one, so a full room pays about the same.
+const FULL_LOOT_PROPS := 6.0
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const HEART_ICON: Texture2D = preload("res://assets/sprites/heart.png")
 const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
@@ -1248,6 +1250,8 @@ func _buy_market(stand: Dictionary) -> void:
 func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
 	if always_scrap:
 		_spawn_pickup(at, "scrap", Run.rng.randi_range(2, 4))
+		return
+	if Run.rng.randf() >= minf(1.0, FULL_LOOT_PROPS / maxf(1.0, _props.size())):
 		return
 	var drops: Array = BREAK_DROPS.roll(Run.rng)
 	for drop in drops:

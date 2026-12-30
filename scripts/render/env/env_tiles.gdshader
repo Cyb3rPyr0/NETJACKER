@@ -6,8 +6,40 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform float self_light = 0.6;
 uniform float gain = 1.0;
 uniform vec4 lamp : source_color = vec4(0.2, 0.84, 1.0, 1.0);
+// Guide line: one texel per metre, with a channel for each way the line leaves that point.
+uniform bool guided = false;
+uniform sampler2D guide : filter_nearest, repeat_disable;
+uniform vec2 guide_origin;
+uniform vec2 guide_size = vec2(1.0);
+uniform vec4 guide_tone : source_color = vec4(0.29, 0.48, 0.5, 1.0);
+uniform vec4 guide_rim : source_color = vec4(0.5, 0.58, 0.58, 1.0);
+uniform vec4 guide_base : source_color = vec4(0.41, 0.48, 0.48, 1.0);
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
+
+varying vec2 ground;
+
+void vertex() {
+	ground = VERTEX.xz;
+}
+
+// Square-cornered distance from the line through the nearest grid point.
+float guide_gap(vec2 p) {
+	vec2 node = floor(p - guide_origin + 0.5);
+	vec2 d = p - guide_origin - node;
+	vec4 way = texture(guide, (node + 0.5) / guide_size);
+	if (dot(way, vec4(1.0)) < 0.5) {
+		return 1.0;
+	}
+	float gap = max(abs(d.x), abs(d.y));
+	if ((d.x > 0.0 ? way.r : way.g) > 0.5) {
+		gap = min(gap, abs(d.y));
+	}
+	if ((d.y > 0.0 ? way.b : way.a) > 0.5) {
+		gap = min(gap, abs(d.x));
+	}
+	return gap;
+}
 
 void fragment() {
 	if (COLOR.g > 0.5) {
@@ -16,7 +48,16 @@ void fragment() {
 	} else {
 		float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
 		float shade = lit > 0.95 ? 1.25 : (lit > 0.77 ? 1.0 : 0.75);
-		vec3 tone = texture(atlas, UV).rgb * shade * gain * (COLOR.r * 2.0);
+		vec3 base = texture(atlas, UV).rgb;
+		if (guided) {
+			float gap = guide_gap(ground);
+			float soft = max(fwidth(ground.x) + fwidth(ground.y), 0.004) * 0.5;
+			// The inlay covers the grout and keeps a little of the stone's grain.
+			float grain = clamp(base.g / guide_base.g, 0.94, 1.08);
+			base = mix(base, guide_rim.rgb * grain, (1.0 - smoothstep(0.16 - soft, 0.16 + soft, gap)) * 0.7);
+			base = mix(base, guide_tone.rgb * grain, 1.0 - smoothstep(0.125 - soft, 0.125 + soft, gap));
+		}
+		vec3 tone = base * shade * gain * (COLOR.r * 2.0);
 		ALBEDO = tone;
 		EMISSION = tone * self_light;
 	}
