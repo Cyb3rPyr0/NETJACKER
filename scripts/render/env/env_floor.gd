@@ -54,6 +54,8 @@ static var wet_cells: Array[Vector2] = []
 static var drains: Array[Dictionary] = []
 ## Centres of the bridges over those channels.
 static var bridges_at: Array[Vector2] = []
+## Points along the walkways that join the doors over those bridges. Furniture stays off them.
+static var walkways: Array[Vector2] = []
 
 ## Centres of the cells over the lava tubes of the Forge room just built.
 static var tube_cells: Array[Vector2] = []
@@ -74,6 +76,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	wet_cells.clear()
 	drains.clear()
 	bridges_at.clear()
+	walkways.clear()
 	crushers.clear()
 	tube_cells.clear()
 	pad = Rect2()
@@ -405,7 +408,69 @@ static func _lakes(root: Node3D, places: Dictionary, lit: Dictionary, open: Dict
 		_drop_cell(places, lit, cell, owner)
 		_lay(places, "bridge", _place(at, bridge[1], step))
 		bridges_at.append(at)
+	_plan_walkways(floor_cells, wet, doors, spots)
 	return lakes
+
+## Keeps the way from every door and bridge to the middle free, since water bends it off the straight line.
+static func _plan_walkways(floor_cells: Dictionary, wet: Dictionary, doors: Array, spots: Dictionary) -> void:
+	var hub := Vector2i.ZERO
+	var best := INF
+	for cell in floor_cells:
+		var gap: float = (floor_cells[cell] as Vector2).distance_to(spots.middle)
+		if not wet.has(cell) and gap < best:
+			best = gap
+			hub = cell
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	# Cells away from walls and water go first, so wall pipes keep their place where there is room.
+	var cost: Dictionary = {hub: 0}
+	var back: Dictionary = {}
+	var queue: Array[Vector2i] = [hub]
+	while not queue.is_empty():
+		var pick := 0
+		for i in queue.size():
+			if cost[queue[i]] < cost[queue[pick]]:
+				pick = i
+		var cell: Vector2i = queue.pop_at(pick)
+		for dir in dirs:
+			var next: Vector2i = cell + dir
+			if wet.has(next) or not floor_cells.has(next):
+				continue
+			var price: int = cost[cell] + 2
+			for side in dirs:
+				if not floor_cells.has(next + side) or wet.has(next + side):
+					price += 2
+					break
+			if price < int(cost.get(next, 1 << 30)):
+				cost[next] = price
+				back[next] = cell
+				if not queue.has(next):
+					queue.append(next)
+	var ends: Array[Vector2i] = []
+	var goals: Array[Vector2] = [spots.stash]
+	for door in doors:
+		goals.append(door.position)
+	goals.append_array(bridges_at)
+	for goal in goals:
+		var end: Vector2i = hub
+		best = INF
+		for cell in cost:
+			var gap: float = (floor_cells[cell] as Vector2).distance_to(goal)
+			if gap < best:
+				best = gap
+				end = cell
+		ends.append(end)
+		if goal != spots.stash:
+			walkways.append(((floor_cells[end] as Vector2) + goal) * 0.5)
+	var kept: Dictionary = {hub: true}
+	walkways.append(floor_cells[hub])
+	walkways.append(((floor_cells[hub] as Vector2) + (spots.middle as Vector2)) * 0.5)
+	for end in ends:
+		var cell: Vector2i = end
+		while not kept.has(cell):
+			kept[cell] = true
+			walkways.append(floor_cells[cell])
+			walkways.append(((floor_cells[cell] as Vector2) + (floor_cells[back[cell]] as Vector2)) * 0.5)
+			cell = back[cell]
 
 ## Straight runs that touch a wall at both ends and stay off the doors.
 static func _channel_lines(floor_cells: Dictionary, doors: Array, outline: PackedVector2Array) -> Array:
@@ -613,13 +678,11 @@ static func _still_open(floor_cells: Dictionary, wet: Dictionary, doors: Array, 
 				continue
 			seen[next] = true
 			queue.append(next)
-	for door in doors:
-		var reached: bool = false
-		for cell in seen:
-			if (floor_cells[cell] as Vector2).distance_to(door.position) < 2.6:
-				reached = true
-				break
-		if not reached:
+	# Every dry cell has to join up, or water could wall off a door or a corner.
+	if seen.size() < floor_cells.size() - wet.size():
+		return false
+	for cell in wet:
+		if (floor_cells[cell] as Vector2).distance_to(spots.stash) < 1.6:
 			return false
 	return true
 

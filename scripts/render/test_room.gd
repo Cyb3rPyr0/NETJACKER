@@ -52,6 +52,7 @@ const ENEMY_KEY_CHANCE: float = 0.03
 const CLEAR_KEY_CHANCE: float = 0.10
 const ENEMY_WALL_GAP: float = 1.3
 const RIM_DROP_GAP: float = 0.45
+const DROP_WALL_GAP: float = 0.5
 ## Doors stand open for this long after the player walks into a fight, then slam.
 const SLAM_WAIT: float = 0.35
 const SLAM_TIME: float = 0.13
@@ -64,9 +65,11 @@ const SOFT_BANG: float = -7.0
 ## The lock turns for this long before the door moves.
 const UNLOCK_TIME: float = 0.34
 const UNLOCK_RANGE: float = 1.6
-const GUIDE_REACH: float = 1.1
-const GUIDE_WIDTH: float = 0.95
-const GUIDE_SPEED: float = 3.5
+const GUIDE_REACH: float = 1.4
+const GUIDE_WIDTH: float = 1.2
+const GUIDE_SPEED: float = 4.5
+## How far inside a door's point the player has stepped into its threshold. Walls stop feet 0.82 m inside it.
+const DOOR_STEP: float = 0.35
 ## An open door hangs this far up, clear of the doorway.
 const DOOR_LIFT: float = 2.12
 const BOSS_REACH: float = 7.0
@@ -507,10 +510,11 @@ func _next_floor(load_first: bool = false) -> void:
 		_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
 		_prompt_left = 3.0)
 
-func _enter_room(from_dir: Vector2i) -> void:
+func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_entry_dir = from_dir
 	_drop_portal()
-	_save_room()
+	if keep:
+		_save_room()
 	_wipe_content()
 	EnvRoom.clear(self)
 	_doors.clear()
@@ -866,7 +870,9 @@ func _physics_process(delta: float) -> void:
 		if _grace > 0.0 or _locked or float(door.open) < 0.85:
 			continue
 		var outward: Vector3 = door.outward
-		if (_player.global_position - door.at).dot(outward) > 0.15:
+		var from: Vector3 = _player.global_position - door.at
+		var depth: float = from.dot(outward)
+		if depth > 0.15 or (depth > -DOOR_STEP and absf(from.dot(door.tangent)) < EnvPanels.DOOR_OPENING * 0.5):
 			if _in_lounge:
 				var to := str(door.get("wing", ""))
 				if to == "":
@@ -879,8 +885,9 @@ func _physics_process(delta: float) -> void:
 				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
 				return
 			if _has_room(_cell + door.dir):
+				_save_room()
 				_cell += door.dir
-				_enter_room(-door.dir)
+				_enter_room(-door.dir, false)
 				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
 				return
 
@@ -952,9 +959,18 @@ func _guide_through(door: Dictionary, delta: float) -> void:
 	if from.dot(door.outward) < -GUIDE_REACH or absf(aside) > GUIDE_WIDTH:
 		return
 	var push: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if push.dot(Vector2(door.dir)) < 0.5:
+	var out := Vector2(door.dir)
+	if push.dot(out) < 0.5:
 		return
-	_player.move_and_collide(-door.tangent * clampf(aside, -GUIDE_SPEED * delta, GUIDE_SPEED * delta))
+	var side := Vector2(door.tangent.x, door.tangent.z)
+	# Further out, only a push that heads for the doorway counts.
+	var heading: float = push.dot(side) * signf(aside)
+	if absf(aside) > 0.95 and heading > 0.3:
+		return
+	if from.dot(door.outward) < -1.1 and (absf(aside) > 0.95 or heading > 0.3):
+		return
+	var pull: float = clampf(-aside / maxf(delta, 0.001), -GUIDE_SPEED, GUIDE_SPEED)
+	_player.call("guide", out, side * pull)
 
 ## The south door of the first room only leads back to the lounge.
 func _is_way_in(door: Dictionary) -> bool:
@@ -990,7 +1006,12 @@ func _on_room_cleared() -> void:
 			saved["boss_drop"] = true
 			var choices: Array = POOL.pick_choices(1, Run.rng)
 			if not choices.is_empty():
-				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
+				var prize_at: Vector3 = _player.global_position + Vector3(1.2, 0, 0)
+				for way: Vector3 in [Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT]:
+					prize_at = _player.global_position + way * 1.2
+					if debris_fits(prize_at + way * 0.4) and debris_fits(prize_at):
+						break
+				_spawn_item(prize_at, choices[0])
 			# Every dead boss leaves a heart container opposite its item.
 			var spot: Vector3 = _player.global_position + Vector3(-1.2, 0, 0)
 			for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
@@ -2012,15 +2033,34 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
+## Searches outward for the nearest open floor, leaning toward the player.
 func _beside_solid(at: Vector3) -> Vector3:
-	for hole in _blocked:
-		var out: Vector3 = at - hole.at
-		var rim: float = float(hole.radius) + RIM_DROP_GAP
-		if out.length() < rim:
-			var way: Vector3 = _player.global_position - hole.at if out.length() < 0.05 else out
-			way.y = 0.0
-			return hole.at + way.normalized() * rim
+	if _drop_fits(at, RIM_DROP_GAP):
+		return at
+	var lean: Vector3 = _player.global_position - at
+	var start: float = atan2(lean.z, lean.x)
+	var reach := 0.3
+	while reach < 14.0:
+		var steps: int = maxi(12, ceili(TAU * reach / 0.4))
+		for i in steps:
+			var turn: float = start + TAU * ceili(i * 0.5) / steps * (1.0 if i % 2 == 0 else -1.0)
+			var spot: Vector3 = at + Vector3(cos(turn), 0.0, sin(turn)) * reach
+			if _drop_fits(spot, RIM_DROP_GAP):
+				return spot
+		reach += 0.3
 	return at
+
+func _drop_fits(at: Vector3, gap: float) -> bool:
+	for hole in _blocked:
+		var dx: float = at.x - hole.at.x
+		var dz: float = at.z - hole.at.z
+		var rim: float = float(hole.radius) + gap
+		if dx * dx + dz * dz < rim * rim:
+			return false
+	if _in_lounge or _debris_outline.is_empty():
+		return true
+	var flat := Vector2(at.x, at.z)
+	return _inside(_debris_outline, flat) and EnvShapes.wall_distance(_debris_outline, flat) >= DROP_WALL_GAP
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
