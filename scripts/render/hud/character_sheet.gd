@@ -65,7 +65,7 @@ func show_sheet(player: Node) -> void:
 			icon.get_parent().remove_child(icon)
 	var gun: Node = player.get_node("Weapon")
 	var data := gun.get("weapon") as WeaponData
-	var head := Art.slant("CHARACTER", 26)
+	var head := Art.slant("J4CK", 26)
 	Art.shadow(head, 2.0)
 	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 10), 14, 5, Art.PINK))
 	_col.add_child(head)
