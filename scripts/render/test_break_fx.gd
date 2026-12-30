@@ -58,7 +58,7 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 		effect._holder = host.call("debris_holder")
 		effect.add_to_group("prop_break")
 	var info: Dictionary = Models.PROPS.get(kind, {})
-	_set_bits(effect, info.get("bits", []))
+	_set_bits(effect, info.get("bits", []), "forgekit-" if kind.begins_with("forge") else "kit-")
 	if info.get("blast", false):
 		if kind == "clinic-oxygen":
 			effect._fireball(blast)
@@ -82,9 +82,9 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 		"door":
 			effect._dust(Vector3.ZERO, 9, 0.5, 2.1)
 
-static func _set_bits(effect, bits: Array) -> void:
+static func _set_bits(effect, bits: Array, prefix: String = "kit-") -> void:
 	for bit in bits:
-		effect._bits.append("kit-" + str(bit))
+		effect._bits.append(prefix + str(bit))
 
 func _bit(i: int) -> String:
 	return _bits[i % _bits.size()]

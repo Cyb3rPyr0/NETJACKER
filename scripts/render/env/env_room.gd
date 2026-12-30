@@ -2,6 +2,7 @@ class_name EnvRoom
 extends RefCounted
 ## Builds one room from data. Gameplay nodes stay outside this builder.
 
+const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
 static func rectangle(width: float, depth: float) -> PackedVector2Array:
@@ -19,6 +20,7 @@ static func clear(parent: Node3D) -> void:
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String = "fight", biome: String = "forge") -> Dictionary:
 	_hide_old(parent)
 	EnvFloor.drains.clear()
+	EnvBiome.fittings.clear()
 	EnvPanels.use_biome(biome)
 	EnvInterior.biome = biome
 	EnvDoors.biome = biome
@@ -42,12 +44,14 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvWalls.solids(parent, walls, ways)
 	var lamps: Array[Dictionary] = []
 	var blocked: Array[Dictionary] = []
+	var floor_lamps: Array = []
 	var shell: bool = biome == "forge" and EnvShell.has(theme)
 	if shell:
 		lamps = EnvShell.build(parent, theme, outline, ways)
 	else:
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
+		floor_lamps = ground.lamps.duplicate()
 		EnvEdge.build(parent, outline, doors, EnvFloor.drains)
 		var culverts: Array = []
 		for drain in EnvFloor.drains:
@@ -56,6 +60,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		lamps.append_array(ground.lamps)
 	EnvBiome.Layout.holes = blocked.duplicate()
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
+	# Textured floors follow the furniture, so they are laid after it.
+	if Tiles.has(biome) and parent.has_node("EnvFloor"):
+		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
 	EnvLights.build(parent, lamps, theme)
 	var built: Array = []
 	for i in range(ways.size()):

@@ -150,6 +150,13 @@ void fragment() {
 	} else if (paint == INK) {
 		ALBEDO = tone;
 		EMISSION = tone * 0.2;
+	} else if (paint == WATER && patch_at > 0.5) {
+		// The current runs down the channel and round its bends.
+		vec2 uv = UV * vec2(0.2, 0.14);
+		vec3 a = texture(water, uv - vec2(0.0, TIME * 0.07)).rgb;
+		vec3 b = texture(water, uv * vec2(1.3, 1.1) + vec2(0.37 + sin(TIME * 0.4 + UV.y * 0.5) * 0.02, 0.2 - TIME * 0.05)).rgb;
+		ALBEDO = mix(a, b, 0.4) * vec3(0.9, 1.2, 0.95);
+		EMISSION = ALBEDO * 0.38;
 	} else if (paint == WATER) {
 		ALBEDO = sewage(world_at.xz);
 		EMISSION = ALBEDO * 0.38;

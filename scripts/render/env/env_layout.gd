@@ -29,6 +29,11 @@ static var _avoid: Array = []
 static var _large := false
 ## The first mirrored set on the open floor, so a second rank lines up with it.
 static var _rank: Dictionary = {}
+static var _spare := 1.0
+## Centres of the groups placed so far. With `_spread` on, new groups look for emptier floor.
+static var _hubs: Array[Vector2] = []
+static var _spread := false
+static var _open_pipes: Array = []
 
 static func clear() -> void:
 	props.clear()
@@ -49,6 +54,9 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	_arena = arena
 	_avoid = holes + solid
 	_rank = {}
+	_spare = 1.0
+	_hubs = []
+	_spread = false
 	_rng.seed = seed_value * 7919 + roundi(outline[0].x * 31.0 + outline.size() * 101.0) + 517
 	var area := 0.0
 	for i in outline.size():
@@ -69,7 +77,7 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 		return
 	match biome:
 		"forge":
-			walls = [_forge_store, _drum_store, _forge_store, _drum_store]
+			walls = [_forge_store]
 		"vault":
 			walls = [_rack_bank, _rack_bank, _cooling_bay, _workstation, _vault_store]
 			open = [_rack_aisle]
@@ -83,6 +91,11 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	# The signature group always gets the best wall.
 	var lead: Callable = walls.pop_front()
 	var order: Array = EnvFloor._shuffled(walls, _rng)
+	if biome == "forge":
+		_fill_forge(area)
+		_fill_hazards()
+		_finish()
+		return
 	if biome == "undercity":
 		_fill_sewer(area)
 		_fill_hazards()
@@ -149,21 +162,156 @@ static func _finish() -> void:
 	_solid = []
 	_avoid = []
 
-## The sewer is crowded with pipes along the walls and clusters of crates anywhere on the floor.
+## The Forge keeps stock along its walls, supplies beside its machines and a few stacks out on the floor.
+static func _fill_forge(area: float) -> void:
+	var want: int = clampi(roundi(area / 32.0), 10, 22)
+	_spare = 0.5
+	_spread = true
+	var machines: Array = EnvBiome.fittings.duplicate()
+	_avoid = holes
+	for m in machines:
+		_taken.append({"shape": _corners(m.at, m.turn, Rect2(-m.size * 0.5, m.size))})
+	_place_group(_forge_store)
+	_place_group(_work_bay)
+	var stacks := 0
+	var most_stacks: int = clampi(roundi(area / 160.0), 1, 4)
+	# Claim the open floor before the walls fill up.
+	for i in most_stacks / 2:
+		if _place_free(_cargo_stack, 2.0, 2.0):
+			stacks += 1
+	# Supplies stand at the ends of each machine line.
+	var served: Array[Vector2] = []
+	for m in machines:
+		if served.any(func(s: Vector2) -> bool: return s.distance_to(m.at) < 7.0):
+			continue
+		var line: Array = machines.filter(func(o: Dictionary) -> bool: return o.kind == m.kind)
+		if _beside_machines(line):
+			served.append(m.at)
+	if area > 300.0:
+		_place_group(_stock_bay)
+	var walls: Array = EnvFloor._shuffled([_drum_store, _ingot_store, _forge_store, _scrap_bay, _drum_store, _ingot_store], _rng)
+	for i in 14:
+		if props.size() >= want:
+			break
+		var done := false
+		if stacks < most_stacks and i % 3 != 1:
+			done = _place_free(_cargo_stack, 1.8, 1.8)
+			if done:
+				stacks += 1
+		if not done:
+			done = _place_group(walls[i % walls.size()])
+		if not done and stacks < most_stacks + 1:
+			done = _place_free(_cargo_stack, 1.6, 1.6)
+			if done:
+				stacks += 1
+		if not done:
+			_small = true
+			done = _place_wall(_forge_store(), true)
+			_small = false
+		if not done:
+			break
+	_spare = 1.0
+	_spread = false
+
+## How far `at` is from the nearest group already placed.
+static func _room_around(at: Vector2) -> float:
+	var near := 12.0
+	for hub in _hubs:
+		near = minf(near, at.distance_to(hub))
+	return near
+
+## Puts a small supply group off one end or side of a line of machines.
+static func _beside_machines(line: Array) -> bool:
+	var box := Rect2()
+	for i in line.size():
+		var m: Dictionary = line[i]
+		var s: Vector2 = m.size if absf(sin(m.turn)) < 0.7 else Vector2(m.size.y, m.size.x)
+		var r := Rect2(m.at - s * 0.5, s)
+		box = r if i == 0 else box.merge(r)
+	var kind: String = line[0].kind
+	var make: Callable = {"press": _ingot_store, "arm": _work_supplies, "furnace": _fuel_store}.get(kind, _work_supplies)
+	var c := box.get_center()
+	# Ends of the line first, then its long sides.
+	var ways: Array = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT] if box.size.y > box.size.x else [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+	ways = EnvFloor._shuffled(ways.slice(0, 2), _rng) + EnvFloor._shuffled(ways.slice(2), _rng)
+	for small in [false, true]:
+		_small = small
+		var items: Array = make.call()
+		var ext := _extent(items)
+		for way in ways:
+			var yaw := atan2(way.x, way.y)
+			var reach: float = absf(way.x) * box.size.x * 0.5 + absf(way.y) * box.size.y * 0.5
+			for slide in [0.0, 1.5, -1.5]:
+				var at: Vector2 = c + way * (reach + 0.7 + ext.size.y * 0.5) + Vector2(way.y, way.x) * slide
+				var origin: Vector2 = at - _world(Vector2.ZERO, yaw, ext.get_center())
+				if _clear_spot(origin, yaw, ext, 1.3, 0.6):
+					_commit(items, origin, yaw, ext)
+					_small = false
+					return true
+	_small = false
+	return false
+
+## Sets a group square to the room on free floor away from the walls.
+static func _place_free(make: Callable, margin: float, gap: float, turns: Array = [0, 1, 2, 3]) -> bool:
+	var bounds := Rect2(_outline[0], Vector2.ZERO)
+	for p in _outline:
+		bounds = bounds.expand(p)
+	var spots: Array = []
+	for x in range(ceili(bounds.position.x + margin), floori(bounds.end.x - margin) + 1):
+		for y in range(ceili(bounds.position.y + margin), floori(bounds.end.y - margin) + 1):
+			if Geometry2D.is_point_in_polygon(Vector2(x, y), _outline):
+				spots.append(Vector2(x, y))
+	spots = EnvFloor._shuffled(spots, _rng).slice(0, 120)
+	if _spread:
+		var score: Dictionary = {}
+		for at in spots:
+			score[at] = _room_around(at) + _rng.randf() * 3.0
+		spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return score[a] > score[b])
+	var order: Array = EnvFloor._shuffled(turns, _rng)
+	for small in [false, true]:
+		_small = small
+		var items: Array = make.call()
+		var box := _extent(items)
+		_loose = true
+		for at in spots:
+			for q in order.slice(0, 2):
+				var yaw: float = q * PI * 0.5
+				var origin: Vector2 = at - _world(Vector2.ZERO, yaw, box.get_center())
+				if _clear_spot(origin, yaw, box, margin, gap):
+					_commit(items, origin, yaw, box)
+					_loose = false
+					_small = false
+					return true
+		_loose = false
+	_small = false
+	return false
+
+## The sewer is crowded with pipes along the walls and out on the floor, and clusters of crates anywhere.
 static func _fill_sewer(area: float) -> void:
 	var pipes: int = clampi(roundi(area / 110.0), 3, 6)
 	var crates: int = clampi(roundi(area / 35.0), 9, 16)
 	var laid := 0
+	_open_pipes = EnvFloor._shuffled(["pipe-bend", "pipe-riser", "pipe-manifold", "pipe-pump"], _rng)
 	if _place_group(_pipe_run):
 		laid += 1
+	var free_pipes: int = 1 if area < 380.0 else (2 if area < 600.0 else 3)
+	if _place_free_pipe():
+		laid += 1
+		free_pipes -= 1
 	# Every barrel has crates beside it.
 	_scatter(_barrel_pile)
-	var held := _solid.size()
-	if _place_group(_pipe_pair):
-		laid += maxi(1, (_solid.size() - held) / 4)
+	if free_pipes > 0 and _place_free_pipe():
+		laid += 1
+		free_pipes -= 1
+	else:
+		var held := _solid.size()
+		if _place_group(_pipe_pair):
+			laid += maxi(1, (_solid.size() - held) / 4)
 	_scatter(_crate_pile)
 	if area > 300.0:
 		_place_open(_manhole, false)
+	if free_pipes > 0 and _place_free_pipe():
+		laid += 1
 	var no_pipe := false
 	var no_crate := false
 	for i in 12:
@@ -175,6 +323,8 @@ static func _fill_sewer(area: float) -> void:
 			var before := _solid.size()
 			if _place_group(_pipe_pair if pipes - laid > 1 else _pipe_single):
 				laid += maxi(1, (_solid.size() - before) / 4)
+			elif _place_free_pipe():
+				laid += 1
 			else:
 				no_pipe = true
 		elif not _scatter(_crate_pile):
@@ -182,6 +332,15 @@ static func _fill_sewer(area: float) -> void:
 	if _rng.randf() < 0.6:
 		_place_wall(_line(["valve"]))
 	_small = false
+
+## A pipe that rises out of the open floor and dives back into it.
+static func _place_free_pipe() -> bool:
+	var kind: String = _open_pipes.pop_front()
+	_open_pipes.append(kind)
+	# Only the bend looks right from behind.
+	var turns: Array = [0, 1, 2, 3] if kind == "pipe-bend" else [0, 0, 1, 3]
+	var make := func() -> Array: return [_item("pipe-riser" if _small else kind, 0.0, 0.0)]
+	return _place_free(make, 2.0, 1.8, turns) or _place_free(make, 1.4, 1.3, turns)
 
 ## Drops a cluster at any free spot in the room, now and then against a wall.
 static func _scatter(make: Callable) -> bool:
@@ -472,17 +631,65 @@ static func _manhole() -> Array:
 static func _forge_store() -> Array:
 	if _small:
 		return _flip(_line(["boxes-b", "boxes-a", "explosive-barrel"], 0.2))
-	var items := _line(["boxes-b", "boxes-c", "boxes-a"], 0.2)
+	# Only the first store holds the crate that always pays out.
+	var rare: bool = not props.any(func(p: Dictionary) -> bool: return p.kind == "boxes-c")
+	var items := _line(["boxes-b", "boxes-c" if rare else "forge-cargo", "boxes-a"], 0.15)
 	for item in items:
 		item.yaw = _rng.randf_range(-0.1, 0.1)
 	items.append(_item("oil-barrel", -0.8, 1.6))
+	if not _arena:
+		items.append(_item("boxes-a", 0.4, 1.6, 0.15))
 	_beside(items, "explosive-barrel", 1.0, 0.3)
+	return _flip(items)
+
+static func _work_bay() -> Array:
+	if _small:
+		return _flip(_line(["bench", "forge-toolbox"], 0.2))
+	return _flip(_line(["forge-scrap", "bench", "forge-toolbox", "boxes-a"], 0.15))
+
+static func _stock_bay() -> Array:
+	if _small:
+		return _flip(_line(["stock", "boxes-b"], 0.2))
+	var items := _line(["stock", "stock"] if _large else ["stock", "forge-cargo"], 0.15)
+	_beside(items, "boxes-b", 1.0, 0.2)
+	items.append(_item("forge-ingots", -0.6, 1.7))
+	return _flip(items)
+
+static func _ingot_store() -> Array:
+	if _small:
+		return _line(["forge-ingots", "forge-ingots"], 0.15)
+	var items := _line(["forge-ingots", "forge-ingots", "forge-cargo"], 0.15)
+	items.append(_item("forge-ingots", -0.7, 1.65))
+	return _flip(items)
+
+static func _scrap_bay() -> Array:
+	if _small:
+		return _flip(_line(["forge-scrap", "oil-barrel"], 0.2))
+	return _flip(_line(["forge-scrap", "forge-scrap", 0.1, "oil-barrel", "oil-barrel"], 0.15))
+
+static func _work_supplies() -> Array:
+	if _small:
+		return _line(["forge-toolbox", "boxes-a"], 0.15)
+	return _flip(_line(["forge-toolbox", "boxes-b", "forge-drums"], 0.2))
+
+static func _fuel_store() -> Array:
+	if _small:
+		return _line(["forge-drums", "explosive-barrel"], 0.2)
+	return _flip(_line(["forge-drums", "oil-barrel", "explosive-barrel", "forge-scrap"], 0.2))
+
+## Crates stacked back to back on the open floor.
+static func _cargo_stack() -> Array:
+	if _small:
+		return _flip(_line(["forge-cargo", "boxes-b"], 0.15))
+	var items := _line(["forge-cargo", "boxes-b"], 0.15)
+	items.append(_item(_pick(["forge-ingots", "forge-drums", "boxes-a"]), -0.5, 1.6, PI))
+	items.append(_item(_pick(["oil-barrel", "boxes-a"]), 0.85, 1.55))
 	return _flip(items)
 
 static func _drum_store() -> Array:
 	if _small:
 		return _flip(_line(["oil-barrel", "oil-barrel", "explosive-barrel"], 0.15))
-	var items := _line(["oil-barrel", "oil-barrel", 0.2, "boxes-a"], 0.15)
+	var items := _line(["forge-drums", "oil-barrel", "oil-barrel"] if not _arena else ["oil-barrel", "oil-barrel", 0.2, "boxes-a"], 0.2)
 	items.append(_item("oil-barrel", -0.5, 1.5))
 	items.append(_item("explosive-barrel", 0.5, 1.55))
 	return _flip(items)
@@ -547,7 +754,7 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 	for other in _avoid:
 		if _biome == "undercity":
 			break
-		if _near(core, Vector2(other.at.x, other.at.z), float(other.radius) + 1.0):
+		if _near(core, Vector2(other.at.x, other.at.z), float(other.radius) + _spare):
 			return false
 	for door in _doors:
 		if _near(core, door.position, 2.8):
@@ -613,11 +820,13 @@ static func _place_wall(items: Array, any_wall: bool = false) -> bool:
 				d += 1.0
 			for option in options:
 				var score: float = option[1] + _rng.randf() * 0.6 + (0.9 if inward.y > 0.7 else 0.0)
+				if _spread and not _hubs.is_empty():
+					score = score * 0.5 + _room_around(a + along * float(option[0])) * 0.3
 				if score <= best:
 					continue
 				var origin: Vector2 = a + along * float(option[0]) + inward * (WALL_GAP - box.position.y)
 				origin -= Vector2(cos(yaw), -sin(yaw)) * box.get_center().x
-				if _clear_spot(origin, yaw, box, 0.05, 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2}.get(_biome, 2.0))):
+				if _clear_spot(origin, yaw, box, 0.05, 1.2 if any_wall else ({"undercity": 0.9, "clinic": 1.2, "forge": 2.0 if _arena else 1.5}.get(_biome, 2.0))):
 					best = score
 					chosen = {"origin": origin, "yaw": yaw}
 	if chosen.is_empty():
@@ -683,6 +892,7 @@ static func _place_open(make: Callable, mirror: bool) -> bool:
 
 static func _commit(items: Array, origin: Vector2, yaw: float, box: Rect2) -> void:
 	_taken.append({"shape": _corners(origin, yaw, box)})
+	_hubs.append(_world(origin, yaw, box.get_center()))
 	for item in items:
 		var at := _world(origin, yaw, item.at)
 		var turn: float = yaw + float(item.yaw)

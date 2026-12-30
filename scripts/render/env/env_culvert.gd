@@ -147,14 +147,47 @@ static func water() -> ArrayMesh:
 	_flat(-1.0, 1.0, -1.0, 1.0, WATER_TOP, WATER)
 	return _end()
 
+## Water along each channel, given as the centres of its cells. UV runs across and along the flow,
+## so the current follows every bend. A blue of 1 tells the shader to use it.
+static func stream(flows: Array) -> ArrayMesh:
+	_begin()
+	for flow in flows:
+		var path: PackedVector2Array = flow.duplicate()
+		var reach := 1.0 + FLOOR_EDGE - FACE
+		path.insert(0, path[0] + (path[0] - path[1]).normalized() * reach)
+		path.append(path[-1] + (path[-1] - path[-2]).normalized() * reach)
+		var gone := 0.0
+		var left := Vector2.ZERO
+		var right := Vector2.ZERO
+		for i in path.size():
+			var a: Vector2 = (path[maxi(i, 1)] - path[maxi(i, 1) - 1]).normalized()
+			var b: Vector2 = (path[mini(i + 1, path.size() - 1)] - path[mini(i + 1, path.size() - 1) - 1]).normalized()
+			var side := Vector2(-a.y, a.x)
+			if a.dot(b) < 0.5:
+				side += Vector2(-b.y, b.x)
+			var l: Vector2 = path[i] + side
+			var r: Vector2 = path[i] - side
+			if i > 0:
+				var next: float = gone + path[i].distance_to(path[i - 1])
+				var pts: Array[Vector2] = [left, right, r, l]
+				var uvs: Array[Vector2] = [Vector2(0, gone), Vector2(2, gone), Vector2(2, next), Vector2(0, next)]
+				var order: Array[int] = [0, 1, 2, 0, 2, 3]
+				if (right - left).cross(r - left) < 0.0:
+					order = [0, 2, 1, 0, 3, 2]
+				for k in order:
+					_st.set_uv(uvs[k])
+					_put(Vector3(pts[k].x, WATER_TOP, pts[k].y), Vector3.UP, WATER, 1.0, 1.0)
+				gone = next
+			left = l
+			right = r
+	return _end()
+
 ## Floor beside water. The slab runs to the edge and drops into the channel.
 ## Each side in `sides` is a quarter turn; side 0 drops on +Z.
 static func curb(sides: Array[int], top: bool = true) -> ArrayMesh:
 	_begin()
 	if top:
 		_flat(-1.0, 1.0, -1.0, 1.0, FLOOR_TOP, 0)
-	else:
-		_flat(-1.0, 1.0, -1.0, 1.0, WATER_TOP, WATER)
 	for side in sides:
 		var turn := Basis(Vector3.UP, side * PI * 0.5)
 		var out: Vector3 = turn * Vector3.BACK
@@ -284,7 +317,6 @@ static func wall() -> ArrayMesh:
 	_cap(mouth, DEEP, Vector3.BACK, TUNNEL, 0.0)
 
 	# Water runs from the floor edge through the grate and into the dark.
-	_flat(-HALF, HALF, FACE, FLOOR_EDGE, LEVEL, WATER)
 	_fade(Vector3(-RADIUS, LEVEL, FACE), Vector3(RADIUS, LEVEL, FACE), Vector3(RADIUS, LEVEL, -0.2), Vector3(-RADIUS, LEVEL, -0.2), Vector3.UP, FLOW, 1.0, 0.5)
 	_fade(Vector3(-RADIUS, LEVEL, -0.2), Vector3(RADIUS, LEVEL, -0.2), Vector3(RADIUS, LEVEL, DEEP), Vector3(-RADIUS, LEVEL, DEEP), Vector3.UP, FLOW, 0.5, 0.0)
 	# Channel banks between the floor edge and the culvert face.

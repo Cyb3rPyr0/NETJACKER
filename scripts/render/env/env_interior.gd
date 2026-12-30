@@ -154,7 +154,7 @@ static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictio
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * 8.0, 0.0, z * 5.6)
-			var kind: String = "row" if biome == "vault" else ("bed" if biome == "clinic" else "pipe")
+			var kind: String = "row" if biome == "vault" else ("bed" if biome == "clinic" else ("pipe-pump" if z < 0.0 else "pipe-manifold"))
 			EnvBiome._place(root, kind, at, 0.0, Vector3(1.6, 2.0, 1.0), solid, biome)
 			lamps.append({"at": at + Vector3(0.0, 1.6, 0.0), "kind": PILLAR_LIGHT})
 	for side in free:

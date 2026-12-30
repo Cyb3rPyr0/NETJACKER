@@ -46,6 +46,8 @@ const HOLE_GAP := 2.4
 const HOLE_STASH_GAP := 1.2
 ## One floor lamp for about this many cells, at least this far apart.
 const CELLS_PER_LAMP := 26.0
+## Share of Undercity rooms that try a bending channel first.
+const BEND_CHANCE := 0.75
 const LAMP_GAP := 6.0
 ## Centres of sewage cells in the room just built.
 static var wet_cells: Array[Vector2] = []
@@ -88,6 +90,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 			if corners == 0:
 				continue
 			if corners < 4:
+				if biome in ["clinic", "vault"]:
+					continue
 				_cut_tile(root, _place(at, rng.randi_range(0, 3), step), at, outline)
 			elif on_path(at, doors, spots.middle):
 				_lay(places, PATH_TILE, _place(at, rng.randi_range(0, 3), step))
@@ -118,9 +122,11 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		if lamps.size() >= most or not _light(lit, lamps, LAMP_TILE, place):
 			_lay(places, tiles.small[rng.randi_range(0, tiles.small.size() - 1)], place)
 	if biome == "undercity" and theme == "undercity":
-		broken.append_array(_lakes(places, lit, open, bounds, step, outline, doors, spots, rng))
-	_draw(root, places, false)
-	_draw(root, lit, true)
+		broken.append_array(_lakes(root, places, lit, open, bounds, step, outline, doors, spots, rng))
+	# The Clinic and the vault draw their own floor in env_tiles.gd.
+	if not biome in ["clinic", "vault"]:
+		_draw(root, places, false)
+		_draw(root, lit, true)
 	for hole in broken:
 		_block_hole(root, hole)
 	return {"holes": broken, "lamps": lamps}
@@ -211,7 +217,7 @@ static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictio
 	return true
 
 ## Cuts sewage channels out of an Undercity floor. Each channel runs wall to wall.
-static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, outline: PackedVector2Array, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+static func _lakes(root: Node3D, places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, outline: PackedVector2Array, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var floor_cells: Dictionary = {}
 	var owner: Dictionary = {}
 	for lit_bucket in [false, true]:
@@ -228,7 +234,14 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 	var bridges: Array = []
 	var picked: Array = []
 	var want: int = 2 if lines.size() > 2 and rng.randf() < 0.7 else 1
-	for line in _channel_order(lines, rng):
+	var order: Array = _channel_order(lines, rng)
+	# Most rooms get a channel that bends. Straight ones stay as the fallback.
+	var bends: Array = _channel_bends(floor_cells, doors, outline, rng)
+	if rng.randf() < BEND_CHANCE:
+		order = bends + order
+	else:
+		order = order.slice(0, 1) + bends + order.slice(1)
+	for line in order:
 		if picked.size() >= want:
 			break
 		if not _channels_clear(picked, line):
@@ -248,14 +261,21 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 	if wet.is_empty():
 		return lakes
 	_strip_tiles(places, lit, owner, wet, floor_cells, bounds, step)
+	var flows: Array = []
 	for line in picked:
-		var out := Vector2(line[1] - line[0])
+		var into := Vector2(line[1] - line[0])
+		var out := Vector2(line[-1] - line[-2])
 		var half: float = EnvPanels.TILE * 0.5
-		drains.append({"at": (floor_cells[line[0]] as Vector2) - out * half, "out": -out})
+		drains.append({"at": (floor_cells[line[0]] as Vector2) - into * half, "out": -into})
 		drains.append({"at": (floor_cells[line[-1]] as Vector2) + out * half, "out": out})
+		var flow := PackedVector2Array()
+		for cell in line:
+			flow.append(floor_cells[cell])
+		flows.append(flow)
+	var water := EnvPanels.single(EnvBiome.Culvert.stream(flows), Transform3D(Basis.IDENTITY, Vector3(0.0, -EnvPanels.FLOOR_DROP, 0.0)))
+	root.add_child(water)
 	for cell in wet:
 		var at: Vector2 = floor_cells[cell]
-		_lay(places, "lake", _place(at, 0, step))
 		wet_cells.append(at)
 		lakes.append({"at": Vector3(at.x, 0.0, at.y), "radius": 1.05})
 	for cell in floor_cells:
@@ -310,6 +330,81 @@ static func _channel_lines(floor_cells: Dictionary, doors: Array, outline: Packe
 					lines.append(run)
 	return lines
 
+## Channels that turn a right angle once (an L) or twice (a Z), each running from wall to wall.
+static func _channel_bends(floor_cells: Dictionary, doors: Array, outline: PackedVector2Array, rng: RandomNumberGenerator) -> Array:
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+	# Cells with floor on every side, so a bank always stands between the water and the walls.
+	var inner: Dictionary = {}
+	for cell in floor_cells:
+		var ok := true
+		for door in doors:
+			if (floor_cells[cell] as Vector2).distance_to(door.position) < 2.8:
+				ok = false
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if not floor_cells.has(cell + Vector2i(dx, dy)):
+					ok = false
+		if ok:
+			inner[cell] = true
+	# Where a channel may enter from a wall, as [cell, way in].
+	var mouths: Dictionary = {}
+	for cell in floor_cells:
+		for dir in dirs:
+			if floor_cells.has(cell - dir) or not inner.has(cell + dir):
+				continue
+			var side := Vector2i(dir.y, dir.x)
+			if not floor_cells.has(cell + side) or not floor_cells.has(cell - side):
+				continue
+			var at: Vector2 = floor_cells[cell]
+			if doors.any(func(door: Dictionary) -> bool: return at.distance_to(door.position) < 2.8):
+				continue
+			if _on_wall(at, -Vector2(dir), outline):
+				mouths[[cell, dir]] = true
+	var found: Array = []
+	var starts: Array = _shuffled(mouths.keys(), rng)
+	for attempt in 160:
+		if starts.is_empty() or found.size() >= 12:
+			break
+		var start: Array = starts[attempt % starts.size()]
+		var walk: Vector2i = start[0]
+		var dir: Vector2i = start[1]
+		var run: Array[Vector2i] = [walk]
+		var ok := true
+		var turns: int = 1 if rng.randf() < 0.55 else 2
+		var hand: int = 1 if rng.randf() < 0.5 else -1
+		for t in turns:
+			var leg: int = rng.randi_range(3, 6)
+			for i in leg:
+				walk += dir
+				if not inner.has(walk):
+					ok = false
+					break
+				run.append(walk)
+			if not ok:
+				break
+			dir = Vector2i(-dir.y * hand, dir.x * hand)
+			hand = -hand
+		if not ok:
+			continue
+		var last := 0
+		while ok:
+			walk += dir
+			last += 1
+			run.append(walk)
+			if mouths.has([walk, -dir]):
+				ok = last >= 3
+				break
+			ok = inner.has(walk)
+		if ok and run.size() >= 7 and run.size() <= 22:
+			found.append(run)
+	# Lead with a channel that meets the north wall, where the camera sees the grate.
+	for i in found.size():
+		var run: Array = found[i]
+		if run[1] - run[0] == Vector2i(0, 1) or run[-2] - run[-1] == Vector2i(0, 1):
+			found.push_front(found.pop_at(i))
+			break
+	return found
+
 ## True when the whole end of a channel sits on one straight wall, so a culvert tile fits there.
 static func _on_wall(cell: Vector2, out: Vector2, outline: PackedVector2Array) -> bool:
 	var end: Vector2 = cell + out * EnvPanels.TILE * 0.5
@@ -350,6 +445,11 @@ static func _bridge_on(line: Array, floor_cells: Dictionary, wet: Dictionary, sp
 	for i in range(1, line.size() - 1):
 		var cell: Vector2i = line[i]
 		var along: Vector2i = line[i] - line[i - 1]
+		# Bridges only cross a straight stretch, clear of any bend.
+		if line[i + 1] - cell != along:
+			continue
+		if (i > 1 and line[i - 1] - line[i - 2] != along) or (i < line.size() - 2 and line[i + 2] - line[i + 1] != along):
+			continue
 		var side := Vector2i(along.y, along.x)
 		if not floor_cells.has(cell + side) or not floor_cells.has(cell - side):
 			continue

@@ -10,7 +10,8 @@ const MODELS: Dictionary = {
 	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "surgery": "clinic-surgery", "pod": "clinic-pod",
 	"curtain": "clinic-curtain", "shelf": "clinic-shelf", "equip": "clinic-equip", "fridge": "clinic-fridge", "lockers": "clinic-lockers", "medcounter": "clinic-counter", "curtain-open": "clinic-curtain-open",
-	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
+	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "pipe-bend": "sewer-pipe-bend", "pipe-riser": "sewer-pipe-riser", "pipe-manifold": "sewer-pipe-manifold", "pipe-pump": "sewer-pipe-pump",
+	"bench": "forge-bench", "stock": "forge-stock", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
 	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
@@ -55,6 +56,8 @@ const FITTINGS: Dictionary = {
 	"bed": Vector3(2.0, 0.9, 0.95), "cabinet": Vector3(1.15, 1.85, 0.6), "surgery": Vector3(1.9, 0.9, 0.8), "pod": Vector3(1.2, 2.0, 1.2),
 	"curtain": Vector3(2.5, 1.8, 0.2), "shelf": Vector3(1.75, 1.9, 0.65), "equip": Vector3(1.65, 1.75, 0.7), "fridge": Vector3(1.2, 1.95, 0.7), "lockers": Vector3(1.5, 1.9, 0.55), "medcounter": Vector3(1.65, 1.45, 0.7), "curtain-open": Vector3(2.5, 1.8, 0.2),
 	"server": Vector3(0.8, 2.0, 0.8), "row": Vector3(2.45, 2.0, 0.8), "cooler": Vector3(1.5, 1.5, 0.9), "console": Vector3(1.8, 1.0, 0.8),
+	"pipe-bend": Vector3(1.8, 1.0, 1.8), "pipe-riser": Vector3(1.5, 1.8, 1.0), "pipe-manifold": Vector3(2.4, 1.1, 1.1), "pipe-pump": Vector3(2.7, 1.2, 1.0),
+	"bench": Vector3(1.9, 1.0, 0.8), "stock": Vector3(2.0, 2.0, 0.75),
 	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
@@ -62,6 +65,8 @@ const Layout := preload("res://scripts/render/env/env_layout.gd")
 
 ## Where fire extinguishers may go in the current room: {kind, at, turn}.
 static var mounts: Array[Dictionary] = []
+## Furniture standing in the current room, as {kind, at, turn, size}.
+static var fittings: Array[Dictionary] = []
 
 static var _floors: Dictionary = {}
 static var _walls: Dictionary = {}
@@ -87,7 +92,7 @@ static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "bridge":
 		var deck := Culvert.bridge()
 		var st := SurfaceTool.new()
-		# Banks under both ends of the deck.
+		# Banks under both ends of the deck. The channel's water runs beneath.
 		var under: Array[int] = [0, 2]
 		st.create_from(Culvert.curb(under, false), 0)
 		st.append_from(deck, 0, Transform3D.IDENTITY)
@@ -552,12 +557,13 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
 	var model: Node3D = packed.instantiate() as Node3D
 	if FITTINGS.has(kind):
-		Props.paint_kit(model, str(MODELS[kind]).begins_with("vault"))
+		Props.paint_kit(model, str(MODELS[kind]).begins_with("vault"), biome == "forge")
 		size = FITTINGS[kind]
 	else:
 		_panel_paint(model)
 	model.scale = Vector3.ONE * 1.15
 	var grown: Vector3 = size * 1.15
+	fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(grown.x, grown.z)})
 	if kind.begins_with("curtain"):
 		# Cloth hangs between the beds and stops nobody.
 		model.position = at
