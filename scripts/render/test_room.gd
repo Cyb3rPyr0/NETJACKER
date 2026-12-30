@@ -872,7 +872,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 10}.get(_biome, 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18}.get(_biome, 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:
@@ -1068,7 +1068,7 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	var hiding: Dictionary = {}
 	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
 		for i in range(_props.size() - 1, -1, -1):
-			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "vault-case", "vault-cases"]:
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases"]:
 				hiding = _props[i]
 				_props.remove_at(i)
 				break

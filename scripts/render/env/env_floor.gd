@@ -65,6 +65,12 @@ static var drains: Array[Dictionary] = []
 ## Centres of the bridges over those channels.
 static var bridges_at: Array[Vector2] = []
 
+## Flooring kept for the crushers of the room just built, and where each crusher stands on it.
+static var pad := Rect2()
+static var crushers: Array[Vector2] = []
+## Cells across that flooring.
+const PAD_WIDE := 3
+
 static func in_water(at: Vector2) -> bool:
 	for cell in wet_cells:
 		if at.distance_to(cell) < 1.15:
@@ -76,6 +82,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	wet_cells.clear()
 	drains.clear()
 	bridges_at.clear()
+	crushers.clear()
+	pad = Rect2()
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
@@ -108,6 +116,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 				walk[Vector2i(x, y)] = true
 			else:
 				open[Vector2i(x, y)] = true
+	if biome == "forge" and theme == "fight":
+		_plan_crushers(root, open, walk, bounds, step, doors, spots, seed_value)
 	var broken: Array[Dictionary] = []
 	var area: int = open.size()
 	var tiles: Dictionary = THEMES[theme]
@@ -143,6 +153,58 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	for hole in broken:
 		_block_hole(root, hole)
 	return {"holes": broken, "lamps": lamps}
+
+## Three to six crushers in one line, centred on flooring of their own. Planned before the rest of the
+## floor, so holes and lamps stay off it. The gap between crushers is too small to walk through.
+static func _plan_crushers(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, doors: Array, spots: Dictionary, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 404
+	var middle: Vector2 = spots.middle
+	var most: int = rng.randi_range(3, 6)
+	var cells: Array = _shuffled(open.keys() + walk.keys(), rng)
+	# Spots with a cell of floor all round come first.
+	var tries: Array = []
+	for ring in [1, 0]:
+		for count in range(most, 2, -1):
+			tries.append([count, ring])
+	for attempt in tries:
+		var count: int = attempt[0]
+		var ring: int = attempt[1]
+		var span := Vector2i(PAD_WIDE, count + 1)
+		for start in cells:
+			var size := Vector2(span) * step
+			var area := Rect2(bounds.position + Vector2(start) * step, size)
+			var c := area.get_center()
+			if absf(c.x - middle.x) > 8.0 or absf(c.y - middle.y) > 6.0 or area.grow(0.5).has_point(spots.stash):
+				continue
+			var fits := true
+			for x in range(-ring, span.x + ring):
+				for y in range(-ring, span.y + ring):
+					var cell: Vector2i = start + Vector2i(x, y)
+					if not (open.has(cell) or walk.has(cell)):
+						fits = false
+			if not fits:
+				continue
+			var line: Array[Vector2] = []
+			for i in count:
+				var at := c + Vector2(0.0, (i - (count - 1) * 0.5) * step.y)
+				if at.distance_to(middle) < 3.4 or doors.any(func(door: Dictionary) -> bool: return at.distance_to(door.position) < 4.2):
+					fits = false
+					break
+				line.append(at)
+			if not fits:
+				continue
+			for x in span.x:
+				for y in span.y:
+					var cell: Vector2i = start + Vector2i(x, y)
+					open.erase(cell)
+					walk.erase(cell)
+			pad = area
+			crushers = line
+			var drawn := EnvPanels.single(EnvPanels.crusher_pad(count), _place(c, 0, step))
+			drawn.material_override = EnvPanels.pad_material()
+			root.add_child(drawn)
+			return
 
 ## Swaps many busy tiles for plainer ones. Holes and lamps stay where they were.
 static func _calm(places: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int) -> Dictionary:
@@ -234,6 +296,8 @@ static func on_path(at: Vector2, doors: Array, middle: Vector2, spare: float = 0
 static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictionary], spots: Dictionary) -> bool:
 	var at := Vector2(hole.at.x, hole.at.z)
 	var radius: float = hole.radius
+	if pad.has_area() and pad.grow(radius + 1.0).has_point(at):
+		return false
 	if at.distance_to(spots.middle) - radius < HOLE_SPAWN_GAP or at.distance_to(spots.stash) - radius < HOLE_STASH_GAP:
 		return false
 	for door in doors:

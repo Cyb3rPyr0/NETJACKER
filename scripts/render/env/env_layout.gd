@@ -32,6 +32,8 @@ static var _spare := 1.0
 ## Centres of the groups placed so far. With `_spread` on, new groups look for emptier floor.
 static var _hubs: Array[Vector2] = []
 static var _spread := false
+## With `_inward` on, free groups favour the middle of the room.
+static var _inward := false
 static var _open_pipes: Array = []
 
 static func clear() -> void:
@@ -112,6 +114,17 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	if biome == "clinic":
 		if area > 340.0:
 			_place_open(_supply_island, false)
+		# Stacks of supply boxes fill the open floor. They go first, so the prop limit keeps them.
+		var held: Array[Dictionary] = props.duplicate()
+		props.clear()
+		_spread = true
+		_inward = true
+		for i in clampi(roundi(area / 130.0), 2, 5):
+			if not _place_free(_box_stack, 3.0, 2.4):
+				_place_free(_box_stack, 1.8, 1.6)
+		_inward = false
+		_spread = false
+		props.append_array(held)
 		# Storage lines the walls that are left.
 		var more: int = clampi(roundi(area / 120.0), 3, 6)
 		for make in EnvFloor._shuffled([_pharmacy, _equip_bay, _cold_store, _prep_counter, _pharmacy, _equip_bay], _rng):
@@ -163,28 +176,33 @@ static func _fill_forge(area: float) -> void:
 	_place_group(_forge_store)
 	_place_group(_work_bay)
 	var stacks := 0
-	var most_stacks: int = clampi(roundi(area / 160.0), 1, 4)
+	var most_stacks: int = clampi(roundi(area / 130.0), 2, 5)
+	var heaps: Array = EnvFloor._shuffled([_cargo_stack, _steel_stack, _power_stack], _rng)
+	# The crusher flooring stays clear.
+	if EnvFloor.pad.has_area():
+		_taken.append({"shape": _corners(Vector2.ZERO, 0.0, EnvFloor.pad.grow(-0.4))})
+	# A ladle stands out on the floor.
+	if area > 300.0:
+		_place_free(_ladle_post, 2.4, 2.0, [0])
 	# Claim the open floor before the walls fill up.
 	for i in most_stacks / 2:
-		if _place_free(_cargo_stack, 2.0, 2.0):
+		if _place_free(heaps[i % heaps.size()], 2.0, 2.0):
 			stacks += 1
 	# Supplies stand at the ends of each machine line.
-	var served: Array[Vector2] = []
-	for m in machines:
-		if m.kind == "furnace" or served.any(func(s: Vector2) -> bool: return s.distance_to(m.at) < 7.0):
-			continue
-		var line: Array = machines.filter(func(o: Dictionary) -> bool: return o.kind == m.kind)
-		if _beside_machines(line):
-			served.append(m.at)
+	var line: Array = machines.filter(func(o: Dictionary) -> bool: return o.kind == "press")
+	if not line.is_empty():
+		_beside_machines(line)
 	if area > 300.0:
 		_place_group(_stock_bay)
-	var walls: Array = EnvFloor._shuffled([_drum_store, _ingot_store, _forge_store, _scrap_bay, _drum_store, _ingot_store], _rng)
+	for make in EnvFloor._shuffled([_lathe_bay, _control_bay], _rng).slice(0, 2 if area > 400.0 else 1):
+		_place_group(make)
+	var walls: Array = EnvFloor._shuffled([_drum_store, _ingot_store, _forge_store, _scrap_bay, _weld_bay, _steel_store, _power_stack], _rng)
 	for i in 14:
 		if props.size() >= want:
 			break
 		var done := false
 		if stacks < most_stacks and i % 3 != 1:
-			done = _place_free(_cargo_stack, 1.8, 1.8)
+			done = _place_free(heaps[stacks % heaps.size()], 1.8, 1.8)
 			if done:
 				stacks += 1
 		if not done:
@@ -480,8 +498,9 @@ static func _beside_machines(line: Array) -> bool:
 		var s: Vector2 = m.size if absf(sin(m.turn)) < 0.7 else Vector2(m.size.y, m.size.x)
 		var r := Rect2(m.at - s * 0.5, s)
 		box = r if i == 0 else box.merge(r)
-	var kind: String = line[0].kind
-	var make: Callable = {"press": _ingot_store, "arm": _work_supplies, "furnace": _fuel_store}.get(kind, _work_supplies)
+	var make: Callable = _ingot_store
+	if EnvFloor.pad.has_area():
+		box = EnvFloor.pad.grow(-0.3)
 	var c := box.get_center()
 	# Ends of the line first, then its long sides.
 	var ways: Array = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT] if box.size.y > box.size.x else [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
@@ -518,6 +537,8 @@ static func _place_free(make: Callable, margin: float, gap: float, turns: Array 
 		var score: Dictionary = {}
 		for at in spots:
 			score[at] = _room_around(at) + _rng.randf() * 3.0
+			if _inward:
+				score[at] += minf(EnvShapes.wall_distance(_outline, at), 7.0) * 1.5 - absf((at as Vector2).distance_to(_middle) - 6.0) * 0.6
 		spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return score[a] > score[b])
 	var order: Array = EnvFloor._shuffled(turns, _rng)
 	for small in [false, true]:
@@ -835,6 +856,19 @@ static func _clinic_store() -> Array:
 	items.append(_item("clinic-oxygen", 0.5, 1.25))
 	return _flip(items)
 
+## Medical supplies stacked out on the open floor.
+static func _box_stack() -> Array:
+	var big: Array = ["clinic-boxes", "clinic-totes", "clinic-cold"]
+	var items := _line([_pick(big), _pick(["clinic-box", "clinic-box", "clinic-cases", "clinic-totes"])], 0.15)
+	if not _small:
+		items.append(_item(_pick(["clinic-box", "clinic-totes", "clinic-boxes"]), -0.45, 1.5, PI))
+		items.append(_item(_pick(["clinic-box", "clinic-case", "clinic-bin"]), 0.75, 1.45))
+		if _rng.randf() < 0.4:
+			_beside(items, "clinic-box", -1.0, 0.15)
+	for item in items:
+		item.yaw += _rng.randf_range(-0.12, 0.12)
+	return _flip(items)
+
 static func _theatre() -> Array:
 	var items: Array = [_item("surgery", 0.0, 0.6)]
 	items.append(_item("clinic-oxygen", 1.9, 0.6))
@@ -919,10 +953,47 @@ static func _scrap_bay() -> Array:
 		return _flip(_line(["forge-scrap", "oil-barrel"], 0.2))
 	return _flip(_line(["forge-scrap", "forge-scrap", 0.1, "oil-barrel", "oil-barrel"], 0.15))
 
-static func _work_supplies() -> Array:
+static func _ladle_post() -> Array:
 	if _small:
-		return _line(["forge-toolbox", "boxes-a"], 0.15)
-	return _flip(_line(["forge-toolbox", "boxes-b", "forge-drums"], 0.2))
+		return _line(["ladle"])
+	return _flip(_line(["ladle", 0.3, "forge-ingots"], 0.2))
+
+static func _lathe_bay() -> Array:
+	if _small:
+		return _line(["lathe"])
+	return _flip(_line(["lathe", "forge-scrap", "forge-toolbox"], 0.2))
+
+static func _control_bay() -> Array:
+	if _small:
+		return _line(["control"])
+	return _flip(_line(["control", "forge-generator"], 0.25))
+
+static func _weld_bay() -> Array:
+	if _small:
+		return _flip(_line(["forge-gas", "forge-welder"], 0.15))
+	return _flip(_line(["forge-gas", "forge-welder", 0.1, "forge-beams"], 0.15))
+
+static func _steel_store() -> Array:
+	if _small:
+		return _flip(_line(["forge-coil", "forge-coil"], 0.15))
+	var items := _line(["forge-beams", "forge-coil", "forge-coil"], 0.15)
+	items.append(_item("forge-ingots", -1.2, 1.7))
+	return _flip(items)
+
+static func _steel_stack() -> Array:
+	if _small:
+		return _flip(_line(["forge-coil", "forge-ingots"], 0.15))
+	var items := _line(["forge-beams", "forge-coil"], 0.15)
+	items.append(_item("forge-beams", -0.6, 1.65, PI))
+	items.append(_item(_pick(["forge-coil", "forge-ingots"]), 1.1, 1.75))
+	return _flip(items)
+
+static func _power_stack() -> Array:
+	if _small:
+		return _flip(_line(["forge-generator", "forge-welder"], 0.15))
+	var items := _line(["forge-generator", "forge-gas", "forge-welder"], 0.15)
+	items.append(_item(_pick(["forge-toolbox", "forge-drums"]), -0.4, 1.6, PI))
+	return _flip(items)
 
 static func _fuel_store() -> Array:
 	if _small:

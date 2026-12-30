@@ -46,6 +46,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var blocked: Array[Dictionary] = []
 	var floor_lamps: Array = []
 	var shell: bool = biome == "forge" and EnvShell.has(theme)
+	EnvFloor.crushers.clear()
+	EnvFloor.pad = Rect2()
 	if shell:
 		lamps = EnvShell.build(parent, theme, outline, ways)
 	else:

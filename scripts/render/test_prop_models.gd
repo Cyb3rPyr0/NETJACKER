@@ -62,6 +62,10 @@ const PROPS: Dictionary = {
 	"clinic-cart": {"model": preload("res://assets/models/props/clinic-cart.glb"), "solid": Vector3(0.85, 0.95, 0.55), "health": 2.0, "bits": ["white", "steel", "blue", "red"]},
 	"clinic-bin": {"model": preload("res://assets/models/props/clinic-bin.glb"), "solid": Vector3(0.55, 0.85, 0.55), "health": 2.0, "bits": ["yellow", "red", "dark"]},
 	"clinic-monitor": {"model": preload("res://assets/models/props/clinic-monitor.glb"), "solid": Vector3(0.55, 1.3, 0.5), "health": 2.0, "bits": ["white", "black", "steel"]},
+	"clinic-box": {"model": preload("res://assets/models/props/clinic-box.glb"), "solid": Vector3(0.8, 0.7, 0.7), "health": 2.0, "bits": ["cardboard", "white", "red"]},
+	"clinic-boxes": {"model": preload("res://assets/models/props/clinic-boxes.glb"), "solid": Vector3(0.95, 1.1, 0.8), "health": 3.0, "bits": ["cardboard", "white", "teal"]},
+	"clinic-totes": {"model": preload("res://assets/models/props/clinic-totes.glb"), "solid": Vector3(0.9, 1.15, 0.7), "health": 3.0, "bits": ["white", "blue", "teal"]},
+	"clinic-cold": {"model": preload("res://assets/models/props/clinic-cold.glb"), "solid": Vector3(1.1, 0.8, 0.8), "health": 3.0, "bits": ["white", "blue", "grey"]},
 	"clinic-oxygen": {"model": preload("res://assets/models/props/clinic-oxygen.glb"), "solid": Vector3(0.7, 1.2, 0.5), "health": 2.0, "bits": ["green", "white", "red"], "blast": true},
 	"vault-case": {"model": preload("res://assets/models/props/vault-case.glb"), "solid": Vector3(0.82, 0.6, 0.58), "health": 2.0, "bits": ["blue", "black", "steel"]},
 	"vault-cases": {"model": preload("res://assets/models/props/vault-cases.glb"), "solid": Vector3(0.92, 0.92, 0.62), "health": 3.0, "bits": ["grey", "blue", "black"]},
@@ -74,6 +78,11 @@ const PROPS: Dictionary = {
 	"forge-scrap": {"model": preload("res://assets/models/props/forge-scrap.glb"), "solid": Vector3(1.15, 0.75, 0.8), "health": 3.0, "bits": ["orange", "steel", "grey"]},
 	"forge-toolbox": {"model": preload("res://assets/models/props/forge-toolbox.glb"), "solid": Vector3(1.0, 1.0, 0.58), "health": 2.0, "bits": ["orange", "dark", "steel"]},
 	"forge-ingots": {"model": preload("res://assets/models/props/forge-ingots.glb"), "solid": Vector3(1.0, 0.66, 0.86), "health": 3.0, "bits": ["steel", "grey", "dark"]},
+	"forge-coil": {"model": preload("res://assets/models/props/forge-coil.glb"), "solid": Vector3(1.0, 1.1, 0.9), "health": 3.0, "bits": ["steel", "dark", "yellow"]},
+	"forge-gas": {"model": preload("res://assets/models/props/forge-gas.glb"), "solid": Vector3(1.0, 1.3, 0.6), "health": 3.0, "bits": ["paintred", "verdigris", "orange"]},
+	"forge-welder": {"model": preload("res://assets/models/props/forge-welder.glb"), "solid": Vector3(0.85, 1.0, 0.75), "health": 2.0, "bits": ["orange", "dark", "black"]},
+	"forge-beams": {"model": preload("res://assets/models/props/forge-beams.glb"), "solid": Vector3(1.7, 0.58, 0.8), "health": 3.0, "bits": ["grey", "rust", "steel"]},
+	"forge-generator": {"model": preload("res://assets/models/props/forge-generator.glb"), "solid": Vector3(1.2, 0.85, 0.75), "health": 3.0, "bits": ["orange", "dark", "grey"]},
 	"toxic-barrel": {"model": preload("res://assets/models/props/toxic-barrel.glb"), "solid": Vector3(0.66, 0.96, 0.66), "health": 2.0},
 }
 

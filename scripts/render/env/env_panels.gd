@@ -125,6 +125,76 @@ static func _plain(plates: Array) -> ArrayMesh:
 				_box(st, corner * 0.66 + Vector3(0, 0.096, 0), Vector3(0.05, 0.008, 0.05), Basis.IDENTITY, 2, false)
 	return st.commit()
 
+## Heavy plating for a line of `count` crushers: three cells wide, one cell longer than the line,
+## with a striped border and a bolted bed under each crusher.
+static func crusher_pad(count: int) -> ArrayMesh:
+	var key := "pad-%d" % count
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := _start()
+	var half := Vector2(TILE * 1.5, TILE * (count + 1) * 0.5)
+	_box(st, Vector3(0, FLOOR_THICK * 0.5, 0), Vector3(half.x * 2.0, FLOOR_THICK, half.y * 2.0), Basis.IDENTITY, INK, false)
+	var y := FLOOR_THICK + 0.002
+	_flat(st, Vector2.ZERO, half - Vector2(0.04, 0.04), y, 4)
+	# Striped border.
+	var edge := half - Vector2(0.12, 0.12)
+	var band := 0.3
+	for k in 4:
+		var turn := k * PI * 0.5
+		var run: float = edge.x if k % 2 == 0 else edge.y
+		var out: float = edge.y if k % 2 == 0 else edge.x
+		var n := roundi(run * 2.0 / 0.5)
+		var w := run * 2.0 / n
+		for i in n:
+			var a := -run + i * w
+			var quad := PackedVector2Array()
+			for p in [Vector2(a, out - band), Vector2(a + w * 0.5, out - band), Vector2(a + w * 0.5 + band, out), Vector2(a + band, out)]:
+				quad.append(Vector2(minf(p.x, run), p.y).rotated(turn))
+			_face(st, quad, y + 0.002, 8)
+	y += 0.004
+	var inner := edge - Vector2(band + 0.06, band + 0.06)
+	_flat(st, Vector2.ZERO, inner + Vector2(0.04, 0.04), y, INK)
+	y += 0.002
+	# Plates on the 2 m grid.
+	for i in 3:
+		for j in count + 1:
+			var lo := Vector2(-half.x + i * TILE, -half.y + j * TILE).max(-inner) + Vector2(0.03, 0.03)
+			var hi := Vector2(-half.x + (i + 1) * TILE, -half.y + (j + 1) * TILE).min(inner) - Vector2(0.03, 0.03)
+			var c := (lo + hi) * 0.5
+			_flat(st, c, (hi - lo) * 0.5, y, 0)
+			for s in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				_flat(st, c + s * ((hi - lo) * 0.5 - Vector2(0.1, 0.1)), Vector2(0.035, 0.035), y + 0.002, 2)
+	# A bed under each crusher, with a grate at either side.
+	y += 0.004
+	for i in count:
+		var z := (i - (count - 1) * 0.5) * TILE
+		_flat(st, Vector2(0, z), Vector2(1.98, 0.97), y, INK)
+		_flat(st, Vector2(0, z), Vector2(1.94, 0.93), y + 0.002, 2)
+		for s in [-1.0, 1.0]:
+			_flat(st, Vector2(s * 2.24, z), Vector2(0.16, 0.7), y, INK)
+			for g in 7:
+				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.04), y + 0.002, 1)
+	_meshes[key] = st.commit()
+	return _meshes[key]
+
+static func _flat(st: SurfaceTool, c: Vector2, h: Vector2, y: float, paint: int) -> void:
+	_face(st, PackedVector2Array([c + Vector2(-h.x, -h.y), c + Vector2(h.x, -h.y), c + Vector2(h.x, h.y), c + Vector2(-h.x, h.y)]), y, paint)
+
+static func _face(st: SurfaceTool, quad: PackedVector2Array, y: float, paint: int) -> void:
+	for i in [0, 1, 2, 0, 2, 3]:
+		_vertex(st, Vector3(quad[i].x, y, quad[i].y), Vector3.UP, paint)
+
+## Floor paint with worn safety yellow in place of water, for the crusher flooring.
+static func pad_material() -> ShaderMaterial:
+	if not _meshes.has("pad-paint"):
+		var paint := floor_material().duplicate() as ShaderMaterial
+		var tones: PackedColorArray = (paint.get_shader_parameter("tones") as PackedColorArray).duplicate()
+		for i in 4:
+			tones[32 + i] = Color("5a4620")
+		paint.set_shader_parameter("tones", tones)
+		_meshes["pad-paint"] = paint
+	return _meshes["pad-paint"]
+
 static func wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	if biome != "forge" and EnvBiome.TONES.has(biome):
 		return EnvBiome.wall_mesh(biome, id, lit)
