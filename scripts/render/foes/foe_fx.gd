@@ -116,7 +116,7 @@ static func bulk(player: Node) -> float:
 static func hurt(player: Node3D, amount: int, push: Vector3) -> bool:
 	if player == null or amount <= 0 or player.dead or player.invulnerable or player.hit_invulnerable:
 		return false
-	player.take_damage(amount, Vector2(push.x, push.z))
+	player.take_damage(player.foe_hit(amount), Vector2(push.x, push.z))
 	return true
 
 ## Distance to the first wall or prop along a line. `skip` passes through breakables.

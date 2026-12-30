@@ -52,6 +52,7 @@ const ENEMY_KEY_CHANCE: float = 0.03
 const CLEAR_KEY_CHANCE: float = 0.10
 const ENEMY_WALL_GAP: float = 1.3
 const RIM_DROP_GAP: float = 0.45
+const DROP_WALL_GAP: float = 0.5
 ## Doors stand open for this long after the player walks into a fight, then slam.
 const SLAM_WAIT: float = 0.35
 const SLAM_TIME: float = 0.13
@@ -64,9 +65,11 @@ const SOFT_BANG: float = -7.0
 ## The lock turns for this long before the door moves.
 const UNLOCK_TIME: float = 0.34
 const UNLOCK_RANGE: float = 1.6
-const GUIDE_REACH: float = 1.1
-const GUIDE_WIDTH: float = 0.95
-const GUIDE_SPEED: float = 3.5
+const GUIDE_REACH: float = 1.4
+const GUIDE_WIDTH: float = 1.2
+const GUIDE_SPEED: float = 4.5
+## How far inside a door's point the player has stepped into its threshold. Walls stop feet 0.82 m inside it.
+const DOOR_STEP: float = 0.35
 ## An open door hangs this far up, clear of the doorway.
 const DOOR_LIFT: float = 2.12
 const BOSS_REACH: float = 7.0
@@ -83,7 +86,12 @@ const KIT_PROPS: Dictionary = {
 const Hub := preload("res://scripts/render/test_hub.gd")
 const HubNotice := preload("res://scripts/render/hud/hub_notice.gd")
 const BossIntro := preload("res://scripts/render/hud/boss_intro.gd")
-const HUB_PROMPT := "WALK THROUGH THE DOOR TO START"
+const HUB_PROMPT := "NORTH: START RUN    WEST: ARMOURY    EAST: ARCHIVE"
+const Wing := preload("res://scripts/render/hub_wing.gd")
+const ArchiveScreen := preload("res://scripts/render/hud/archive_screen.gd")
+const ArmouryScreen := preload("res://scripts/render/hud/armoury_screen.gd")
+const Sheet := preload("res://scripts/render/hud/character_sheet.gd")
+const Records := preload("res://scripts/autoload/run_records.gd")
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -100,6 +108,12 @@ var _cleared: Dictionary = {}
 var _run_seed: int = 0
 var _enemies: Array[Node3D] = []
 var _in_lounge: bool = true
+## The side room of the lounge the player is in, or empty.
+var _wing: String = ""
+var _archive: ArchiveScreen
+var _armoury: ArmouryScreen
+## The run that just ended, waiting to be shown.
+var _ended: Dictionary = {}
 var _visited: Dictionary = {}
 var _kinds: Dictionary = {}
 var _state: Dictionary = {}
@@ -174,6 +188,16 @@ func _ready() -> void:
 	_notice.name = "HubNotice"
 	add_child(_notice)
 	_notice.closed.connect(_on_popup_closed)
+	_archive = ArchiveScreen.new()
+	_archive.name = "Archive"
+	add_child(_archive)
+	_archive.closed.connect(_on_archive_closed)
+	_armoury = ArmouryScreen.new()
+	_armoury.name = "Armoury"
+	_armoury.player = _player
+	add_child(_armoury)
+	_armoury.wear.connect(_wear)
+	_armoury.closed.connect(_on_popup_closed)
 	_intro = BossIntro.new()
 	_intro.name = "BossIntro"
 	add_child(_intro)
@@ -195,6 +219,11 @@ func _show_main_menu() -> void:
 	_death_left = -1.0
 	_popup.close()
 	_notice.close()
+	_ended = {}
+	_wing = ""
+	_archive.close()
+	_armoury.close()
+	_player.set("safe", false)
 	_intro.close()
 	if get_tree().paused:
 		get_tree().paused = false
@@ -240,6 +269,8 @@ func _on_touch_changed(on: bool) -> void:
 	_pause.set_touch(on)
 	_popup.touch = on
 	_notice.touch = on
+	_archive.touch = on
+	_armoury.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -251,6 +282,10 @@ func _enter_lounge() -> void:
 	_intro.close()
 	_save_room()
 	_in_lounge = true
+	_ended = {}
+	_player.set("foe_extra", 0.0)
+	_player.set("_foe_owed", 0.0)
+	_player.set("safe", true)
 	_biome = "forge"
 	EnvPanels.use_biome("forge")
 	_death_left = -1.0
@@ -271,7 +306,12 @@ func _enter_lounge() -> void:
 	$Hud.hide_summary()
 	_build_lounge()
 
-func _build_lounge() -> void:
+func _build_lounge(from: String = "") -> void:
+	if from == "armoury":
+		# Armoury gear comes off at the door.
+		_wear({})
+	_wing = ""
+	_drop_debris()
 	_drop_portal()
 	_wipe_content()
 	EnvRoom.clear(self)
@@ -280,10 +320,17 @@ func _build_lounge() -> void:
 	_grace = 0.45
 	var outline := PackedVector2Array(Hub.OUTLINE)
 	var doors: Array = [{"position": Hub.GATE, "dir": Vector2i(0, -1)}]
+	for wing: String in Hub.WINGS:
+		doors.append({"position": Hub.WINGS[wing].at, "dir": Hub.WINGS[wing].dir, "wing": wing})
 	_player.global_position = Hub.SPAWN
+	_fit_lounge(outline)
 	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "lounge", "hub")
-	for item in built.doors:
+	for i in built.doors.size():
+		var item: Dictionary = built.doors[i]
 		item.open = 0.0
+		item["wing"] = str(doors[i].get("wing", ""))
+		if from != "" and item.wing == from:
+			_step_in(item)
 		_doors.append(item)
 	var hub := Hub.new()
 	hub.name = "EnvLounge"
@@ -296,8 +343,72 @@ func _build_lounge() -> void:
 	_prompt_left = 0.0
 	$Hud.show_prompt(HUB_PROMPT)
 
+func _build_wing(which: String) -> void:
+	_wing = which
+	_drop_debris()
+	_wipe_content()
+	EnvRoom.clear(self)
+	_clear_enemies()
+	_doors.clear()
+	_grace = 0.45
+	var outline := Wing.outline(which)
+	_fit_lounge(outline)
+	var built: Dictionary = EnvRoom.build(self, outline, Wing.doors(which), 4, "lounge", which)
+	for item in built.doors:
+		item.open = 0.0
+		item["wing"] = "home"
+		_step_in(item)
+		_doors.append(item)
+	var wing := Wing.new()
+	wing.name = "EnvLounge"
+	wing.which = which
+	add_child(wing)
+	_stands.append_array(wing.build(self))
+	_blocked.assign(wing.blocked)
+	_enemies.append_array(wing.dummies)
+	EnvLights.bake(self)
+	EnvRoom.Batch.merge(self)
+	$Hud.set_room(Wing.ROOMS[which].title)
+	_prompt_left = 0.0
+	$Hud.show_prompt(Wing.ROOMS[which].prompt)
+
+func _fit_lounge(outline: PackedVector2Array) -> void:
+	_debris_outline = outline
+	_blocked.clear()
+	_props.clear()
+	_middle = Vector3.ZERO
+
+func _step_in(door: Dictionary) -> void:
+	door.open = 1.0
+	_player.global_position = door.at - door.outward * 2.0
+	_player.global_position.y = 0.0
+
+func _lounge_prompt() -> String:
+	return HUB_PROMPT if _wing == "" else str(Wing.ROOMS[_wing].prompt)
+
+## Dresses the player in armoury gear, starting again from the default body.
+func _wear(build: Dictionary) -> void:
+	if not _in_lounge:
+		return
+	Sfx.muted = true
+	Run.reset()
+	_player.call("revive")
+	for chip in Records.items(build, "chips"):
+		_player.call("equip_chip", chip)
+	for cyber in Records.items(build, "cybernetics"):
+		_player.call("equip_cybernetic", cyber)
+		Run.add_cybernetic(cyber)
+	$Player/Weapon.call("set_weapon", Records.weapon(build))
+	$Player/Weapon.call("fill_magazine")
+	Sfx.muted = false
+
 
 func _start_floor(load_first: bool = false) -> void:
+	# Nothing from the armoury leaves the lounge.
+	_wear({})
+	_player.set("safe", false)
+	_wing = ""
+	_drop_debris()
 	_in_lounge = false
 	_pause.set("in_lounge", false)
 	_run_seed = int(Time.get_unix_time_from_system())
@@ -311,6 +422,7 @@ func _start_floor(load_first: bool = false) -> void:
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
 	_floors_done = [_biome]
 	_read_layout()
+	_player.set("_foe_owed", 0.0)
 	_play_floor_music()
 	Run.stats.begin(EnvBiome.title(_biome))
 	_pause.set("run_seed", _run_seed)
@@ -404,10 +516,12 @@ func _next_floor(load_first: bool = false) -> void:
 		_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
 		_prompt_left = 3.0)
 
-func _enter_room(from_dir: Vector2i) -> void:
+func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_entry_dir = from_dir
+	_player.set("foe_extra", FoeData.hurt_extra(_depth()))
 	_drop_portal()
-	_save_room()
+	if keep:
+		_save_room()
 	_wipe_content()
 	EnvRoom.clear(self)
 	_doors.clear()
@@ -431,7 +545,6 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
 	if not _visited.has(_cell):
 		Run.stats.add("visited")
-	Run.stats.save()
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -580,7 +693,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		return
 	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
 	var pack := Vector3.INF
-	for id in FoeData.pick(_biome, rng, 3.0 if kind == "challenge" else 0.0):
+	for id in FoeData.pick(_biome, rng, (3.0 if kind == "challenge" else 0.0) + FoeData.budget_extra(_depth())):
 		if old.has(id):
 			_spawn_group(old[id], id.capitalize(), 1, outline, rng, spots)
 			continue
@@ -598,7 +711,18 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
+## Floors behind this one in the run.
+func _depth() -> int:
+	return maxi(_floors_done.size() - 1, 0)
+
+func _harden(enemy: Node3D) -> void:
+	if enemy.has_method("harden"):
+		enemy.call("harden", _depth())
+	elif enemy.get("health") != null:
+		enemy.set("health", float(enemy.get("health")) * FoeData.health_scale(_depth()))
+
 func adopt_enemy(enemy: Node3D) -> void:
+	_harden(enemy)
 	enemy.connect("died", _on_enemy_died.bind(enemy))
 	_enemies.append(enemy)
 
@@ -606,6 +730,7 @@ func _make_one_elite() -> void:
 	for enemy in _enemies:
 		if enemy != null and enemy.has_method("make_elite") and not FoeData.FOES.get(enemy.get("id"), {}).has("pack"):
 			enemy.call("make_elite")
+			_harden(enemy)
 			return
 
 
@@ -644,6 +769,7 @@ func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: Packe
 		enemy.name = "%s%d" % [prefix, i]
 		add_child(enemy)
 		enemy.global_position = _enemy_spot(outline, rng, spots)
+		_harden(enemy)
 		if enemy.has_signal("died"):
 			enemy.died.connect(_on_enemy_died.bind(enemy))
 		_enemies.append(enemy)
@@ -654,6 +780,8 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	preload("res://scripts/render/test_death_fx.gd").blow(self, enemy)
 	Run.kills += 1
 	Run.stats.add("kills")
+	if Run.stats.active:
+		Run.records.note_kill($Player/Weapon.get("weapon"))
 	if _player != null and _player.has_method("note_kill"):
 		_player.call("note_kill")
 	if enemy.get("minion") == true:
@@ -664,8 +792,6 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy.get("elite") == true:
 		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
-		if Run.rng.randf() < 0.45:
-			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
 		if Run.rng.randf() < 0.35:
 			_spawn_pickup(enemy.global_position + Vector3(-0.2, 0, 0.4), "ammo", 1)
 	if Run.rng.randf() < ENEMY_KEY_CHANCE:
@@ -738,13 +864,13 @@ func _physics_process(delta: float) -> void:
 		_death_left -= delta
 		if _death_left <= 0.0:
 			_death_left = -1.0
-			_enter_lounge()
+			_show_ending()
 		return
 	if _floor_clear_left >= 0.0:
 		_floor_clear_left -= delta
 		if _floor_clear_left <= 0.0:
 			_floor_clear_left = -1.0
-			_enter_lounge()
+			_show_ending()
 		return
 	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
@@ -762,13 +888,24 @@ func _physics_process(delta: float) -> void:
 		if _grace > 0.0 or _locked or float(door.open) < 0.85:
 			continue
 		var outward: Vector3 = door.outward
-		if (_player.global_position - door.at).dot(outward) > 0.15:
+		var from: Vector3 = _player.global_position - door.at
+		var depth: float = from.dot(outward)
+		if depth > 0.15 or (depth > -DOOR_STEP and absf(from.dot(door.tangent)) < EnvPanels.DOOR_OPENING * 0.5):
 			if _in_lounge:
-				_start_floor(true)
+				var to := str(door.get("wing", ""))
+				if to == "":
+					_start_floor(true)
+					return
+				if to == "home":
+					_build_lounge(_wing)
+				else:
+					_build_wing(to)
+				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
 				return
 			if _has_room(_cell + door.dir):
+				_save_room()
 				_cell += door.dir
-				_enter_room(-door.dir)
+				_enter_room(-door.dir, false)
 				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
 				return
 
@@ -793,7 +930,7 @@ func _move_doors(delta: float) -> void:
 			door.unlocking = float(door.unlocking) - delta
 			wanted = false
 		elif _in_lounge:
-			wanted = _player.global_position.distance_to(door.at) < 1.6
+			wanted = _player.global_position.distance_to(door.at) < (1.6 if str(door.get("wing", "")) == "" else 2.6)
 		if wanted:
 			door.open = minf(was + delta / DOOR_OPEN_TIME, 1.0)
 		else:
@@ -840,9 +977,18 @@ func _guide_through(door: Dictionary, delta: float) -> void:
 	if from.dot(door.outward) < -GUIDE_REACH or absf(aside) > GUIDE_WIDTH:
 		return
 	var push: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if push.dot(Vector2(door.dir)) < 0.5:
+	var out := Vector2(door.dir)
+	if push.dot(out) < 0.5:
 		return
-	_player.move_and_collide(-door.tangent * clampf(aside, -GUIDE_SPEED * delta, GUIDE_SPEED * delta))
+	var side := Vector2(door.tangent.x, door.tangent.z)
+	# Further out, only a push that heads for the doorway counts.
+	var heading: float = push.dot(side) * signf(aside)
+	if absf(aside) > 0.95 and heading > 0.3:
+		return
+	if from.dot(door.outward) < -1.1 and (absf(aside) > 0.95 or heading > 0.3):
+		return
+	var pull: float = clampf(-aside / maxf(delta, 0.001), -GUIDE_SPEED, GUIDE_SPEED)
+	_player.call("guide", out, side * pull)
 
 ## The south door of the first room only leads back to the lounge.
 func _is_way_in(door: Dictionary) -> bool:
@@ -861,9 +1007,10 @@ func _on_player_health(health: int, _max_health: int) -> void:
 func _on_died() -> void:
 	if _on_main_menu:
 		return
-	_show_run_summary("DEAD")
-	Run.stats.finish("deaths")
-	_death_left = 2.6
+	if _floor_clear_left >= 0.0 or not _ended.is_empty():
+		return
+	_end_run(false)
+	_death_left = 1.8
 
 func _on_room_cleared() -> void:
 	FoeFx.clear(get_tree())
@@ -877,7 +1024,12 @@ func _on_room_cleared() -> void:
 			saved["boss_drop"] = true
 			var choices: Array = POOL.pick_choices(1, Run.rng)
 			if not choices.is_empty():
-				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
+				var prize_at: Vector3 = _player.global_position + Vector3(1.2, 0, 0)
+				for way: Vector3 in [Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT]:
+					prize_at = _player.global_position + way * 1.2
+					if debris_fits(prize_at + way * 0.4) and debris_fits(prize_at):
+						break
+				_spawn_item(prize_at, choices[0])
 			# Every dead boss leaves a heart container opposite its item.
 			var spot: Vector3 = _player.global_position + Vector3(-1.2, 0, 0)
 			for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
@@ -1060,7 +1212,6 @@ func _drop_debris() -> void:
 	_debris.clear()
 
 func _exit_tree() -> void:
-	Run.stats.save()
 	for holder in _debris.values():
 		if is_instance_valid(holder) and holder.get_parent() == null:
 			holder.free()
@@ -1218,6 +1369,7 @@ func reveal_mimic(at: Vector3) -> void:
 	enemy.name = "Mimic"
 	add_child(enemy)
 	enemy.global_position = at
+	_harden(enemy)
 	if enemy.has_signal("died"):
 		enemy.died.connect(_on_enemy_died.bind(enemy))
 	_enemies.append(enemy)
@@ -1581,7 +1733,7 @@ func _update_stands() -> void:
 			_offer("%s\n%s" % [str(item.get("display_name", "ITEM")).to_upper(), str(item.get("description", ""))])
 			return
 	if _prompt_left <= 0.0:
-		$Hud.show_prompt(HUB_PROMPT if _in_lounge else "")
+		$Hud.show_prompt(_lounge_prompt() if _in_lounge else "")
 
 ## A prompt for the interact button. A message that was just flashed stays up first.
 func _offer(text: String) -> void:
@@ -1594,6 +1746,10 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 		return "TALK"
 	if stand_kind == "hub":
 		return str(stand.name).to_upper()
+	if stand_kind in ["archive", "showcase", "armoury"]:
+		var lines := str(stand.name).split("\n", true, 1)
+		lines[0] = lines[0].to_upper()
+		return "\n".join(lines)
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
 	if stand_kind == "item" or stand_kind == "market":
@@ -1631,9 +1787,16 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if _popup.is_open() or _notice.is_open():
+	if _popup.is_open() or _notice.is_open() or _archive.is_open() or _armoury.is_open():
 		return
 	var stand_kind: String = str(stand.get("kind", ""))
+	if stand_kind in ["archive", "showcase", "armoury"]:
+		$Hud.visible = false
+		if stand_kind == "armoury":
+			_armoury.open()
+		else:
+			_archive.open(int(stand.get("pad", -1)))
+		return
 	if stand_kind == "hub":
 		$Hud.set_messages_shown(false)
 		_notice.open(str(stand.name))
@@ -1647,10 +1810,8 @@ func _use_stand(stand: Dictionary) -> void:
 		_take_choice(stand)
 
 func _shop_price(price: int) -> int:
-	var discount: float = float(_player.get("shop_discount"))
-	if discount <= 0.0:
-		return price
-	return maxi(1, int(round(float(price) * (1.0 - discount))))
+	var discount: float = maxf(float(_player.get("shop_discount")), 0.0)
+	return maxi(1, int(round(float(price) * FoeData.price_scale(_depth()) * (1.0 - discount))))
 
 
 func _buy(stand: Dictionary) -> void:
@@ -1758,6 +1919,8 @@ func _reveal(item: Dictionary) -> void:
 	_popup.open(item)
 
 func _on_popup_closed() -> void:
+	if not _on_main_menu and not _pause.visible:
+		$Hud.visible = true
 	_music.process_mode = Node.PROCESS_MODE_INHERIT
 	$Hud.set_messages_shown(true)
 
@@ -1803,10 +1966,9 @@ func _check_portal() -> void:
 		if not _floors_left().is_empty():
 			_next_floor(true)
 			return
-		_show_run_summary("RUN COMPLETE")
 		Sfx.cue(self, "run-complete", -3.0, 1.0, 0.0)
-		Run.stats.finish("wins")
-		_floor_clear_left = 2.8
+		_end_run(true)
+		_floor_clear_left = 2.0
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -1826,9 +1988,49 @@ func _stop_music() -> void:
 	if _music != null:
 		_music.call("stop_music")
 
-func _show_run_summary(title: String) -> void:
-	var seconds: int = int(Run.stats.now("time"))
-	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, int(Run.stats.now("visited")) if Run.stats.now("visited") > 0 else _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
+## Logs the run the moment it ends, so quitting during the summary loses nothing.
+func _end_run(won: bool) -> void:
+	_pause.call("set_allow_pause", false)
+	$Hud.show_summary("RUN COMPLETE" if won else "DEAD")
+	if not Run.stats.active:
+		return
+	var record := Sheet.snapshot(_player)
+	Run.stats.finish("wins" if won else "deaths")
+	var floors: Array = []
+	for biome in _floors_done:
+		floors.append(EnvBiome.title(biome))
+	record["won"] = won
+	record["stats"] = Run.stats.run.duplicate()
+	record["floors"] = floors
+	record["floor_count"] = _all_floors().size()
+	if not won:
+		record["fell"] = _fell_at()
+	_ended = Run.records.add(record)
+
+func _fell_at() -> String:
+	var kind := _kind_for(_cell)
+	if kind == "boss":
+		for enemy in _enemies:
+			if is_instance_valid(enemy) and enemy.get("title") is String and enemy.get("title") != "":
+				return str(enemy.get("title")).to_upper()
+		return "BOSS"
+	return "" if kind == "combat" else kind.to_upper()
+
+func _show_ending() -> void:
+	if _ended.is_empty():
+		_pause.call("set_allow_pause", true)
+		_enter_lounge()
+		return
+	$Hud.hide_summary()
+	$Hud.visible = false
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_archive.open_summary(_ended)
+
+func _on_archive_closed() -> void:
+	_on_popup_closed()
+	if not _ended.is_empty() and not _on_main_menu:
+		_pause.call("set_allow_pause", true)
+		_enter_lounge()
 
 
 func _flash(text: String) -> void:
@@ -1844,19 +2046,38 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	if not _restoring:
 		var rare: bool = kind in ["key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
-	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
+	if kind in ["key", "container", "module", "shield", "ammo"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
+## Searches outward for the nearest open floor, leaning toward the player.
 func _beside_solid(at: Vector3) -> Vector3:
-	for hole in _blocked:
-		var out: Vector3 = at - hole.at
-		var rim: float = float(hole.radius) + RIM_DROP_GAP
-		if out.length() < rim:
-			var way: Vector3 = _player.global_position - hole.at if out.length() < 0.05 else out
-			way.y = 0.0
-			return hole.at + way.normalized() * rim
+	if _drop_fits(at, RIM_DROP_GAP):
+		return at
+	var lean: Vector3 = _player.global_position - at
+	var start: float = atan2(lean.z, lean.x)
+	var reach := 0.3
+	while reach < 14.0:
+		var steps: int = maxi(12, ceili(TAU * reach / 0.4))
+		for i in steps:
+			var turn: float = start + TAU * ceili(i * 0.5) / steps * (1.0 if i % 2 == 0 else -1.0)
+			var spot: Vector3 = at + Vector3(cos(turn), 0.0, sin(turn)) * reach
+			if _drop_fits(spot, RIM_DROP_GAP):
+				return spot
+		reach += 0.3
 	return at
+
+func _drop_fits(at: Vector3, gap: float) -> bool:
+	for hole in _blocked:
+		var dx: float = at.x - hole.at.x
+		var dz: float = at.z - hole.at.z
+		var rim: float = float(hole.radius) + gap
+		if dx * dx + dz * dz < rim * rim:
+			return false
+	if _in_lounge or _debris_outline.is_empty():
+		return true
+	var flat := Vector2(at.x, at.z)
+	return _inside(_debris_outline, flat) and EnvShapes.wall_distance(_debris_outline, flat) >= DROP_WALL_GAP
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)

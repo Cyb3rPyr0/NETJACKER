@@ -32,6 +32,8 @@ const Weapon := preload("res://scripts/render/test_weapon.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
+## Slowest pace, in m/s, at which a doorway draws the player out.
+const GUIDE_PACE: float = 3.0
 const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
 ## How much larger the body is drawn while it has extra bulk.
@@ -73,12 +75,17 @@ var dodge_max: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
+## Nothing hurts in the lounge.
+var safe: bool = false
 var ability_ready: bool = true
 
 var _oil_count: int = 0
 var _slow: float = 1.0
 var _slow_left: float = 0.0
 var _shove: Vector2 = Vector2.ZERO
+## One frame of steering into an open doorway, in m/s: the way out and the pull toward its middle.
+var _guide_out: Vector2 = Vector2.ZERO
+var _guide_pull: Vector2 = Vector2.ZERO
 var _ability_charge: float = PULSE_COOLDOWN
 var _cooldown_mult: float = 1.0
 var _radius_mult: float = 1.0
@@ -104,6 +111,11 @@ const TOUCH_AIM_REACH: float = 8.0
 
 func _ready() -> void:
 	add_to_group("player")
+	# Everything happens on one flat plane. Resting on the floor's collider could snag the body for good.
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	var ground := get_parent().get_node_or_null("Floor") as PhysicsBody3D
+	if ground != null:
+		add_collision_exception_with(ground)
 	_floor_glow = FloorGlow.new()
 	add_child(_floor_glow)
 	_part_fx = PartFx.new()
@@ -163,9 +175,16 @@ func _physics_process(delta: float) -> void:
 	var drift: Vector2 = Vector2.ZERO if invulnerable else _shove * Scale.PIXELS_PER_METRE
 	_shove = Vector2.ZERO
 	var pushed: Vector2 = _move_velocity + _knockback + drift
-	velocity = Vector3(Scale.metres(pushed.x), 0.0, Scale.metres(pushed.y))
+	var walk: Vector2 = pushed / Scale.PIXELS_PER_METRE
+	if _guide_out != Vector2.ZERO:
+		# Inside a doorway's pull, the sideways part of a diagonal push gives way to the pull.
+		walk = _guide_out * maxf(walk.dot(_guide_out), GUIDE_PACE) + _guide_pull
+	velocity = Vector3(walk.x, 0.0, walk.y)
 	move_and_slide()
-	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE - _knockback - drift
+	global_position.y = 0.0
+	if _guide_out == Vector2.ZERO:
+		_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE - _knockback - drift
+	_guide_out = Vector2.ZERO
 
 	_update_body(delta)
 
@@ -201,8 +220,20 @@ func aim_weapon(aim: Vector2) -> Vector3:
 func swing_weapon(aim: Vector2) -> float:
 	return _body.swing_weapon(aim)
 
+## Extra half hearts on each enemy hit, set by the floor. Fractions carry over to the next hit.
+var foe_extra: float = 0.0
+var _foe_owed: float = 0.0
+
+func foe_hit(amount: int) -> int:
+	if foe_extra <= 0.0 or dead or safe or invulnerable or hit_invulnerable or shielded or amount <= 0:
+		return amount
+	_foe_owed += foe_extra
+	var more: int = floori(_foe_owed)
+	_foe_owed -= more
+	return amount + more
+
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
-	if dead or invulnerable or hit_invulnerable or amount <= 0:
+	if dead or safe or invulnerable or hit_invulnerable or amount <= 0:
 		return
 	if shielded:
 		shielded = false
@@ -378,6 +409,11 @@ func rush(mult: float, time: float) -> void:
 	_rush = mult
 	_rush_left = time
 
+## Steers the next step out through a doorway, in m/s.
+func guide(out: Vector2, pull: Vector2) -> void:
+	_guide_out = out
+	_guide_pull = pull
+
 func shove(push: Vector2) -> void:
 	if parts.has("steady"):
 		return
@@ -493,15 +529,6 @@ func note_kill() -> void:
 		return
 	_kill_heal_count = 0
 	heal(1)
-
-func fill_pulse() -> bool:
-	if dead or ability_ready:
-		return false
-	ability_ready = true
-	_ability_charge = _ability_cooldown()
-	ability_changed.emit(1.0, true)
-	return true
-
 
 func equip_cybernetic(data: Resource) -> void:
 	if data == null:

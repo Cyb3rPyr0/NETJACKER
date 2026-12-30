@@ -51,6 +51,10 @@ const CAMP_GLOW := {"energy": 4.5, "reach": 10.0}
 ## Most extra glows from lava or machines in one room.
 const MOST_GLOWS := 6
 
+## A room off the hideout with light of its own.
+static func own_home(biome: String) -> bool:
+	return biome != "hub" and EnvPanels.Later.HOMES.has(biome)
+
 static func colours(theme: String) -> Array:
 	return EnvPanels.Later.LOOKS[theme].LAMP if EnvPanels.Later.has(theme) else COLOURS[theme]
 
@@ -60,8 +64,12 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 	root.name = "EnvLights"
 	parent.add_child(root)
 	var mood: Dictionary = MOODS.get("lounge" if theme == "lounge" else biome, MOODS.lounge)
+	var tint: Color = colours(theme)[1]
 	if theme != "lounge" and EnvPanels.Later.has(biome):
 		mood = EnvPanels.Later.LOOKS[biome].MOOD
+	elif own_home(biome):
+		mood = EnvPanels.Later.HOMES[biome].MOOD
+		tint = EnvPanels.Later.HOMES[biome].LAMP[1]
 	var all: Array[Dictionary] = lamps.duplicate()
 	if theme != "lounge":
 		# First, so lower light settings keep them.
@@ -74,7 +82,7 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 	map.name = "LampMap"
 	for lamp in all:
 		var kind: Dictionary = lamp.kind
-		var colour: Color = colours(lamp.theme if lamp.get("theme", "") != "" else theme)[1]
+		var colour: Color = colours(lamp.theme)[1] if lamp.get("theme", "") != "" else tint
 		var energy: float = kind.energy * mood.lamps
 		var reach: float = kind.reach
 		if lamp.has("colour"):

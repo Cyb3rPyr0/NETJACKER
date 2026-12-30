@@ -580,7 +580,7 @@ func _try_beam_hit() -> void:
 		return
 	_hit_player = true
 	if _player.has_method("take_damage"):
-		_player.call("take_damage", BEAM_DAMAGE, Vector2(_aim.x, _aim.z))
+		_player.call("take_damage", _player.call("foe_hit", BEAM_DAMAGE), Vector2(_aim.x, _aim.z))
 
 func make_elite() -> void:
 	elite = true

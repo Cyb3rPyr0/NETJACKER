@@ -166,7 +166,7 @@ static func _kit(key: String, vault: bool = false, forge: bool = false, home: bo
 		for name in KIT_TONES:
 			var swap: Dictionary = HUB_TONES if home else FORGE_TONES if forge else (VAULT_TONES if vault else {})
 			if later_id != "":
-				swap = Later.FLOORS[later_id].TONES
+				swap = Later.FLOORS.get(later_id, Later.HOMES.get(later_id)).TONES
 			tones.append(Color(str(swap.get(name, KIT_TONES[name]))))
 		var material := ShaderMaterial.new()
 		material.shader = KIT
@@ -175,7 +175,7 @@ static func _kit(key: String, vault: bool = false, forge: bool = false, home: bo
 		if home:
 			material.set_shader_parameter("clean", true)
 		if later_id != "":
-			material.set_shader_parameter("clean", Later.FLOORS[later_id].LOOK.get("clean", true))
+			material.set_shader_parameter("clean", Later.FLOORS.get(later_id, Later.HOMES.get(later_id)).LOOK.get("clean", true))
 		if key != "kitglow":
 			var outline := ShaderMaterial.new()
 			outline.shader = Toon.OUTLINE

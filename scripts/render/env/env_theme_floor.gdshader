@@ -24,6 +24,8 @@ uniform vec4 plaza = vec4(0.0);
 uniform float chase = 0.0;
 // Half width of a lane up the middle whose lights run north, or zero.
 uniform float lane = 0.0;
+// Lights ripple out from xy with strength z.
+uniform vec3 ripple = vec3(0.0);
 // A moving walkway: speed in x, and how far across the moving part reaches in y.
 uniform vec2 scroll = vec2(0.0);
 
@@ -69,6 +71,9 @@ void fragment() {
 	float glow = max(0.97 - base.a, 0.0);
 	if (lane > 0.0 && abs(ground.x) < lane && ground.y < -3.6) {
 		glow *= 0.5 + 1.1 * smoothstep(0.5, 1.0, sin(ground.y * 1.2 + TIME * 5.0));
+	}
+	if (ripple.z > 0.0) {
+		glow *= 1.0 - ripple.z * 0.5 + ripple.z * 1.4 * smoothstep(0.6, 1.0, sin(distance(ground, ripple.xy) * 1.1 - TIME * 3.0));
 	}
 	vec3 tone = base.rgb * (COLOR.r * 2.0);
 	float soft = max(fwidth(ground.x) + fwidth(ground.y), 0.004) * 0.6;

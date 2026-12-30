@@ -17,6 +17,7 @@ var keys: int = 0
 var chips: Array[Resource] = []
 var kills: int = 0
 var stats := preload("res://scripts/autoload/run_stats.gd").new()
+var records := preload("res://scripts/autoload/run_records.gd").new()
 
 
 func _ready() -> void:
@@ -44,6 +45,8 @@ func add_cybernetic(data: Resource) -> void:
 		if owned == data or (not owned.resource_path.is_empty() and owned.resource_path == data.resource_path):
 			return
 	cybernetics.append(data)
+	if stats.active:
+		records.note_mod(data)
 	cybernetics_changed.emit()
 
 
@@ -77,6 +80,8 @@ func add_chip(data: Resource) -> void:
 		if owned == data or (not owned.resource_path.is_empty() and owned.resource_path == data.resource_path):
 			return
 	chips.append(data)
+	if stats.active:
+		records.note_mod(data)
 	cybernetics_changed.emit()
 
 
@@ -90,6 +95,7 @@ func has_chip(id: String) -> bool:
 ## Clears everything for a fresh run.
 func reset() -> void:
 	stats.finish()
+	records.drop_finds()
 	scrap = 0
 	scrap_earned = 0
 	keys = 0

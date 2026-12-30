@@ -1,5 +1,6 @@
 extends RefCounted
 ## Counts what happens in a run and keeps lifetime totals between sessions. Only a record: it unlocks nothing.
+## A run joins the totals when it ends in a win or a death.
 
 const PATH := "user://stats.cfg"
 const COUNTS: Array[String] = [
@@ -24,36 +25,42 @@ func begin(where: String) -> void:
 	floor_name = where
 	active = true
 	add("runs")
-	save()
 
 func add(key: String, amount: float = 1.0) -> void:
 	if not active:
 		return
 	run[key] = float(run.get(key, 0.0)) + amount
-	total[key] = float(total.get(key, 0.0)) + amount
 
 func now(key: String) -> float:
 	return float(run.get(key, 0.0))
 
+## Lifetime total, counting the run in progress.
 func ever(key: String) -> float:
-	return float(total.get(key, 0.0))
+	var kept := float(total.get(key, 0.0))
+	if not active:
+		return kept
+	if key.begins_with("best_"):
+		return maxf(kept, now(key.trim_prefix("best_")))
+	return kept + now(key)
 
-## `outcome` is "wins", "deaths", or empty for a run given up.
+## `outcome` is "wins", "deaths", or empty for a run given up, which leaves no trace.
 func finish(outcome: String = "") -> void:
 	if not active:
 		return
-	if outcome != "":
-		add(outcome)
+	if outcome == "":
+		active = false
+		return
+	add(outcome)
+	for key in ["kills", "rooms", "scrap"]:
+		total["best_" + key] = ever("best_" + key)
 	if outcome == "wins" and (ever("fastest_win") <= 0.0 or now("time") < ever("fastest_win")):
 		total["fastest_win"] = now("time")
-	save()
+	for key in run:
+		total[key] = float(total.get(key, 0.0)) + float(run[key])
 	active = false
+	save()
 
 func save() -> void:
-	if not active:
-		return
-	for key in ["kills", "rooms", "scrap"]:
-		total["best_" + key] = maxf(ever("best_" + key), now(key))
 	var cfg := ConfigFile.new()
 	for key in total:
 		cfg.set_value("stats", key, total[key])

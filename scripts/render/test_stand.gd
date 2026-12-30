@@ -72,6 +72,10 @@ func setup(kind: String, text: String, weapon_id: String = "") -> void:
 	add_child(_lift)
 	_lift.add_child(Pickups.plinth(biome))
 	_item = Look.build(kind, weapon_id)
+	# The stand bobs its item already.
+	for part in _item.get_children():
+		if part.get("bobs") != null:
+			part.set("bobs", false)
 	_item.position = Vector3(0, ITEM_HEIGHT, 0)
 	_lift.add_child(_item)
 	_bob = randf() * TAU

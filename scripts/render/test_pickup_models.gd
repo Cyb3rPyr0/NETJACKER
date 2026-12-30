@@ -2,6 +2,7 @@ extends Object
 ## Floor pickups and implant chips as small 3D icons, tipped so the camera sees the front.
 
 const Toon := preload("res://scripts/render/test_toon.gd")
+const Idle := preload("res://scripts/render/pickup_idle.gd")
 const PlinthDetail := preload("res://scripts/render/test_plinth_detail.gd")
 const BRIGHTEN: float = 1.1
 const SIZE: float = 2.1
@@ -14,12 +15,14 @@ const MODELS: Dictionary = {
 	"module": preload("res://assets/models/pickups/health-module.glb"),
 	"container": preload("res://assets/models/pickups/heart-container.glb"),
 	"key": preload("res://assets/models/pickups/key.glb"),
-	"battery": preload("res://assets/models/pickups/battery.glb"),
 	"ammo": preload("res://assets/models/pickups/ammo.glb"),
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.18, "battery": 0.2, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "ammo": 0.16, "shield": 0.2}
+## The heart that beats inside the canister, and where it hangs.
+const CORE: PackedScene = preload("res://assets/models/pickups/container-heart.glb")
+const CORE_AT := Vector3(-0.0176, 0.1734, 0.0542)
 const PLINTH: PackedScene = preload("res://assets/models/pickups/plinth.glb")
 
 ## Implants as microchips, by implant id. They lie flat in the file, face up.
@@ -74,7 +77,9 @@ const TONES: Dictionary = {
 }
 
 ## The detailed pickups take a thinner ink line and paints of their own.
-const FINE: Array[String] = ["scrap", "heart", "half", "key"]
+const FINE: Array[String] = ["scrap", "heart", "half", "key", "container"]
+## Tipped less, so the camera sees them as solid objects.
+const SOLID_TILT: float = deg_to_rad(-28.0)
 const FINE_TONES: Dictionary = {
 	"gun": ["16151e", "22212c", "2e2d3a", "3e3c4c"],
 	"metal": ["1c1a26", "2a2836", "383546", "48445a"],
@@ -84,12 +89,16 @@ const FINE_TONES: Dictionary = {
 	"steel": ["4a4856", "666474", "868494", "a4a2b2"],
 	"trace": ["2a0406", "3a0608", "4a0a0c", "5a0e0e"],
 	"heartlit": ["ff8a78", "ff8a78", "ff8a78", "ff8a78"],
-	"gold": ["57360c", "805314", "a2701c", "b68b38"],
-	"golddark": ["3e2608", "5e3c0e", "7a5014", "8e6222"],
-	"goldlight": ["62400e", "8c5e18", "ae7c24", "c09440"],
+	"gold": ["6a420e", "966418", "bc8624", "d0a040"],
+	"golddark": ["4a2c08", "6e4810", "8e6018", "a47428"],
+	"goldlight": ["7a5012", "a8741e", "cc9630", "e0b450"],
 	"keygold": ["a85a10", "d08018", "e89e20", "f8b840"],
 	"keydark": ["7a3c0a", "a85e10", "c87a16", "dc9020"],
 	"cyanlit": ["a8f0ff", "a8f0ff", "a8f0ff", "a8f0ff"],
+	"heart2": ["8e1618", "c02424", "e63a34", "f4706a"],
+	"copper": ["5a2a14", "8a4420", "b0602e", "c87c44"],
+	"copperdark": ["3a1a0c", "5a2a14", "74381a", "8a4824"],
+	"brass": ["5a4416", "846622", "a8882e", "c0a044"],
 }
 
 static func build(kind: String) -> Node3D:
@@ -101,6 +110,15 @@ static func build(kind: String) -> Node3D:
 		tones.merge(FINE_TONES, true)
 	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
+	if fine and kind != "key":
+		var idle := Idle.new()
+		idle.beats = kind != "scrap"
+		if kind == "container":
+			idle.core = CORE.instantiate() as Node3D
+			Toon.paint(idle.core, BRIGHTEN, 0.0035, tones)
+			idle.core.position = CORE_AT
+			model.add_child(idle.core)
+		return _tipped(model, SIZE, SOLID_TILT, idle)
 	return _tipped(model, SIZE, TILT)
 
 static func chip(id: String) -> Node3D:
@@ -117,9 +135,10 @@ static func plinth(biome: String = "forge") -> Node3D:
 	model.add_child(PlinthDetail.build(biome, TONES, BRIGHTEN))
 	return model
 
-static func _tipped(model: Node3D, size: float, tilt: float) -> Node3D:
+static func _tipped(model: Node3D, size: float, tilt: float, tip: Node3D = null) -> Node3D:
 	model.scale = Vector3.ONE * size
-	var tip := Node3D.new()
+	if tip == null:
+		tip = Node3D.new()
 	tip.rotation.x = tilt
 	tip.add_child(model)
 	var holder := Node3D.new()

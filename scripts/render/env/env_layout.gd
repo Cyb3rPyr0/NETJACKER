@@ -7,6 +7,8 @@ const Vault := preload("res://scripts/render/env/env_vault.gd")
 const Path := preload("res://scripts/render/env/env_path.gd")
 const SCALE := 1.15
 const WALL_GAP := 0.12
+## Half the width kept clear along a walkway over the sewage.
+const WALKWAY := 0.75
 
 ## Breakable props planned for the current room, as {kind, at, turn}.
 static var props: Array[Dictionary] = []
@@ -1320,6 +1322,12 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 	for bridge in EnvFloor.bridges_at:
 		if _near(core, bridge, 2.6):
 			return false
+	if not EnvFloor.walkways.is_empty():
+		var centre: Vector2 = (core[0] + core[2]) * 0.5
+		var span: float = box.size.length() * 0.5 + WALKWAY
+		for point in EnvFloor.walkways:
+			if point.distance_squared_to(centre) < span * span and _near(core, point, WALKWAY):
+				return false
 	if _biome == "vault" and not _arena and Vault.count != Vector2i.ZERO:
 		var low := _world(origin, yaw, box.position)
 		var area := Rect2(low, Vector2.ZERO)

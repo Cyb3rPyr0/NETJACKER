@@ -74,7 +74,6 @@ func _tab(text: String, run: bool) -> Button:
 	return button
 
 func open(in_run: bool) -> void:
-	Run.stats.save()
 	_run_tab.get_parent().visible = in_run
 	_fill(in_run)
 	visible = true
@@ -96,6 +95,10 @@ func _fill(run: bool) -> void:
 			child.queue_free()
 	var s: Stats = Run.stats
 	var from: Dictionary = s.run if run else s.total
+	if not run:
+		from = {}
+		for key in Stats.COUNTS:
+			from[key] = s.ever(key)
 	if run:
 		_heading.text = "%s    %s" % [s.floor_name, Stats.clock(s.now("time"))]
 	elif _run_tab.get_parent().visible:
@@ -109,7 +112,7 @@ func _fill(run: bool) -> void:
 	_rows(_right, LOOT, from)
 	if not run:
 		_section(_middle, "RUNS")
-		_row(_middle, "RUNS STARTED", str(int(s.ever("runs"))))
+		_row(_middle, "RUNS FINISHED", str(int(s.ever("runs"))))
 		_row(_middle, "WINS", str(int(s.ever("wins"))))
 		_row(_middle, "DEATHS", str(int(s.ever("deaths"))))
 		_row(_middle, "TIME PLAYED", Stats.clock(s.ever("time")))

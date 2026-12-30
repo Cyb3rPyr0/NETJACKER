@@ -7,8 +7,8 @@ const Path := preload("res://scripts/render/env/env_path.gd")
 const PANEL: Shader = preload("res://scripts/render/env/env_theme_panel.gdshader")
 const FLOOR: Shader = preload("res://scripts/render/env/env_theme_floor.gdshader")
 const LOOKS: Dictionary = Props.Later.FLOORS
-## The hideout shares this kit but is not a floor of a run.
-const HUB := preload("res://scripts/render/env/themes/hub.gd")
+## The hideout and its side rooms share this kit but are not floors of a run.
+const HOMES: Dictionary = Props.Later.HOMES
 const LAMP := 28
 const INK := 29
 const TOP := 0.008
@@ -19,14 +19,14 @@ static var arena := ""
 static var _floors: Dictionary = {}
 
 static func has(biome: String) -> bool:
-	return LOOKS.has(biome) or biome == "hub"
+	return LOOKS.has(biome) or HOMES.has(biome)
 
 static func look(biome: String) -> Dictionary:
-	return HUB.LOOK if biome == "hub" else LOOKS[biome].LOOK
+	return HOMES[biome].LOOK if HOMES.has(biome) else LOOKS[biome].LOOK
 
 static func palette(biome: String) -> PackedColorArray:
 	var tones := PackedColorArray()
-	var swap: Dictionary = HUB.TONES if biome == "hub" else LOOKS[biome].TONES
+	var swap: Dictionary = HOMES[biome].TONES if HOMES.has(biome) else LOOKS[biome].TONES
 	for key in Props.KIT_TONES:
 		tones.append(Color(str(swap.get(key, Props.KIT_TONES[key]))))
 	return tones
@@ -210,7 +210,8 @@ static func _painted(root: Node3D, biome: String, outline: PackedVector2Array, a
 		paint.shader = FLOOR
 		paint.set_shader_parameter("atlas", load("res://assets/textures/%s-floor.png" % biome))
 		paint.set_shader_parameter("gain", look(biome).get("gain", 1.0))
-		paint.set_shader_parameter("lane", 1.6)
+		paint.set_shader_parameter("lane", look(biome).get("lane", 1.6))
+		paint.set_shader_parameter("ripple", look(biome).get("ripple", Vector3.ZERO))
 		_floors[biome] = paint
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

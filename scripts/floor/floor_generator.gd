@@ -138,26 +138,58 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 			combat.erase(locked)
 			dead.erase(locked)
 	if combat.size() >= 2 and rng.randf() < 0.55:
-		var challenge_at: int = combat[rng.randi_range(0, combat.size() - 1)]
-		if not dead.is_empty():
-			challenge_at = dead[rng.randi_range(0, dead.size() - 1)]
-		kinds[challenge_at] = "challenge"
-		combat.erase(challenge_at)
-		dead.erase(challenge_at)
+		_assign_side(rng, layout, "challenge", combat, dead, occupied, start)
 	if combat.size() >= 2:
 		var mini_at: int = combat[rng.randi_range(0, combat.size() - 1)]
 		kinds[mini_at] = "miniboss"
 		combat.erase(mini_at)
+		dead.erase(mini_at)
 	if combat.size() >= 2 and rng.randf() < 0.45:
-		dead.clear()
-		for index in combat:
-			if _degree(cells[index], occupied) == 1:
-				dead.append(index)
-		var curse_at: int = combat[rng.randi_range(0, combat.size() - 1)]
-		if not dead.is_empty():
-			curse_at = dead[rng.randi_range(0, dead.size() - 1)]
-		kinds[curse_at] = "curse"
+		_assign_side(rng, layout, "curse", combat, dead, occupied, start)
 	layout.set("room_kinds", kinds)
+
+
+## Optional rooms only ever sit in a dead end, so nobody has to cross one. With none free, a new one branches off.
+static func _assign_side(rng: RandomNumberGenerator, layout: Resource, kind: String, combat: Array[int], dead: Array[int], occupied: Dictionary, start: Vector2i) -> void:
+	var cells: Array = layout.get("cells")
+	var kinds: Array = layout.get("room_kinds")
+	if not dead.is_empty():
+		var at: int = dead[rng.randi_range(0, dead.size() - 1)]
+		kinds[at] = kind
+		combat.erase(at)
+		dead.erase(at)
+		return
+	var spots: Array[Vector2i] = []
+	for i in cells.size():
+		if str(kinds[i]) != "combat" and str(kinds[i]) != "miniboss":
+			continue
+		for direction: Vector2i in DIRECTIONS:
+			var next: Vector2i = cells[i] + direction
+			if not occupied.has(next) and next != start + Vector2i.DOWN and _degree(next, occupied) == 1:
+				spots.append(next)
+	if spots.is_empty():
+		return
+	var cell: Vector2i = spots[rng.randi_range(0, spots.size() - 1)]
+	var host: Vector2i = _neighbors(cell, occupied)[0]
+	occupied[cell] = true
+	var rooms: Array = layout.get("rooms")
+	var seeds: Array = layout.get("room_seeds")
+	var shapes: Array[String] = []
+	shapes.assign(layout.get("room_shapes"))
+	var host_at: int = cells.find(host)
+	var open: Array[Vector2i] = _open_dirs(host, occupied)
+	if host != start and open.size() >= 3 and STRAIGHT_SHAPES.has(shapes[host_at]) and not BUSY_SHAPES.has(shapes[host_at]):
+		shapes[host_at] = _pick_shape(rng, false, open, shapes)
+	shapes.append(_pick_shape(rng, false, _open_dirs(cell, occupied), shapes))
+	cells.append(cell)
+	kinds.append(kind)
+	rooms.append(COMBAT_SCENE)
+	seeds.append(rng.randi())
+	layout.set("cells", cells)
+	layout.set("room_kinds", kinds)
+	layout.set("rooms", rooms)
+	layout.set("room_seeds", seeds)
+	layout.set("room_shapes", shapes)
 
 
 static func _fallback(rng: RandomNumberGenerator) -> Resource:

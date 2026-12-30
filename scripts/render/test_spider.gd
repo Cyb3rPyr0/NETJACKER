@@ -6,7 +6,10 @@ signal died
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Rig := preload("res://scripts/render/test_enemy_model.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-const PLAYER_REACH: float = 1.25
+## Added to the body's reach for contact. Kept short enough for every blade to hit first.
+const PLAYER_REACH: float = 0.2
+## Blades and blasts reach the spider this much sooner, for its wide legs.
+const BULK: float = 0.4
 const REACH := {
 	"s": 1.05,
 	"se": 1.15,
@@ -16,7 +19,7 @@ const REACH := {
 }
 const WALK_SPEED: float = 60.0
 const CHARGE_TIME: float = 0.55
-const JUMP_SPEED: float = 460.0
+const JUMP_SPEED: float = 580.0
 const JUMP_TIME: float = 0.32
 const RECOVER_TIME: float = 0.5
 const MAX_HEALTH: float = 2.0
@@ -62,6 +65,7 @@ const TURN_SPEED: float = 16.0
 
 func _ready() -> void:
 	add_to_group("enemy")
+	set_meta("reach", BULK)
 	_body = $Body
 	_rig = Rig.make("spider") as Rig
 	if _rig != null:
@@ -271,7 +275,7 @@ func _touch_player() -> void:
 	away.y = 0.0
 	if away.length() > _contact_reach():
 		return
-	_player.take_damage(hit_damage, Vector2(away.x, away.z))
+	_player.take_damage(_player.call("foe_hit", hit_damage), Vector2(away.x, away.z))
 	if _state == State.JUMP:
 		_hit_player = true
 
@@ -281,6 +285,7 @@ func make_elite() -> void:
 	hit_damage = 2
 	_body.scale = Vector3.ONE * 1.22
 	_size = 1.22
+	set_meta("reach", BULK + 1.1 * 0.22)
 	_paint(Color(1.0, 0.6, 0.25), 0.14)
 
 
@@ -290,6 +295,7 @@ func make_miniboss() -> void:
 	hit_damage = 2
 	_body.scale = Vector3.ONE * 1.4
 	_size = 1.4
+	set_meta("reach", BULK + 1.1 * 0.4)
 	_paint(Color(1.0, 0.25, 0.15), 0.16)
 
 

@@ -9,6 +9,11 @@ const HORIZON := 0.64
 ## Where the robot stands, as a share of the screen.
 const SPOT := Vector2(0.73, 0.86)
 const VIEW := Vector2(520, 620)
+## With a run to show beside it, the robot steps left and shrinks a little.
+const ASIDE := Vector2(0.62, 0.88)
+const ASIDE_SIZE := 0.84
+const Records := preload("res://scripts/autoload/run_records.gd")
+const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 
 ## Dims the scene while a sub page is open.
 var dim := false:
@@ -26,6 +31,11 @@ var _hero: TextureRect
 var _glow: GradientTexture2D
 var _time := 0.0
 var _aim_in := 2.5
+var spot_at := SPOT
+var _scale := 1.0
+var _camera := Camera3D.new()
+var _worn := ""
+var _drop := 0.905
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -62,7 +72,7 @@ func _build_hero() -> void:
 	_view.transparent_bg = true
 	Graphics.follow(_view, Graphics.VIEW_GROUP)
 	add_child(_view)
-	var camera := Camera3D.new()
+	var camera := _camera
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 2.7
 	camera.position = Vector3(0, 1.6, 8)
@@ -85,12 +95,44 @@ func _build_hero() -> void:
 	move_child(_hero, _front.get_index())
 	_place()
 
+## Dresses the robot in a finished run's build, or the plain one for an empty record.
+func dress(record: Dictionary) -> void:
+	var aside := not record.is_empty()
+	spot_at = ASIDE if aside else SPOT
+	_scale = ASIDE_SIZE if aside else 1.0
+	var gun := Records.weapon_id(record)
+	var worn := Parts.worn(Records.items(record, "chips"))
+	var key := gun + str(worn)
+	if _body != null and key != _worn:
+		_worn = key
+		for slot in Parts.SLOTS:
+			_body.fit_part(slot, str(worn.get(slot, "")))
+		_body.equip(gun)
+		Toon.unlit(_body)
+		_camera.size = 2.7
+		_camera.transform = Transform3D(Basis(Vector3.RIGHT, -0.06), Vector3(0, 1.6, 8))
+		_drop = 0.905
+		if _body.get("spider") != null:
+			# Look down a little so all six legs show.
+			var tilt := Basis(Vector3.RIGHT, -0.35)
+			_camera.size = 4.4
+			_camera.transform = Transform3D(tilt, Vector3(0, 0.95, 0) + tilt * Vector3(0, 0, 10))
+			_drop = 0.5 + 0.95 * cos(0.35) / 4.4
+			_body.get("spider").reset()
+		elif _body.get("cabinet") != null:
+			_camera.size = 3.5
+			_camera.position.y = 1.9
+			_drop = 0.5 + (1.9 - 0.5) / 3.5
+		for i in 20:
+			_body.animate(0.05, Vector2.ZERO, false)
+	_place()
+
 func _place() -> void:
 	if _hero != null:
-		var k := size.y / 720.0
+		var k := size.y / 720.0 * _scale
 		_hero.size = VIEW * k
 		# The feet sit about 90% down the view.
-		_hero.position = size * SPOT - Vector2(_hero.size.x * 0.5, _hero.size.y * 0.905)
+		_hero.position = size * spot_at - Vector2(_hero.size.x * 0.5, _hero.size.y * _drop)
 	_city.queue_redraw()
 	_front.queue_redraw()
 
@@ -113,9 +155,9 @@ func _draw_city() -> void:
 	var top := Color(0.02, 0.015, 0.07)
 	var low := Color(0.24, 0.04, 0.26)
 	_city.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, line), Vector2(0, line)]), PackedColorArray([top, top, low, Color(0.1, 0.03, 0.18)]))
-	_halo(_city, Vector2(w * SPOT.x, line), Vector2(w * 0.5, h * 0.6), Color(Art.PINK, 0.45))
+	_halo(_city, Vector2(w * spot_at.x, line), Vector2(w * 0.5, h * 0.6), Color(Art.PINK, 0.45))
 	# A sliced sun behind the robot.
-	var sun := Vector2(w * SPOT.x, line - h * 0.2)
+	var sun := Vector2(w * spot_at.x, line - h * 0.2)
 	var r := h * 0.3
 	var y := -r
 	var band := 0
@@ -165,7 +207,7 @@ func _draw_city() -> void:
 			x += wide + rng.randf_range(-10, 14)
 	var ground := Color(0.03, 0.02, 0.08)
 	_city.draw_polygon(PackedVector2Array([Vector2(0, line), Vector2(w, line), Vector2(w, h), Vector2(0, h)]), PackedColorArray([Color(0.16, 0.04, 0.22), Color(0.16, 0.04, 0.22), ground, ground]))
-	var vanish := Vector2(w * SPOT.x, line)
+	var vanish := Vector2(w * spot_at.x, line)
 	for i in range(-24, 14):
 		_city.draw_polyline_colors(PackedVector2Array([vanish + Vector2(i * 18, 0), Vector2(vanish.x + i * 190, h)]), PackedColorArray([Color(Art.PINK, 0.1), Color(Art.PINK, 0.45)]), 2.0, true)
 	_city.draw_rect(Rect2(0, line - 1, w, 2), Color(Art.PINK, 0.8))
@@ -187,8 +229,8 @@ func _draw_live() -> void:
 		var color := Art.CYAN if i % 3 else Art.GOLD
 		Art.fade(_live, at, Vector2(-90.0 * way, 2.0), Color(color, 0.7))
 		_live.draw_rect(Rect2(at - Vector2(2, 1), Vector2(4, 4)), color)
-	var spot := size * SPOT
-	var k2 := h / 720.0
+	var spot := size * spot_at
+	var k2 := h / 720.0 * _scale
 	# Turning rings behind the robot.
 	var hub := spot - Vector2(0, 250 * k2)
 	for i in 3:
@@ -219,6 +261,10 @@ func _draw_front() -> void:
 	var dark := Color(Art.SHADE, 0.88)
 	_front.draw_rect(Rect2(0, 0, w * 0.3, h), dark)
 	Art.fade(_front, Vector2(w * 0.3, 0), Vector2(w * 0.25, h), dark)
+	if spot_at == ASIDE:
+		var edge := w - 330.0
+		_front.draw_rect(Rect2(edge, 0, 330, h), Color(dark, 0.8))
+		Art.fade(_front, Vector2(edge, 0), Vector2(-140, h), Color(dark, 0.8))
 	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(Art.CYAN, 0.6), 3.0)
 	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, Art.PINK)
 	Art.slashes(_front, Vector2(48, h - 56), 16, 6, Art.CYAN)

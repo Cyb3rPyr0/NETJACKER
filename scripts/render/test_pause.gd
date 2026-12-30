@@ -167,7 +167,6 @@ func pause() -> void:
 	_graphics.visible = false
 	if player != null:
 		_sheet.show_sheet(player)
-	Run.stats.save()
 	_resume_button.grab_focus()
 	_strip.modulate.a = 0.0
 	_main_panel.modulate.a = 0.0
@@ -260,7 +259,7 @@ func _build_confirm(wrap: Control) -> void:
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Art.shadow(ask, 3.0)
 	col.add_child(ask)
-	col.add_child(_text("All progress and items will be lost.", 17, Art.DIM))
+	col.add_child(_text("All items and stats from this run will be lost.", 17, Art.DIM))
 	col.add_child(_button("YES", _confirm_lounge))
 	_no_button = _button("NO", _cancel_lounge)
 	col.add_child(_no_button)

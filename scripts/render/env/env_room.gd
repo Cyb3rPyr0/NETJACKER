@@ -27,7 +27,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvPanels.Later.arena = EnvPanels.Later.look(biome).get("arena_walls", "") if theme == "boss" and EnvPanels.Later.has(biome) else ""
 	EnvInterior.biome = biome
 	EnvDoors.biome = biome
-	EnvPanels.set_lamps(EnvLights.colours(theme)[0])
+	EnvPanels.set_lamps((EnvPanels.Later.HOMES[biome].LAMP if theme == "lounge" and EnvLights.own_home(biome) else EnvLights.colours(theme))[0])
 	var walls: PackedVector2Array = EnvEdge.outer(outline)
 	var ways: Array = []
 	for door in doors:
