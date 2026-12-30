@@ -6,6 +6,7 @@
 # Exported builds
 /builds/
 /exports/
+/web/
 
 # Temporary files and logs
 *.tmp
