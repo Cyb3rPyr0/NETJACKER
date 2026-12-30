@@ -9,6 +9,7 @@ const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const CharacterSheet := preload("res://scripts/render/hud/character_sheet.gd")
+const ObjectivesPanel := preload("res://scripts/render/hud/objectives_panel.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
@@ -33,6 +34,7 @@ var run_seed: int = 0
 var player: Node
 var _strip: ColorRect
 var _sheet: CharacterSheet
+var _objectives: ObjectivesPanel
 var _stats: StatsPanel
 var _stats_button: Button
 var _graphics: GraphicsPanel
@@ -86,6 +88,8 @@ func _ready() -> void:
 	_sheet = CharacterSheet.new()
 	add_child(_sheet)
 	_sheet.hide_sheet()
+	_objectives = ObjectivesPanel.new()
+	add_child(_objectives)
 	_stats = StatsPanel.new()
 	add_child(_stats)
 	_stats.closed.connect(_hide_stats)
@@ -210,6 +214,7 @@ func _hide_graphics() -> void:
 
 ## The stats page needs the whole width.
 func _set_wide(wide: bool) -> void:
+	_objectives.visible = not wide
 	_strip.anchor_left = 0.0 if wide else 0.5
 	_strip.anchor_right = 1.0 if wide else 0.5
 	_strip.offset_left = 0.0 if wide else -STRIP_WIDTH * 0.5
