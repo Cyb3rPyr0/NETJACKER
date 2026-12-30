@@ -8,13 +8,14 @@ const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
-const LEFT: Array[String] = ["preset", "aa", "scale", "shadows", "lights", "glow", "effects"]
-const RIGHT: Array[String] = ["debris", "brightness", "fps", "vsync", "fullscreen", "show_fps", "shake"]
+const LEFT: Array[String] = ["preset", "aa", "scale", "fsr", "shadows", "lights", "glow"]
+const RIGHT: Array[String] = ["effects", "debris", "brightness", "fps", "vsync", "fullscreen", "show_fps", "shake"]
 const NAMES: Dictionary = {"preset": "QUALITY", "fullscreen": "FULLSCREEN"}
 const HINTS: Dictionary = {
 	"preset": "Sets everything that costs performance at once.",
 	"aa": "Smooths jagged edges. Higher costs more.",
 	"scale": "Draws the world at a lower resolution. The menus stay sharp.",
+	"fsr": "Sharpens a lower render scale. FSR 2 also replaces anti-aliasing.",
 	"shadows": "Shadows cast by the main light.",
 	"lights": "Light thrown by lamps in the walls and floor.",
 	"glow": "Soft bloom around bright things.",
@@ -49,7 +50,11 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 60)
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(body)
-	for keys in [LEFT, RIGHT]:
+	var left := LEFT.duplicate()
+	var right := RIGHT.duplicate()
+	if not _offered("fsr"):
+		left.append(right.pop_front())
+	for keys in [left, right]:
 		var side := VBoxContainer.new()
 		side.add_theme_constant_override("separation", 2)
 		body.add_child(side)
