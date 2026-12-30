@@ -134,8 +134,9 @@ func bind(player: Node, weapon: Node) -> void:
 func set_room(_text: String) -> void:
 	_build()
 
-func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Array, shown: bool) -> void:
+func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Array, shown: bool, whole: bool = false) -> void:
 	_build()
+	_minimap.set("whole", whole)
 	_map_panel.visible = shown
 	if shown:
 		_minimap.show_rooms(visited, kinds, current, cells)

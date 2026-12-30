@@ -149,7 +149,7 @@ func _fire() -> void:
 	var damage_mult: float = float(_player.get("gun_damage_mult"))
 	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25
-	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")) + float(weapon.get("auto_spread_degrees")) * _loose)
+	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")) + float(weapon.get("auto_spread_degrees")) * _loose) * float(_player.get("spread_mult"))
 	_loose = minf(_loose + 1.0 / SPREAD_SHOTS, 1.0)
 	var pellets: int = maxi(int(weapon.get("pellets")), 1)
 	for i in pellets:
@@ -207,7 +207,7 @@ func _clear_start(barrel: Vector3) -> Vector3:
 
 func _swing(aim: Vector2) -> void:
 	var reach: float = Scale.metres(float(weapon.get("bullet_range")))
-	var damage_mult: float = float(_player.get("gun_damage_mult"))
+	var damage_mult: float = float(_player.get("gun_damage_mult")) * float(_player.get("melee_mult"))
 	var interval_mult: float = float(_player.get("fire_interval_mult"))
 	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25

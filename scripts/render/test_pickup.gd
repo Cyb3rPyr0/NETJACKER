@@ -58,7 +58,7 @@ func _ready() -> void:
 	add_child(look)
 
 func _physics_process(delta: float) -> void:
-	if kind == "scrap" and not taken:
+	if (kind == "scrap" or kind == "health") and not taken:
 		_magnet(delta)
 	if taken or not player_inside:
 		return
@@ -149,9 +149,12 @@ func _magnet(delta: float) -> void:
 		return
 	var offset := Vector3(player.global_position.x - global_position.x, 0.0, player.global_position.z - global_position.z)
 	var dist: float = offset.length()
-	if dist > 2.4 or dist < 0.05:
+	var grips: float = float(player.get("magnet_reach"))
+	if kind == "health" and (grips <= 0.0 or not player.can_heal()):
 		return
-	global_position += offset.normalized() * minf(dist, 4.5 * delta)
+	if dist > maxf(2.4, grips) or dist < 0.05:
+		return
+	global_position += offset.normalized() * minf(dist, (9.0 if grips > 0.0 else 4.5) * delta)
 	if dist < 0.7:
 		player_inside = true
 		_try_take(player)

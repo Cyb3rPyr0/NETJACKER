@@ -18,6 +18,13 @@ const FRAME_AREA := Rect2(1, 4, 94, 92)
 const FRAME_EDGE := Vector3(13.0, 13.0, 13.0)
 const UNSEEN := Color(0.55, 0.6, 0.7, 0.4)
 const INK := Color(0.012, 0.012, 0.031)
+const SCANNED := Color(0.8, 0.85, 0.95, 0.75)
+
+## Shows every room of the floor.
+var whole := false
+
+func _on_map(cell: Vector2i) -> bool:
+	return (whole and _floor_cells.has(cell)) or super(cell)
 
 func _ready() -> void:
 	super()
@@ -28,13 +35,17 @@ func _draw() -> void:
 		return
 	var bounds: Rect2i = _layout_bounds()
 	var unseen: Array[Vector2i] = []
-	for next in _neighbors(_current):
+	for next in (_floor_cells.keys() if whole else _neighbors(_current)):
 		if not _visited.has(next):
 			unseen.append(next)
 	for cell in _visited.keys() + unseen:
 		_draw_links(cell, bounds)
 	for cell in unseen:
-		draw_texture_rect_region(ROOM_TILE, _cell_rect(cell, bounds), TILE_AREA, UNSEEN)
+		var kind: String = str(_kinds.get(cell, "room"))
+		if whole and (TILES.has(kind) or TINTS.has(kind)):
+			draw_texture_rect_region(TILES.get(kind, ROOM_TILE), _cell_rect(cell, bounds), TILE_AREA, TINTS.get(kind, Color.WHITE) * SCANNED)
+		else:
+			draw_texture_rect_region(ROOM_TILE, _cell_rect(cell, bounds), TILE_AREA, UNSEEN)
 	for cell in _visited:
 		_draw_tile(cell, _cell_rect(cell, bounds))
 

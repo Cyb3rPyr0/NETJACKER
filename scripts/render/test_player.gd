@@ -27,6 +27,8 @@ const PULSE_KNOCKBACK: float = 160.0
 const PulseScript := preload("res://scripts/render/test_pulse.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FloorGlow := preload("res://scripts/render/test_floor_glow.gd")
+const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const PartFx := preload("res://scripts/render/robot/part_fx.gd")
 const Weapon := preload("res://scripts/render/test_weapon.gd")
 const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DECAY: float = 1400.0
@@ -45,6 +47,12 @@ var pierce_shots: bool = false
 var shop_discount: float = 0.0
 var shielded: bool = false
 var kill_heal_every: int = 0
+## Effects of every installed robot part.
+var parts: Dictionary = {}
+var melee_mult: float = 1.0
+var spread_mult: float = 1.0
+var magnet_reach: float = 0.0
+var _part_fx: PartFx
 var _kill_heal_count: int = 0
 var _dodge_hits: Dictionary = {}
 var fire_interval_mult: float = 1.0
@@ -89,6 +97,9 @@ func _ready() -> void:
 	add_to_group("player")
 	_floor_glow = FloorGlow.new()
 	add_child(_floor_glow)
+	_part_fx = PartFx.new()
+	add_child(_part_fx)
+	_part_fx.set_effects(parts)
 	_camera = get_viewport().get_camera_3d()
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null:
@@ -129,6 +140,8 @@ func _physics_process(delta: float) -> void:
 		_dodge_strike()
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
+			if parts.has("shockwave"):
+				_part_fx.quake(get_parent(), float(parts.shockwave))
 	else:
 		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * minf(_oil_multiplier(), _slow)
 		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
@@ -185,7 +198,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		Sfx.play(self, Sfx.DEATH, "DeathSfx")
 		died.emit()
 		return
-	if from_direction != Vector2.ZERO:
+	if from_direction != Vector2.ZERO and not parts.has("steady"):
 		_knockback = from_direction.normalized() * KNOCKBACK_SPEED
 	hit_invulnerable = true
 	_hit_invuln_left = HIT_INVULNERABLE_TIME
@@ -305,6 +318,10 @@ func revive() -> void:
 	dodge_max = DODGE_COUNT
 	dodge_charges = dodge_max
 	_body.reset()
+	parts = {}
+	_read_parts()
+	for slot in Parts.SLOTS:
+		_body.fit_part(slot, "")
 	_cooldown_mult = 1.0
 	_radius_mult = 1.0
 	_damage_mult = 1.0
@@ -318,13 +335,19 @@ func revive() -> void:
 
 ## Enemy effects: a brief slow, a steady push for one frame in m/s, and a hard throw in px/s.
 func slow(mult: float, time: float = 0.15) -> void:
+	if parts.has("steady"):
+		return
 	_slow = minf(_slow, mult) if _slow_left > 0.0 else mult
 	_slow_left = maxf(_slow_left, time)
 
 func shove(push: Vector2) -> void:
+	if parts.has("steady"):
+		return
 	_shove = (_shove + push).limit_length(12.0)
 
 func fling(push: Vector2) -> void:
+	if parts.has("steady"):
+		return
 	_knockback = push
 
 func add_oil() -> void:
@@ -356,10 +379,32 @@ func equip_chip(data: Resource) -> void:
 	if heal_every > 0:
 		kill_heal_every = heal_every if kill_heal_every <= 0 else mini(kill_heal_every, heal_every)
 	Run.add_chip(data)
+	var slot: String = str(data.get("part_slot"))
+	if slot != "":
+		var id: String = str(data.get("id"))
+		var effects: Dictionary = Parts.info(slot, id).get("effects", {})
+		parts.merge(effects, true)
+		_read_parts()
+		_body.fit_part(slot, id)
+		if effects.has("heart"):
+			add_heart_container()
+		if effects.has("floor_shield"):
+			grant_shield()
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null and weapon.has_method("refresh_ammo_cap"):
 		weapon.call("refresh_ammo_cap")
 
+
+func _read_parts() -> void:
+	melee_mult = float(parts.get("melee", 1.0))
+	spread_mult = float(parts.get("spread", 1.0))
+	magnet_reach = float(parts.get("magnet", 0.0))
+	_part_fx.set_effects(parts)
+
+## Called on arriving at each later floor.
+func next_floor() -> void:
+	if parts.has("floor_shield"):
+		grant_shield()
 
 func add_heart_container() -> bool:
 	return _add_heart(2)
@@ -428,7 +473,7 @@ func equip_cybernetic(data: Resource) -> void:
 		_ability_charge = _ability_cooldown()
 
 func _oil_multiplier() -> float:
-	return OIL_SLOW if _oil_count > 0 else 1.0
+	return OIL_SLOW if _oil_count > 0 and not parts.has("steady") else 1.0
 
 func _ability_cooldown() -> float:
 	return maxf(PULSE_COOLDOWN * _cooldown_mult * _pulse_chip_mult, 0.2)

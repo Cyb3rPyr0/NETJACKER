@@ -5,6 +5,9 @@ extends Resource
 
 const CYBERNETICS_DIR: String = "res://data/cybernetics"
 const CHIPS_DIR: String = "res://data/chips"
+const PARTS_DIR: String = "res://data/parts"
+## Share of picks that are robot parts, so they turn up often enough to see.
+const PART_SHARE: float = 0.45
 const WEAPON_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 
 @export var weapons: Array[WeaponData] = []
@@ -27,7 +30,7 @@ func list_items() -> Array[Dictionary]:
 			"data": weapon,
 			"icon": WEAPON_ICON,
 		})
-	for chip: Resource in _load_dir(CHIPS_DIR):
+	for chip: Resource in _load_dir(CHIPS_DIR) + _load_dir(PARTS_DIR):
 		if chip == null:
 			continue
 		items.append({
@@ -76,11 +79,29 @@ func pick_choices(count: int, rng: RandomNumberGenerator = null) -> Array[Dictio
 		if fresh.size() >= count:
 			items = fresh
 	_shuffle(items, rng)
+	var parts: Array[Dictionary] = []
+	var others: Array[Dictionary] = []
+	for item in items:
+		if item.data is ChipData and (item.data as ChipData).part_slot != "":
+			parts.append(item)
+		else:
+			others.append(item)
 	var take: int = mini(maxi(count, 0), items.size())
 	var choices: Array[Dictionary] = []
 	for i: int in take:
-		choices.append(items[i])
+		var from: Array[Dictionary] = parts if others.is_empty() or (not parts.is_empty() and rng.randf() < PART_SHARE) else others
+		choices.append(from.pop_back())
 	return choices
+
+
+## One robot part not yet installed, other than `skip`. Null when none is left.
+func pick_part(rng: RandomNumberGenerator, skip: Resource = null) -> Resource:
+	var run: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Run")
+	var fresh: Array[Resource] = []
+	for part: Resource in _load_dir(PARTS_DIR):
+		if part != skip and (run == null or not run.has_chip(str(part.get("id")))):
+			fresh.append(part)
+	return fresh[rng.randi_range(0, fresh.size() - 1)] if not fresh.is_empty() else null
 
 
 func _weapon_text(weapon: WeaponData) -> String:
@@ -123,20 +144,12 @@ func _load_folder() -> Array[Resource]:
 
 func _load_dir(path: String) -> Array[Resource]:
 	var loaded: Array[Resource] = []
-	var dir: DirAccess = DirAccess.open(path)
-	if dir == null:
-		return loaded
-	dir.list_dir_begin()
-	var file_name: String = dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir() and file_name.ends_with(".tres"):
-			var file_path: String = path.path_join(file_name)
-			if ResourceLoader.exists(file_path):
-				var res: Resource = load(file_path)
-				if res != null:
-					loaded.append(res)
-		file_name = dir.get_next()
-	dir.list_dir_end()
+	# Exported builds rename these files, so ask the loader for the original names.
+	for file_name: String in ResourceLoader.list_directory(path):
+		if file_name.ends_with(".tres"):
+			var res: Resource = load(path.path_join(file_name))
+			if res != null:
+				loaded.append(res)
 	return loaded
 
 

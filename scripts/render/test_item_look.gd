@@ -7,11 +7,14 @@ const Models := preload("res://scripts/render/test_weapon_models.gd")
 const SHOWN_LENGTH: float = 1.35
 ## How far a pair of guns turns away from side-on.
 const PAIR_TURN: float = deg_to_rad(30.0)
+const PartLook := preload("res://scripts/render/robot/part_look.gd")
 const Prop := preload("res://scripts/render/test_prop_sprite.gd")
 
 static func build(kind: String, item_id: String = "") -> Node3D:
 	if kind == "weapon" and Models.MODELS.has(item_id):
 		return _weapon(item_id)
+	if kind in ["cyber", "chip"] and PartLook.has(item_id):
+		return PartLook.build(item_id, deg_to_rad(-35.0))
 	if kind in ["cyber", "chip"] and Pickups.CHIPS.has(item_id):
 		return Pickups.chip(item_id)
 	if Pickups.MODELS.has(kind):

@@ -33,6 +33,8 @@ const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
+const RobotParts := preload("res://scripts/render/robot/robot_parts.gd")
+const PART_PRICE: int = 10
 const REROLL_PRICE := 3
 ## What the touch button says at each kind of stand. The rest are for sale.
 const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
@@ -432,6 +434,7 @@ func _next_floor(load_first: bool = false) -> void:
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
 	_begin_floor(load_first, func() -> void:
+		_player.call("next_floor")
 		_enter_room(Vector2i(0, 1))
 		_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
 		_prompt_left = 3.0)
@@ -1293,7 +1296,9 @@ func _reroll_shop() -> void:
 	var weapon_left: bool = int(saved.get("weapon_offer", -1)) >= 0 and not sold.has(STOCK.items.size())
 	var market: Dictionary = saved.get("market", {})
 	var market_left: bool = not market.is_empty() and not bool(saved.get("market_sold", false))
-	if not weapon_left and not market_left:
+	var part_slot: int = _part_slot()
+	var part_left: bool = saved.get("part_offer") != null and not sold.has(part_slot)
+	if not weapon_left and not market_left and not part_left:
 		_flash("NOTHING TO REROLL")
 		return
 	if not Run.spend_scrap(REROLL_PRICE):
@@ -1301,6 +1306,8 @@ func _reroll_shop() -> void:
 		return
 	saved["rerolled"] = true
 	saved["stocked"] = _roll_stock()
+	if part_left:
+		saved["part_offer"] = _part_offer((saved["part_offer"] as Resource).get("cybernetic"))
 	if weapon_left:
 		saved["weapon_offer"] = _pick_shop_weapon(int(saved["weapon_offer"]))
 	if market_left:
@@ -1359,7 +1366,13 @@ func _buy_market(stand: Dictionary) -> void:
 		_flash("CAN'T TAKE")
 		return
 	pickup.free()
+	var bought: Resource = choice.get("data")
+	var shields: bool = bought is ChipData and (bought as ChipData).part_slot != "" and RobotParts.info(bought.part_slot, bought.id).effects.has("floor_shield")
+	if shields:
+		_player.set("shielded", false)
 	_player.call("take_damage", 2, Vector2.ZERO)
+	if shields:
+		_player.call("grant_shield")
 	var saved: Dictionary = _room_state()
 	saved["market_sold"] = true
 	_state[_cell] = saved
@@ -1428,8 +1441,28 @@ func _pick_shop_weapon(skip: int = -1) -> int:
 		return -1
 	return options[Run.rng.randi_range(0, options.size() - 1)]
 
+## The shop's cybernetic stand sells a random robot part.
+func _part_slot() -> int:
+	for i in STOCK.items.size():
+		if STOCK.items[i] != null and int(STOCK.items[i].get("kind")) == 2:
+			return i
+	return -1
+
+func _part_offer(skip: Resource = null) -> Resource:
+	var part: Resource = POOL.pick_part(Run.rng, skip)
+	if part == null:
+		return null
+	var offer := ShopItemData.new()
+	offer.kind = ShopItemData.Kind.CYBERNETIC
+	offer.display_name = str(part.get("display_name"))
+	offer.price = PART_PRICE
+	offer.cybernetic = part
+	return offer
+
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
+	if not saved.has("part_offer"):
+		saved["part_offer"] = _part_offer()
 	if not saved.has("stocked"):
 		saved["stocked"] = _roll_stock()
 	if not saved.has("weapon_offer"):
@@ -1442,6 +1475,8 @@ func _spawn_shop(saved: Dictionary) -> void:
 		if sold.has(i):
 			continue
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
+		if i == _part_slot() and saved["part_offer"] != null:
+			data = saved["part_offer"]
 		var stand: Node3D = StandScript.new() as Node3D
 		stand.set("biome", _biome)
 		stand.set("biome", _biome)
@@ -1615,6 +1650,9 @@ func _buy(stand: Dictionary) -> void:
 	elif kind_id == 1 and data.get("weapon") != null:
 		$Player/Weapon.call("set_weapon", data.get("weapon"), true)
 		granted = true
+	elif kind_id == 2 and cyber is ChipData:
+		_player.call("equip_chip", cyber)
+		granted = true
 	elif kind_id == 2 and cyber != null and _player.has_method("equip_cybernetic"):
 		_player.call("equip_cybernetic", cyber)
 		Run.add_cybernetic(cyber)
@@ -1641,7 +1679,7 @@ func _buy(stand: Dictionary) -> void:
 	if kind_id == 1:
 		_reveal({"kind": "weapon", "display_name": str(data.get("display_name")), "data": data.get("weapon")})
 	elif kind_id == 2:
-		_reveal({"kind": "cybernetic", "display_name": str(data.get("display_name")), "description": str(cyber.get("description")), "data": cyber})
+		_reveal({"kind": "chip" if cyber is ChipData else "cybernetic", "display_name": str(data.get("display_name")), "description": str(cyber.get("description")), "data": cyber})
 	else:
 		_flash("BOUGHT %s" % str(data.get("display_name")).to_upper())
 
@@ -1677,6 +1715,8 @@ func _reveal(item: Dictionary) -> void:
 	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
 		return
 	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
+	if _layout != null:
+		_refresh_map()
 	_prompt_left = 0.0
 	$Hud.show_prompt("")
 	$Hud.set_messages_shown(false)
@@ -1735,6 +1775,8 @@ func _check_portal() -> void:
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
 		return false
+	if cyber is ChipData:
+		return Run.has_chip((cyber as ChipData).id)
 	for owned in Run.cybernetics:
 		if owned == cyber or (owned != null and not str(owned.resource_path).is_empty() and owned.resource_path == cyber.resource_path):
 			return true
@@ -1847,4 +1889,4 @@ func _refresh_map() -> void:
 		cells.append(cell)
 	var visited: Array = _visited.keys()
 	var shown: bool = not _in_lounge and not _locked
-	$Hud.set_minimap(visited, _kinds, _cell, cells, shown)
+	$Hud.set_minimap(visited, _kinds, _cell, cells, shown, (_player.get("parts") as Dictionary).has("map"))

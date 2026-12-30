@@ -28,6 +28,9 @@ func execute(params: Dictionary) -> void:
 	mat.emission_enabled = true
 	mat.emission = Color(0.2, 0.9, 1.0)
 	mat.emission_energy_multiplier = 2.0
+	if params.has("colour"):
+		mat.albedo_color = params.colour
+		mat.emission = params.colour
 	_ring.material_override = mat
 	_ring.position = Vector3(0, 0.15, 0)
 	add_child(_ring)

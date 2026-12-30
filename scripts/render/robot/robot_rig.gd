@@ -75,7 +75,7 @@ func _wear(mount: String, slot: String, id: String, side: String) -> void:
 	var body := MeshInstance3D.new()
 	body.mesh = made.mesh
 	body.layers = Toon.DRAW_LAYER
-	var tones: Dictionary = Parts.TONES.merged(Parts.info(slot, id).get("tones", {}), true)
+	var tones: Dictionary = Parts.tones(slot, id)
 	var paint := Toon.many(made.keys, 1.0, 0.0, tones)
 	paint.set_shader_parameter("tint", _tint)
 	body.set_surface_override_material(0, paint)
@@ -84,7 +84,7 @@ func _wear(mount: String, slot: String, id: String, side: String) -> void:
 	_attach(worn, body, made.skin, mount)
 	_attach(worn, _layer(made.ink, _ink()), made.skin, mount + "_ink")
 	if made.halo != null:
-		_attach(worn, _layer(made.halo, _halo()), made.skin, mount + "_glow")
+		_attach(worn, _layer(made.halo, _halo(str(tones.cyan[0]))), made.skin, mount + "_glow")
 
 static var _shared: Dictionary = {}
 
@@ -96,13 +96,15 @@ func _ink() -> ShaderMaterial:
 		_shared["ink"] = ink
 	return _shared["ink"]
 
-func _halo() -> ShaderMaterial:
-	if not _shared.has("halo"):
+func _halo(colour: String) -> ShaderMaterial:
+	var key := "halo" + colour
+	if not _shared.has(key):
 		var paint := ShaderMaterial.new()
 		paint.shader = Glow.SHADER
 		paint.set_shader_parameter("baked", true)
-		_shared["halo"] = paint
-	return _shared["halo"]
+		paint.set_shader_parameter("glow_color", Color(colour))
+		_shared[key] = paint
+	return _shared[key]
 
 func _layer(mesh: Mesh, paint: Material) -> MeshInstance3D:
 	var layer := MeshInstance3D.new()
