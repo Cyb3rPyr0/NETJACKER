@@ -49,6 +49,8 @@ const CELLS_PER_LAMP := 26.0
 const LAMP_GAP := 6.0
 ## Centres of sewage cells in the room just built.
 static var wet_cells: Array[Vector2] = []
+## Where each channel meets a wall, as {at, out}. `at` is on the floor outline.
+static var drains: Array[Dictionary] = []
 
 static func in_water(at: Vector2) -> bool:
 	for cell in wet_cells:
@@ -59,6 +61,7 @@ static func in_water(at: Vector2) -> bool:
 ## `spots` holds the room's middle and its stash corner. Returns every hole as {at, radius} and every lamp.
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String, spots: Dictionary, biome: String = "forge") -> Dictionary:
 	wet_cells.clear()
+	drains.clear()
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
@@ -67,6 +70,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var bounds := Rect2(outline[0], Vector2.ZERO)
 	for point in outline:
 		bounds = bounds.expand(point)
+	EnvPanels.set_grid(bounds.position)
 	var count := Vector2i((bounds.size / EnvPanels.TILE).round())
 	var step := Vector2(bounds.size.x / count.x, bounds.size.y / count.y)
 	var places: Dictionary = {}
@@ -111,7 +115,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		if lamps.size() >= most or not _light(lit, lamps, LAMP_TILE, place):
 			_lay(places, tiles.small[rng.randi_range(0, tiles.small.size() - 1)], place)
 	if biome == "undercity" and theme == "undercity":
-		broken.append_array(_lakes(places, lit, open, bounds, step, count, doors, spots, rng))
+		broken.append_array(_lakes(places, lit, open, bounds, step, outline, doors, spots, rng))
 	_draw(root, places, false)
 	_draw(root, lit, true)
 	for hole in broken:
@@ -204,7 +208,7 @@ static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictio
 	return true
 
 ## Cuts sewage channels out of an Undercity floor. Each channel runs wall to wall.
-static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, count: Vector2i, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, outline: PackedVector2Array, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var floor_cells: Dictionary = {}
 	var owner: Dictionary = {}
 	for lit_bucket in [false, true]:
@@ -217,35 +221,38 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 	wet_cells.clear()
 	var wet: Dictionary = {}
 	var lakes: Array[Dictionary] = []
-	var lines: Array = _channel_lines(floor_cells, doors)
-	var picked: Array = _pick_channels(lines, rng)
-	for line in picked:
-		for cell in line:
-			wet[cell] = true
+	var lines: Array = _channel_lines(floor_cells, doors, outline)
 	var bridges: Array = []
-	for line in picked:
+	var picked: Array = []
+	var want: int = 2 if lines.size() > 2 and rng.randf() < 0.7 else 1
+	for line in _channel_order(lines, rng):
+		if picked.size() >= want:
+			break
+		if not _channels_clear(picked, line):
+			continue
 		var bridge: Array = _bridge_on(line, floor_cells, wet, spots)
 		if bridge.is_empty():
 			continue
-		wet.erase(bridge[0])
+		var trial: Dictionary = wet.duplicate()
+		for cell in line:
+			if cell != bridge[0]:
+				trial[cell] = true
+		if not _still_open(floor_cells, trial, doors, spots):
+			continue
+		wet = trial
+		picked.append(line)
 		bridges.append(bridge)
 	if wet.is_empty():
 		return lakes
-	if not _still_open(floor_cells, wet, doors, spots):
-		return lakes
 	_strip_tiles(places, lit, owner, wet, floor_cells, bounds, step)
-	var ends: Dictionary = {}
 	for line in picked:
-		if line.is_empty():
-			continue
-		ends[line[0]] = true
-		ends[line[line.size() - 1]] = true
+		var out := Vector2(line[1] - line[0])
+		var half: float = EnvPanels.TILE * 0.5
+		drains.append({"at": (floor_cells[line[0]] as Vector2) - out * half, "out": -out})
+		drains.append({"at": (floor_cells[line[-1]] as Vector2) + out * half, "out": out})
 	for cell in wet:
 		var at: Vector2 = floor_cells[cell]
-		if ends.has(cell):
-			_lay(places, "drain", _place(at, _drain_turn(cell, floor_cells), step))
-		else:
-			_lay(places, "lake", _place(at, 0, step))
+		_lay(places, "lake", _place(at, 0, step))
 		wet_cells.append(at)
 		lakes.append({"at": Vector3(at.x, 0.0, at.y), "radius": 1.05})
 	for cell in floor_cells:
@@ -272,7 +279,7 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 	return lakes
 
 ## Straight runs that touch a wall at both ends and stay off the doors.
-static func _channel_lines(floor_cells: Dictionary, doors: Array) -> Array:
+static func _channel_lines(floor_cells: Dictionary, doors: Array, outline: PackedVector2Array) -> Array:
 	var lines: Array = []
 	var seen: Dictionary = {}
 	for cell in floor_cells:
@@ -282,30 +289,47 @@ static func _channel_lines(floor_cells: Dictionary, doors: Array) -> Array:
 			var run: Array[Vector2i] = []
 			var walk: Vector2i = cell
 			var clear := true
+			var side := Vector2i(dir.y, dir.x)
 			while floor_cells.has(walk):
 				run.append(walk)
+				if not floor_cells.has(walk + side) or not floor_cells.has(walk - side):
+					clear = false
 				var at: Vector2 = floor_cells[walk]
 				for door in doors:
 					if at.distance_to(door.position) < 2.8:
 						clear = false
 				walk += dir
-			if clear and run.size() >= 4 and not floor_cells.has(run[run.size() - 1] + dir):
+			if clear and run.size() >= 4 and _on_wall(floor_cells[run[0]], -Vector2(dir), outline) and _on_wall(floor_cells[run[-1]], Vector2(dir), outline):
 				var key := str(run[0]) + str(dir)
 				if not seen.has(key):
 					seen[key] = true
 					lines.append(run)
 	return lines
 
-static func _pick_channels(lines: Array, rng: RandomNumberGenerator) -> Array:
+## True when the whole end of a channel sits on one straight wall, so a culvert tile fits there.
+static func _on_wall(cell: Vector2, out: Vector2, outline: PackedVector2Array) -> bool:
+	var end: Vector2 = cell + out * EnvPanels.TILE * 0.5
+	var side := Vector2(out.y, out.x) * (EnvPanels.TILE * 0.5 + 0.5)
+	for i in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		if absf((b - a).normalized().dot(out)) > 0.01:
+			continue
+		if end.distance_to(Geometry2D.get_closest_point_to_segment(end, a, b)) > 0.05:
+			continue
+		var left: Vector2 = end - side
+		var right: Vector2 = end + side
+		return left.distance_to(Geometry2D.get_closest_point_to_segment(left, a, b)) < 0.05 and right.distance_to(Geometry2D.get_closest_point_to_segment(right, a, b)) < 0.05
+	return false
+
+static func _channel_order(lines: Array, rng: RandomNumberGenerator) -> Array:
 	var order: Array = _shuffled(lines, rng)
-	var picked: Array = []
-	var want: int = 2 if order.size() > 2 and rng.randf() < 0.7 else 1
-	for line in order:
-		if picked.size() >= want:
+	# The camera looks north and barely sees grates in side walls, so lead with a channel that faces it.
+	for i in order.size():
+		if order[i][0].x == order[i][1].x:
+			order.push_front(order.pop_at(i))
 			break
-		if _channels_clear(picked, line):
-			picked.append(line)
-	return picked
+	return order
 
 static func _channels_clear(picked: Array, line: Array) -> bool:
 	for other in picked:
@@ -333,18 +357,6 @@ static func _bridge_on(line: Array, floor_cells: Dictionary, wet: Dictionary, sp
 			# Channel along X is crossed by walking Z, quarter 0. Channel along Z is crossed by walking X, quarter 1.
 			best = [cell, 0 if along.x != 0 else 1]
 	return best
-
-## Quarter turn so the drain grate faces the wall. Local +Z is the wall.
-static func _drain_turn(cell: Vector2i, floor_cells: Dictionary) -> int:
-	if not floor_cells.has(cell + Vector2i(0, 1)):
-		return 0
-	if not floor_cells.has(cell + Vector2i(1, 0)):
-		return 1
-	if not floor_cells.has(cell + Vector2i(0, -1)):
-		return 2
-	if not floor_cells.has(cell + Vector2i(-1, 0)):
-		return 3
-	return 0
 
 static func _cover(id: String, place: Transform3D, bounds: Rect2, step: Vector2) -> Array[Vector2i]:
 	var span: Vector2i = LARGE.get(id, Vector2i.ONE)

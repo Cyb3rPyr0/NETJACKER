@@ -67,6 +67,11 @@ static func material() -> ShaderMaterial:
 			_paint.set_shader_parameter("grate", GRATE_TEX)
 	return _paint
 
+## Lines the Undercity stone slabs up with the room's floor grid.
+static func set_grid(corner: Vector2) -> void:
+	if biome == "undercity":
+		material().set_shader_parameter("grid", corner)
+
 ## Sets the colour of every lamp in the room.
 static func set_lamps(colour: Color) -> void:
 	material().set_shader_parameter("lamp", colour)

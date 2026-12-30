@@ -61,7 +61,7 @@ static func gaps_on(a: Vector2, b: Vector2, doors: Array) -> Array:
 	for door in doors:
 		var along: float = (door.position - a).dot(dir)
 		if along > 0.0 and along < length and (a + dir * along).distance_to(door.position) < 0.35:
-			gaps.append({"at": along, "style": str(door.get("style", "a")), "kind": str(door.get("kind", ""))})
+			gaps.append({"at": along, "style": str(door.get("style", "a")), "kind": str(door.get("kind", "")), "culvert": bool(door.get("culvert", false))})
 	gaps.sort_custom(func(x, y): return float(x.at) < float(y.at))
 	return gaps
 
@@ -76,6 +76,12 @@ static func _edge(root: Node3D, a: Vector2, b: Vector2, outline: PackedVector2Ar
 	for gap in gaps:
 		var half: float = EnvPanels.TILE * 0.5
 		_run(a, dir, inward, cursor, float(gap.at) - half, turn, places, lamps, count)
+		if gap.culvert:
+			var mouth: Vector2 = a + dir * float(gap.at)
+			_stand(places, EnvPanels.wall_mesh("culvert"), mouth, inward, 1.0)
+			_culvert_torch(lamps, mouth, dir, inward, float(gap.at), length, gaps)
+			cursor = float(gap.at) + half
+			continue
 		var lit: bool = gap.style == "a" and gap.kind == ""
 		_stand(places, EnvPanels.door_wall_mesh(gap.style, lit), a + dir * float(gap.at), inward, 1.0)
 		if lit or gap.kind != "":
@@ -100,6 +106,21 @@ static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, e
 		_stand(places, EnvPanels.wall_mesh(id, lit and not torch), at, inward, width / EnvPanels.TILE)
 		if lit:
 			lamps.append(_lamp(at, inward, EnvLights.WALL))
+
+## Hangs a torch beside a culvert when none is close, so the grate can be seen.
+static func _culvert_torch(lamps: Array[Dictionary], mouth: Vector2, dir: Vector2, inward: Vector2, at: float, length: float, gaps: Array) -> void:
+	var here := Vector3(mouth.x, 1.9, mouth.y)
+	for lamp in lamps:
+		if (lamp.at as Vector3).distance_to(here) < 3.5:
+			return
+	for shift in [2.0, -2.0]:
+		var spot: float = at + shift
+		if spot < 0.8 or spot > length - 0.8:
+			continue
+		if gaps.any(func(gap: Dictionary) -> bool: return absf(float(gap.at) - spot) < 1.8):
+			continue
+		lamps.append(_lamp(mouth + dir * shift, inward, EnvLights.WALL))
+		return
 
 static func _lamp(at: Vector2, inward: Vector2, kind: Dictionary) -> Dictionary:
 	var out: Vector2 = at + inward * 0.7

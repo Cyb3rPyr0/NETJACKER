@@ -18,6 +18,7 @@ static func clear(parent: Node3D) -> void:
 ## A door may name the `kind` of special room it belongs to.
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String = "fight", biome: String = "forge") -> Dictionary:
 	_hide_old(parent)
+	EnvFloor.drains.clear()
 	EnvPanels.use_biome(biome)
 	EnvInterior.biome = biome
 	EnvDoors.biome = biome
@@ -47,8 +48,11 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	else:
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
-		EnvEdge.build(parent, outline, doors)
-		lamps = EnvWalls.build(parent, walls, ways, seed_value)
+		EnvEdge.build(parent, outline, doors, EnvFloor.drains)
+		var culverts: Array = []
+		for drain in EnvFloor.drains:
+			culverts.append({"position": drain.at + drain.out * EnvEdge.DEPTH, "culvert": true})
+		lamps = EnvWalls.build(parent, walls, ways + culverts, seed_value)
 		lamps.append_array(ground.lamps)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
 	EnvLights.build(parent, lamps, theme)

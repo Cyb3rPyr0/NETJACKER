@@ -9,7 +9,10 @@ const SOLID_HEIGHT := 0.58
 ## Lifts corner blocks a hair, so their tops never flicker against a run they overlap.
 const CORNER_LIFT := 0.004
 
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, drains: Array = []) -> void:
+	var openings: Array = doors.duplicate()
+	for drain in drains:
+		openings.append({"position": drain.at, "culvert": true})
 	var root := Node3D.new()
 	root.name = "EnvEdge"
 	parent.add_child(root)
@@ -21,10 +24,12 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array) -> 
 		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
 		var end: float = a.distance_to(b) - _tuck(outline, (i + 1) % outline.size())
 		var cursor: float = _tuck(outline, i)
-		for gap in EnvWalls.gaps_on(a, b, doors):
+		for gap in EnvWalls.gaps_on(a, b, openings):
 			var half: float = EnvPanels.TILE * 0.5
 			_run(places, a, dir, inward, cursor, float(gap.at) - half)
-			_put(places, EnvPanels.edge_mesh("door"), a + dir * float(gap.at), inward, 1.0)
+			# A culvert carries its own water through this gap.
+			if not gap.culvert:
+				_put(places, EnvPanels.edge_mesh("door"), a + dir * float(gap.at), inward, 1.0)
 			cursor = float(gap.at) + half
 		_run(places, a, dir, inward, cursor, end)
 		_corner(places, outline, i)

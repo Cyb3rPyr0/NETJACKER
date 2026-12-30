@@ -5,6 +5,7 @@ extends RefCounted
 const IDS: Array[String] = ["forge", "undercity", "clinic", "vault"]
 const NAMES: Dictionary = {"forge": "THE FORGE", "undercity": "UNDERCITY", "clinic": "CLINIC", "vault": "SERVER VAULT"}
 const Toon := preload("res://scripts/render/test_toon.gd")
+const Culvert := preload("res://scripts/render/env/env_culvert.gd")
 const MODELS: Dictionary = {
 	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "server": "vault-rack",
@@ -67,18 +68,24 @@ static func wall_mesh(biome: String, id: String, lit: bool) -> ArrayMesh:
 
 static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "lake":
-		return EnvPanels.boxes(_lake())
-	if id == "drain":
-		return EnvPanels.boxes(_drain())
+		return Culvert.water()
 	if id == "bridge":
-		return EnvPanels.boxes(_bridge())
+		var deck := EnvPanels.boxes(_bridge())
+		var st := SurfaceTool.new()
+		# Banks under both ends of the deck.
+		var under: Array[int] = [0, 2]
+		st.create_from(Culvert.curb(under, false), 0)
+		st.append_from(deck, 0, Transform3D.IDENTITY)
+		return st.commit()
 	if id.begins_with("rim-"):
-		return EnvPanels.boxes(_rim(biome, id, lit))
+		return _rim(id)
 	var span := Vector2(2.0, 2.0)
 	if id.begins_with("4x4"):
 		span = Vector2(4.0, 4.0)
 	elif id.begins_with("2x4"):
 		span = Vector2(2.0, 4.0)
+	if biome == "undercity":
+		return Culvert.slab(span)
 	var parts: Array = [[Vector3(0.0, 0.046, 0.0), Vector3(span.x, 0.092, span.y), "dark"]]
 	var cols: int = int(span.x / 2.0)
 	var rows: int = int(span.y / 2.0)
@@ -91,10 +98,6 @@ static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 ## One 2 m cell of the biome floor. `at` is the cell centre.
 static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector3) -> void:
 	match biome:
-		"undercity":
-			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(2.0, 0.03, 2.0), "polymer"])
-			if lit:
-				parts.append([at + Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.02, 0.08), "orange"])
 		"clinic":
 			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.9, 0.028, 1.9), "gunlight"])
 			if id in ["c", "4x4-b"]:
@@ -111,43 +114,17 @@ static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector
 			elif lit or id == "b" or id == "4x4-a":
 				parts.append([at + Vector3(0.0, 0.13, 0.0), Vector3(0.08, 0.016, 1.2), "orange" if lit else "gunlight"])
 
-## Sunken sewage. The rim tiles carry the drop, so neighbouring water cells meet cleanly.
-static func _lake() -> Array:
-	return [
-		[Vector3(0.0, -0.78, 0.0), Vector3(2.0, 0.08, 2.0), "black"],
-		[Vector3(0.0, -0.58, 0.0), Vector3(1.98, 0.06, 1.98), "water"],
-	]
-
 ## One tile the player can walk. Local +Z is the way across the water.
 static func _bridge() -> Array:
-	var parts: Array = [
-		[Vector3(0.0, -0.78, 0.0), Vector3(2.0, 0.08, 2.0), "black"],
-		[Vector3(0.0, -0.58, 0.0), Vector3(1.98, 0.06, 1.98), "water"],
-	]
+	var parts: Array = []
 	for i in 7:
 		parts.append([Vector3(0.0, 0.07, -0.78 + i * 0.26), Vector3(1.48, 0.05, 0.08), "metal"])
 	for x in [-0.86, 0.86]:
 		parts.append([Vector3(x, 0.2, 0.0), Vector3(0.08, 0.2, 1.92), "gun"])
 	return parts
 
-## Wall end of a waterway. Local +Z faces the wall, and the grate lets the water pass in.
-static func _drain() -> Array:
-	var parts: Array = _lake()
-	parts.append([Vector3(0.0, 0.42, 0.58), Vector3(1.28, 1.05, 0.04), "black"])
-	for i in 5:
-		parts.append([Vector3(-0.48 + i * 0.24, 0.42, 0.5), Vector3(0.07, 0.98, 0.06), "metal"])
-	for i in 4:
-		parts.append([Vector3(0.0, 0.02 + i * 0.26, 0.5), Vector3(1.2, 0.06, 0.06), "metal"])
-	parts.append([Vector3(0.0, 1.0, 0.54), Vector3(1.5, 0.1, 0.14), "gun"])
-	parts.append([Vector3(-0.7, 0.42, 0.54), Vector3(0.1, 1.15, 0.14), "gun"])
-	parts.append([Vector3(0.7, 0.42, 0.54), Vector3(0.1, 1.15, 0.14), "gun"])
-	parts.append([Vector3(0.0, -0.12, 0.54), Vector3(1.5, 0.1, 0.14), "gun"])
-	return parts
-
 ## Floor beside water. The id names which local sides drop: rim-1 is +Z, rim-c is a corner.
-static func _rim(biome: String, id: String, lit: bool) -> Array:
-	var parts: Array = [[Vector3(0.0, 0.046, 0.0), Vector3(2.0, 0.092, 2.0), "dark"]]
-	_tile(parts, biome, "a", lit, Vector3.ZERO)
+static func _rim(id: String) -> ArrayMesh:
 	var sides: Array[int] = []
 	match id:
 		"rim-1":
@@ -160,14 +137,11 @@ static func _rim(biome: String, id: String, lit: bool) -> Array:
 			sides = [0, 1, 2]
 		_:
 			sides = [0, 1, 2, 3]
-	for side in sides:
-		var yaw: float = 90.0 * float(side)
-		var turn := Basis(Vector3.UP, deg_to_rad(yaw))
-		parts.append([turn * Vector3(0.0, 0.2, 0.86), Vector3(2.0, 0.16, 0.28), "polymer", yaw])
-		parts.append([turn * Vector3(0.0, -0.28, 0.97), Vector3(2.0, 0.78, 0.1), "polymer", yaw])
-	return parts
+	return Culvert.curb(sides)
 
 static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
+	if id == "culvert":
+		return Culvert.wall()
 	var parts: Array = [[Vector3(0.0, 1.2, 0.0), Vector3(2.0, 2.4, 0.16), "gun"]]
 	parts.append([Vector3(0.0, 2.32, 0.02), Vector3(2.0, 0.16, 0.2), "gunlight"])
 	parts.append([Vector3(0.0, 0.1, 0.02), Vector3(2.0, 0.2, 0.2), "dark"])
