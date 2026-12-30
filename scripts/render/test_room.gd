@@ -77,6 +77,7 @@ const KIT_PROPS: Dictionary = {
 	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
 	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-cart"],
 }
+const LoungeProps := preload("res://scripts/render/test_prop_models.gd")
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -268,7 +269,7 @@ func _build_lounge_furniture(north_z: float) -> void:
 	var decor := Node3D.new()
 	decor.name = "EnvLounge"
 	add_child(decor)
-	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)), Vector2(Scale.metres(340.0), Scale.metres(180.0)))
+	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)))
 	_lounge_sofa(decor, _lounge_from_2d(Vector2(400, 400)))
 	_lounge_sofa(decor, _lounge_from_2d(Vector2(752, 400)))
 	_lounge_table(decor, _lounge_from_2d(Vector2(576, 360)))
@@ -289,27 +290,30 @@ func _build_lounge_furniture(north_z: float) -> void:
 	decor.add_child(door_label)
 
 
-func _lounge_rug(parent: Node3D, at: Vector3, size: Vector2) -> void:
-	_lounge_box(parent, at + Vector3(0, 0.03, 0), Vector3(size.x, 0.04, size.y), EnvMaterials.paint(Color(0.55, 0.16, 0.28)), false)
+func _lounge_model(parent: Node3D, stem: String, at: Vector3, solid: Vector3 = Vector3.ZERO, lift: float = 0.0) -> void:
+	var model: Node3D = LoungeProps.lounge(stem)
+	model.position = at
+	parent.add_child(model)
+	if solid != Vector3.ZERO:
+		EnvWalls.box(parent, at + Vector3.UP * (lift + solid.y * 0.5), solid, 0.0)
+
+
+func _lounge_rug(parent: Node3D, at: Vector3) -> void:
+	_lounge_model(parent, "rug", at)
+	for mesh: MeshInstance3D in parent.get_child(-1).find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _lounge_sofa(parent: Node3D, at: Vector3) -> void:
-	var width: float = Scale.metres(140.0)
-	var depth: float = Scale.metres(44.0)
-	_lounge_box(parent, at + Vector3(0, 0.28, 0), Vector3(width, 0.56, depth), EnvMaterials.paint(Color(0.28, 0.1, 0.16)), true)
-	_lounge_box(parent, at + Vector3(0, 0.42, -0.04), Vector3(width - 0.28, 0.22, depth - 0.22), EnvMaterials.paint(Color(0.46, 0.16, 0.24)), false)
+	_lounge_model(parent, "sofa", at, Vector3(Scale.metres(140.0), 0.56, Scale.metres(44.0)))
 
 
 func _lounge_table(parent: Node3D, at: Vector3) -> void:
-	var width: float = Scale.metres(96.0)
-	var depth: float = Scale.metres(44.0)
-	_lounge_box(parent, at + Vector3(0, 0.26, 0), Vector3(width, 0.52, depth), EnvMaterials.paint(Color(0.18, 0.1, 0.08)), true)
-	_lounge_box(parent, at + Vector3(0, 0.54, 0), Vector3(width - 0.18, 0.06, depth - 0.14), EnvMaterials.paint(Color(0.32, 0.18, 0.12)), false)
+	_lounge_model(parent, "table", at, Vector3(Scale.metres(96.0), 0.52, Scale.metres(44.0)))
 
 
 func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
-	_lounge_box(parent, at + Vector3(0, 0.7, 0), Vector3(0.12, 1.4, 0.12), EnvMaterials.trim(), true)
-	_lounge_box(parent, at + Vector3(0, 1.48, 0), Vector3(0.28, 0.16, 0.28), EnvMaterials.glow(Color(1.0, 0.72, 0.35), 1.8), false)
+	_lounge_model(parent, "lamp", at, Vector3(0.12, 1.4, 0.12))
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.55, 0.22)
 	glow.light_energy = 1.8
@@ -319,36 +323,9 @@ func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
 
 
 func _lounge_screen(parent: Node3D, at: Vector3) -> void:
-	var width: float = Scale.metres(180.0)
 	var height: float = Scale.metres(56.0)
-	_lounge_box(parent, at + Vector3(0, 1.55, 0), Vector3(width, height, 0.12), EnvMaterials.paint(Color(0.08, 0.05, 0.07)), true)
-	_lounge_box(parent, at + Vector3(0, 1.55, 0.04), Vector3(width - 0.22, height - 0.18, 0.04), EnvMaterials.glow(Color(0.55, 0.18, 0.32), 1.4), false)
+	_lounge_model(parent, "screen", at, Vector3(Scale.metres(180.0), height, 0.12), 1.55 - height * 0.5)
 
-
-func _lounge_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, solid: bool) -> void:
-	if solid:
-		var body := StaticBody3D.new()
-		body.position = pos
-		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = size
-		mesh.mesh = box
-		mesh.material_override = mat
-		body.add_child(mesh)
-		var shape := CollisionShape3D.new()
-		var col := BoxShape3D.new()
-		col.size = size
-		shape.shape = col
-		body.add_child(shape)
-		parent.add_child(body)
-		return
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = pos
-	parent.add_child(mesh)
 
 func _start_floor() -> void:
 	_in_lounge = false

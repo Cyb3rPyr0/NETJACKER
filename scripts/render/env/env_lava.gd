@@ -65,6 +65,16 @@ func trough(at: Vector3, half: Vector2, flow: Vector2, bubbles: int = 4, embers:
 		else:
 			ember(spot, rise * _rng.randf_range(0.6, 1.2))
 
+## A sheet of lava pouring from one point down to another, `width` across.
+func fall(from: Vector3, to: Vector3, width: float, turn: float = 0.0) -> void:
+	var across := Vector3.RIGHT.rotated(Vector3.UP, turn) * width * 0.5
+	var length := from.distance_to(to)
+	var cols: Array[float] = [-1.0, -0.5, 0.5, 1.0]
+	for i in 3:
+		for k in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+			var u := cols[i + k.x]
+			corner(from.lerp(to, k.y) + across * u, Vector2(length * k.y + from.x * 3.1, u * width * 0.5 + from.z), 1.0 if absf(u) < 0.9 else 0.6)
+
 func bubble(at: Vector3, size: float) -> void:
 	_begin(at, size, 0.0, _rng.randf_range(0.3, 0.6))
 	var n := 7
