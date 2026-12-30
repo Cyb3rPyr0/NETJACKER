@@ -307,6 +307,9 @@ func _enter_lounge() -> void:
 	_build_lounge()
 
 func _build_lounge(from: String = "") -> void:
+	if from == "armoury":
+		# Armoury gear comes off at the door.
+		_wear({})
 	_wing = ""
 	_drop_debris()
 	_drop_portal()
@@ -383,7 +386,7 @@ func _step_in(door: Dictionary) -> void:
 func _lounge_prompt() -> String:
 	return HUB_PROMPT if _wing == "" else str(Wing.ROOMS[_wing].prompt)
 
-## Dresses the player in an armoury build, starting again from the default body.
+## Dresses the player in armoury gear, starting again from the default body.
 func _wear(build: Dictionary) -> void:
 	if not _in_lounge:
 		return

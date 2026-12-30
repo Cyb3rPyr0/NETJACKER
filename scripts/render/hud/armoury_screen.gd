@@ -1,5 +1,5 @@
 extends "res://scripts/render/hud/record_screen.gd"
-## The armoury terminal: try on unlocked gear. Nothing is saved and the gear only lasts inside the lobby.
+## The armoury terminal: try on unlocked gear. Nothing is saved and the gear only lasts inside the armoury.
 
 ## Asks the room to put this build on the player.
 signal wear(build: Dictionary)
@@ -89,7 +89,7 @@ func _build() -> void:
 	var title := Art.slant("ARMOURY", 34)
 	Art.shadow(title, 3.0)
 	head.add_child(title)
-	var warn := Art.label("GEAR STAYS IN THE LOBBY", 14, Art.PINK, true)
+	var warn := Art.label("GEAR STAYS IN THE ARMOURY", 14, Art.PINK, true)
 	warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
