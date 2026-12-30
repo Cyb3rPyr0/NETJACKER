@@ -15,13 +15,11 @@ const MODELS: Dictionary = {
 	"module": preload("res://assets/models/pickups/health-module.glb"),
 	"container": preload("res://assets/models/pickups/heart-container.glb"),
 	"key": preload("res://assets/models/pickups/key.glb"),
-	"ammo": preload("res://assets/models/pickups/ammo.glb"),
 	"data": preload("res://assets/models/pickups/data.glb"),
 	"netcoin": preload("res://assets/models/pickups/netcoin.glb"),
-	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.2, "data": 0.0, "key": 0.0, "netcoin": 0.0, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "data": 0.0, "key": 0.0, "netcoin": 0.0}
 ## The heart that beats inside the canister, and where it hangs.
 const CORE: PackedScene = preload("res://assets/models/pickups/container-heart.glb")
 const CORE_AT := Vector3(-0.0176, 0.1734, 0.0542)

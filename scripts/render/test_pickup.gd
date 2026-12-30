@@ -5,8 +5,8 @@ extends Area3D
 const Look := preload("res://scripts/render/test_item_look.gd")
 const Glow := preload("res://scripts/render/pickup_glow.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-## Healing, hearts, shields and robot parts make their own sound on the player.
-const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item", "data": "get-data", "netcoin": "get-netcoin"}
+## Healing, hearts and robot parts make their own sound on the player.
+const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "item": "get-item", "data": "get-data", "netcoin": "get-netcoin"}
 
 var kind: String = "scrap"
 var amount: int = 1
@@ -54,7 +54,7 @@ func _ready() -> void:
 		var data: Resource = item.get("data") as Resource
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
-	elif kind in ["key", "container", "module", "shield", "ammo", "data", "netcoin"]:
+	elif kind in ["key", "container", "module", "data", "netcoin"]:
 		look_kind = kind
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
@@ -109,18 +109,12 @@ func _try_take(body: Node) -> void:
 	elif kind == "module":
 		if not body.has_method("add_health_module") or not body.add_health_module():
 			return
-	elif kind == "shield":
-		if not body.has_method("grant_shield") or not body.grant_shield():
-			return
-	elif kind == "ammo":
-		if not body.has_method("fill_magazine") or not body.fill_magazine():
-			return
 	else:
 		Run.add_scrap(amount)
 	taken = true
 	var host: Node = get_parent()
 	if host != null:
-		var heard: String = SOUNDS.get(kind, "" if kind in ["health", "container", "module", "shield"] else "get-scrap")
+		var heard: String = SOUNDS.get(kind, "" if kind in ["health", "container", "module"] else "get-scrap")
 		if kind == "item" and bool(item.get("dropped", false)):
 			heard = ""
 		if heard != "":
