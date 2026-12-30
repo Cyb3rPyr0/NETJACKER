@@ -16,7 +16,6 @@ const FRICTION: float = 2600.0
 const DODGE_DURATION: float = 0.2
 const DODGE_SPEED: float = 620.0
 const MAX_HEALTH: int = 6
-const MOST_HEALTH: int = 12
 const DODGE_COUNT: int = 1
 const DODGE_REFRESH: float = 3.0
 const OIL_SLOW: float = 0.5
@@ -414,7 +413,7 @@ func add_health_module() -> bool:
 	return _add_heart(1)
 
 func can_add_heart() -> bool:
-	return not dead and max_health < MOST_HEALTH
+	return not dead
 
 func _add_heart(healed: int) -> bool:
 	if not can_add_heart():

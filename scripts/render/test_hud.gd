@@ -30,6 +30,8 @@ const GUNS: Dictionary = {
 
 const MARGIN: int = 14
 const HEART_SIZE: float = 40.0
+## Hearts wrap onto another row after this many, and shrink past two rows.
+const HEARTS_PER_ROW: int = 8
 ## Messages sit above the weapon panel, which reaches the middle of the screen.
 const PROMPT_LIFT: int = 116
 ## On a touch screen the item list hangs this far down the left side, below the scrap and keys.
@@ -53,7 +55,7 @@ var _player: Node3D
 var _built: bool = false
 
 var _hearts: Array[TextureRect] = []
-var _heart_box: HBoxContainer
+var _heart_box: GridContainer
 var _shield_label: Label
 var _scrap_label: Label
 var _ability_label: Label
@@ -421,7 +423,12 @@ func _build_vitals(root: Control) -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 6)
-	_heart_box = _row(column, 2)
+	_heart_box = GridContainer.new()
+	_heart_box.columns = HEARTS_PER_ROW
+	_heart_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_heart_box.add_theme_constant_override("h_separation", 2)
+	_heart_box.add_theme_constant_override("v_separation", 2)
+	column.add_child(_heart_box)
 	_shield_label = Art.label("SHIELD", 15, Art.CYAN, true)
 	_shield_label.visible = false
 	column.add_child(_shield_label)
@@ -531,7 +538,10 @@ func _refresh() -> void:
 		_heart_box.add_child(_hearts[-1])
 	while _hearts.size() > count:
 		_hearts.pop_back().queue_free()
+	var side: float = HEART_SIZE if count <= HEARTS_PER_ROW * 2 else HEART_SIZE * 0.7
+	_heart_box.columns = HEARTS_PER_ROW if count <= HEARTS_PER_ROW * 2 else 11
 	for i in count:
+		_hearts[i].custom_minimum_size = Vector2(side, side)
 		_hearts[i].texture = Art.HEARTS[clampi(_health - i * 2, 0, 2)]
 	_shield_label.visible = _shield
 	while _dials.size() < _dodge_max:
