@@ -59,7 +59,7 @@ func _ready() -> void:
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
 	add_child(look)
-	add_child(Glow.new(look_kind))
+	add_child(Glow.new(look_kind, look, weapon_id))
 
 func _physics_process(delta: float) -> void:
 	if (kind == "scrap" or kind == "health" or kind == "data") and not taken:
