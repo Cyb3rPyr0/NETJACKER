@@ -34,6 +34,13 @@ const SPOTS: Dictionary = {
 		["trough", Vector3(0.6, 0.94, 0.0), Vector2(0.54, 0.3), Vector2(1.0, 0.0), 5, 8, 1.0],
 		["trough", Vector3(1.8, 0.94, 0.0), Vector2(0.54, 0.3), Vector2(1.0, 0.0), 5, 8, 1.0],
 	],
+	"forge-ladle": [
+		["pool", Vector3(0.0, 1.52, 0.0), 0.47, 8, 16, 1.4],
+		["trough", Vector3(0.0, 0.325, 0.4), Vector2(0.12, 0.11), Vector2(1.0, 0.0), 2, 5, 0.7],
+		["trough", Vector3(0.4, 0.325, 0.4), Vector2(0.12, 0.11), Vector2(1.0, 0.0), 2, 5, 0.7],
+		["fall", Vector3(0.0, 1.63, 0.48), Vector3(0.0, 1.588, 0.76), 0.18, 0.0],
+		["fall", Vector3(0.0, 0.52, 0.4), Vector3(0.0, 0.32, 0.4), 0.08, 0.0],
+	],
 }
 
 static var _made: Dictionary = {}
