@@ -2,6 +2,11 @@ extends RefCounted
 ## Where animated lava sits on enemy parts, in each part's own space.
 
 const SPOTS: Dictionary = {
+	"forge-hauler": [
+		["tip", "trough", Vector3(0.000, 0.540, 0.320), Vector2(0.460, 0.400), 6, 10, 0.90],
+		["tip", "fall", Vector3(0.000, 0.600, -0.060), Vector3(0.000, 0.590, -0.410), 0.130, 3.142],
+		["tip", "fall", Vector3(0.000, 0.590, -0.420), Vector3(0.000, 0.200, -0.480), 0.100, 3.142],
+	],
 	"forge-titan": [
 		["hull", "pool", Vector3(0.000, 1.550, -0.000), 1.120, 10, 18, 1.80],
 		["hull", "fall", Vector3(0.764, 1.730, -1.052), Vector3(0.841, 1.680, -1.157), 0.300, 2.513],
