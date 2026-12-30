@@ -56,6 +56,15 @@ func setup(skeleton: Skeleton3D, bodies: Array[MeshInstance3D]) -> void:
 		add_child(line)
 		_lines.append(line)
 
+## Takes the body's new meshes after a part is swapped.
+func rebind(bodies: Array[MeshInstance3D]) -> void:
+	_bodies = bodies
+	for copy in _copies:
+		(copy.root as Node).queue_free()
+	_copies.clear()
+	for i in COPIES:
+		_copies.append(_make_copy())
+
 func start(direction: Vector3) -> void:
 	_direction = direction
 	_gap_left = 0.0

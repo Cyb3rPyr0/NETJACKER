@@ -8,6 +8,10 @@ const Hold := preload("res://scripts/render/test_player_hold.gd")
 const Coat := preload("res://scripts/render/test_player_coat.gd")
 const Glow := preload("res://scripts/render/test_player_glow.gd")
 const Trail := preload("res://scripts/render/test_dodge_trail.gd")
+const Rig := preload("res://scripts/render/robot/robot_rig.gd")
+
+## True draws the modular robot. False brings back the original coated character.
+const ROBOT := true
 
 ## Ground speed of the run clip at normal rate, in metres per second.
 const RUN_CLIP_SPEED: float = 5.897
@@ -26,6 +30,8 @@ var _hold: Hold
 var _coat: Coat
 var _skeleton: Skeleton3D
 var _trail: Trail
+## The robot's fitted parts, or null for the original character.
+var rig: Rig
 
 func _ready() -> void:
 	var model: Node3D = MODEL.instantiate() as Node3D
@@ -36,15 +42,23 @@ func _ready() -> void:
 	_anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("run").loop_mode = Animation.LOOP_LINEAR
 	_anim.get_animation("dash").loop_mode = Animation.LOOP_NONE
-	_materials = Toon.paint(model)
-	Toon.mark(model)
 	var parts: Array[MeshInstance3D] = []
 	parts.assign(model.find_children("*", "MeshInstance3D", true, false))
-	Glow.add(model)
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	if ROBOT:
+		# Only the skeleton and its clips are kept.
+		for part in parts:
+			part.get_parent().remove_child(part)
+			part.free()
+		rig = Rig.new(_skeleton)
+		parts = rig.bodies()
+	else:
+		_materials = Toon.paint(model)
+		Toon.mark(model)
+		Glow.add(model)
+		_coat = Coat.new(_skeleton)
 	_hold = Hold.new(_skeleton)
 	_hold.equip("pistol")
-	_coat = Coat.new(_skeleton)
 	_trail = Trail.new()
 	add_child(_trail)
 	_trail.setup(_skeleton, parts)
@@ -56,7 +70,8 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 		_fall = minf(_fall + delta / FALL_TIME, 1.0)
 		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
 		position.y = 0.16 * _fall
-		_coat.advance(delta, 0.0)
+		if _coat != null:
+			_coat.advance(delta, 0.0)
 		_trail.advance(delta, false, _hold.model())
 		return
 	var speed: float = travel.length()
@@ -75,8 +90,16 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	_hold.release()
 	_anim.advance(delta)
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing)
-	_coat.advance(delta, speed)
+	if _coat != null:
+		_coat.advance(delta, speed)
 	_trail.advance(delta, dashing, _hold.model())
+
+## Swaps one robot part. See robot/robot_rig.gd.
+func fit_part(slot: String, id: String, side: String = "") -> bool:
+	if rig == null or not rig.fit(slot, id, side):
+		return false
+	_trail.rebind(rig.bodies())
+	return true
 
 func equip(weapon_id: String) -> void:
 	_hold.equip(weapon_id)
@@ -106,6 +129,8 @@ func face(direction: Vector2) -> void:
 		_target_yaw = _yaw_of(direction)
 
 func set_tint(color: Color) -> void:
+	if rig != null:
+		rig.set_tint(Vector3(color.r, color.g, color.b))
 	for material in _materials:
 		material.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
 
@@ -119,7 +144,8 @@ func reset() -> void:
 	_fall = 0.0
 	rotation = Vector3(0.0, _yaw, 0.0)
 	position.y = 0.0
-	_coat.reset()
+	if _coat != null:
+		_coat.reset()
 	_trail.clear()
 	_anim.play("idle")
 
