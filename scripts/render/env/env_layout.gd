@@ -274,6 +274,13 @@ static func wall_spot(outline: PackedVector2Array, doors: Array, size: Vector3, 
 		spot = _wall_choice(box, false, 1.4 if loose else 2.0, 3.0 if loose else 4.0)
 		if not spot.is_empty():
 			break
+	if spot.is_empty() and not EnvFloor.tube_cells.is_empty():
+		# A cramped room may stand its furnace over the lava tube.
+		var held := EnvFloor.tube_cells
+		EnvFloor.tube_cells = []
+		_loose = true
+		spot = _wall_choice(box, false, 1.4, 3.0)
+		EnvFloor.tube_cells = held
 	_loose = false
 	_spare = 1.0
 	_taken = []
@@ -1146,6 +1153,9 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 				return false
 	for cell in EnvFloor.wet_cells:
 		if _near(core, cell, 1.4):
+			return false
+	for cell in EnvFloor.tube_cells:
+		if _near(core, cell, 0.6):
 			return false
 	for bridge in EnvFloor.bridges_at:
 		if _near(core, bridge, 2.6):

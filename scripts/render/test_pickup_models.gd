@@ -2,6 +2,7 @@ extends Object
 ## Floor pickups and implant chips as small 3D icons, tipped so the camera sees the front.
 
 const Toon := preload("res://scripts/render/test_toon.gd")
+const PlinthDetail := preload("res://scripts/render/test_plinth_detail.gd")
 const BRIGHTEN: float = 1.1
 const SIZE: float = 2.1
 const TILT: float = deg_to_rad(-40.0)
@@ -93,9 +94,10 @@ static func chip(id: String) -> Node3D:
 	return _tipped(model, CHIP_SIZE, CHIP_TILT)
 
 ## The stand under a shop offer or an item-room choice.
-static func plinth() -> Node3D:
+static func plinth(biome: String = "forge") -> Node3D:
 	var model: Node3D = PLINTH.instantiate() as Node3D
 	Toon.paint(model, BRIGHTEN, 0.009, TONES)
+	model.add_child(PlinthDetail.build(biome, TONES, BRIGHTEN))
 	return model
 
 static func _tipped(model: Node3D, size: float, tilt: float) -> Node3D:

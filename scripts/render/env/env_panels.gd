@@ -45,11 +45,11 @@ const PLAIN: Dictionary = {
 }
 ## Forge tiles built on the plain ones with small details added. The letter picks the detail.
 const DETAILED: Dictionary = {
-	"plain-vent": "plain", "plain-hatch": "plain", "plain-tread": "plain", "plain-seam": "plain",
-	"plain-patch": "plain", "plain-mark": "plain", "plain-slots": "plain", "plain-handle": "plain",
-	"split-vent": "split", "split-slots": "split", "split-handle": "split",
-	"quad-vent": "quad", "quad-bolts": "quad", "quad-hatch": "quad",
-	"vent-a": "plain", "vent-b": "plain", "vent-c": "plain",
+	"plain-hatch": "plain", "plain-tread": "plain", "plain-seam": "plain",
+	"plain-patch": "plain", "plain-mark": "plain", "plain-handle": "plain",
+	"split-handle": "split",
+	"quad-bolts": "quad", "quad-hatch": "quad",
+	"lamp": "plain",
 }
 const DETAIL_Y := 0.0955
 ## How far Forge floor tones are pulled toward the middle grey, so the floor sits behind the props.
@@ -58,7 +58,6 @@ const CALM_INK := 0.016
 
 static var _meshes: Dictionary = {}
 static var _calm: ShaderMaterial
-static var _shafts: Dictionary = {}
 static var _paint: ShaderMaterial
 ## Active floor look. The Forge keeps the grey panels.
 static var biome: String = "forge"
@@ -148,9 +147,6 @@ static func _detailed(id: String) -> ArrayMesh:
 	var st := _plain_into(PLAIN[DETAILED[id]])
 	var y := DETAIL_Y
 	match id:
-		"plain-vent":
-			_vent(st, Vector2(0.0, 0.46), Vector2(0.42, 0.13), 3)
-			_seam(st, Vector2(0.0, 0.22), Vector2(0.78, 0.012))
 		"plain-hatch":
 			_inset(st, Vector2(0.18, -0.12), Vector2(0.3, 0.26), 3)
 			_flat(st, Vector2(0.18, 0.06), Vector2(0.1, 0.025), y + 0.004, INK)
@@ -178,29 +174,14 @@ static func _detailed(id: String) -> ArrayMesh:
 				_bar(st, Vector2(-0.36 + i * 0.16, 0.5), 0.1, 0.035, 1.0, y, 8)
 			_flat(st, Vector2(0.38, -0.5), Vector2(0.16, 0.025), y, 2)
 			_flat(st, Vector2(0.32, -0.42), Vector2(0.1, 0.02), y, 3)
-		"plain-slots":
-			for s in [-1.0, 1.0]:
-				_vent(st, Vector2(s * 0.42, 0.0), Vector2(0.1, 0.36), 6)
-			_seam(st, Vector2(0.0, 0.0), Vector2(0.012, 0.5))
 		"plain-handle":
 			_ring(st, Vector2.ZERO, Vector2(0.5, 0.5), 0.012, 4)
 			_inset(st, Vector2(0.0, 0.3), Vector2(0.16, 0.06), 4)
 			_flat(st, Vector2(0.0, 0.3), Vector2(0.12, 0.015), y + 0.004, 2)
-		"split-vent":
-			_vent(st, Vector2(0.41, 0.0), Vector2(0.2, 0.5), 7)
-			for s in [-1.0, 1.0]:
-				_flat(st, Vector2(-0.41, s * 0.62), Vector2(0.025, 0.025), y, 2)
-		"split-slots":
-			for s in [-1.0, 1.0]:
-				_vent(st, Vector2(s * 0.41, 0.5), Vector2(0.22, 0.1), 2)
-				_flat(st, Vector2(s * 0.41, -0.62), Vector2(0.025, 0.025), y, 2)
 		"split-handle":
 			for s in [-1.0, 1.0]:
 				_inset(st, Vector2(s * 0.2, 0.0), Vector2(0.05, 0.16), 4)
 				_seam(st, Vector2(s * 0.41, s * 0.4), Vector2(0.37, 0.012))
-		"quad-vent":
-			_vent(st, Vector2(0.41, 0.41), Vector2(0.22, 0.22), 4)
-			_vent(st, Vector2(-0.41, -0.41), Vector2(0.22, 0.22), 4)
 		"quad-bolts":
 			for c in [Vector2(0.41, 0.41), Vector2(0.41, -0.41), Vector2(-0.41, 0.41), Vector2(-0.41, -0.41)]:
 				for s in [-1.0, 1.0]:
@@ -210,32 +191,15 @@ static func _detailed(id: String) -> ArrayMesh:
 			_inset(st, Vector2(-0.41, 0.41), Vector2(0.2, 0.2), 3)
 			_flat(st, Vector2(-0.41, 0.41), Vector2(0.08, 0.02), y + 0.004, INK)
 			_bar(st, Vector2(0.41, -0.41), 0.2, 0.012, PI * 0.25, y, 4)
-		"vent-a":
-			_vent(st, Vector2.ZERO, Vector2(0.5, 0.34), 5)
-		"vent-b":
-			for s in [-1.0, 1.0]:
-				_vent(st, Vector2(s * 0.27, 0.0), Vector2(0.2, 0.46), 7)
-		"vent-c":
-			_inset(st, Vector2.ZERO, Vector2(0.52, 0.52), 3)
-			for i in 4:
-				for j in 4:
-					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24), Vector2(0.08, 0.08), y + 0.004, 4)
-					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24 - 0.02), Vector2(0.08, 0.06), y + 0.006, INK)
+		"lamp":
+			_inset(st, Vector2(0.0, 0.56), Vector2(0.5, 0.07), 4)
+			_flat(st, Vector2(0.0, 0.56), Vector2(0.44, 0.035), y + 0.004, LAMP)
+			_seam(st, Vector2(0.0, 0.36), Vector2(0.78, 0.012))
+			_inset(st, Vector2(-0.2, -0.2), Vector2(0.28, 0.24), 3)
+			_flat(st, Vector2(-0.2, -0.04), Vector2(0.1, 0.025), y + 0.004, INK)
+			for i in 3:
+				_flat(st, Vector2(0.4, -0.36 + i * 0.14), Vector2(0.14, 0.025), y, 4)
 	return st.commit()
-
-## A small grille sunk into a plate: a rim, a dark well and `slats` bars across it.
-static func _vent(st: SurfaceTool, c: Vector2, h: Vector2, slats: int) -> void:
-	var y := DETAIL_Y
-	_flat(st, c, h + Vector2(0.05, 0.05), y, INK)
-	_flat(st, c, h + Vector2(0.035, 0.035), y + 0.002, 3)
-	_flat(st, c, h, y + 0.004, INK)
-	var pitch := h.y * 2.0 / slats
-	for i in slats:
-		var z := c.y - h.y + (i + 0.5) * pitch
-		_flat(st, Vector2(c.x, z), Vector2(h.x - 0.02, pitch * 0.24), y + 0.006, 1)
-		_flat(st, Vector2(c.x, z - pitch * 0.16), Vector2(h.x - 0.02, pitch * 0.08), y + 0.008, 2)
-	if h.x > 0.3:
-		_flat(st, c, Vector2(0.02, h.y), y + 0.01, 3)
 
 static func _inset(st: SurfaceTool, c: Vector2, h: Vector2, paint: int) -> void:
 	_flat(st, c, h + Vector2(0.016, 0.016), DETAIL_Y, INK)
@@ -302,8 +266,9 @@ static func crusher_pad(count: int) -> ArrayMesh:
 		_flat(st, Vector2(0, z), Vector2(1.94, 0.93), y + 0.002, 2)
 		for s in [-1.0, 1.0]:
 			_flat(st, Vector2(s * 2.24, z), Vector2(0.16, 0.7), y, INK)
+			_flat(st, Vector2(s * 2.24, z), Vector2(0.13, 0.67), y + 0.001, 6)
 			for g in 7:
-				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.04), y + 0.002, 1)
+				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.06), y + 0.002, 1)
 	_meshes[key] = st.commit()
 	return _meshes[key]
 
@@ -339,21 +304,6 @@ static func edge_mesh(id: String) -> ArrayMesh:
 	if biome == "undercity":
 		return EnvBiome.edge_mesh(id, EnvEdge.DEPTH)
 	return _mesh("edge-" + id, Vector3.UP)
-
-## The dark shaft of a hole tile, measured on the model.
-static func hole_bounds(id: String) -> AABB:
-	if not _shafts.has(id):
-		var shaft := AABB()
-		var found: bool = false
-		var arrays: Array = floor_mesh(id).surface_get_arrays(0)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var paints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		for i in points.size():
-			if points[i].y < FLOOR_THICK * 0.5 and roundi(paints[i].r8 / 16.0) == INK:
-				shaft = shaft.expand(points[i]) if found else AABB(points[i], Vector3.ZERO)
-				found = true
-		_shafts[id] = shaft
-	return _shafts[id]
 
 static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	if biome == "undercity":
@@ -469,7 +419,8 @@ static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool
 
 ## A model seen from every side, with an ink line around each of its parts.
 ## Cut into squares of `chunk` metres, so each stretch of a big model gets its own lamps.
-static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
+## Faces lying inside `bare` are left out, to make room for floor tiles.
+static func outlined(source: Mesh, chunk: float = INF, bare: PackedVector2Array = PackedVector2Array()) -> Array[ArrayMesh]:
 	var tools: Dictionary = {}
 	for surface in source.get_surface_count():
 		var paint: int = PAINTS.find(source.surface_get_material(surface).resource_name)
@@ -483,6 +434,18 @@ static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
 			sums[spot] = (sums.get(spot, Vector3.ZERO) as Vector3) + normals[i]
 		var lift: float = 0.0 if paint == 0 else TRIM_LIFT
 		for i in range(0, index.size(), 3):
+			if not bare.is_empty():
+				var mid: Vector3 = (points[index[i]] + points[index[i + 1]] + points[index[i + 2]]) / 3.0
+				if mid.y < 0.5:
+					var centre := Vector2(mid.x, mid.z)
+					var over := Geometry2D.is_point_in_polygon(centre, bare)
+					for j in 3:
+						var p: Vector3 = points[index[i + j]]
+						var near := Vector2(p.x, p.z).move_toward(centre, 0.05)
+						if Geometry2D.is_point_in_polygon(near, bare) and EnvShapes.wall_distance(bare, near) > 0.03:
+							over = true
+					if over:
+						continue
 			var face := PackedVector3Array()
 			var line := PackedVector3Array()
 			for j in 3:
@@ -498,6 +461,40 @@ static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
 	for cell in tools:
 		meshes.append((tools[cell] as SurfaceTool).commit())
 	return meshes
+
+## A floor tile laid at `place`, trimmed to the pieces of floor in `inside`.
+static func clipped(id: String, place: Transform3D, inside: Array[PackedVector2Array]) -> ArrayMesh:
+	var arrays: Array = floor_mesh(id).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var st := _start()
+	for piece in inside:
+		var tris := Geometry2D.triangulate_polygon(piece)
+		for t in range(0, tris.size(), 3):
+			var a := piece[tris[t]]
+			var b := piece[tris[t + 1]]
+			var c := piece[tris[t + 2]]
+			var mid := (a + b + c) / 3.0
+			var planes: Array[Plane] = []
+			for pair in [[a, b], [b, c], [c, a]]:
+				var n: Vector2 = (pair[1] - pair[0]).normalized().orthogonal()
+				if n.dot(mid - pair[0]) > 0.0:
+					n = -n
+				planes.append(Plane(Vector3(n.x, 0, n.y), n.dot(pair[0])))
+			for i in range(0, points.size(), 3):
+				var face := PackedVector3Array([place * points[i], place * points[i + 1], place * points[i + 2]])
+				for plane in planes:
+					if face.size() > 2:
+						face = Geometry3D.clip_polygon(face, plane)
+				if face.size() < 3:
+					continue
+				st.set_color(colours[i])
+				st.set_normal(place.basis * normals[i])
+				for k in range(1, face.size() - 1):
+					for corner in [0, k, k + 1]:
+						st.add_vertex(face[corner])
+	return st.commit()
 
 static func _split(tools: Dictionary, face: PackedVector3Array, normal: Vector3, paint: int, chunk: float) -> void:
 	var low := Vector2i.ZERO

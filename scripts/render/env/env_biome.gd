@@ -62,6 +62,7 @@ const FITTINGS: Dictionary = {
 	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
+const PropLava := preload("res://scripts/render/env/env_prop_lava.gd")
 const Layout := preload("res://scripts/render/env/env_layout.gd")
 
 ## Where fire extinguishers may go in the current room: {kind, at, turn}.
@@ -481,7 +482,8 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 		Props.paint_kit(model, str(MODELS[kind]).begins_with("vault"), biome == "forge")
 		size = FITTINGS[kind]
 	else:
-		_panel_paint(model)
+		Props.paint_kit(model, false, true)
+	PropLava.add(model, MODELS[kind])
 	model.scale = Vector3.ONE * 1.15
 	var grown: Vector3 = size * 1.15
 	fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(grown.x, grown.z)})

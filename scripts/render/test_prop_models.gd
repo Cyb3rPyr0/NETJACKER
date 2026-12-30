@@ -22,7 +22,9 @@ const KIT_TONES: Dictionary = {
 ## Darker casing for the Server vault.
 const VAULT_TONES: Dictionary = {"grey": "4a5466", "steel": "66728a", "dark": "2a303c", "white": "a0a8b4"}
 ## Sooty steel and worn safety paint for the Forge.
-const FORGE_TONES: Dictionary = {"grey": "4c4c4e", "steel": "6c6c6e", "dark": "2e2e30", "black": "17171a", "white": "8c8c88", "orange": "74462c", "yellow": "9a7a2e", "glow_amber": "fba21c"}
+const FORGE_TONES: Dictionary = {"grey": "4c4c4e", "steel": "6c6c6e", "dark": "2e2e30", "black": "17171a", "white": "8c8c88", "orange": "74462c", "yellow": "9a7a2e", "glow_amber": "fba21c", "glow_red": "ff3a2a"}
+## Wine upholstery and dark wood for the lounge.
+const LOUNGE_TONES: Dictionary = {"purple": "3a1622", "red": "52202e", "orange": "4a2e22", "yellow": "8a6c34", "dark": "221a20", "grey": "4a4048", "white": "a89880", "glow_red": "ff4a8a", "glow_amber": "ffb060"}
 static var _kits: Dictionary = {}
 
 const PROPS: Dictionary = {
@@ -39,7 +41,7 @@ const PROPS: Dictionary = {
 		"crates": [[Vector3(0.34, 0.22, 0.08), Vector3(0.46, 0.40, 0.42), -22.0], [Vector3(-0.08, 0.68, -0.02), Vector3(0.40, 0.34, 0.36), 18.0], [Vector3(-0.16, 0.26, -0.04), Vector3(0.58, 0.48, 0.52), 0.0]],
 	},
 	"oil-barrel": {"model": preload("res://assets/models/props/oil-barrel.glb"), "solid": Vector3(0.62, 0.9, 0.62), "health": 2.0},
-	"secret": {"model": preload("res://assets/models/props/cabinet.glb"), "solid": Vector3(0.9, 1.1, 0.54), "health": 3.0},
+	"secret": {"model": preload("res://assets/models/props/cabinet.glb"), "solid": Vector3(0.9, 1.1, 0.54), "health": 3.0, "bits": ["grey", "dark", "yellow"]},
 	"explosive-barrel": {"model": preload("res://assets/models/props/explosive-barrel.glb"), "solid": Vector3(0.7, 0.9, 0.7), "health": 2.0},
 	"wood-crate": {
 		"model": preload("res://assets/models/props/wood-crate.glb"), "solid": Vector3(0.8, 0.78, 0.8), "health": 2.0,
@@ -103,7 +105,16 @@ static func build(kind: String) -> Node3D:
 			for i in mesh.mesh.get_surface_count():
 				mesh.set_surface_override_material(i, _wood(mesh.mesh.surface_get_material(i).resource_name, false))
 		return model
-	Toon.paint(model, BRIGHTEN, 0.012, Toon.GREYS)
+	paint_kit(model, false, true)
+	return model
+
+static func lounge(stem: String) -> Node3D:
+	var model: Node3D = (load("res://assets/models/props/lounge-%s.glb" % stem) as PackedScene).instantiate() as Node3D
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		mesh.layers = Toon.DRAW_LAYER
+		for i in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, true))
 	return model
 
 static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -> void:
@@ -113,12 +124,12 @@ static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, vault, forge))
 
-static func _kit(key: String, vault: bool = false, forge: bool = false) -> ShaderMaterial:
-	var id: String = key + str(vault) + str(forge)
+static func _kit(key: String, vault: bool = false, forge: bool = false, home: bool = false) -> ShaderMaterial:
+	var id: String = key + str(vault) + str(forge) + str(home)
 	if not _kits.has(id):
 		var tones := PackedColorArray()
 		for name in KIT_TONES:
-			var swap: Dictionary = FORGE_TONES if forge else (VAULT_TONES if vault else {})
+			var swap: Dictionary = LOUNGE_TONES if home else FORGE_TONES if forge else (VAULT_TONES if vault else {})
 			tones.append(Color(str(swap.get(name, KIT_TONES[name]))))
 		var material := ShaderMaterial.new()
 		material.shader = KIT

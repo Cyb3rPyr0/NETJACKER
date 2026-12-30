@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Mac-10"
+description = "Compact machine pistol. Empties fast at short range."
 damage = 0.6
 spread_degrees = 10.0
 auto_spread_degrees = 6.0

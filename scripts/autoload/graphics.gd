@@ -1,0 +1,149 @@
+extends RefCounted
+## Graphics options. Phones and tablets start on MEDIUM, with 2x anti-aliasing. Computers start on HIGH, with 4x.
+## Only options the player changed are saved, so the rest follow the defaults.
+
+const SECTION := "graphics"
+## Each option: its label, its choices and the names shown for them.
+const OPTIONS: Dictionary = {
+	"aa": ["ANTI-ALIASING", [0, 2, 4, 8], ["OFF", "2X", "4X", "8X"]],
+	"scale": ["RENDER SCALE", [50, 67, 75, 85, 100], ["50%", "67%", "75%", "85%", "100%"]],
+	"shadows": ["SHADOWS", [0, 1, 2], ["OFF", "LOW", "HIGH"]],
+	"lights": ["ROOM LIGHTS", [0, 1, 2], ["OFF", "FEWER", "ALL"]],
+	"glow": ["GLOW", [false, true], ["OFF", "ON"]],
+	"effects": ["EFFECTS", [0, 1], ["REDUCED", "FULL"]],
+	"debris": ["DEBRIS", [false, true], ["OFF", "ON"]],
+	"brightness": ["BRIGHTNESS", [80, 90, 100, 110, 120, 130, 140], ["80%", "90%", "100%", "110%", "120%", "130%", "140%"]],
+	"fps": ["FRAME LIMIT", [30, 60, 90, 120, 144, 0], ["30", "60", "90", "120", "144", "NONE"]],
+	"vsync": ["VSYNC", [false, true], ["OFF", "ON"]],
+	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
+	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
+}
+const PRESETS: Dictionary = {
+	"LOW": {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": false, "effects": 0, "debris": false},
+	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
+	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
+}
+const OTHERS: Dictionary = {"brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true}
+const MSAA: Dictionary = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
+## Nodes that follow these options join one of these groups.
+const LIGHTS_GROUP := "gfx_lights"
+const EFFECTS_GROUP := "gfx_effects"
+const DEBRIS_GROUP := "gfx_debris"
+const VIEW_GROUP := "gfx_view"
+
+## Read by effects and the camera as they run.
+static var full_effects := true
+static var shake := true
+static var live: RefCounted
+
+var mobile := false
+var values: Dictionary = {}
+var _world: Node
+
+func _init(on_mobile: Variant = null) -> void:
+	mobile = is_mobile() if on_mobile == null else bool(on_mobile)
+	values = defaults()
+
+static func is_mobile() -> bool:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	if OS.has_feature("web"):
+		# iPads call themselves Macs, but Macs have no touch screen.
+		return bool(JavaScriptBridge.eval("/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)", true))
+	return false
+
+## Browsers pace frames themselves, and phones are always fullscreen.
+static func offered(key: String) -> bool:
+	return not (key == "vsync" and (OS.has_feature("web") or OS.has_feature("mobile")))
+
+func defaults() -> Dictionary:
+	var d: Dictionary = OTHERS.duplicate()
+	d.merge(PRESETS["MEDIUM" if mobile else "HIGH"])
+	return d
+
+func load_from(cfg: ConfigFile) -> void:
+	values = defaults()
+	for key in OPTIONS:
+		if cfg.has_section_key(SECTION, key):
+			var v: Variant = cfg.get_value(SECTION, key)
+			if typeof(v) == typeof(values[key]) and v in OPTIONS[key][1]:
+				values[key] = v
+
+func save_to(cfg: ConfigFile) -> void:
+	var usual := defaults()
+	for key in values:
+		if values[key] != usual[key]:
+			cfg.set_value(SECTION, key, values[key])
+
+## The preset these values match, or "CUSTOM".
+func preset() -> String:
+	for id in PRESETS:
+		if PRESETS[id].keys().all(func(key: String) -> bool: return values[key] == PRESETS[id][key]):
+			return id
+	return "CUSTOM"
+
+func use_preset(id: String) -> void:
+	values.merge(PRESETS[id], true)
+
+func step(key: String, by: int) -> void:
+	var choices: Array = OPTIONS[key][1]
+	values[key] = choices[posmod(choices.find(values[key]) + by, choices.size())]
+
+func shown(key: String) -> String:
+	return OPTIONS[key][2][OPTIONS[key][1].find(values[key])]
+
+## The scene holding the world's environment and key light.
+func attach(world: Node) -> void:
+	_world = world
+	apply()
+
+func apply() -> void:
+	full_effects = values.effects == 1
+	shake = values.shake
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var view := tree.root
+	view.msaa_3d = MSAA[values.aa]
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = values.scale / 100.0
+	Engine.max_fps = values.fps
+	if offered("vsync"):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
+	RenderingServer.directional_shadow_atlas_set_size(2048 if values.shadows == 1 else 4096, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if values.shadows == 1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	for group in [LIGHTS_GROUP, EFFECTS_GROUP, DEBRIS_GROUP, VIEW_GROUP]:
+		for node in tree.get_nodes_in_group(group):
+			fit(node)
+	if _world == null or not is_instance_valid(_world):
+		return
+	var key := _world.get_node_or_null("KeyLight") as DirectionalLight3D
+	if key != null:
+		key.shadow_enabled = values.shadows > 0
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if values.shadows == 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var holder := _world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if holder != null and holder.environment != null:
+		holder.environment.glow_enabled = values.glow
+		holder.environment.adjustment_enabled = values.brightness != 100
+		holder.environment.adjustment_brightness = values.brightness / 100.0
+
+## Puts a node under these options and applies them to it now.
+static func follow(node: Node, group: String) -> void:
+	node.add_to_group(group)
+	if live != null:
+		live.fit(node)
+
+func fit(node: Node) -> void:
+	if node.is_in_group(VIEW_GROUP):
+		(node as SubViewport).msaa_3d = MSAA[values.aa]
+		return
+	if node.is_in_group(EFFECTS_GROUP):
+		(node as Node3D).visible = values.effects == 1
+	elif node.is_in_group(DEBRIS_GROUP):
+		(node as Node3D).visible = values.debris
+	elif node.is_in_group(LIGHTS_GROUP):
+		var i := 0
+		for child in node.get_children():
+			if child is OmniLight3D:
+				child.visible = values.lights == 2 or (values.lights == 1 and i % 2 == 0)
+				i += 1

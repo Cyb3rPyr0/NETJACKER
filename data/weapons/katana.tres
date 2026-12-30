@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Katana"
+description = "Balanced blade. Clean, quick cuts with real bite."
 melee = true
 damage = 2.5
 magazine_size = 0

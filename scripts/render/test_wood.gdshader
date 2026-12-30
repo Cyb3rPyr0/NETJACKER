@@ -44,6 +44,8 @@ float fbm(vec2 p) {
 }
 
 
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
 void fragment() {
 	vec2 g = UV;
 	vec2 spot = fract(UV2 * 0.5) * 2.0 / 0.9;
@@ -125,7 +127,7 @@ void fragment() {
 	}
 	vec3 c = tone * shade;
 	ALBEDO = c;
-	EMISSION = c * self_light;
+	EMISSION = kind == 6 ? c * self_light : c * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

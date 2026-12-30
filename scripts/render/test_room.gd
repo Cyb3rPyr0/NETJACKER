@@ -1,6 +1,7 @@
 extends Node3D
 ## 3D floor host. The lounge starts the run. One room is built at a time.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const FloorGeneratorScript := preload("res://scripts/floor/floor_generator.gd")
 const PickupScript := preload("res://scripts/render/test_pickup.gd")
 const BreakableScript := preload("res://scripts/render/test_breakable.gd")
@@ -8,6 +9,7 @@ const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const HatchScript := preload("res://scripts/render/test_hatch.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
+const ItemPopup := preload("res://scripts/render/hud/item_popup.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 const PortalScript := preload("res://scripts/render/test_portal.gd")
@@ -75,6 +77,7 @@ const KIT_PROPS: Dictionary = {
 	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
 	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-cart"],
 }
+const LoungeProps := preload("res://scripts/render/test_prop_models.gd")
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -108,6 +111,7 @@ var _middle: Vector3 = Vector3.ZERO
 var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
+var _popup: ItemPopup
 var _menu: CanvasLayer
 var _touch: TouchControls
 var _prompt_left: float = 0.0
@@ -119,7 +123,6 @@ var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
 var _biome: String = "forge"
 var _music: Node
-var _run_started_msec: int = 0
 var _fight_started_msec: int = 0
 var _fight_hurt: bool = false
 var _fight_health: int = 0
@@ -132,10 +135,11 @@ func _ready() -> void:
 	_player.health_changed.connect(_on_player_health)
 	_pause = PauseScript.new()
 	_pause.name = "Pause"
+	_pause.set("player", _player)
 	add_child(_pause)
 	_pause.lounge_requested.connect(_on_pause_lounge)
 	_pause.main_menu_requested.connect(_show_main_menu)
-	_pause.visibility_changed.connect(func() -> void: $Hud.set_messages_shown(not _pause.visible))
+	_pause.visibility_changed.connect(func() -> void: $Hud.visible = not _pause.visible and not _on_main_menu)
 	_menu = MenuScene.instantiate() as CanvasLayer
 	_menu.name = "MainMenu"
 	add_child(_menu)
@@ -149,15 +153,21 @@ func _ready() -> void:
 	_touch.setup(_player, hud)
 	hud.reroll_purchased.connect(_reroll_shop)
 	hud.reroll_dismissed.connect(_dismiss_reroll)
+	_popup = ItemPopup.new()
+	_popup.name = "ItemPopup"
+	add_child(_popup)
+	_popup.closed.connect(_on_popup_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
+	Graphics.live.attach(self)
 	_show_main_menu()
 
 func _show_main_menu() -> void:
 	_on_main_menu = true
 	_in_lounge = false
 	_death_left = -1.0
+	_popup.close()
 	if get_tree().paused:
 		get_tree().paused = false
 	if _pause != null:
@@ -197,6 +207,7 @@ func _on_menu_quit() -> void:
 func _on_touch_changed(on: bool) -> void:
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
+	_popup.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -258,7 +269,7 @@ func _build_lounge_furniture(north_z: float) -> void:
 	var decor := Node3D.new()
 	decor.name = "EnvLounge"
 	add_child(decor)
-	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)), Vector2(Scale.metres(340.0), Scale.metres(180.0)))
+	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)))
 	_lounge_sofa(decor, _lounge_from_2d(Vector2(400, 400)))
 	_lounge_sofa(decor, _lounge_from_2d(Vector2(752, 400)))
 	_lounge_table(decor, _lounge_from_2d(Vector2(576, 360)))
@@ -279,27 +290,30 @@ func _build_lounge_furniture(north_z: float) -> void:
 	decor.add_child(door_label)
 
 
-func _lounge_rug(parent: Node3D, at: Vector3, size: Vector2) -> void:
-	_lounge_box(parent, at + Vector3(0, 0.03, 0), Vector3(size.x, 0.04, size.y), EnvMaterials.paint(Color(0.55, 0.16, 0.28)), false)
+func _lounge_model(parent: Node3D, stem: String, at: Vector3, solid: Vector3 = Vector3.ZERO, lift: float = 0.0) -> void:
+	var model: Node3D = LoungeProps.lounge(stem)
+	model.position = at
+	parent.add_child(model)
+	if solid != Vector3.ZERO:
+		EnvWalls.box(parent, at + Vector3.UP * (lift + solid.y * 0.5), solid, 0.0)
+
+
+func _lounge_rug(parent: Node3D, at: Vector3) -> void:
+	_lounge_model(parent, "rug", at)
+	for mesh: MeshInstance3D in parent.get_child(-1).find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _lounge_sofa(parent: Node3D, at: Vector3) -> void:
-	var width: float = Scale.metres(140.0)
-	var depth: float = Scale.metres(44.0)
-	_lounge_box(parent, at + Vector3(0, 0.28, 0), Vector3(width, 0.56, depth), EnvMaterials.paint(Color(0.28, 0.1, 0.16)), true)
-	_lounge_box(parent, at + Vector3(0, 0.42, -0.04), Vector3(width - 0.28, 0.22, depth - 0.22), EnvMaterials.paint(Color(0.46, 0.16, 0.24)), false)
+	_lounge_model(parent, "sofa", at, Vector3(Scale.metres(140.0), 0.56, Scale.metres(44.0)))
 
 
 func _lounge_table(parent: Node3D, at: Vector3) -> void:
-	var width: float = Scale.metres(96.0)
-	var depth: float = Scale.metres(44.0)
-	_lounge_box(parent, at + Vector3(0, 0.26, 0), Vector3(width, 0.52, depth), EnvMaterials.paint(Color(0.18, 0.1, 0.08)), true)
-	_lounge_box(parent, at + Vector3(0, 0.54, 0), Vector3(width - 0.18, 0.06, depth - 0.14), EnvMaterials.paint(Color(0.32, 0.18, 0.12)), false)
+	_lounge_model(parent, "table", at, Vector3(Scale.metres(96.0), 0.52, Scale.metres(44.0)))
 
 
 func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
-	_lounge_box(parent, at + Vector3(0, 0.7, 0), Vector3(0.12, 1.4, 0.12), EnvMaterials.trim(), true)
-	_lounge_box(parent, at + Vector3(0, 1.48, 0), Vector3(0.28, 0.16, 0.28), EnvMaterials.glow(Color(1.0, 0.72, 0.35), 1.8), false)
+	_lounge_model(parent, "lamp", at, Vector3(0.12, 1.4, 0.12))
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.55, 0.22)
 	glow.light_energy = 1.8
@@ -309,36 +323,9 @@ func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
 
 
 func _lounge_screen(parent: Node3D, at: Vector3) -> void:
-	var width: float = Scale.metres(180.0)
 	var height: float = Scale.metres(56.0)
-	_lounge_box(parent, at + Vector3(0, 1.55, 0), Vector3(width, height, 0.12), EnvMaterials.paint(Color(0.08, 0.05, 0.07)), true)
-	_lounge_box(parent, at + Vector3(0, 1.55, 0.04), Vector3(width - 0.22, height - 0.18, 0.04), EnvMaterials.glow(Color(0.55, 0.18, 0.32), 1.4), false)
+	_lounge_model(parent, "screen", at, Vector3(Scale.metres(180.0), height, 0.12), 1.55 - height * 0.5)
 
-
-func _lounge_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, solid: bool) -> void:
-	if solid:
-		var body := StaticBody3D.new()
-		body.position = pos
-		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = size
-		mesh.mesh = box
-		mesh.material_override = mat
-		body.add_child(mesh)
-		var shape := CollisionShape3D.new()
-		var col := BoxShape3D.new()
-		col.size = size
-		shape.shape = col
-		body.add_child(shape)
-		parent.add_child(body)
-		return
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = pos
-	parent.add_child(mesh)
 
 func _start_floor() -> void:
 	_in_lounge = false
@@ -359,7 +346,7 @@ func _start_floor() -> void:
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
 	_play_floor_music()
-	_run_started_msec = Time.get_ticks_msec()
+	Run.stats.begin(str(EnvBiome.NAMES.get(_biome, "THE FORGE")))
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
 	_enter_room(Vector2i(0, 1))
@@ -389,6 +376,9 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_player.global_position.y = 0.0
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
+	if not _visited.has(_cell):
+		Run.stats.add("visited")
+	Run.stats.save()
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -576,12 +566,14 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
 	Run.kills += 1
+	Run.stats.add("kills")
 	if _player != null and _player.has_method("note_kill"):
 		_player.call("note_kill")
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
 	if enemy.get("elite") == true:
+		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
 		if Run.rng.randf() < 0.45:
 			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
@@ -665,6 +657,7 @@ func _physics_process(delta: float) -> void:
 			_floor_clear_left = -1.0
 			_enter_lounge()
 		return
+	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
 	if _locked and _enemies_down():
@@ -775,12 +768,15 @@ func _on_died() -> void:
 	if _on_main_menu:
 		return
 	_show_run_summary("DEAD")
+	Run.stats.finish("deaths")
 	_death_left = 2.6
 
 func _on_room_cleared() -> void:
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
+	Run.stats.add("rooms")
 	if kind == "boss":
+		Run.stats.add("bosses")
 		if not bool(saved.get("boss_drop", false)):
 			saved["boss_drop"] = true
 			var choices: Array = POOL.pick_choices(1, Run.rng)
@@ -820,6 +816,7 @@ func _on_room_cleared() -> void:
 	if _fight_started_msec > 0 and not _fight_hurt:
 		_spawn_pickup(_middle + Vector3(-0.6, 0, 0.6), "scrap", 2)
 		_flash("CLEAN CLEAR")
+		Run.stats.add("clean")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
@@ -927,6 +924,7 @@ func debris_holder() -> Node3D:
 	if not _debris.has(_cell):
 		var made := Node3D.new()
 		made.name = "Debris"
+		Graphics.follow(made, Graphics.DEBRIS_GROUP)
 		_debris[_cell] = made
 	var holder: Node3D = _debris[_cell]
 	if holder.get_parent() == null:
@@ -959,6 +957,7 @@ func _drop_debris() -> void:
 	_debris.clear()
 
 func _exit_tree() -> void:
+	Run.stats.save()
 	for holder in _debris.values():
 		if is_instance_valid(holder) and holder.get_parent() == null:
 			holder.free()
@@ -969,6 +968,7 @@ func _on_smashed(at: Vector3, oil: bool, acid: bool, id: String) -> void:
 	var broken: Array = saved.get("broken", [])
 	if not broken.has(id):
 		broken.append(id)
+		Run.stats.add("props")
 	saved["broken"] = broken
 	if oil:
 		var slicks: Array = saved.get("slicks", [])
@@ -1218,6 +1218,7 @@ func _spawn_market(saved: Dictionary) -> void:
 		saved["market"] = choice
 		_state[_cell] = saved
 	var stand: Node3D = StandScript.new() as Node3D
+	stand.set("biome", _biome)
 	var look: String = "chip" if str(choice.get("kind", "")) != "weapon" else "weapon"
 	var weapon_id: String = ""
 	var data: Resource = choice.get("data") as Resource
@@ -1250,7 +1251,7 @@ func _buy_market(stand: Dictionary) -> void:
 	if node != null:
 		node.queue_free()
 	_stands.erase(stand)
-	_flash("BOUGHT %s" % str(choice.get("display_name", "ITEM")).to_upper())
+	_reveal(choice)
 
 
 func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
@@ -1282,6 +1283,8 @@ func _spawn_item_room(saved: Dictionary) -> void:
 			hatch.call("seal")
 			continue
 		var stand: Node3D = StandScript.new() as Node3D
+		stand.set("biome", _biome)
+		stand.set("biome", _biome)
 		var weapon_id: String = ""
 		var data: Resource = choice.get("data") as Resource
 		if data != null:
@@ -1324,6 +1327,8 @@ func _spawn_shop(saved: Dictionary) -> void:
 			continue
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
 		var stand: Node3D = StandScript.new() as Node3D
+		stand.set("biome", _biome)
+		stand.set("biome", _biome)
 		var kind_id: int = int(data.get("kind"))
 		var look_kind: String = "weapon"
 		var weapon_id: String = ""
@@ -1438,12 +1443,15 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 		"kind": "weapon",
 		"display_name": str(data.get("display_name")),
 		"description": POOL._weapon_text(data),
+		"dropped": true,
 		"data": data,
 	}
 	_spawn_item(at + Vector3(0.8, 0, 0.4), choice)
 
 
 func _use_stand(stand: Dictionary) -> void:
+	if _popup.is_open():
+		return
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "shop":
 		_buy(stand)
@@ -1497,6 +1505,9 @@ func _buy(stand: Dictionary) -> void:
 		granted = _player.add_health_module()
 	if not granted:
 		Run.add_scrap(price)
+		Run.scrap_earned -= price
+		Run.stats.add("scrap", -price)
+		Run.stats.add("spent", -price)
 		_flash("CAN'T BUY")
 		return
 	Sfx.play(self, Sfx.PICKUP, "PickupSfx")
@@ -1509,7 +1520,12 @@ func _buy(stand: Dictionary) -> void:
 	if node != null:
 		node.queue_free()
 	_stands.erase(stand)
-	_flash("BOUGHT %s" % str(data.get("display_name")).to_upper())
+	if kind_id == 1:
+		_reveal({"kind": "weapon", "display_name": str(data.get("display_name")), "data": data.get("weapon")})
+	elif kind_id == 2:
+		_reveal({"kind": "cybernetic", "display_name": str(data.get("display_name")), "description": str(cyber.get("description")), "data": cyber})
+	else:
+		_flash("BOUGHT %s" % str(data.get("display_name")).to_upper())
 
 func _take_choice(stand: Dictionary) -> void:
 	var choice: Dictionary = stand.get("choice", {})
@@ -1531,10 +1547,27 @@ func _take_choice(stand: Dictionary) -> void:
 			var chosen: bool = int(other.get("index", -1)) == index
 			node.call("lower", other.get("hatch"), chosen, 0.0 if chosen else 0.3)
 	_stands.clear()
-	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
+	_reveal(choice)
 
-func on_item_taken(_item: Dictionary) -> void:
-	pass
+func on_item_taken(item: Dictionary) -> void:
+	# Swapping back to a weapon already held this run needs no second reveal.
+	if not bool(item.get("dropped", false)):
+		_reveal(item)
+
+## Pauses the run on a big look at what was just picked up.
+func _reveal(item: Dictionary) -> void:
+	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
+		return
+	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
+	_prompt_left = 0.0
+	$Hud.show_prompt("")
+	$Hud.set_messages_shown(false)
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_popup.open(item)
+
+func _on_popup_closed() -> void:
+	_music.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.set_messages_shown(true)
 
 func _raise_portal(instant: bool) -> void:
 	if _portal != null and is_instance_valid(_portal):
@@ -1575,6 +1608,7 @@ func _check_portal() -> void:
 		return
 	if bool(_portal.call("contains", _player.global_position)):
 		_show_run_summary("FLOOR CLEAR")
+		Run.stats.finish("wins")
 		_floor_clear_left = 2.8
 
 func _owns_cyber(cyber: Resource) -> bool:
@@ -1594,9 +1628,7 @@ func _stop_music() -> void:
 		_music.call("stop_music")
 
 func _show_run_summary(title: String) -> void:
-	var seconds: int = 0
-	if _run_started_msec > 0:
-		seconds = int((Time.get_ticks_msec() - _run_started_msec) / 1000)
+	var seconds: int = int(Run.stats.now("time"))
 	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
 
 

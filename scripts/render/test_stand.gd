@@ -8,6 +8,8 @@ const ITEM_HEIGHT: float = 2.05
 
 var label_text: String = ""
 var sold: bool = false
+## Set before setup. Picks the trim colour.
+var biome: String = "forge"
 
 var _item: Node3D
 var _bob: float = 0.0
@@ -16,7 +18,7 @@ var _lift := Node3D.new()
 func setup(kind: String, text: String, weapon_id: String = "") -> void:
 	label_text = text
 	add_child(_lift)
-	_lift.add_child(Pickups.plinth())
+	_lift.add_child(Pickups.plinth(biome))
 	_item = Look.build(kind, weapon_id)
 	_item.position = Vector3(0, ITEM_HEIGHT, 0)
 	_lift.add_child(_item)

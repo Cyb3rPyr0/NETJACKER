@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Battleaxe"
+description = "Slow, crushing swings. Few things survive the first hit."
 melee = true
 damage = 4.5
 magazine_size = 0

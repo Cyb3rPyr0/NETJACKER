@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Dual Pistols"
+description = "Twice the guns, twice the pace."
 damage = 0.9
 spread_degrees = 2.0
 auto_spread_degrees = 4.0

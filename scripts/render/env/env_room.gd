@@ -47,9 +47,13 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var floor_lamps: Array = []
 	var shell: bool = biome == "forge" and EnvShell.has(theme)
 	EnvFloor.crushers.clear()
+	EnvFloor.tube_cells.clear()
 	EnvFloor.pad = Rect2()
 	if shell:
 		lamps = EnvShell.build(parent, theme, outline, ways)
+		EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
+		# Sunk a little, so the pads under the wares cover the tile details.
+		(parent.get_node("EnvFloor") as Node3D).position.y = -0.016
 	else:
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
@@ -68,7 +72,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
-	EnvLights.build(parent, lamps, theme)
+	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):
 		built.append(_door(parent, ways[i], i))

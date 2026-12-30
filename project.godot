@@ -125,6 +125,7 @@ ability={
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
 limits/opengl/max_lights_per_object=16
+anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
@@ -135,4 +136,12 @@ hatch_a={
 hatch_b={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+room_light={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+room_box={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
 }

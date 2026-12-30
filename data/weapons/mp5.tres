@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "MP5"
+description = "Reliable submachine gun with a deep magazine and quick fire."
 damage = 0.8
 spread_degrees = 2.5
 auto_spread_degrees = 4.0

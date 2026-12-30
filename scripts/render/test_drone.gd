@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Rig := preload("res://scripts/render/test_enemy_model.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const SHOT: PackedScene = preload("res://scenes/render/test_enemy_shot.tscn")
 const DRONE: String = "res://assets/sprites/drone/"
@@ -24,6 +25,7 @@ var health: float = MAX_HEALTH
 var elite: bool = false
 var _player: Node3D
 var _sprite: Sprite3D
+var _rig: Rig
 var _metal: StandardMaterial3D
 var _glow: Sprite3D
 var _eye_light: SpotLight3D
@@ -46,6 +48,18 @@ func _ready() -> void:
 	add_to_group("enemy")
 	add_to_group("flyer")
 	_sprite = $Body
+	_rig = Rig.make("drone") as Rig
+	if _rig != null:
+		_sprite.visible = false
+		_rig.position.y = HOVER
+		add_child(_rig)
+		_build_lights()
+		_eye_light.light_color = _rig.light
+		for lamp in _lamp_lights:
+			lamp.light_color = _rig.light
+		_fire_timer = randf_range(0.7, FIRE_INTERVAL)
+		_hover_time = randf() * TAU
+		return
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_metal.alpha_scissor_threshold = 0.5
@@ -74,6 +88,13 @@ func _ready() -> void:
 	_paint(Color.WHITE)
 
 func _process(_delta: float) -> void:
+	if _rig != null:
+		_rig.face = _face
+		_rig.drift = velocity
+		_rig.charge = 1.0 - clampf(_charge_left / TELEGRAPH, 0.0, 1.0) if _charging else 0.0
+		_rig.position.y = HOVER + sin(_hover_time) * 0.06
+		_place_rig_lights()
+		return
 	_face_camera()
 	_place_lights()
 
@@ -150,12 +171,16 @@ func _shoot() -> void:
 	shot.set("direction", aim)
 	shot.set("speed", BULLET_SPEED)
 	shot.set("damage", BULLET_DAMAGE)
+	if _rig != null:
+		_rig.kick()
 
 func make_elite() -> void:
 	elite = true
 	health = 4.0
 	if _sprite != null:
 		_sprite.scale = Vector3(1.2, 1.2, 1.2)
+	if _rig != null:
+		_rig.scale = Vector3.ONE * 1.2
 	_paint(Color(1.3, 0.9, 0.55))
 
 
@@ -166,6 +191,8 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	Sfx.play(self, Sfx.HIT, "HitSfx")
 	_flash_left = 0.12
 	_paint(Color(2.2, 2.2, 2.2))
+	if _rig != null:
+		_rig.hit()
 	if dir != Vector2.ZERO and knockback > 0.0:
 		_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(knockback)
 	if health <= 0.0:
@@ -179,6 +206,8 @@ func _die() -> void:
 	if _glow != null:
 		_glow.visible = false
 	_set_lights(false)
+	if _rig != null:
+		_rig.die()
 	died.emit()
 	await get_tree().create_timer(0.6).timeout
 	queue_free()
@@ -190,7 +219,7 @@ func _face_dir(dir: Vector3) -> void:
 	_show_facing()
 
 func _show_facing() -> void:
-	if _sprite == null:
+	if _sprite == null or _rig != null:
 		return
 	var sector: int = int(round(_face.angle() / (PI / 4.0))) % 8
 	if sector < 0:
@@ -255,6 +284,16 @@ func _pixel_world(pixel: Vector2) -> Vector3:
 	if _flip:
 		local.x = -local.x
 	return _sprite.global_transform * local
+
+func _place_rig_lights() -> void:
+	if _dead:
+		return
+	var at := _rig.global_transform
+	_eye_light.global_position = at * Vector3(0, 0.1, 0.55)
+	_eye_light.look_at(at * Vector3(0, -0.2, 1.55), Vector3.UP)
+	for i in _lamp_lights.size():
+		_lamp_lights[i].visible = i < 2
+		_lamp_lights[i].global_position = at * Vector3(0.66 if i == 0 else -0.66, -0.3, 0.0)
 
 func _place_lights() -> void:
 	if _sprite == null or _eye_light == null or _dead or _sprite.texture == null:

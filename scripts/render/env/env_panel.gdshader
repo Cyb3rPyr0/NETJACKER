@@ -22,6 +22,8 @@ void vertex() {
 
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
 void fragment() {
 	if (in_hatch(world_at)) {
 		discard;
@@ -33,7 +35,7 @@ void fragment() {
 	int shade = lit > 0.95 ? 3 : (lit > 0.77 ? 2 : (lit > 0.45 ? 1 : 0));
 	vec3 tone = paint == LAMP ? lamp.rgb : tones[paint * 4 + shade].rgb;
 	ALBEDO = tone;
-	EMISSION = tone * (paint == LAMP ? 1.0 : self_light);
+	EMISSION = tone * (paint == LAMP ? vec3(1.0) : self_light * mood(world_at));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

@@ -27,6 +27,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
 void fragment() {
 	vec3 tone = palette[slot].rgb;
 	if (slot >= 12 && slot <= 16) {
@@ -70,7 +72,7 @@ void fragment() {
 		}
 		vec3 c = tone * shade * (1.0 + bevel * 0.15);
 		ALBEDO = c;
-		EMISSION = c * self_light;
+		EMISSION = c * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

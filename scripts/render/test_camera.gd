@@ -4,6 +4,7 @@ extends Camera3D
 @export var target_path: NodePath
 @export var follow_offset: Vector3 = Vector3(0.0, 14.0, 12.0)
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const JOLT_TIME: float = 0.22
 
 var _target: Node3D
@@ -29,6 +30,8 @@ func _physics_process(delta: float) -> void:
 
 ## One short knock of the view, `size` metres at its strongest.
 func jolt(size: float) -> void:
+	if not Graphics.shake:
+		return
 	_jolt = 1.0
 	_jolt_size = size
 

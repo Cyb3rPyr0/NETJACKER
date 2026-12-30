@@ -1,6 +1,6 @@
 class_name EnvShell
 extends RefCounted
-## One-piece floor and walls for the special rooms. The shell leaves a gap at each of the four door spots,
+## One-piece walls for the special rooms. Their floor is laid from tiles. The shell leaves a gap at each of the four door spots,
 ## and every gap takes a wall piece: plain, or with a doorway.
 
 const DIR := "res://assets/models/rooms/"
@@ -92,7 +92,7 @@ static func _parts(theme: String) -> Dictionary:
 		var parts: Dictionary = {}
 		for id in ["shell", "wall_plug", "wall_door"]:
 			var source: Mesh = (scene.find_child(id, true, false) as MeshInstance3D).mesh
-			parts[id] = EnvPanels.outlined(source, CHUNK if id == "shell" else INF)
+			parts[id] = EnvPanels.outlined(source, CHUNK, EnvShapes.outline(theme)) if id == "shell" else EnvPanels.outlined(source)
 			if id == "shell":
 				parts["lamps"] = EnvPanels.lamp_spots(source)
 		scene.free()
