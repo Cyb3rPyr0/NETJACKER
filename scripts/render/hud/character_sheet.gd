@@ -1,5 +1,5 @@
 extends ColorRect
-## Right side of the pause menu: the character, their numbers, weapon and cybernetics.
+## Left side of the pause menu: the character, their numbers, weapon and cybernetics.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const ItemView := preload("res://scripts/render/hud/item_view.gd")
@@ -21,10 +21,8 @@ var _grid: GridContainer
 
 func _init() -> void:
 	color = Color(0.02, 0.025, 0.04, 0.86)
-	anchor_left = 1.0
-	anchor_right = 1.0
 	anchor_bottom = 1.0
-	offset_left = -WIDTH
+	offset_right = WIDTH
 	var pad := Art.group(24, 18, 14)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pad)
