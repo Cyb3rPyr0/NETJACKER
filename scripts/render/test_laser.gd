@@ -131,6 +131,9 @@ func _face_move(move: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	if _knock != Vector3.ZERO:
+		move_and_collide(_knock * delta)
+		_knock = _knock.move_toward(Vector3.ZERO, 20.0 * delta)
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player") as Node3D
 	if _beam_left > 0.0:
@@ -493,13 +496,14 @@ func _try_beam_hit() -> void:
 	var aim: Vector3 = _aim_dir()
 	var point: Vector3 = _player.global_position + Vector3(0.0, 0.6, 0.0)
 	var hit: bool = false
+	var bulk: float = float(_player.get("bulk")) if _player.get("bulk") != null else 0.0
 	# The model's barrels sit higher, so hits are judged from the same grid the sprite used.
 	for origin in (_fallback_barrels() if _rig != null else _barrels()):
 		var along: float = (point - origin).dot(aim)
 		if along < 0.2 or along > BEAM_RANGE:
 			continue
 		var closest: Vector3 = origin + aim * along
-		if closest.distance_to(point) <= HIT_RADIUS:
+		if closest.distance_to(point) <= HIT_RADIUS + bulk:
 			hit = true
 			break
 	if not hit:
@@ -515,6 +519,19 @@ func make_elite() -> void:
 		_sprite.scale = Vector3(1.2, 1.2, 1.2)
 	if _rig != null:
 		_rig.scale = Vector3.ONE * 1.2
+
+var _knock := Vector3.ZERO
+
+func give() -> float:
+	return 0.5
+
+func touch_reach() -> float:
+	return 1.3
+
+## Pushes it away without hurting it.
+func knock(dir: Vector2, push: float) -> void:
+	if not _dead:
+		_knock = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(push) * 0.7
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _dead or amount <= 0.0:

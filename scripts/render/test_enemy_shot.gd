@@ -78,10 +78,22 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	_animate()
 	_hit_items()
+	_hit_bulk()
 	if _hit:
 		return
 	if _travelled >= max_range:
 		queue_free()
+
+## A larger player body is hit before the shot reaches its collider.
+func _hit_bulk() -> void:
+	if _hit:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null or player.get("bulk") == null or float(player.get("bulk")) <= 0.0:
+		return
+	var off := player.global_position - global_position
+	if Vector2(off.x, off.z).length() < 0.4 + WIDTH + float(player.get("bulk")):
+		_on_body_entered(player)
 
 func _hit_items() -> void:
 	for node in get_tree().get_nodes_in_group("floor_item"):

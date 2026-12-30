@@ -108,6 +108,11 @@ static func jolt(host: Node, size: float) -> void:
 	if cam != null and cam.has_method("jolt"):
 		cam.call("jolt", size)
 
+## Extra metres a larger player body reaches into attacks.
+static func bulk(player: Node) -> float:
+	var b: Variant = player.get("bulk") if player != null else null
+	return float(b) if b != null else 0.0
+
 static func hurt(player: Node3D, amount: int, push: Vector3) -> bool:
 	if player == null or amount <= 0 or player.dead or player.invulnerable or player.hit_invulnerable:
 		return false
@@ -326,8 +331,9 @@ static func scorch_lane(host: Node, at: Vector3, d: Vector3, length: float, widt
 		m.material_override.set_shader_parameter("span", length)
 		return m)
 
-static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, arc: float, t := 0.3) -> void:
-	sound(host, "boss-slash" if radius > 3.5 else "foe-slash", false, -7.0 if radius > 3.5 else -9.0)
+static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, arc: float, t := 0.3, loud := true) -> void:
+	if loud:
+		sound(host, "boss-slash" if radius > 3.5 else "foe-slash", false, -7.0 if radius > 3.5 else -9.0)
 	_play(host, flat(at), t, {"yaw": yaw(d)}, func(b):
 		var m := wave(b, SLASH, c, radius, Vector3(0, 0.9, 0))
 		m.material_override.set_shader_parameter("arc", arc)

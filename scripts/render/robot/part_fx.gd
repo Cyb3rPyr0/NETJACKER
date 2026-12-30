@@ -1,6 +1,6 @@
 extends Node3D
-## Lasting effects of installed robot parts: the burn aura, the mark on the last enemy
-## and the stab of the spider legs.
+## Lasting effects of installed robot parts: the burn aura and the mark on the last enemy.
+## Also the shove every weapon has against nearby enemies, which spider legs turn into a damaging stab.
 
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Pulse := preload("res://scripts/render/test_pulse.gd")
@@ -14,7 +14,13 @@ const QUAKE_REACH := 2.8
 const STAB := Color(0.3, 0.85, 1.0)
 const STAB_REACH := 2.3
 const STAB_EVERY := 0.8
-const STAB_PUSH := 220.0
+## Shared by the shove and the stab. Carries an ordinary enemy about 1.3 metres.
+const PUSH := 330.0
+const SHOVE := Color(0.85, 0.9, 1.0)
+## How far past touching distance the shove reaches.
+const SHOVE_REACH := 0.6
+const SHOVE_EVERY := 1.5
+const SHOVE_WIND := 0.06
 
 var burn := 0.0
 var hunt := false
@@ -48,12 +54,12 @@ func set_effects(effects: Dictionary) -> void:
 		_ring(_mark, 1.0, HUNT, 0.82, 1.0)
 	if _mark != null:
 		_mark.visible = false
+	var was := stab
 	stab = float(effects.get("stab", 0.0))
-	if stab <= 0.0:
+	if stab != was or effects.is_empty():
 		_stab_left = -1.0
 		_stab_foe = null
 		_stab_wait = 0.0
-	set_physics_process(burn > 0.0 or hunt or stab > 0.0)
 
 func quake(host: Node, damage: float) -> void:
 	Fx.Sfx.cue(host, "quake", -5.0)
@@ -98,12 +104,12 @@ func _physics_process(delta: float) -> void:
 		if _mark.visible:
 			_mark.global_position = Fx.flat(alive[0].global_position) + Vector3.UP * 0.03
 			_mark.get_child(0).position.y = 2.8 + sin(_time * 6.0) * 0.2
-	if stab > 0.0:
-		_update_stab(delta, host, alive, off)
+	_update_stab(delta, host, alive, off)
 
 func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -> void:
 	_stab_wait -= delta
-	var legs = host.get_node("Body").get("spider")
+	var stabs := stab > 0.0
+	var legs = host.get_node("Body").get("spider") if stabs else null
 	if off or host.get("invulnerable") == true:
 		_stab_left = -1.0
 		_stab_foe = null
@@ -118,34 +124,56 @@ func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -
 		_stab_left -= delta
 		if _stab_left < 0.0:
 			var dir := Fx.flat(_stab_foe.global_position - host.global_position).normalized()
-			if legs == null:
-				Fx.cut(host.get_parent(), host.global_position + Vector3.UP * 0.8, point, STAB, 0.5, 0.15, Fx.STREAK)
-			Fx.sparks(host.get_parent(), point, STAB, -dir)
-			Fx.flash(host.get_parent(), point, STAB, 1.1, 0.12)
-			Fx.Sfx.cue(host, "hit-blade", -7.0, 1.25, 0.1, 0.1)
-			var power := stab * float(host.get("gun_damage_mult")) * float(host.get("melee_mult"))
-			_stab_foe.call("take_damage", power, Vector2(dir.x, dir.z), STAB_PUSH)
+			var way := Vector2(dir.x, dir.z)
+			var foe := _stab_foe
 			_stab_foe = null
+			if stabs:
+				if legs == null:
+					Fx.cut(host.get_parent(), host.global_position + Vector3.UP * 0.8, point, STAB, 0.5, 0.15, Fx.STREAK)
+				Fx.sparks(host.get_parent(), point, STAB, -dir)
+				Fx.flash(host.get_parent(), point, STAB, 1.1, 0.12)
+				Fx.Sfx.cue(host, "hit-blade", -7.0, 1.25, 0.1, 0.1)
+				var power := stab * float(host.get("gun_damage_mult")) * float(host.get("melee_mult"))
+				foe.call("take_damage", power, way, 0.0)
+			else:
+				Fx.flash(host.get_parent(), point, SHOVE, 1.0, 0.12)
+				Fx.puff(host.get_parent(), Fx.flat(point) + Vector3.UP * 0.4, dir * 3.0, Fx.DUST, 0.7, 0.35, 0.6)
+				Fx.Sfx.cue(host, "shove", -9.0, 1.1, 0.1, 0.1)
+			if is_instance_valid(foe) and foe.has_method("knock"):
+				foe.call("knock", way, PUSH)
 		return
 	if _stab_wait > 0.0:
 		return
 	var best: Node3D = null
-	var near := STAB_REACH
+	var near := INF
 	for foe in alive:
 		if foe.get("hidden") == true or not foe.has_method("take_damage"):
 			continue
-		var gap := Fx.flat(foe.global_position - host.global_position).length() - float(foe.get_meta("reach", 0.0))
-		if gap <= near and Fx.wall(host, host.global_position, foe.global_position).is_empty():
-			near = gap
+		var gap := Fx.flat(foe.global_position - host.global_position).length()
+		var reach := STAB_REACH + float(foe.get_meta("reach", 0.0)) + Fx.bulk(host)
+		if not stabs:
+			# A shove is wasted on what cannot be moved, and thieves still get their chance.
+			if not foe.has_method("give") or float(foe.call("give")) <= 0.0 or foe.get("touch") == 0:
+				continue
+			reach = float(foe.call("touch_reach")) + SHOVE_REACH
+		if gap <= reach and gap - reach < near and Fx.wall(host, host.global_position, foe.global_position).is_empty():
+			near = gap - reach
 			best = foe
 	if best == null:
 		return
-	if legs != null and not legs.stab(_stab_point(host, best)):
-		return
+	if stabs:
+		if legs != null and not legs.stab(_stab_point(host, best)):
+			return
+		_stab_wait = STAB_EVERY
+		_stab_left = Spider.RAISE + Spider.THRUST
+		Fx.Sfx.cue(host, "swing-katana", -12.0, 1.4, 0.1, 0.1)
+	else:
+		var to := Fx.flat(best.global_position - host.global_position)
+		host.get_node("Body").call("jab", Vector2(to.x, to.z).normalized())
+		Fx.slash(host.get_parent(), host.global_position, to.normalized(), SHOVE, clampf(to.length(), 1.2, 2.2), 0.7, 0.2, false)
+		_stab_wait = SHOVE_EVERY
+		_stab_left = SHOVE_WIND
 	_stab_foe = best
-	_stab_wait = STAB_EVERY
-	_stab_left = Spider.RAISE + Spider.THRUST
-	Fx.Sfx.cue(host, "swing-katana", -12.0, 1.4, 0.1, 0.1)
 
 ## The near side of the foe's body.
 func _stab_point(host: Node3D, foe: Node3D) -> Vector3:

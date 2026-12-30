@@ -179,10 +179,11 @@ func _physics_process(delta: float) -> void:
 		_spin.rotation.y += delta * 14.0
 	if _player != null and not _hit:
 		var off := Fx.flat(_player.global_position - global_position)
-		var touch := off.length() < radius + 0.3
+		var bulk := Fx.bulk(_player)
+		var touch := off.length() < radius + 0.3 + bulk
 		if wide > 0.0:
 			var l := off.rotated(Vector3.UP, -rotation.y)
-			touch = absf(l.x) < wide and absf(l.z + (l.x / wide) * (l.x / wide) * 0.9) < 0.5
+			touch = absf(l.x) < wide + bulk and absf(l.z + (l.x / wide) * (l.x / wide) * 0.9) < 0.5 + bulk
 		if touch and Fx.hurt(_player, damage, dir):
 			_hit = true
 			if slow > 0.0:

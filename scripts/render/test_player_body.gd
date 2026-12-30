@@ -142,6 +142,13 @@ func track_aim(direction: Vector2) -> void:
 func swing_weapon(direction: Vector2) -> float:
 	return _hold.sweep(_yaw_of(direction) - _yaw)
 
+## A short jab with whatever is held, toward `direction`.
+func jab(direction: Vector2) -> void:
+	var turn := wrapf(_yaw_of(direction) - _yaw, -PI, PI)
+	if absf(turn) > Hold.MAX_AIM_YAW:
+		_target_yaw = _yaw_of(direction)
+	_hold.jab(turn)
+
 func start_dash(direction: Vector2) -> void:
 	_target_yaw = _yaw_of(direction)
 	if spider == null:

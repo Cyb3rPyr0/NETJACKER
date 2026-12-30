@@ -73,7 +73,8 @@ func _burn(delta: float) -> void:
 
 func _try_hit(body: Node3D, here: Vector2, delta: float, player: bool) -> void:
 	var at := Vector2(body.global_position.x, body.global_position.z)
-	if at.distance_to(here) > RADIUS:
+	var bulk: float = float(body.get("bulk")) if player and body.get("bulk") != null else 0.0
+	if at.distance_to(here) > RADIUS + bulk:
 		return
 	var left: float = float(_cool.get(body, 0.0)) - delta
 	if left > 0.0:

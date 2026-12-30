@@ -1244,7 +1244,7 @@ func barrel_blast(at: Vector3, radius: float) -> void:
 		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
 		if offset.length() <= radius + float(body.get_meta("reach", 0.0)):
 			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
-	if _player != null and _flat_distance(at) <= radius:
+	if _player != null and _flat_distance(at) <= radius + FoeFx.bulk(_player):
 		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)
 	for node in get_tree().get_nodes_in_group("breakable"):
 		var prop := node as Node3D

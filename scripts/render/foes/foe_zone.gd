@@ -445,19 +445,20 @@ func end() -> void:
 
 func _holds(off: Vector3) -> bool:
 	var d := off.length()
-	var pad := 0.2
+	var bulk := Fx.bulk(_player)
+	var pad := 0.2 + bulk
 	match shape:
 		DISC:
-			return d < radius + pad * 0.5
+			return d < radius + 0.1 + bulk
 		RING:
 			if gaps > 0.0 and fposmod(angle_difference(rotation.y, Fx.yaw(off)) / TAU * gaps, 1.0) < 0.35:
 				return false
 			return d < radius + pad and d > radius - thick - pad
 		CONE:
-			return d < radius + pad and (d < 0.6 or absf(angle_difference(rotation.y, Fx.yaw(off))) < arc + 0.1)
+			return d < radius + pad and (d < 0.6 + bulk or absf(angle_difference(rotation.y, Fx.yaw(off))) < arc + 0.1 + bulk / maxf(d, 0.6))
 	var l := off.rotated(Vector3.UP, -rotation.y)
 	if shape == SQUARE:
-		return absf(l.x) < radius and absf(l.z) < radius
+		return absf(l.x) < radius + bulk and absf(l.z) < radius + bulk
 	return absf(l.x) < width * 0.5 + pad and l.z > -pad and l.z < length + pad
 
 func _blow(delta: float) -> void:

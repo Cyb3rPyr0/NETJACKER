@@ -34,6 +34,8 @@ const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
 const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
+## How much larger the body is drawn while it has extra bulk.
+const BULK_SIZE: float = 1.25
 
 var aim_direction: Vector2 = Vector2.RIGHT
 ## Aim set by the touch controls. Zero leaves the aim to the cursor.
@@ -51,6 +53,8 @@ var parts: Dictionary = {}
 var melee_mult: float = 1.0
 var spread_mult: float = 1.0
 var magnet_reach: float = 0.0
+## Extra metres out to which enemy attacks reach the body.
+var bulk: float = 0.0
 var _part_fx: PartFx
 var _kill_heal_count: int = 0
 var _dodge_hits: Dictionary = {}
@@ -423,6 +427,8 @@ func _read_parts() -> void:
 	melee_mult = float(parts.get("melee", 1.0))
 	spread_mult = float(parts.get("spread", 1.0))
 	magnet_reach = float(parts.get("magnet", 0.0))
+	bulk = float(parts.get("bulk", 0.0))
+	_body.scale = Vector3.ONE * (BULK_SIZE if bulk > 0.0 else 1.0)
 	_part_fx.set_effects(parts)
 
 ## Called on arriving at each later floor.

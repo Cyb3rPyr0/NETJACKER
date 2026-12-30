@@ -14,6 +14,7 @@ const FRAME: Dictionary = {
 }
 
 ## Per slot, each part's name and any effects it gives. Empty effects do nothing.
+## "stab" adds damage to the close-range shove. "bulk" adds metres to how far out the body can be hit.
 ## Upgrade parts also have a file in data/parts/ for their plain stat changes and description.
 const PARTS: Dictionary = {
 	"core": {"frame": {"name": "Frame chassis", "effects": {}}},
@@ -46,7 +47,7 @@ const PARTS: Dictionary = {
 		"frame": {"name": "Frame legs", "effects": {}},
 		"mantis_legs": {"name": "Mantis Legs", "effects": {}},
 		"piston_legs": {"name": "Piston Legs", "effects": {"shockwave": 2.0}},
-		"spider_legs": {"name": "Spider Legs", "effects": {"stab": 2.0}},
+		"spider_legs": {"name": "Spider Legs", "effects": {"stab": 2.0, "bulk": 0.4}},
 	},
 	"feet": {
 		"frame": {"name": "Frame feet", "effects": {}},

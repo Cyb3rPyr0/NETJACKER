@@ -110,7 +110,7 @@ func _think(delta: float) -> void:
 				Fx.spray(host, at, colour, 4, 7.0)
 	if id == "undercity-leviathan" and not hidden:
 		for s in _segs:
-			if s.visible and Fx.flat(s.global_position - player.global_position).length() < 1.1 and s.global_position.y > 0.5:
+			if s.visible and Fx.flat(s.global_position - player.global_position).length() < 1.1 + Fx.bulk(player) and s.global_position.y > 0.5:
 				Fx.hurt(player, 1, s.global_position.direction_to(player.global_position))
 	if busy or player.dead:
 		return
@@ -450,7 +450,7 @@ func a_crane(_o: Dictionary) -> void:
 		claw.global_position = p + Vector3.UP
 		stretch(cable, top, p + Vector3.UP)
 		Fx.mote(host, p + Vector3.UP, -way * 10.0, colour, 0.25, 0.14, Fx.Bits.SPARK)
-		if Fx.flat(player.global_position - p).length() < 1.3 and not player.invulnerable and not player.dead:
+		if Fx.flat(player.global_position - p).length() < 1.3 + Fx.bulk(player) and not player.invulnerable and not player.dead:
 			caught = true
 			break
 	Fx.flash(host, claw.global_position, colour, 4.0, 0.2)
