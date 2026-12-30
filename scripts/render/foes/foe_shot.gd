@@ -2,9 +2,11 @@ extends Node3D
 ## A themed enemy's projectile. Moves in metres per second.
 
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
+const Kit := preload("res://scripts/render/foes/shot_kit.gd")
+const Glow := preload("res://scripts/render/test_shot_fx.gd")
 const SOUNDS := {"can": "foe-throw", "needle": "foe-needle", "rivet": "foe-rivet", "arrow": "foe-arrow", "card": "foe-card",
 	"chip": "foe-chip", "coin": "foe-coin", "star": "foe-star", "sign": "foe-throw", "dice": "foe-dice",
-	"missile": "foe-missile", "wave": "foe-wave", "bit": "foe-bit"}
+	"syringe": "foe-needle", "missile": "foe-missile", "wave": "foe-wave", "bit": "foe-bit"}
 
 var dir := Vector3.BACK
 var speed := 7.0
@@ -32,6 +34,11 @@ var _age := 0.0
 var _player: Node3D
 var _spin: Node3D
 var _hit := false
+## Regular enemies' shots and the Chief Surgeon's syringes use the richer look.
+var _rich := false
+var _tails: Array[MeshInstance3D] = []
+var _flown := 0.0
+var _tint := Color.WHITE
 
 static func fire(host: Node, at: Vector3, way: Vector3, opts: Dictionary) -> Node3D:
 	var s = load("res://scripts/render/foes/foe_shot.gd").new()
@@ -52,6 +59,10 @@ func _build() -> void:
 	var core := colour.lerp(Color.WHITE, 0.7)
 	_spin = Node3D.new()
 	add_child(_spin)
+	_rich = (not grand and wide == 0.0 and not look in ["sign", "dice", "wave"]) or look == "syringe"
+	if _rich:
+		_dress(r)
+		return
 	var tail := 1.6 if grand else 1.1
 	match look:
 		"can":
@@ -122,6 +133,135 @@ func _build() -> void:
 	if grand and radius >= 0.5:
 		Fx.wave(self, Fx.POOL, colour, radius * 2.5, Vector3(0, 0.1 - Fx.FLY, 0), true, 0.6)
 
+func _dress(r: float) -> void:
+	_tint = colour
+	var tail := clampf(speed * 0.2, 1.2, 3.5)
+	match look:
+		"can":
+			Kit.make(_spin, "can", colour, 1.25)
+			_spin.rotation.z = 0.5
+			_tail(Glow.RIBBON, colour, 0.6, tail * 0.8)
+		"needle", "syringe":
+			Kit.make(_spin, "needle", colour, 1.35 if look == "syringe" else 1.05)
+			_tail(Glow.RIBBON, colour, 0.7 if look == "syringe" else 0.55, tail * 1.2, -0.4)
+		"capsule":
+			Kit.make(_spin, "capsule", colour, 1.3)
+			_tail(Glow.HELIX, colour, 0.6, tail)
+		"rivet":
+			Kit.make(_spin, "rivet", colour, 1.2)
+			_tail(Glow.FLAME, colour, 0.6, tail * 1.2, -0.3)
+		"arrow":
+			Kit.make(_spin, "arrow", colour, 1.2)
+			Glow.glow(self, Glow.PLASMA, colour, 0.9, Vector3(0, 0, 1.1))
+			_tail(Glow.HELIX, colour, 0.9, 5.0, 0.6)
+			_tail(Glow.RIBBON, colour, 0.6, 4.0, -0.8)
+		"card":
+			Kit.make(_spin, "card", colour, 1.15)
+			_tail(Glow.RIBBON, colour, 0.8, tail)
+		"chip", "coin":
+			if look == "coin":
+				_tint = Color("ffc840")
+			var face := Kit.make(_spin, look, _tint, 1.0)
+			face.rotation.x = 0.9
+			_tail(Glow.RIBBON, _tint, 0.55, tail * 0.7, -0.1)
+		"star":
+			Kit.make(_spin, "star", colour, 1.1)
+			Glow.glow(self, Glow.WHIRL, colour, 1.2, Vector3(0, -0.04, 0))
+			_tail(Glow.RIBBON, colour, 0.7, tail)
+		"missile":
+			Kit.make(_spin, "missile", colour, 1.1)
+			Glow.glow(self, Glow.PLASMA, Color("ffb040"), 0.7, Vector3(0, 0, -0.6))
+			_tail(Glow.FLAME, Color("ffb040"), 0.6, 2.2, -0.5)
+		"bit":
+			Kit.make(_spin, "bit", colour, 1.15)
+			_tail(Glow.DATA, colour, 0.6, tail * 1.2, -0.15)
+		"goo":
+			Glow.glow(self, Glow.GOO, colour, r * 2.4)
+			_tail(Glow.FLAME, colour, r * 1.3, tail * 0.8)
+		"neon":
+			Glow.glow(self, Glow.NEON, colour, r * 2.6)
+			_tail(Glow.RIBBON, colour, r * 1.5, tail * 1.2)
+		"wisp":
+			Glow.glow(self, Glow.PLASMA, colour, r * 2.8)
+			_tail(Glow.HELIX, colour, r * 2.0, tail * 1.8)
+		_:
+			Glow.glow(self, Glow.PLASMA, colour, r * 2.8)
+			_tail(Glow.FLAME, colour, r * 1.3, tail + r)
+	if Fx.Bits.Graphics.full_effects:
+		Glow.glow(self, Glow.POOL, _tint, 1.3, Vector3(0, 0.08 - Fx.FLY, 0), 0.7)
+
+func _tail(kind: int, c: Color, w: float, l: float, z := 0.0) -> void:
+	var q := Glow.trail(self, kind, c, w, l, z)
+	Glow.grow(q, 0.0)
+	_tails.append(q)
+
+## Motion and loose bits of a rich shot in flight.
+func _fly(delta: float, step: float) -> void:
+	_flown += step
+	for q in _tails:
+		Glow.grow(q, _flown)
+	match look:
+		"can", "capsule":
+			_spin.rotate_object_local(Vector3.RIGHT, delta * 11.0)
+		"needle", "syringe", "rivet", "arrow", "missile":
+			_spin.rotation.z += delta * (14.0 if look in ["rivet", "arrow"] else 6.0)
+		"card", "star":
+			_spin.rotation.y += delta * 18.0
+		"coin", "chip":
+			_spin.rotation.y += delta * 10.0
+		"bit":
+			_spin.rotate_object_local(Vector3(0.6, 0.8, 0), delta * 8.0)
+	_tick -= delta
+	if _tick > 0.0:
+		return
+	_tick = 0.08 if Fx.Bits.Graphics.full_effects else 0.2
+	var host := get_parent()
+	var at := global_position - dir * 0.3
+	var off := Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1))
+	var pool = Fx.Bits.pool(host)
+	match look:
+		"missile":
+			_tick *= 0.6
+			Fx.puff(host, global_position - dir * 0.7, Vector3.UP * 0.5, Color(0.55, 0.55, 0.58), 0.45, 0.5, 0.6)
+		"rivet":
+			pool.emit(Fx.Bits.SPARK, at, -dir * 3.0 + off * 3.0, 0.25, 0.07, _tint, 10.0, 2.0)
+		"needle", "syringe", "goo":
+			pool.emit(Fx.Bits.CHUNK, at, off * 0.8, 0.4, 0.12, _tint, 12.0, 1.0)
+		"bit":
+			pool.emit(Fx.Bits.CHUNK, at + off * 0.15, Vector3.ZERO, 0.25, 0.13, _tint, 0.0, 0.0)
+		"can":
+			pool.emit(Fx.Bits.MOTE, at, off, 0.3, 0.16, Color(1, 1, 1), -2.0, 1.0)
+		"capsule":
+			pool.emit(Fx.Bits.PLUS, at, off * 0.6, 0.35, 0.18, _tint, 0.0, 1.0)
+		_:
+			pool.emit(Fx.Bits.MOTE, at, off * 0.8, 0.35, 0.2, _tint, 0.0, 2.0)
+
+## What a rich shot leaves where it ends.
+func _shatter() -> void:
+	var host := get_parent()
+	var at := global_position
+	if _age > life:
+		Glow.fizzle(host, at, dir, _tint)
+		return
+	var cols: Array[Color] = [_tint.lerp(Color.WHITE, 0.8), _tint]
+	Glow.sparks(host, at, dir, cols, 1.5 if look == "arrow" else 1.1)
+	match look:
+		"can":
+			Fx.chunks(host, at, _tint, 4, 4.0, 0.18)
+			Fx.chunks(host, at, Color(0.8, 0.82, 0.85), 2, 4.0, 0.14)
+		"needle", "syringe", "goo":
+			Fx.chunks(host, at, _tint, 5, 4.0, 0.16)
+			if look != "goo":
+				Fx.chunks(host, at, Color(0.85, 0.95, 1.0), 3, 4.0, 0.12)
+		"card":
+			Fx.chunks(host, at, Color(0.95, 0.93, 0.9), 4, 4.0, 0.18)
+		"coin", "chip", "bit":
+			Fx.chunks(host, at, _tint, 4, 4.0, 0.16)
+		"arrow", "rivet", "star":
+			Fx.spray(host, at, _tint, 8 if look == "arrow" else 4, 9.0, -dir)
+		"capsule":
+			Fx.rise(host, at, _tint, 0.4, 3, 3.0, Fx.Bits.PLUS)
+
 func _trail(c: Color, w: float, l: float, z := 0.0) -> void:
 	Fx.beam(self, Fx.STREAK, c, w, l, Vector3(0, 0, z - l), true)
 
@@ -165,7 +305,9 @@ func _physics_process(delta: float) -> void:
 				return
 	global_position += step
 	rotation.y = Fx.yaw(dir)
-	if look == "missile":
+	if _rich:
+		_fly(delta, step.length())
+	elif look == "missile":
 		_tick -= delta
 		if _tick <= 0.0:
 			_tick = 0.05 if Fx.Bits.Graphics.full_effects else 0.1
@@ -179,10 +321,11 @@ func _physics_process(delta: float) -> void:
 		_spin.rotation.y += delta * 14.0
 	if _player != null and not _hit:
 		var off := Fx.flat(_player.global_position - global_position)
-		var touch := off.length() < radius + 0.3
+		var bulk := Fx.bulk(_player)
+		var touch := off.length() < radius + 0.3 + bulk
 		if wide > 0.0:
 			var l := off.rotated(Vector3.UP, -rotation.y)
-			touch = absf(l.x) < wide and absf(l.z + (l.x / wide) * (l.x / wide) * 0.9) < 0.5
+			touch = absf(l.x) < wide + bulk and absf(l.z + (l.x / wide) * (l.x / wide) * 0.9) < 0.5 + bulk
 		if touch and Fx.hurt(_player, damage, dir):
 			_hit = true
 			if slow > 0.0:
@@ -194,7 +337,10 @@ func _physics_process(delta: float) -> void:
 		_end()
 
 func _end() -> void:
-	Fx.sparks(get_parent(), global_position, colour, -dir)
+	if _rich:
+		_shatter()
+	else:
+		Fx.sparks(get_parent(), global_position, colour, -dir)
 	if radius >= 0.5 or (look == "missile" and grand):
 		Fx.sound(get_parent(), "blast-small", false, -10.0, 0.15)
 	elif _age <= life:

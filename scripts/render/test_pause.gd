@@ -71,7 +71,7 @@ func _ready() -> void:
 	col.add_child(_stats_button)
 	_graphics_button = _button("GRAPHICS", _show_graphics)
 	col.add_child(_graphics_button)
-	_lounge_button = _button("BACK TO LOUNGE", _lounge)
+	_lounge_button = _button("BACK TO WORKSHOP", _lounge)
 	col.add_child(_lounge_button)
 	col.add_child(_button("MAIN MENU", _menu))
 	var hint := HBoxContainer.new()

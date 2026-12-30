@@ -243,7 +243,21 @@ func _physics_process(delta: float) -> void:
 func _contact_reach() -> float:
 	var reach: float = float(REACH.get(_draw_facing, 1.1))
 	reach *= maxf(_body.scale.x, _body.scale.y)
-	return reach + PLAYER_REACH
+	return reach + PLAYER_REACH + (float(_player.get("bulk")) if _player != null and _player.get("bulk") != null else 0.0)
+
+func give() -> float:
+	return 1.0
+
+func touch_reach() -> float:
+	return _contact_reach()
+
+## Pushes the spider away without hurting it. Knocks it out of a jump.
+func knock(dir: Vector2, push: float) -> void:
+	if _state == State.DEAD:
+		return
+	if _state == State.JUMP:
+		_begin_recover()
+	_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(push)
 
 func _touch_player() -> void:
 	if _player == null or not _player.has_method("take_damage"):

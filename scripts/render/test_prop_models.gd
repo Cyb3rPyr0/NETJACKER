@@ -23,8 +23,8 @@ const KIT_TONES: Dictionary = {
 const VAULT_TONES: Dictionary = {"grey": "4a5466", "steel": "66728a", "dark": "2a303c", "white": "a0a8b4"}
 ## Sooty steel and worn safety paint for the Forge.
 const FORGE_TONES: Dictionary = {"grey": "4c4c4e", "steel": "6c6c6e", "dark": "2e2e30", "black": "17171a", "white": "8c8c88", "orange": "74462c", "yellow": "9a7a2e", "glow_amber": "fba21c", "glow_red": "ff3a2a"}
-## Wine upholstery and dark wood for the lounge.
-const LOUNGE_TONES: Dictionary = {"purple": "3a1622", "red": "52202e", "orange": "4a2e22", "yellow": "8a6c34", "dark": "221a20", "grey": "4a4048", "white": "a89880", "glow_red": "ff4a8a", "glow_amber": "ffb060"}
+## Cool steel and bright paint for the workshop.
+const HUB_TONES: Dictionary = {"white": "aab2bc", "grey": "5e6878", "steel": "7c8696", "dark": "30364a", "black": "161822", "teal": "2c7c88", "red": "a8323a", "green": "3a7048", "yellow": "c09428", "blue": "34508c", "cardboard": "7e5c40", "orange": "c0602a", "glow_red": "ff3a9a", "glow_amber": "ffb030", "screen": "123a58", "purple": "5a3a86", "stone": "2a2e3a", "sewage": "4a5a34", "iron": "4a5058", "brass": "b08a3a"}
 const Join := preload("res://scripts/render/mesh_join.gd")
 static var _kits: Dictionary = {}
 const Later := preload("res://scripts/render/env/themes/kit.gd")
@@ -135,8 +135,8 @@ static func build(kind: String) -> Node3D:
 	paint_kit(model, false, true)
 	return model
 
-static func lounge(stem: String) -> Node3D:
-	var model: Node3D = (load("res://assets/models/props/lounge-%s.glb" % stem) as PackedScene).instantiate() as Node3D
+static func hub(stem: String) -> Node3D:
+	var model: Node3D = Join.scene("res://assets/models/props/hub-%s.glb" % stem).instantiate() as Node3D
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
@@ -164,7 +164,7 @@ static func _kit(key: String, vault: bool = false, forge: bool = false, home: bo
 	if not _kits.has(id):
 		var tones := PackedColorArray()
 		for name in KIT_TONES:
-			var swap: Dictionary = LOUNGE_TONES if home else FORGE_TONES if forge else (VAULT_TONES if vault else {})
+			var swap: Dictionary = HUB_TONES if home else FORGE_TONES if forge else (VAULT_TONES if vault else {})
 			if later_id != "":
 				swap = Later.FLOORS[later_id].TONES
 			tones.append(Color(str(swap.get(name, KIT_TONES[name]))))
@@ -172,6 +172,8 @@ static func _kit(key: String, vault: bool = false, forge: bool = false, home: bo
 		material.shader = KIT
 		material.set_shader_parameter("palette", tones)
 		material.set_shader_parameter("pick", KIT_TONES.keys().find(key))
+		if home:
+			material.set_shader_parameter("clean", true)
 		if later_id != "":
 			material.set_shader_parameter("clean", Later.FLOORS[later_id].LOOK.get("clean", true))
 		if key != "kitglow":

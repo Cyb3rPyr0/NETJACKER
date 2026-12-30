@@ -24,6 +24,8 @@ const SWEEP_HOLD: float = 0.09
 const SWEEP_RETURN: float = 0.16
 const SWEEP_ANGLE: float = deg_to_rad(95.0)
 
+const JAB_TIME: float = 0.28
+const JAB_REACH: float = 0.2
 const FREE_ARM_LIFT: float = deg_to_rad(10.0)
 
 ## Finger curl in degrees: first joint, second joint, index first, index second, thumb swing, thumb bend.
@@ -53,6 +55,9 @@ var _pair: bool = false
 var _firing: String = "R"
 var _kick: float = 0.0
 var _run_weight: float = 0.0
+## Seconds into a jab, or below zero.
+var _jab: float = -1.0
+var _jab_yaw: float = 0.0
 
 func _init(skeleton: Skeleton3D) -> void:
 	_skeleton = skeleton
@@ -103,6 +108,10 @@ func advance(delta: float, running: bool) -> void:
 	if _aim_left <= 0.0:
 		_aim_weight = move_toward(_aim_weight, 0.0, AIM_FADE * delta)
 	_kick = move_toward(_kick, 0.0, delta * KICK_FADE)
+	if _jab >= 0.0:
+		_jab += delta
+		if _jab > JAB_TIME:
+			_jab = -1.0
 	if _sweep_time >= 0.0:
 		_sweep_time += delta
 		if _sweep_time > SWEEP_TIME + SWEEP_HOLD + SWEEP_RETURN:
@@ -115,11 +124,28 @@ func aim(yaw: float) -> void:
 	_aim_weight = 1.0
 	_aim_left = AIM_HOLD
 	_kick = 0.0
+	_jab = -1.0
 	if _pair:
 		_firing = "L" if _firing == "R" else "R"
 	release()
 	_solve()
 	_kick = 1.0
+
+## Thrusts the weapon toward `yaw`. A blade sweeps instead.
+func jab(yaw: float) -> void:
+	if _sweep_time >= 0.0:
+		return
+	if _blade:
+		sweep(yaw)
+		return
+	_jab = 0.0
+	_jab_yaw = clampf(wrapf(yaw, -PI, PI), -MAX_AIM_YAW, MAX_AIM_YAW)
+
+## 0 to 1: how far the jab is out.
+func _jab_out() -> float:
+	if _jab < 0.0:
+		return 0.0
+	return smoothstep(0.0, 0.07, _jab) * (1.0 - smoothstep(0.1, JAB_TIME, _jab))
 
 func track(yaw: float) -> void:
 	yaw = wrapf(yaw, -PI, PI)
@@ -145,6 +171,11 @@ func _solve() -> void:
 	var shoulder_yaw: float = atan2(-line.z, line.x)
 	var eased: float = _aim_weight * _aim_weight * (3.0 - 2.0 * _aim_weight)
 	var yaw: float = _aim_yaw * eased
+	var jab := _jab_out()
+	if jab > 0.0:
+		yaw = lerpf(yaw, _jab_yaw, jab)
+		eased = maxf(eased, jab)
+	var thrust := Vector3(0.0, 0.0, JAB_REACH) * jab
 	var chest: float = yaw + deg_to_rad(lerpf(float(_hold["chest_carry"]), float(_hold["chest_aim"]), eased))
 	var phase: float = 0.0
 	var sweep_weight: float = 0.0
@@ -156,6 +187,9 @@ func _solve() -> void:
 	chest = lerpf(chest, yaw + sweep_yaw * 0.62, sweep_weight)
 	chest = clampf(chest, -MAX_CHEST_YAW, MAX_CHEST_YAW)
 	_twist("spine", chest * 0.45)
+	if jab > 0.0:
+		var spine := _bone("spine")
+		_set_global_basis(spine, Basis(Basis(Vector3.UP, yaw) * Vector3.RIGHT, 0.3 * jab) * _skeleton.get_bone_global_pose(spine).basis)
 	_twist("chest", chest * 0.55)
 	_twist("head", clampf(yaw - chest, -1.1, 1.1))
 
@@ -166,14 +200,14 @@ func _solve() -> void:
 	var place: Vector3 = (_hold["carry"] as Vector3).lerp(_hold.get("run", Vector3.ZERO), free)
 	var one_handed: float = free if _hold.has("support") else 1.0
 	if _pair:
-		_hold_pair(middle, yaw, chest, eased, {"R": swing, "L": left_swing})
+		_hold_pair(middle, yaw, chest, eased, {"R": swing, "L": left_swing}, thrust)
 		return
 	swing *= lerpf(SWING_TWO, SWING_ONE, one_handed)
 	turn.x += swing.z * SWING_PITCH * one_handed
 	turn.y += rad_to_deg(shoulder_yaw) * lerpf(0.55, 0.2, one_handed)
 	var carry := Transform3D(_facing(turn.y, turn.x, turn.z), middle + Basis(Vector3.UP, shoulder_yaw * 0.4) * place + swing)
 	var aim_turn := Basis(Vector3.UP, yaw)
-	var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick
+	var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust
 	var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * _kick, 0.0), middle + aim_turn * ((_hold["aim"] as Vector3) + kick))
 	var weapon: Transform3D = carry if _blade else carry.interpolate_with(held, eased)
 	if sweep_weight > 0.0:
@@ -190,7 +224,7 @@ func _solve() -> void:
 	muzzle = weapon * Transform3D(Basis.IDENTITY, _hold["muzzle"])
 
 ## One gun in each hand. The left side mirrors the right, and only the gun that fired kicks.
-func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings: Dictionary) -> void:
+func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings: Dictionary, thrust: Vector3) -> void:
 	var aim_turn := Basis(Vector3.UP, yaw)
 	for side in ["R", "L"]:
 		var mirror := Vector3(1.0 if side == "R" else -1.0, 1.0, 1.0)
@@ -198,7 +232,7 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 		var swing: Vector3 = swings[side] * SWING_ONE
 		var turn: Vector3 = _hold["carry_turn"]
 		var carry := Transform3D(Basis(Vector3.UP, chest) * _facing(turn.y * mirror.x, turn.x + swing.z * SWING_PITCH, 0.0), middle + Basis(Vector3.UP, chest) * ((_hold["carry"] as Vector3) * mirror) + swing)
-		var place: Vector3 = (_hold["aim"] as Vector3) * mirror + Vector3(0.0, 0.01, -KICK_BACK) * kick
+		var place: Vector3 = (_hold["aim"] as Vector3) * mirror + Vector3(0.0, 0.01, -KICK_BACK) * kick + thrust
 		var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * kick, 0.0), middle + aim_turn * place)
 		var gun: Transform3D = _place_hand(side, carry.interpolate_with(held, eased), Basis(Vector3.UP, chest))
 		(_model.get_node(side) as Node3D).transform = gun

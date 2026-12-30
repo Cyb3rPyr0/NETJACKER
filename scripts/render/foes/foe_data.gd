@@ -9,7 +9,7 @@ const FOES: Dictionary = {
 
 	"market-vendor": {"hp": 6, "speed": 1.8, "r": 0.7, "move": "keep", "near": 6.0, "cost": 1.5, "cool": 2.2, "moves": [["burst", 11, {"n": 4, "look": "can", "speed": 8.0}]]},
 	"market-courier": {"hp": 4, "speed": 3.2, "r": 0.5, "move": "keep", "near": 5.0, "cost": 1.2, "cool": 1.6, "moves": [["dash", 11, {"speed": 15.0, "len": 12.0}]]},
-	"market-signboard": {"hp": 4, "speed": 2.2, "r": 0.55, "move": "keep", "near": 5.5, "cost": 1.2, "cool": 2.2, "moves": [["fan", 10, {"n": 5, "spread": 0.9, "flash": true}]]},
+	"market-signboard": {"hp": 4, "speed": 2.2, "r": 0.55, "move": "keep", "near": 5.5, "cost": 1.2, "cool": 2.2, "moves": [["fan", 10, {"n": 5, "spread": 0.9, "flash": true, "look": "neon"}]]},
 	"market-pickpocket": {"hp": 3, "speed": 5.0, "r": 0.4, "move": "chase", "cost": 1.0, "cool": 0.0, "touch": 0, "moves": [["steal", 1.2, {"take": 5, "flee": 8.0}]]},
 
 	"vault-firewall": {"hp": 6, "speed": 2.4, "r": 0.6, "move": "guard", "cost": 1.5, "cool": 3.0, "one": true, "moves": [["fan", 9, {"n": 3, "spread": 0.5, "look": "bit", "wind": 0.7}]]},
@@ -19,7 +19,7 @@ const FOES: Dictionary = {
 	"vault-node": {"hp": 6, "speed": 0.0, "r": 0.6, "move": "still", "cost": 0, "cool": 9, "heavy": true, "touch": 0, "minion": true, "moves": []},
 
 	"clinic-surgeon": {"hp": 5, "speed": 3.4, "r": 0.55, "move": "chase", "cost": 1.3, "cool": 1.6, "moves": [["lunge", 6.5, {}]]},
-	"clinic-injector": {"hp": 3, "speed": 2.8, "r": 0.5, "move": "keep", "near": 6.5, "cost": 1.0, "cool": 2.0, "fly": true, "moves": [["burst", 11, {"n": 2, "look": "needle", "speed": 10.0, "slow": 0.7}]]},
+	"clinic-injector": {"hp": 3, "speed": 2.8, "r": 0.5, "move": "keep", "near": 6.5, "cost": 1.0, "cool": 2.0, "fly": true, "moves": [["burst", 11, {"n": 2, "look": "needle", "speed": 10.0, "slow": 0.7, "colour": Color("e0187a")}]]},
 	"clinic-defib": {"hp": 5, "speed": 2.8, "r": 0.6, "move": "chase", "cost": 1.3, "cool": 2.2, "moves": [["pulse", 3.2, {"reach": 3.6}]]},
 	"clinic-nurse": {"hp": 4, "speed": 3.0, "r": 0.5, "move": "keep", "near": 7.5, "cost": 1.0, "cool": 2.5, "fly": true, "one": true, "moves": [["heal", 99, {}]]},
 
@@ -46,7 +46,7 @@ const FOES: Dictionary = {
 	"dojo-ronin": {"hp": 6, "speed": 3.0, "r": 0.55, "move": "chase", "near": 3.0, "cost": 1.5, "cool": 1.4, "guard": "parry", "moves": [["lunge", 7.0, {"len": 6.0}]]},
 	"dojo-archer": {"hp": 4, "speed": 2.6, "r": 0.5, "move": "keep", "near": 8.0, "cost": 1.2, "cool": 2.2, "moves": [["arrow", 16, {}]]},
 	"dojo-shinobi": {"hp": 4, "speed": 3.8, "r": 0.5, "move": "circle", "near": 5.0, "cost": 1.3, "cool": 1.8, "moves": [["cloak", 14, {}]]},
-	"dojo-koi": {"hp": 4, "speed": 3.4, "r": 0.6, "move": "circle", "near": 5.5, "cost": 1.2, "cool": 1.8, "fly": true, "moves": [["fan", 12, {"n": 3, "spread": 0.6, "speed": 5.5, "curve": 0.5, "walk": true}]]},
+	"dojo-koi": {"hp": 4, "speed": 3.4, "r": 0.6, "move": "circle", "near": 5.5, "cost": 1.2, "cool": 1.8, "fly": true, "moves": [["fan", 12, {"n": 3, "spread": 0.6, "speed": 5.5, "look": "wisp", "curve": 0.5, "walk": true}]]},
 }
 
 ## Who fights on each floor. "spider", "drone" and "laser" are the older models.

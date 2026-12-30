@@ -88,6 +88,8 @@ func _process(delta: float) -> void:
 func lower(hatch: Node3D, taken: bool, delay: float) -> void:
 	sold = true
 	set_process(false)
+	if _tag != null:
+		(_tag.get_parent() as Node3D).visible = false
 	var kept: Node3D = _item
 	if taken:
 		_item.visible = false

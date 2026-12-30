@@ -10,11 +10,15 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const SLOT_NAMES := {"hat": "HAT", "head": "HEAD", "chest": "CHEST", "arms": "ARMS", "hands": "HANDS", "legs": "LEGS", "feet": "FEET"}
 const WIDTH := 420.0
 const PORTRAIT := Vector2(150, 230)
+## Spider legs need a wider portrait.
+const WIDE := Vector2(185, 230)
 const UP := Color(0.45, 0.9, 0.55)
 
 var _col := VBoxContainer.new()
 var _view := SubViewport.new()
 var _body: Node3D
+var _camera := Camera3D.new()
+var _frame_size := PORTRAIT
 var _held := ""
 var _icons: Dictionary = {}
 var _detail_name: Label
@@ -37,11 +41,10 @@ func _init() -> void:
 	Graphics.follow(_view, Graphics.VIEW_GROUP)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
-	var camera := Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.4
-	camera.position = Vector3(0, 1.12, 8)
-	_view.add_child(camera)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = 2.4
+	_camera.position = Vector3(0, 1.12, 8)
+	_view.add_child(_camera)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.7, -0.5, 0)
 	_view.add_child(sun)
@@ -65,7 +68,7 @@ func show_sheet(player: Node) -> void:
 			icon.get_parent().remove_child(icon)
 	var gun: Node = player.get_node("Weapon")
 	var data := gun.get("weapon") as WeaponData
-	var head := Art.slant("CHARACTER", 26)
+	var head := Art.slant("J4CK", 26)
 	Art.shadow(head, 2.0)
 	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 10), 14, 5, Art.PINK))
 	_col.add_child(head)
@@ -75,14 +78,17 @@ func show_sheet(player: Node) -> void:
 	top.add_theme_constant_override("separation", 14)
 	_col.add_child(top)
 	var frame := Control.new()
-	frame.custom_minimum_size = PORTRAIT
+	var box := _frame_size
+	var wide := box != PORTRAIT
+	frame.custom_minimum_size = box
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.draw.connect(func() -> void:
-		Art.brackets(frame, Rect2(Vector2.ZERO, PORTRAIT), 18, Color(Art.CYAN, 0.7), 2.0)
-		Art.slab(frame, Rect2(14, 20, 122, 190), Color(Art.PINK, 0.1), 0.0, 50)
-		frame.draw_set_transform(Vector2(PORTRAIT.x * 0.5, PORTRAIT.y * 0.96), 0.0, Vector2(1, 0.2))
-		frame.draw_circle(Vector2.ZERO, 62, Color(Art.CYAN, 0.2))
-		frame.draw_arc(Vector2.ZERO, 62, 0, TAU, 48, Color(Art.CYAN, 0.8), 5.0))
+		Art.brackets(frame, Rect2(Vector2.ZERO, box), 18, Color(Art.CYAN, 0.7), 2.0)
+		Art.slab(frame, Rect2(14, 20, box.x - 28, 190), Color(Art.PINK, 0.1), 0.0, 50)
+		var r := box.x * 0.5 - 13.0
+		frame.draw_set_transform(Vector2(box.x * 0.5, box.y * (0.8 if wide else 0.96)), 0.0, Vector2(1, 0.34 if wide else 0.2))
+		frame.draw_circle(Vector2.ZERO, r, Color(Art.CYAN, 0.2))
+		frame.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Art.CYAN, 0.8), 5.0))
 	top.add_child(frame)
 	var portrait := Art.icon(_view.get_texture(), 0)
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -293,6 +299,19 @@ func _pose(weapon_id: String) -> void:
 	for slot in Parts.SLOTS:
 		_body.fit_part(slot, str(worn.get(slot, "")))
 	Toon.unlit(_body)
+	var crawls: bool = _body.get("spider") != null
+	_frame_size = WIDE if crawls else PORTRAIT
+	_view.size = Vector2i(_frame_size * 1.5)
+	if crawls:
+		# Look down a little so all six legs show.
+		var tilt := Basis(Vector3.RIGHT, -0.35)
+		_camera.size = 3.1
+		_camera.transform = Transform3D(tilt, Vector3(0, 0.95, 0) + tilt * Vector3(0, 0, 8))
+		_body.get("spider").reset()
+		_body.animate(0.05, Vector2.ZERO, false)
+	else:
+		_camera.size = 2.4
+		_camera.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.12, 8))
 	if _held != weapon_id:
 		_held = weapon_id
 		_body.equip(weapon_id)

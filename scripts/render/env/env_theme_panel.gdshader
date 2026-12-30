@@ -13,7 +13,7 @@ uniform int chase = -1;
 uniform float wear = 0.1;
 // Slot showing a train rushing past behind glass, or -1.
 uniform int rush = -1;
-// What shows through that slot: 0 a passing train, 1 deep space.
+// What shows through that slot: 0 a passing train, 1 deep space, 2 a neon city in the rain.
 uniform int view = 0;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
@@ -73,6 +73,41 @@ void fragment() {
 			c = pl * (0.08 + 0.8 * lit);
 		}
 		c += vec3(0.2, 0.4, 0.7) * (1.0 - smoothstep(0.0, 0.12, abs(d - 1.0))) * 0.6;
+		ALBEDO = c * 0.3;
+		EMISSION = c;
+	} else if (slot == rush && view == 2) {
+		vec2 p = vec2(world_at.x + world_at.z, world_at.y);
+		float up = clamp((p.y - 0.6) / 1.4, 0.0, 1.0);
+		vec3 c = mix(vec3(0.85, 0.2, 0.55), vec3(0.1, 0.08, 0.32), smoothstep(0.0, 0.95, up));
+		for (int i = 0; i < 2; i++) {
+			float k = i == 0 ? 3.2 : 1.9;
+			float u = p.x * k + float(i) * 7.3;
+			float id = floor(u);
+			float h = hash(vec2(id, float(i)));
+			float top = (i == 0 ? 1.25 : 0.95) + h * (i == 0 ? 0.6 : 0.65);
+			if (p.y < top && fract(u) < 0.9) {
+				c = i == 0 ? vec3(0.14, 0.08, 0.24) : vec3(0.04, 0.04, 0.1);
+				vec2 q = vec2(fract(u) * (i == 0 ? 4.0 : 6.0), p.y * 14.0);
+				vec2 w = floor(q) + id * 13.0;
+				float on = step(0.5, hash(w)) * step(0.3, fract(q.x)) * step(0.35, fract(q.y));
+				float pick = hash(vec2(id, 3.0 + float(i)));
+				vec3 lit = pick < 0.4 ? vec3(0.2, 0.8, 1.0) : (pick < 0.7 ? vec3(1.0, 0.3, 0.7) : vec3(1.0, 0.7, 0.3));
+				c += lit * on * (i == 0 ? 0.5 : 1.0);
+				if (i == 1 && h > 0.55 && abs(fract(u) - 0.2) < 0.06 && p.y > top - 0.5 && p.y < top - 0.1) {
+					c = lit * (0.8 + 0.2 * sin(TIME * 3.0 + id));
+				}
+			}
+		}
+		// Traffic drifting between the towers.
+		for (int i = 0; i < 2; i++) {
+			float lane_y = 1.45 + float(i) * 0.25;
+			float u = fract((p.x + TIME * (i == 0 ? 0.9 : -0.7)) / 3.7 + float(i) * 0.4);
+			float car = (1.0 - smoothstep(0.0, 0.03, abs(u - 0.5))) * (1.0 - smoothstep(0.0, 0.025, abs(p.y - lane_y)));
+			c += (i == 0 ? vec3(1.0, 0.9, 0.7) : vec3(1.0, 0.25, 0.3)) * car;
+		}
+		vec2 r = vec2(p.x * 9.0 + p.y * 1.5, p.y * 1.5 + TIME * 4.0);
+		float drop = step(0.8, hash(vec2(floor(r.x), 1.0))) * step(0.75, fract(r.y + hash(vec2(floor(r.x), 2.0)))) * step(0.7, fract(r.x));
+		c += vec3(0.25, 0.3, 0.45) * drop;
 		ALBEDO = c * 0.3;
 		EMISSION = c;
 	} else if (slot == rush) {

@@ -23,6 +23,7 @@ const BOSSES: Dictionary = {
 	"dojo-shogun": {"title": "SHOGUN", "hp": 60, "speed": 3.4, "r": 1.4, "move": "chase", "near": 3.5, "cool": 0.9,
 		"p1": ["combo", "iaido", "stance"], "p2": ["crescent", "leap", "echo", "combo", "iaido"], "rage": "THE SECOND BLADE"},
 }
+const Clinic := preload("res://scripts/render/foes/clinic_fx.gd")
 const WATER := Color(0.2, 0.55, 0.6)
 
 var phase := 1
@@ -79,6 +80,17 @@ func _ready() -> void:
 	if id == "casino-house":
 		d.turn = 3.0
 
+## Takes its opening place and faces the player before the fight starts.
+func settle() -> void:
+	if _outside:
+		global_position = Vector3(global_position.x, 0, _edge + 0.6)
+		face(Vector3.BACK)
+	else:
+		look()
+	_rig.face = Vector2(aim.x, aim.z)
+	_rig.snap()
+	_follow_trail()
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if health <= 0.0 or d.get("decoy", false):
@@ -99,7 +111,7 @@ func _think(delta: float) -> void:
 				Fx.spray(host, at, colour, 4, 7.0)
 	if id == "undercity-leviathan" and not hidden:
 		for s in _segs:
-			if s.visible and Fx.flat(s.global_position - player.global_position).length() < 1.1 and s.global_position.y > 0.5:
+			if s.visible and Fx.flat(s.global_position - player.global_position).length() < 1.1 + Fx.bulk(player) and s.global_position.y > 0.5:
 				Fx.hurt(player, 1, s.global_position.direction_to(player.global_position))
 	if busy or player.dead:
 		return
@@ -154,6 +166,11 @@ func _turn() -> void:
 	_rig.charge = 0.0
 	_rig.phase(2)
 	thump(0.3)
+	if id == "clinic-chief":
+		Clinic.arcs(host, heart, 8.0, 10)
+		Clinic.burst(host, heart, Clinic.CROSS, Clinic.RED, 10.0, 0.8)
+		Clinic.shock(host, heart, Clinic.RED, 10.0, 0.7)
+		Clinic.bits(host, heart, Clinic.RED, 20, 16.0, Fx.Bits.PLUS, 0.8, 1.0)
 	Fx.flash(host, heart, colour, 14.0, 0.35)
 	Fx.blast(host, heart, colour, 9.0, 0.5)
 	Fx.column(host, heart, colour, 7.0, 14.0, 0.7)
@@ -230,6 +247,9 @@ func _finale() -> void:
 		var at := heart + Fx.way(i * 2.4) * radius * randf_range(0.5, 1.2) + Vector3.UP * randf_range(-1.2, 1.5)
 		Fx.blast(host, at, colour if i % 2 else Color(1.0, 0.6, 0.2), randf_range(3.0, 4.5), 0.35, {"delay": i * 0.07})
 	var last := {"delay": 0.55}
+	if id == "clinic-chief":
+		Clinic.burst(host, heart, Clinic.CROSS, Clinic.RED, 12.0, 0.9, Clinic.CYAN, 0.55)
+		Clinic.shock(host, heart, Clinic.RED, 13.0, 0.8, Clinic.CYAN, 0.55)
 	Fx.blast(host, heart, colour, 9.0, 0.6, last)
 	Fx.flash(host, heart, colour, 16.0, 0.4, last)
 	Fx.column(host, heart, colour, 5.0, 14.0, 0.8, last)
@@ -439,7 +459,7 @@ func a_crane(_o: Dictionary) -> void:
 		claw.global_position = p + Vector3.UP
 		stretch(cable, top, p + Vector3.UP)
 		Fx.mote(host, p + Vector3.UP, -way * 10.0, colour, 0.25, 0.14, Fx.Bits.SPARK)
-		if Fx.flat(player.global_position - p).length() < 1.3 and not player.invulnerable and not player.dead:
+		if Fx.flat(player.global_position - p).length() < 1.3 + Fx.bulk(player) and not player.invulnerable and not player.dead:
 			caught = true
 			break
 	Fx.flash(host, claw.global_position, colour, 4.0, 0.2)
@@ -612,67 +632,256 @@ func a_overload(_o: Dictionary) -> void:
 
 # --- Chief Surgeon ---
 
+## Gathers power at the muzzle while the boss winds up.
+func _scrub_in(t: float, c: Color, c2 := Clinic.CYAN, track := true) -> void:
+	var orb := Clinic.glow(self, Clinic.CHARGE, c, 0.1, Vector3.ZERO, c2)
+	Fx.sound(host, "boss-wind", false, -11.0, 0.4, clampf(0.8 / t, 0.6, 1.6))
+	var left := t
+	while left > 0.0:
+		if track:
+			look()
+		_rig.charge = 1.0 - left / t
+		orb.position = muzzle() - global_position
+		orb.scale = Vector3.ONE * (0.8 + 1.6 * _rig.charge)
+		if Graphics.full_effects or randf() < 0.5:
+			Fx.gather(host, muzzle(), c, 3.5, 1)
+		left -= await tick
+	_rig.charge = 0.0
+	_rig.kick()
+	orb.queue_free()
+	Clinic.burst(host, muzzle(), Clinic.GLINT, c, 5.0, 0.25, c2)
+
+func _twist(side: float) -> void:
+	var tw: Tween = _rig.create_tween()
+	_rig.twirl = -0.8 * side
+	tw.tween_property(_rig, "twirl", 0.8 * side, 0.15)
+	tw.tween_property(_rig, "twirl", 0.0, 0.2)
+
 func a_cross(_o: Dictionary) -> void:
 	for n in (3 if phase == 2 else 2):
 		look()
-		var c: Vector3 = player.global_position
+		var c: Vector3 = Fx.flat(player.global_position)
 		var base := Fx.yaw(aim) + PI / 4 * (n % 2)
+		var held := Node3D.new()
+		add_child(held)
+		var blades: Array = []
 		for i in 2:
 			var w := Fx.way(base + i * PI / 2)
-			lane(c - w * 9.0, w, 18.0, 1.3, 0.75, {"live": 0.2, "beam": 0.8, "look": "cut"})
-		await wind(0.75, false)
-		Fx.flash(host, c + Vector3.UP, colour, 6.0, 0.25)
+			lane(c - w * 9.0, w, 18.0, 1.3, 0.75, {"live": 0.2, "beam": 0.8, "look": "scalpel"})
+			# A blade rises beside the surgeon, then flies to the start of its cut.
+			var b := Node3D.new()
+			held.add_child(b)
+			b.top_level = true
+			Clinic.Kit.make(b, "scalpel", Clinic.RED, 1.1).rotation.z = 0.3
+			var link := Clinic.beam(held, Clinic.GUIDE, Clinic.RED, 0.5)
+			link.top_level = true
+			var side := aim.cross(Vector3.UP) * (2.8 if i == 0 else -2.8)
+			blades.append([b, link, global_position + side + Vector3.UP * 3.5, c - w * 9.0 + Vector3.UP * 1.1, Fx.yaw(w)])
+		var mark := Node3D.new()
+		held.add_child(mark)
+		mark.top_level = true
+		mark.global_position = c
+		Clinic.disc(mark, Clinic.RETICLE, Clinic.RED, 1.2, 0.13)
+		Fx.sound(host, "boss-wind", false, -11.0, 0.4)
+		var k := 0.0
+		while k < 1.0:
+			k = minf(k + (await tick) / 0.75, 1.0)
+			_rig.charge = k
+			mark.rotation.y += 0.08
+			mark.scale = Vector3.ONE * lerpf(1.8, 1.0, k)
+			for s: Array in blades:
+				var fly := smoothstep(0.35, 0.85, k)
+				var from: Vector3 = s[2] - Vector3.UP * 2.0 * (1.0 - minf(k * 3.0, 1.0))
+				var b: Node3D = s[0]
+				b.global_position = from.lerp(s[3], fly) + Vector3.UP * sin(fly * PI) * 2.5
+				b.rotation = Vector3(lerpf(-1.2, 0.0, fly), s[4] + (1.0 - fly) * TAU, 0)
+				b.scale = Vector3.ONE * maxf(minf(k * 4.0, 1.0), 0.01)
+				Fx.lay(s[1], muzzle(), b.global_position, 0.5)
+		held.queue_free()
+		_rig.charge = 0.0
+		_rig.kick()
+		_twist(1.0 if n % 2 == 0 else -1.0)
+		Fx.slash(host, global_position, aim, Clinic.RED, 3.6, 1.2, 0.25, false)
+		Clinic.burst(host, c + Vector3.UP, Clinic.CROSS, Clinic.RED, 3.6, 0.4, Clinic.CYAN, 0.06)
+		Clinic.shock(host, c, Clinic.RED, 5.0, 0.45, Clinic.CYAN, 0.06)
+		Fx.jolt(self, 0.1)
 		await wait(0.3)
 	await wait(0.4)
 
 func a_syringes(_o: Dictionary) -> void:
-	await wind(0.6)
+	# Syringes fan out around the surgeon before each volley.
+	var rack := Node3D.new()
+	add_child(rack)
+	var darts: Array[Node3D] = []
+	for i in 8:
+		var s := Node3D.new()
+		rack.add_child(s)
+		Clinic.Kit.make(s, "needle", Clinic.VIOLET, 2.0)
+		darts.append(s)
+	var pose := func(k: float, n: int) -> void:
+		for i in darts.size():
+			var s := darts[i]
+			s.visible = i < n
+			var a := Fx.yaw(aim) + (float(i) / (n - 1) - 0.5) * 2.6
+			s.position = Fx.way(a) * (radius + 0.8 + 1.2 * k) + Vector3.UP * (1.2 + 1.2 * k)
+			s.rotation = Vector3(lerpf(-1.3, 0.35, k), a, k * 6.0)
+			s.scale = Vector3.ONE * maxf(minf(k * 2.0, 1.0), 0.01)
+	pose.call(0.0, 7)
+	var grow := rack.create_tween()
+	grow.tween_method(func(k): pose.call(k, 7), 0.0, 1.0, 0.6)
+	await _scrub_in(0.6, Clinic.VIOLET)
+	grow.kill()
 	for i in 3:
-		fan(look(), 7 + i % 2, 1.3, {"look": "needle", "speed": 10.0, "slow": 0.7})
+		fan(look(), 7 + i % 2, 1.3, {"look": "syringe", "speed": 10.0, "slow": 0.7, "colour": Clinic.VIOLET})
 		_rig.kick()
-		await wait(0.45)
+		var at := global_position + aim * (radius + 0.5) + Vector3.UP
+		Clinic.burst(host, at, Clinic.GLINT, Clinic.VIOLET, 4.5, 0.25)
+		Clinic.shock(host, global_position, Clinic.VIOLET, 4.0, 0.35)
+		for j in 5:
+			var w := aim.rotated(Vector3.UP, (j - 2) * 0.3)
+			Fx.puff(host, at + w, w * 5.0, Color(0.75, 0.6, 0.95), 1.0, 0.4, 0.7)
+			Fx.spray(host, at + w, Clinic.VIOLET, 2, 12.0, w * 2.0)
+		pose.call(0.0, 7)
+		var left := 0.45
+		while left > 0.0:
+			left -= await tick
+			if i < 2:
+				pose.call(clampf(1.0 - left / 0.45, 0.0, 1.0), 7 + (i + 1) % 2)
+	rack.queue_free()
 	await wait(0.4)
 
 func a_scan(_o: Dictionary) -> void:
-	var b := bar(Color(1, 0.2, 0.2), 0.12, Fx.SIGHT)
-	var dot := Fx.glow(self, Fx.FLARE, Color(1, 0.2, 0.2), 2.0)
+	var eye := Vector3.UP * 4.0
+	var b := Clinic.beam(self, Clinic.FAN, Clinic.RED, 3.6)
+	b.top_level = true
+	var core := Clinic.beam(self, Clinic.GUIDE, Clinic.RED, 0.6)
+	core.top_level = true
+	var lens := Clinic.glow(self, Clinic.CHARGE, Clinic.RED, 2.2, eye)
+	var dot := Node3D.new()
+	add_child(dot)
+	dot.top_level = true
+	Clinic.disc(dot, Clinic.RETICLE, Clinic.RED, 1.3, 0.14)
 	var left := 1.2
 	var marks: Array[Vector3] = []
 	while left > 0.0:
-		left -= await tick
+		var dt: float = await tick
+		left -= dt
 		look()
-		stretch(b, global_position + Vector3.UP * 4.0, player.global_position + Vector3.UP * 0.2)
-		dot.global_position = player.global_position + Vector3.UP * 0.4
+		_rig.charge = 0.5
+		var from := global_position + eye
+		var to: Vector3 = player.global_position + Vector3.UP * 0.2
+		Fx.lay(b, from, to, 3.6)
+		Fx.lay(core, from, to, 0.6)
+		dot.global_position = Fx.flat(player.global_position)
+		dot.rotation.y += dt * 4.0
 		if marks.size() < int((1.2 - left) / 0.4) + 1 and marks.size() < 3:
 			marks.append(player.global_position)
 			Fx.sound(host, "lock-on", false, -10.0, 0.3)
-			zone(player.global_position, aim, {"radius": 1.8, "warn": 1.2, "live": 0.3, "drop": "saw"})
+			_rig.kick()
+			Clinic.burst(host, from, Clinic.GLINT, Clinic.RED, 4.0, 0.25)
+			Clinic.shock(host, to, Clinic.RED, 2.6, 0.35)
+			zone(player.global_position, aim, {"radius": 1.8, "warn": 1.2, "live": 0.3, "drop": "saw", "look": "saw"})
+	_rig.charge = 0.0
 	b.queue_free()
+	core.queue_free()
+	lens.queue_free()
 	dot.queue_free()
 	await wait(1.3)
 
 func a_defib(_o: Dictionary) -> void:
-	zone(global_position, aim, {"radius": 3.0, "warn": 0.8, "live": 0.2, "owner_foe": self, "look": "bolt"})
-	await wind(0.8)
+	zone(global_position, aim, {"radius": 3.0, "warn": 0.8, "live": 0.2, "owner_foe": self, "look": "defib"})
+	# Two paddles charge up on either side and slam down with each shock.
+	var rig := Node3D.new()
+	add_child(rig)
+	var pads: Array = []
+	for s in [-1.0, 1.0]:
+		var p := Node3D.new()
+		rig.add_child(p)
+		Clinic.Kit.make(p, "paddle", Clinic.GOLD, 1.3)
+		var cable := Clinic.beam(rig, Clinic.INFUSE, Clinic.BLUE, 0.9)
+		cable.top_level = true
+		pads.append([p, cable, s])
+	var place := func(h: float, size: float, tilt: float) -> void:
+		var side := aim.cross(Vector3.UP)
+		for s: Array in pads:
+			var p: Node3D = s[0]
+			var sx: float = s[2]
+			p.position = side * sx * 3.0 + aim * 0.8 + Vector3.UP * h
+			p.rotation = Vector3(0, Fx.yaw(aim), 0)
+			p.rotate_object_local(Vector3.BACK, sx * tilt)
+			p.scale = Vector3.ONE * maxf(size, 0.01)
+			Fx.lay(s[1], global_position + Vector3.UP * 3.0 + side * sx, p.global_position + Vector3.UP * 1.1, 0.9)
+	place.call(3.5, 0.0, 0.8)
+	var up := rig.create_tween()
+	up.tween_method(func(k): place.call(3.5, k, 0.8), 0.0, 1.0, 0.3)
+	var spark := [0.0]
+	var zap := func(dt: float) -> void:
+		spark[0] -= dt
+		if spark[0] <= 0.0:
+			spark[0] = 0.12
+			Clinic.bolt(host, pads[0][0].global_position, pads[1][0].global_position, 1.6, 0.12)
+	var k := 0.0
+	Fx.sound(host, "boss-wind", false, -11.0, 0.4)
+	while k < 0.8:
+		var dt: float = await tick
+		k += dt
+		look()
+		_rig.charge = k / 0.8
+		if k > 0.3:
+			place.call(3.5 + (k - 0.3) * 2.0, 1.0, 0.8 * (1.0 - (k - 0.3) / 0.5))
+			zap.call(dt)
+		Fx.gather(host, pads[randi() % 2][0].global_position, Clinic.BLUE, 2.5, 1)
+	up.kill()
+	_rig.charge = 0.0
 	for i in 3:
-		wave(global_position, 16.0, 8.0, {"thick": 0.7, "gaps": 4.0, "look": "bolt"})
-		Fx.arcs(host, global_position + Vector3.UP * 3.5, colour, 5.0, 6)
-		Fx.flash(host, global_position + Vector3.UP * 3.5, colour, 7.0, 0.25)
-		thump(0.1)
-		await wait(0.8)
+		_rig.kick()
+		place.call(0.3, 1.0, 0.0)
+		wave(global_position, 16.0, 8.0, {"thick": 0.7, "gaps": 4.0, "look": "defib"})
+		Clinic.arcs(host, global_position + Vector3.UP * 3.5, 5.5, 6)
+		Clinic.burst(host, global_position + Vector3.UP * 3.5, Clinic.CROSS, Clinic.BLUE, 4.0, 0.4, Clinic.GOLD)
+		for s: Array in pads:
+			var at: Vector3 = s[0].global_position
+			Clinic.burst(host, at + Vector3.UP * 0.5, Clinic.GLINT, Clinic.BLUE, 4.5, 0.3, Clinic.GOLD)
+			Fx.spray(host, at, Clinic.GOLD, 10, 11.0)
+			Clinic.shock(host, at, Clinic.BLUE, 2.5, 0.3, Clinic.GOLD)
+		thump(0.12)
+		var left := 0.8
+		while left > 0.0:
+			var dt: float = await tick
+			left -= dt
+			var t := 1.0 - left / 0.8
+			if i < 2:
+				place.call(lerpf(0.3, 4.2, smoothstep(0.15, 0.8, t)), 1.0, 0.0)
+				_rig.charge = smoothstep(0.3, 1.0, t)
+				if t > 0.5:
+					zap.call(dt)
+			else:
+				place.call(lerpf(0.3, 3.0, t), 1.0 - smoothstep(0.4, 1.0, t), 0.0)
+		_rig.charge = 0.0
+	rig.queue_free()
 	await wait(0.4)
 
 func a_mend(_o: Dictionary) -> void:
 	_mended += 1
 	say("INTERRUPT THE HEAL")
 	_channel = 0.0
-	var green := Color(0.4, 1.0, 0.6)
+	var green: Color = Clinic.GREEN
 	_rig.tint = Color(green, 0.3)
-	var z = zone(global_position, aim, {"radius": 3.5, "warn": 4.0, "live": 0.1, "harmless": true, "colour": green, "owner_foe": self})
-	var aura := Fx.drawn(z, "tube", Fx.paint(Fx.WAVE, Fx.WALL, green, false, 0.8), Vector3(3.0, 2.2, 3.0))
+	var z = zone(global_position, aim, {"radius": 3.5, "warn": 4.0, "live": 0.1, "harmless": true, "colour": green, "owner_foe": self, "look": "mend"})
+	var aura := Fx.drawn(z, "tube", Clinic.paint(Clinic.FLAT, Clinic.SEAL_WALL, green), Vector3(3.3, 3.0, 3.3))
 	aura.material_override.set_shader_parameter("span", 20.0)
+	var drips: Array = []
+	for i in 3:
+		var can := Node3D.new()
+		z.add_child(can)
+		Clinic.Kit.make(can, "drip", green, 1.3)
+		var line := Clinic.beam(z, Clinic.INFUSE, green, 1.0)
+		line.top_level = true
+		drips.append([can, line])
+	Clinic.shock(host, global_position, green, 5.0, 0.5)
 	var left := 4.0
 	var beat := 0.0
+	var pulse := 0.0
 	var hum := Fx.sound(self, "channel", false, -8.0)
 	if hum != null:
 		hum.process_mode = Node.PROCESS_MODE_INHERIT
@@ -680,16 +889,37 @@ func a_mend(_o: Dictionary) -> void:
 		var dt: float = await tick
 		left -= dt
 		beat -= dt
+		pulse -= dt
+		var gone := 4.0 - left
+		for i in drips.size():
+			var can: Node3D = drips[i][0]
+			var a := gone * 1.5 + i * TAU / 3
+			can.position = Fx.way(a) * 3.6 + Vector3.UP * (3.2 + sin(gone * 3.0 + i) * 0.4)
+			can.rotation.y = -a
+			can.scale = Vector3.ONE * maxf(minf(gone * 3.0, 1.0), 0.01)
+			Fx.lay(drips[i][1], can.global_position - Vector3.UP * 1.0, global_position + Vector3.UP * 2.5, 1.0)
+		z._paint.set_shader_parameter("hurt", clampf(_channel / 6.0, 0.0, 1.0))
 		if beat <= 0.0:
-			beat = 0.15
-			Fx.rise(host, global_position, green, 3.0, 2, 3.0, Fx.Bits.PLUS)
+			beat = 0.12
+			var at := global_position + Fx.way(randf() * TAU) * randf_range(1.5, 3.4) + Vector3.UP * 0.3
+			Fx.mote(host, at, Vector3.UP * randf_range(2.5, 4.5), green, 1.0, randf_range(0.5, 0.8), Fx.Bits.PLUS)
 			Fx.gather(host, global_position + Vector3.UP * 2.5, green, 5.0, 2)
+		if pulse <= 0.0:
+			pulse = 0.8
+			Clinic.shock(host, global_position, green, 4.5, 0.6)
 		_rig.charge = 1.0 - left / 4.0
 	_rig.charge = 0.0
 	_rig.tint = _base_tint
-	if is_instance_valid(z):
-		z.queue_free()
+	var heart := global_position + Vector3.UP * 2.5
 	var stopped := _channel >= 6.0
+	if is_instance_valid(z):
+		for s: Array in drips:
+			var at: Vector3 = s[0].global_position
+			if stopped:
+				Fx.chunks(host, at, green, 8, 7.0, 0.35)
+				Fx.chunks(host, at, Color(0.9, 0.92, 0.95), 5, 6.0, 0.3)
+				Clinic.burst(host, at, Clinic.GLINT, Clinic.RED, 3.5, 0.3)
+		z.queue_free()
 	if is_instance_valid(hum):
 		hum.queue_free()
 	_channel = -1.0
@@ -697,16 +927,22 @@ func a_mend(_o: Dictionary) -> void:
 		say("INTERRUPTED")
 		Fx.Sfx.cue(host, "shield-break", -5.0, 0.8)
 		thump(0.15)
-		Fx.blast(host, global_position + Vector3.UP * 2.5, green, 6.0, 0.4)
-		Fx.chunks(host, global_position + Vector3.UP * 2.5, green, 14, 8.0)
-		Fx.spray(host, global_position + Vector3.UP * 2.5, green, 20, 12.0)
+		_rig.kick()
+		Clinic.burst(host, heart, Clinic.GLINT, Clinic.RED, 7.0, 0.4, Clinic.GOLD)
+		Clinic.shock(host, global_position, Clinic.RED, 6.0, 0.5, Clinic.GOLD)
+		Fx.chunks(host, heart, green, 14, 8.0, 0.4)
+		Fx.spray(host, heart, Clinic.GOLD, 24, 13.0)
+		Fx.puff(host, heart, Vector3.UP * 2.0, Fx.SMOKE, 2.0, 0.8)
 		await wait(1.5)
 	else:
 		heal(max_health * 0.15)
 		label("+", green)
-		Fx.column(host, global_position, green, 6.0, 12.0, 0.7)
-		Fx.shock(host, global_position, green, 6.0, 0.5)
-		Fx.rise(host, global_position, green, 3.0, 16, 5.0, Fx.Bits.PLUS)
+		_rig.kick()
+		Fx.column(host, global_position, green, 7.0, 12.0, 0.7)
+		Clinic.burst(host, heart + Vector3.UP * 1.5, Clinic.CROSS, green, 6.0, 0.8)
+		Clinic.shock(host, global_position, green, 7.0, 0.6)
+		Clinic.shock(host, global_position, green, 5.0, 0.6, Clinic.CYAN, 0.15)
+		Clinic.bits(host, heart, green, 20, 12.0, Fx.Bits.PLUS, 0.8, 1.0)
 
 # --- Sluice Leviathan ---
 

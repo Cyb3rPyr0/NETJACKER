@@ -40,6 +40,8 @@ var walking := true
 var facing := true
 var free_move := false
 var _knock := Vector3.ZERO
+## True while a shove holds the foe off its feet.
+var _shoved := false
 var _side := 1.0
 var _flip := 2.0
 var _detour := 0.0
@@ -216,6 +218,9 @@ func shoot(way: Vector3, o: Dictionary = {}, from := Vector3.INF):
 	s.merge(o, true)
 	if from == Vector3.INF:
 		from = global_position + way * radius * 0.8
+	if not grand and _age - _puffed > 0.1:
+		_puffed = _age
+		Fx.flash(host, Fx.flat(from) + Vector3.UP * Fx.FLY, s.colour, 1.3, 0.12)
 	if grand and _age - _puffed > 0.1:
 		_puffed = _age
 		Fx.flash(host, Fx.flat(from) + Vector3.UP * Fx.FLY, s.colour, 2.6, 0.15)
@@ -249,7 +254,7 @@ func thump(size := 0.1) -> void:
 
 func hit_near(reach: float, dmg := 1, arc := 4.0) -> bool:
 	var t := to_player()
-	if t.length() > reach or (t.length() > 0.3 and aim.angle_to(t) > arc):
+	if t.length() > reach + Fx.bulk(player) or (t.length() > 0.3 and aim.angle_to(t) > arc):
 		return false
 	return Fx.hurt(player, dmg, t)
 
@@ -316,6 +321,9 @@ func _physics_process(delta: float) -> void:
 			face(toward())
 	_knock = _knock.move_toward(Vector3.ZERO, 20.0 * delta)
 	velocity = move + _knock
+	if _shoved:
+		velocity = _knock
+		_shoved = _knock != Vector3.ZERO
 	if free_move:
 		global_position += velocity * delta
 	elif velocity != Vector3.ZERO:
@@ -323,7 +331,7 @@ func _physics_process(delta: float) -> void:
 	global_position.y = 0.0
 	_rig.face = Vector2(aim.x, aim.z)
 	_rig.speed = move.length()
-	if not hidden and touch > 0 and dist() < radius + 0.55:
+	if not hidden and touch > 0 and dist() < radius + 0.55 + Fx.bulk(player):
 		Fx.hurt(player, touch, to_player())
 	_follow_trail()
 
@@ -505,6 +513,7 @@ func make_miniboss() -> void:
 	d = d.duplicate()
 	d.cool = d.cool * 0.7
 	d["heavy"] = true
+	d["chief"] = true
 
 func _blocks(dir: Vector2) -> bool:
 	var g: String = d.get("guard", "")
@@ -545,6 +554,24 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	health_changed.emit(maxf(health, 0.0), max_health)
 	if health <= 0.0:
 		die()
+
+## How far a shove carries this foe, as a share. Zero means it cannot be moved.
+func give() -> float:
+	if grand or hidden or shielded or speed <= 0.0 or d.get("chief", false):
+		return 0.0
+	return 0.5 if d.get("heavy", false) else 1.0
+
+## Distance from its middle at which touching it hurts.
+func touch_reach() -> float:
+	return radius + 0.55
+
+## Pushes the foe away without hurting it. Stops a rush.
+func knock(dir: Vector2, push: float) -> void:
+	var k := give()
+	if k <= 0.0 or health <= 0.0:
+		return
+	_knock = Vector3(dir.x, 0, dir.y).normalized() * Scale.metres(push) * sqrt(k)
+	_shoved = true
 
 func _hit_sound() -> void:
 	Fx.sound(host, "boss-hit" if grand else "foe-hit", false, -7.0, 0.05)
@@ -662,7 +689,7 @@ func a_spray(o: Dictionary) -> void:
 
 func _ammo(o: Dictionary) -> Dictionary:
 	var s := {"speed": o.get("speed", 7.0), "look": o.get("look", "orb")}
-	for k in ["slow", "curve", "bounce", "home", "radius", "accel"]:
+	for k in ["colour", "slow", "curve", "bounce", "home", "radius", "accel"]:
 		if o.has(k):
 			s[k] = o[k]
 	return s
@@ -711,6 +738,8 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 	Fx.sound(host, "boss-rush" if grand else "rush", false, -7.0 if grand else -10.0, 0.15)
 	while gone < length:
 		var dt: float = await tick
+		if _shoved:
+			break
 		if o.get("bore", false):
 			Fx.smash(host, global_position + way * radius, radius + 0.8)
 		var before := global_position
@@ -722,7 +751,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 		gone += maxf(step, spd * dt * 0.3)
 		mark += step
 		wake(way)
-		if not struck and dist() < radius + 0.6:
+		if not struck and dist() < radius + 0.6 + Fx.bulk(player):
 			if o.get("grab", false):
 				if not player.invulnerable and not player.dead:
 					return true
@@ -795,7 +824,7 @@ func a_heal(_o: Dictionary) -> void:
 		walking = true
 		if dist() < 10.0 and randf() < 0.5:
 			await wind(0.5)
-			shoot(look(), {"speed": 6.0})
+			shoot(look(), {"speed": 6.0, "look": "capsule", "colour": Color("ff3c8c")})
 		return
 	var a = hurt_ones[0]
 	sfx("foe-heal", -12.0)
@@ -851,7 +880,7 @@ func a_burrow(_o: Dictionary) -> void:
 	hide_body(false)
 	thump(0.06)
 	await sink(false, 0.2)
-	ring(6, {"speed": 5.0, "life": 1.6})
+	ring(6, {"speed": 5.0, "life": 1.6, "look": "goo"})
 	await wait(1.0)
 
 func a_strike(_o: Dictionary) -> void:

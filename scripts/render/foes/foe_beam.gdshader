@@ -4,7 +4,7 @@ render_mode world_vertex_coords, unshaded, blend_premul_alpha, cull_disabled, de
 // The quad turns about that axis to face the camera.
 
 uniform vec3 colour : source_color = vec3(1.0, 0.3, 0.2);
-// 0 laser, 1 blade cut, 2 tether, 3 streak, 4 pillar, 5 sight line, 6 lightning.
+// 0 laser, 1 blade cut, 2 tether, 3 streak, 4 pillar, 5 sight line, 6 lightning, 7 aiming laser.
 uniform int kind = 0;
 uniform float power = 1.0;
 uniform float age = 0.0;
@@ -87,6 +87,14 @@ void fragment() {
 		float dash = step(0.4, fract(m * 1.2 - TIME * 5.0));
 		c = colour * clamp(1.0 - ax, 0.0, 1.0) * 0.5 * power;
 		if (ax < 0.22 && dash > 0.5) { c = mix(colour, hot, 0.5); solid = 0.9 * power; }
+	} else if (kind == 7) {
+		// A thin, unbroken aiming laser with pulses running outward.
+		float pulse = pow(fract(m * 0.35 - TIME * 4.0), 5.0);
+		float w = (0.2 + pulse * 0.12) * power;
+		c = colour * pow(clamp(1.0 - ax, 0.0, 1.0), 1.5) * (0.6 + pulse * 0.6);
+		if (ax < w * 0.5) { c = mix(colour, hot, 0.5 + pulse * 0.5) * 1.3; solid = 1.0; }
+		else if (ax < w) { c = colour * 1.3; solid = 1.0; }
+		else if (ax < w + 0.1) { c = ink; solid = 0.7; }
 	} else {
 		float seg = m * 1.3;
 		float i = floor(seg);

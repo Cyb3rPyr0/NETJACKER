@@ -2,13 +2,29 @@ extends Node3D
 ## Drawn flash at the barrel and spark burst on a hit, blue for the player and orange for enemies. Frees itself when done.
 
 const BOLT: Shader = preload("res://scripts/render/test_bolt.gdshader")
-const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
+const BULLET: Shader = preload("res://scripts/render/test_bullet.gdshader")
+const GLOW: Shader = preload("res://scripts/render/foes/shot_glow.gdshader")
+const Bits := preload("res://scripts/render/foes/foe_bits.gd")
 const DRAW_LAYER: int = 2
+enum { PLASMA, GOO, NEON, POP, FLAME, RIBBON, DATA, HELIX, JET, POOL, WHIRL }
+## Look of each gun's bullets: kind, body colour, width, length, muzzle size.
+const GUNS: Dictionary = {
+	"pistol": [0, Color(0.12, 0.72, 0.95), 0.7, 1.7, 1.0],
+	"dual_pistols": [0, Color(0.2, 0.9, 0.75), 0.65, 1.6, 0.9],
+	"mac10": [1, Color(0.3, 0.6, 1.0), 0.55, 1.3, 0.8],
+	"dual_mac10s": [1, Color(0.45, 0.55, 1.0), 0.55, 1.3, 0.75],
+	"mp5": [1, Color(0.1, 0.85, 1.0), 0.55, 1.6, 0.8],
+	"rifle": [2, Color(0.25, 0.8, 1.0), 0.7, 2.8, 1.2],
+	"ak47": [2, Color(0.35, 0.95, 0.6), 0.75, 2.3, 1.15],
+	"revolver": [3, Color(0.2, 0.65, 1.0), 1.0, 2.6, 1.5],
+	"desert_eagle": [3, Color(0.6, 0.5, 1.0), 1.15, 3.0, 1.7],
+	"shotgun": [4, Color(0.15, 0.8, 0.9), 0.5, 1.1, 1.8],
+}
 
-const FLASH_LIFE: float = 0.07
-const FLASH_SIZE: float = 0.62
-const STAR_LIFE: float = 0.12
-const STAR_SIZE: float = 0.95
+const FLASH_LIFE: float = 0.09
+const FLASH_SIZE: float = 0.7
+const STAR_LIFE: float = 0.18
+const STAR_SIZE: float = 1.2
 const SPARK_LIFE: float = 0.30
 const SPARKS: int = 11
 const SPARK_LENGTH: float = 0.46
@@ -24,6 +40,8 @@ const PLAYER: Array[Color] = [Color(0.88, 1.0, 1.0), Color(0.12, 0.72, 0.86)]
 const ENEMY: Array[Color] = [Color(1.0, 0.95, 0.78), Color(1.0, 0.42, 0.08)]
 
 static var _spark_materials: Dictionary = {}
+static var _glows: Dictionary = {}
+static var _quad_mesh: QuadMesh
 
 var _age: float = 0.0
 var _life: float = 0.0
@@ -34,19 +52,111 @@ var _at: PackedVector3Array = []
 var _speed: PackedVector3Array = []
 var _size: PackedFloat32Array = []
 
-static func muzzle(host: Node, at: Vector3, direction: Vector3) -> void:
-	_spawn(host, at + direction.normalized() * 0.08, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE, 4.0)
+static func gun(id: String) -> Array:
+	return GUNS.get(id, GUNS["pistol"])
 
-static func sparks(host: Node, at: Vector3, shot_dir: Vector3, colours: Array[Color] = PLAYER) -> void:
-	var burst: Node3D = _spawn(host, at - shot_dir.normalized() * 0.1, "HitSparks", STAR_LIFE, STAR_SIZE, 6.0, colours)
+static func gun_colours(id: String) -> Array[Color]:
+	var body: Color = gun(id)[1]
+	var out: Array[Color] = [body.lerp(Color.WHITE, 0.85), body]
+	return out
+
+static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") -> void:
+	var look := gun(id)
+	var size: float = look[4]
+	var colours := gun_colours(id)
+	var d := direction.normalized()
+	var burst: Node3D = _spawn(host, at + d * 0.05, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE * size, 4.0, colours, JET)
+	if burst == null:
+		return
+	var l := 1.0 * size
+	burst._star.transform = Transform3D(Basis.looking_at(d, Vector3.UP, true) * Basis.from_scale(Vector3(1.1 * size, 1.0, l)), d * l * 0.38)
+	if not Bits.Graphics.full_effects:
+		return
+	var pool = Bits.pool(host)
+	for i in (2 if size < 1.4 else 6):
+		var v := (d + Vector3(randf_range(-0.4, 0.4), randf_range(-0.1, 0.3), randf_range(-0.4, 0.4))).normalized()
+		pool.emit(Bits.SPARK, at, v * randf_range(6.0, 12.0), randf_range(0.08, 0.16), 0.06, colours[1], 4.0, 4.0)
+	if size >= 1.4 or randf() < 0.25:
+		pool.emit(Bits.PUFF, at + d * 0.2, d * 1.5 + Vector3.UP * 0.6, 0.45, 0.35 * size, Color(0.7, 0.72, 0.76, 0.45), 0.0, 3.0)
+	if id != "revolver":
+		# A spent casing.
+		var side := d.cross(Vector3.UP).normalized()
+		pool.emit(Bits.CHUNK, at - d * 0.35, side * randf_range(1.5, 2.5) + Vector3.UP * 3.0 - d * 0.5, 0.6, 0.09, Color(0.95, 0.72, 0.25) if id != "shotgun" else Color(0.85, 0.2, 0.15), 14.0, 0.5)
+
+static func sparks(host: Node, at: Vector3, shot_dir: Vector3, colours: Array[Color] = PLAYER, size := 1.0) -> void:
+	var burst: Node3D = _spawn(host, at - shot_dir.normalized() * 0.1, "HitSparks", STAR_LIFE, STAR_SIZE * size, 6.0, colours, POP)
 	if burst != null:
 		burst._throw_sparks((-shot_dir.normalized() + Vector3(0.0, 0.7, 0.0)).normalized(), colours)
 
 ## A burst on the room itself sits low, on the part of a wall or prop the player sees.
-static func strike(host: Node, at: Vector3, shot_dir: Vector3, body: Node, colours: Array[Color] = PLAYER) -> void:
-	if body == null or not (body.is_in_group("enemy") or body.is_in_group("player")):
+static func strike(host: Node, at: Vector3, shot_dir: Vector3, body: Node, colours: Array[Color] = PLAYER, size := 1.0) -> void:
+	var foe := body != null and (body.is_in_group("enemy") or body.is_in_group("player"))
+	if not foe:
 		at.y = minf(at.y, LOW_BURST)
-	sparks(host, at, shot_dir, colours)
+	sparks(host, at, shot_dir, colours, size)
+	if host == null or not host.is_inside_tree() or not Bits.Graphics.full_effects:
+		return
+	var pool = Bits.pool(host)
+	var back := -shot_dir.normalized()
+	if foe:
+		for i in int(3 * size):
+			var v := (shot_dir.normalized() + Vector3(randf_range(-0.8, 0.8), randf_range(0.0, 0.8), randf_range(-0.8, 0.8))).normalized()
+			pool.emit(Bits.SPARK, at, v * randf_range(7.0, 13.0) * size, randf_range(0.15, 0.3), 0.09, colours[1], 10.0, 3.0)
+		if size > 1.3:
+			for i in 4:
+				pool.emit(Bits.CHUNK, at, back * 3.0 + Vector3(randf_range(-3, 3), randf_range(3, 6), randf_range(-3, 3)), 0.6, 0.16, Color(0.4, 0.42, 0.46), 20.0, 0.5)
+	elif randf() < 0.5 * size:
+		pool.emit(Bits.PUFF, at, back * 1.2 + Vector3.UP * 0.5, 0.4, 0.45 * size, Color(0.55, 0.55, 0.58, 0.5), 0.0, 3.0)
+		pool.emit(Bits.CHUNK, at, back * 2.5 + Vector3(randf_range(-1.5, 1.5), 3.5, randf_range(-1.5, 1.5)), 0.5, 0.12, Color(0.45, 0.45, 0.48), 18.0, 0.5)
+
+## A faint wisp left where a bullet ran out of range.
+static func fizzle(host: Node, at: Vector3, d: Vector3, c: Color) -> void:
+	if host == null or not host.is_inside_tree():
+		return
+	var pool = Bits.pool(host)
+	for i in Bits.count(3):
+		pool.emit(Bits.SPARK, at, (d + Vector3(randf_range(-0.5, 0.5), randf_range(-0.2, 0.4), randf_range(-0.5, 0.5))) * 5.0, 0.18, 0.07, c, 6.0, 4.0)
+
+static func glow_paint(kind: int, c: Color, shared := true, power := 1.0) -> ShaderMaterial:
+	var key := "%d%s%.2f" % [kind, c.to_html(false), power]
+	if shared and _glows.has(key):
+		return _glows[key]
+	var m := ShaderMaterial.new()
+	m.shader = GLOW
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("colour", c)
+	m.set_shader_parameter("power", power)
+	m.set_shader_parameter("seed", randf())
+	if kind >= FLAME and kind <= JET:
+		m.render_priority = -1
+	elif kind >= POOL:
+		m.render_priority = -2
+	if shared:
+		_glows[key] = m
+	return m
+
+static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.ZERO, power := 1.0) -> MeshInstance3D:
+	var q := _quad()
+	q.material_override = glow_paint(kind, c, true, power)
+	q.scale = Vector3.ONE * size
+	q.position = at
+	q.extra_cull_margin = 3.0
+	parent.add_child(q)
+	return q
+
+## A trail whose head sits at local z.
+static func trail(parent: Node, kind: int, c: Color, width: float, length: float, z := 0.0, power := 1.0) -> MeshInstance3D:
+	var q := glow(parent, kind, c, 1.0, Vector3(0, 0, z - length * 0.5), power)
+	q.scale = Vector3(width, width, length)
+	q.set_meta("trail", Vector3(width, length, z))
+	return q
+
+## Grows a trail out of the barrel over the first metres.
+static func grow(q: MeshInstance3D, flown: float) -> void:
+	var t: Vector3 = q.get_meta("trail")
+	var l := clampf(flown, 0.05, t.y)
+	q.scale = Vector3(t.x, t.x, l)
+	q.position.z = t.z - l * 0.5
 
 ## Makes a shot hit things that are lower than its flight line.
 static func reach_down(shot: Node3D, shape: CollisionShape3D, width: float) -> void:
@@ -56,8 +166,11 @@ static func reach_down(shot: Node3D, shape: CollisionShape3D, width: float) -> v
 	shape.shape = column
 	shape.position.y = width - column.height * 0.5
 
-static func bolt_material() -> ShaderMaterial:
-	return _drawn(BOLT, PLAYER)
+static func bolt_material(id := "pistol", twist := 0) -> ShaderMaterial:
+	var m := _drawn(BULLET, gun_colours(id))
+	m.set_shader_parameter("kind", gun(id)[0])
+	m.set_shader_parameter("twist", twist)
+	return m
 
 static func _drawn(shader: Shader, colours: Array[Color]) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -66,7 +179,7 @@ static func _drawn(shader: Shader, colours: Array[Color]) -> ShaderMaterial:
 	material.set_shader_parameter("body_color", colours[1])
 	return material
 
-static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float, star_size: float, points: float, colours: Array[Color] = PLAYER) -> Node3D:
+static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float, star_size: float, _points: float, colours: Array[Color] = PLAYER, kind := POP) -> Node3D:
 	if host == null or not host.is_inside_tree():
 		return null
 	var effect = new()
@@ -74,9 +187,7 @@ static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float,
 	effect._star_life = star_life
 	effect._life = star_life
 	effect._star = _quad()
-	var material := _drawn(STAR, colours)
-	material.set_shader_parameter("points", points)
-	material.set_shader_parameter("turn", randf() * TAU)
+	var material := glow_paint(kind, colours[1], false)
 	effect._star.material_override = material
 	effect._star.scale = Vector3.ONE * star_size
 	effect.add_child(effect._star)
@@ -86,7 +197,9 @@ static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float,
 
 static func _quad() -> MeshInstance3D:
 	var quad := MeshInstance3D.new()
-	quad.mesh = QuadMesh.new()
+	if _quad_mesh == null:
+		_quad_mesh = QuadMesh.new()
+	quad.mesh = _quad_mesh
 	quad.layers = DRAW_LAYER
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	quad.extra_cull_margin = 1.0

@@ -9,7 +9,7 @@ const FLOOR := {"energy": 1.1, "reach": 3.4}
 ## Lamp paint and the light it throws, for each kind of room.
 const COLOURS: Dictionary = {
 	"fight": [Color("fba21c"), Color(1.0, 0.62, 0.3)],
-	"lounge": [Color("fba21c"), Color(1.0, 0.62, 0.32)],
+	"lounge": [Color("ffc890"), Color(1.0, 0.8, 0.62)],
 	"shop": [Color("ffd45a"), Color(1.0, 0.84, 0.5)],
 	"item": [Color("35d6ff"), Color(0.4, 0.82, 1.0)],
 	"boss": [Color("ff3a2a"), Color(1.0, 0.36, 0.26)],
@@ -21,8 +21,9 @@ const COLOURS: Dictionary = {
 ## The mood of each floor. `baked` tints the light painted into walls, floors and props, and `edge` is how
 ## far it falls off toward the walls. `lamps` scales every lamp. Each light is [colour, energy].
 const MOODS: Dictionary = {
-	"lounge": {"baked": Vector3(1, 1, 1), "edge": 0.0, "ambient": [Color(0.28, 0.26, 0.3), 0.7],
-		"key": [Color(1.0, 0.82, 0.62), 0.54], "shade": 1.0, "fill": [Color(1.0, 0.72, 0.42), 2.1], "lamps": 1.0, "bloom": 0.35},
+	# The hideout: dusky violet with warm lamps and neon.
+	"lounge": {"baked": Vector3(0.94, 0.92, 1.04), "edge": 0.18, "ambient": [Color(0.28, 0.26, 0.38), 0.7],
+		"key": [Color(0.96, 0.93, 1.0), 0.55], "shade": 1.0, "fill": [Color(1.0, 0.82, 0.7), 1.9], "lamps": 0.8, "bloom": 0.45},
 	# Dim, sooty steel lit by hot sodium lamps and molten metal.
 	"forge": {"baked": Vector3(0.66, 0.66, 0.7), "edge": 0.32, "ambient": [Color(0.24, 0.24, 0.28), 0.6],
 		"key": [Color(0.95, 0.84, 0.74), 0.5], "shade": 1.0, "fill": [Color(1.0, 0.66, 0.4), 1.5], "lamps": 1.35, "bloom": 0.45},

@@ -206,6 +206,17 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if health <= 0.0:
 		_die()
 
+func give() -> float:
+	return 1.0
+
+func touch_reach() -> float:
+	return 1.0
+
+## Pushes the drone away without hurting it.
+func knock(dir: Vector2, push: float) -> void:
+	if not _dead:
+		_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(push)
+
 func _die() -> void:
 	_dead = true
 	health = 0.0

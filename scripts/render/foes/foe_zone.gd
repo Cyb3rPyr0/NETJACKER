@@ -2,6 +2,8 @@ extends Node3D
 ## A patch of floor that warns, then hurts, slows or shoves whoever stands in it.
 
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
+const Clinic := preload("res://scripts/render/foes/clinic_fx.gd")
+const CLINIC := ["scalpel", "saw", "defib", "mend"]
 enum { DISC, LANE, RING, CONE, SQUARE }
 
 var shape := DISC
@@ -99,6 +101,8 @@ func _build() -> void:
 		elif beam > 0.0 and look in ["", "laser", "bolt", "cut"]: style = 5
 		elif churn != 0.0 and damage > 0: style = 1 if colour.r > colour.b else 2
 	_paint.set_shader_parameter("style", style)
+	if look in CLINIC:
+		Clinic.dress(self)
 	if lob_from != Vector3.INF:
 		Fx.sound(get_parent(), "lob", grand, -11.0, 0.15)
 	elif not harmless and warn >= 0.6 and (beam > 0.0 or drop == "pillar"):
@@ -108,7 +112,7 @@ func _build() -> void:
 		_thing.visible = false
 		if drop == "pillar":
 			_sight = Fx.pillar(self, Fx.SIGHT, colour, 0.5, 12.0, Vector3.ZERO, true)
-	if beam > 0.0:
+	if beam > 0.0 and look != "scalpel":
 		_build_beam()
 
 func _build_beam() -> void:
@@ -148,6 +152,19 @@ func _make_thing() -> Node3D:
 					Fx.bit(t, "box", Vector3(k * 0.14, k * 1.04, k * 0.14), Color("4a3a28"), Vector3(x * k, 0, z * k), false)
 			Fx.bit(t, "box", Vector3(k * 1.04, k * 0.16, k * 1.04), colour)
 			Fx.pillar(t, Fx.STREAK, colour, k, 4.0, Vector3.ZERO, true, 0.6).rotation.x = PI / 2
+		"saw" when look == "saw":
+			Clinic.make_saw(self, t)
+		"case" when not grand:
+			Clinic.Kit.make(t, "case", colour, 1.1)
+		"coin" when not grand:
+			Clinic.Kit.make(t, "coin", colour, 1.6).rotation.x = PI / 2
+			Fx.glow(t, Fx.HALO, Color("ffc840"), 2.0)
+		"missile" when not grand:
+			Clinic.Kit.make(t, "missile", colour, 1.5).rotation.x = PI / 2
+			Fx.ShotFx.glow(t, Fx.ShotFx.PLASMA, Color("ffb040"), 1.2, Vector3(0, 0.9, 0))
+			Fx.pillar(t, Fx.STREAK, Color("ffb040"), 0.7, 5.0, Vector3(0, 0.8, 0), true).rotation.x = PI / 2
+		"blob" when not grand and lob_from != Vector3.INF:
+			Fx.ShotFx.glow(t, Fx.ShotFx.GOO, colour, 1.6)
 		"saw":
 			Fx.bit(t, "cyl", Vector3(s * 1.6, 0.08, s * 1.6), Color("b0b8c0"), Vector3.ZERO, false)
 			Fx.bit(t, "cyl", Vector3(s * 0.6, 0.14, s * 0.6), colour)
@@ -198,6 +215,9 @@ func _ignite() -> void:
 		_sight.queue_free()
 		_sight = null
 	if harmless or damage <= 0:
+		return
+	if look in CLINIC:
+		Clinic.ignite(self)
 		return
 	match shape:
 		LANE:
@@ -261,6 +281,16 @@ func _ignite() -> void:
 				if drop != "" or look == "quake":
 					Fx.shock(host, at, colour, radius * 1.1, 0.3)
 					Fx.blast(host, at + Vector3.UP * 0.4, colour, radius * 1.6, 0.25)
+					if drop == "blob":
+						Fx.chunks(host, at + Vector3.UP * 0.3, colour, 8, 5.0, 0.25)
+						Fx.spray(host, at + Vector3.UP * 0.3, colour, 8, 8.0, Vector3.ZERO, 2.0)
+					elif drop == "case":
+						Fx.chunks(host, at + Vector3.UP * 0.3, Color("c8642a"), 8, 5.0, 0.3)
+						Fx.dust(host, at, radius, 5)
+					elif drop == "missile":
+						Fx.spray(host, at + Vector3.UP * 0.3, colour, 10, 9.0)
+						Fx.puff(host, at + Vector3.UP * 0.6, Vector3.UP * 1.5, Fx.SMOKE, 1.4, 0.7)
+						Fx.scorch(host, at, colour, radius, 1.5)
 			elif look == "splash":
 				Fx.shock(host, at, colour, radius * 1.4, 0.5)
 				Fx.spray(host, at + Vector3.UP * 0.3, colour.lerp(Color.WHITE, 0.3), 30, 12.0, Vector3.ZERO, 3.0)
@@ -294,6 +324,10 @@ func _burn(delta: float, left: float) -> void:
 	var age := _age - warn
 	_paint.set_shader_parameter("age", age)
 	var out := clampf(left / clampf(live * 0.5, 0.05, 0.2), 0.0, 1.0)
+	if look in CLINIC:
+		if not harmless:
+			Clinic.burn(self, delta, out)
+		return
 	if _beam != null and look != "cut":
 		# Fires wide, then settles.
 		_beam.material_override.set_shader_parameter("power", out * (1.0 + 0.6 * maxf(0.0, 1.0 - age / 0.15)))
@@ -376,6 +410,9 @@ func _physics_process(delta: float) -> void:
 		_paint.set_shader_parameter("fill", t)
 		if grand and _bar != null and _sight != null and randf() < 0.5:
 			Fx.gather(get_parent(), global_position + Fx.way(rotation.y) * start + Vector3.UP * beam, colour, 2.5, 1)
+		if look == "saw":
+			Clinic.hang_saw(self, t, delta)
+			return
 		if _thing != null:
 			if lob_from != Vector3.INF:
 				_thing.visible = true
@@ -387,6 +424,10 @@ func _physics_process(delta: float) -> void:
 				_thing.rotation.y += delta * 12.0
 			if _thing.visible and drop in ["blob", "mine"] and lob_from != Vector3.INF and (grand or randf() < 0.5):
 				Fx.mote(get_parent(), _thing.global_position, Vector3.ZERO, colour, 0.25, 0.7)
+				if not grand and randf() < 0.4:
+					Fx.chunks(get_parent(), _thing.global_position, colour, 1, 1.0, 0.16)
+			elif not grand and _thing.visible and drop == "missile" and randf() < 0.5:
+				Fx.puff(get_parent(), _thing.global_position + Vector3.UP, Vector3.UP, Color(0.55, 0.55, 0.58), 0.7, 0.5, 0.6)
 		return
 	if not _fired:
 		_fired = true
@@ -445,19 +486,20 @@ func end() -> void:
 
 func _holds(off: Vector3) -> bool:
 	var d := off.length()
-	var pad := 0.2
+	var bulk := Fx.bulk(_player)
+	var pad := 0.2 + bulk
 	match shape:
 		DISC:
-			return d < radius + pad * 0.5
+			return d < radius + 0.1 + bulk
 		RING:
 			if gaps > 0.0 and fposmod(angle_difference(rotation.y, Fx.yaw(off)) / TAU * gaps, 1.0) < 0.35:
 				return false
 			return d < radius + pad and d > radius - thick - pad
 		CONE:
-			return d < radius + pad and (d < 0.6 or absf(angle_difference(rotation.y, Fx.yaw(off))) < arc + 0.1)
+			return d < radius + pad and (d < 0.6 + bulk or absf(angle_difference(rotation.y, Fx.yaw(off))) < arc + 0.1 + bulk / maxf(d, 0.6))
 	var l := off.rotated(Vector3.UP, -rotation.y)
 	if shape == SQUARE:
-		return absf(l.x) < radius and absf(l.z) < radius
+		return absf(l.x) < radius + bulk and absf(l.z) < radius + bulk
 	return absf(l.x) < width * 0.5 + pad and l.z > -pad and l.z < length + pad
 
 func _blow(delta: float) -> void:
@@ -491,9 +533,9 @@ func _voice() -> void:
 		id = "splash-big" if grand else "splash"
 	elif damage <= 0:
 		return
-	elif look == "cut" or (shape == CONE):
+	elif look in ["cut", "scalpel"] or (shape == CONE):
 		return
-	elif look == "bolt":
+	elif look in ["bolt", "defib"]:
 		id = "zap"
 	elif look == "quake":
 		id = "quake-line" if shape == LANE else "slam"

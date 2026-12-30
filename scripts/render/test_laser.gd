@@ -5,23 +5,28 @@ signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Rig := preload("res://scripts/render/test_enemy_model.gd")
+const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const ART: String = "res://assets/sprites/laser/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const MAX_HEALTH: float = 3.0
 const MOVE_SPEED: float = 55.0
 const FIRE_INTERVAL: float = 2.8
-const TELEGRAPH: float = 0.55
-const BEAM_TIME: float = 0.28
-const BEAM_RANGE: float = 9.0
+const TELEGRAPH: float = 0.85
+## The aim stops following for this last part of the lock-on, so the shot can be dodged.
+const HOLD: float = 0.3
+const BEAM_TIME: float = 0.32
+## Only how far the beam is drawn when there is no room outline.
+const OPEN_REACH: float = 80.0
 const BEAM_DAMAGE: int = 2
 const KEEP: float = 6.0
 const GLOW := Color(1.0, 0.55, 0.16)
 const MUZZLE_HEIGHT: float = 0.85
 const MUZZLE_REACH: float = 0.46
 const BEAM_COUNT: int = 9
-const BEAM_WIDTH: float = 0.12
-const AIM_WIDTH: float = 0.04
+const BEAM_WIDTH: float = 1.8
+const AIM_WIDTH: float = 0.4
+const SIGHT_GLOW := Color(1.0, 0.22, 0.1)
 const HIT_RADIUS: float = 0.38
 const BEAM_LIGHTS: int = 3
 
@@ -39,7 +44,12 @@ var _metal: StandardMaterial3D
 var _glow: Sprite3D
 var _face: Vector2 = Vector2(0.0, 1.0)
 var _shown: String = ""
-var _beams: Array[MeshInstance3D] = []
+var _sight: MeshInstance3D
+var _beam: MeshInstance3D
+var _dot: MeshInstance3D
+var _root: MeshInstance3D
+var _tip: MeshInstance3D
+var _length: float = 9.0
 var _hit_player: bool = false
 var _pull: GPUParticles3D
 var _charge_light: OmniLight3D
@@ -131,11 +141,14 @@ func _face_move(move: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	if _knock != Vector3.ZERO:
+		move_and_collide(_knock * delta)
+		_knock = _knock.move_toward(Vector3.ZERO, 20.0 * delta)
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player") as Node3D
 	if _beam_left > 0.0:
 		_beam_left -= delta
-		_show_beam(BEAM_WIDTH)
+		_show_beam()
 		_show_beam_light()
 		_try_beam_hit()
 		if _beam_left <= 0.0:
@@ -148,13 +161,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if _charge_left > 0.0:
 		_charge_left -= delta
-		_lock_aim()
-		_show_beam(AIM_WIDTH)
+		if _charge_left > HOLD:
+			_lock_aim()
+		_show_sight()
 		_show_charge()
 		if _charge_left <= 0.0:
 			_beam_left = BEAM_TIME
 			_hit_player = false
 			_stop_pull()
+			_fire()
 			Sfx.cue(get_parent(), "beam", -9.0, 1.1, 0.05, 0.1)
 			if _rig != null:
 				_rig.kick()
@@ -180,11 +195,13 @@ func _physics_process(delta: float) -> void:
 	if _fire_timer <= 0.0 and _player != null:
 		_charge_left = TELEGRAPH
 		Sfx.cue(get_parent(), "foe-wind", -11.0, 0.9, 0.05, 0.3)
+		Sfx.cue(get_parent(), "lock-on", -13.0, 1.0, 0.05, 0.3)
 		_lock_aim()
 		if _rig != null:
 			_rig.face = Vector2(_aim.x, _aim.z)
 			_rig.snap()
 		_show_charge()
+		_show_sight()
 
 func _lock_aim() -> void:
 	if _player == null:
@@ -194,40 +211,79 @@ func _lock_aim() -> void:
 		_aim = aim.normalized()
 
 func _build_beams() -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.08, 0.08, 1.0)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.62, 0.18, 1)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.5, 0.12, 1)
-	mat.emission_energy_multiplier = 4.2
-	for i in range(BEAM_COUNT):
-		var beam := MeshInstance3D.new()
-		beam.name = "Beam%d" % i
-		beam.mesh = mesh
-		beam.material_override = mat
-		beam.visible = false
-		add_child(beam)
-		_beams.append(beam)
+	_sight = Fx.beam(self, Fx.AIM, SIGHT_GLOW, AIM_WIDTH, 1.0)
+	_beam = Fx.beam(self, Fx.LASER, GLOW, BEAM_WIDTH, 1.0)
+	_dot = Fx.glow(self, Fx.ORB, SIGHT_GLOW, 0.6)
+	_root = Fx.glow(self, Fx.FLARE, GLOW, 2.2)
+	_tip = Fx.glow(self, Fx.FLARE, GLOW, 2.0)
+	for n in [_sight, _beam, _dot, _root, _tip]:
+		n.top_level = true
+	_hide_beams()
 
-func _show_beam(width: float) -> void:
-	var length: float = BEAM_RANGE
-	var aim: Vector3 = _aim_dir()
-	var barrels: Array[Vector3] = _barrels()
-	for i in range(_beams.size()):
-		var beam: MeshInstance3D = _beams[i]
-		var origin: Vector3 = barrels[i] if i < barrels.size() else _muzzle()
-		beam.visible = true
-		beam.scale = Vector3(width / 0.08, width / 0.08, length)
-		beam.global_position = origin + aim * (length * 0.5)
-		var tip: Vector3 = origin + aim * length
-		if beam.global_position.distance_to(tip) > 0.01:
-			beam.look_at(tip, Vector3.UP)
+## How far the beam runs before it leaves the room. It has no range of its own.
+func _reach(from: Vector3, aim: Vector3) -> float:
+	var o = get_parent().get("_debris_outline") if get_parent() != null else null
+	if o == null or (o as PackedVector2Array).size() < 3:
+		return OPEN_REACH
+	var outline: PackedVector2Array = o
+	var a := Vector2(from.x, from.z)
+	var d := Vector2(aim.x, aim.z)
+	var best := OPEN_REACH
+	for i in outline.size():
+		var hit = Geometry2D.segment_intersects_segment(a, a + d * OPEN_REACH, outline[i], outline[(i + 1) % outline.size()])
+		if hit != null:
+			best = minf(best, a.distance_to(hit))
+	return maxf(best, 0.5)
+
+func _show_sight() -> void:
+	var aim := _aim_dir()
+	var from := _muzzle()
+	var spent: float = 1.0 - clampf(_charge_left / TELEGRAPH, 0.0, 1.0)
+	var locked := _charge_left <= HOLD
+	var far := _reach(from, aim)
+	var to := from + aim * far
+	if not locked and _player != null:
+		to = from + aim * clampf((_player.global_position - from).dot(aim), 0.5, far)
+	var flick := 1.5 if locked and fmod(_charge_left, 0.1) < 0.05 else 1.0
+	Fx.lay(_sight, from, to, AIM_WIDTH * (0.7 + 0.5 * spent) * flick)
+	_dot.visible = true
+	_dot.global_position = to
+	_dot.scale = Vector3.ONE * (0.5 + 0.4 * spent) * flick
+	_root.visible = true
+	_root.global_position = from
+	_root.scale = Vector3.ONE * (0.4 + 1.0 * spent)
+
+func _show_beam() -> void:
+	var aim := _aim_dir()
+	var from := _muzzle()
+	var to := from + aim * _length
+	var age := BEAM_TIME - _beam_left
+	var out := clampf(_beam_left / 0.12, 0.0, 1.0)
+	_sight.visible = false
+	_dot.visible = false
+	Fx.lay(_beam, from, to, BEAM_WIDTH)
+	(_beam.material_override as ShaderMaterial).set_shader_parameter("power", out * (1.0 + 0.6 * maxf(0.0, 1.0 - age / 0.12)))
+	_root.visible = true
+	_root.global_position = from
+	_root.scale = Vector3.ONE * 2.4 * maxf(out, 0.05)
+	_tip.visible = true
+	_tip.global_position = to
+	_tip.scale = Vector3.ONE * 2.2 * maxf(out, 0.05)
+	if randf() < 0.4:
+		Fx.spray(get_parent(), to, GLOW, 2, 8.0, -aim)
+
+func _fire() -> void:
+	var aim := _aim_dir()
+	var from := _muzzle()
+	_length = _reach(from, aim)
+	Fx.flash(get_parent(), from, GLOW, 3.0, 0.2)
+	Fx.spray(get_parent(), from, GLOW, 8, 9.0, aim)
+	_show_beam()
 
 func _hide_beams() -> void:
-	for beam in _beams:
-		beam.visible = false
+	for n in [_sight, _beam, _dot, _root, _tip]:
+		if n != null:
+			n.visible = false
 
 func _build_fx() -> void:
 	_pull = GPUParticles3D.new()
@@ -468,12 +524,12 @@ func _show_beam_light() -> void:
 	_beam_spot.visible = true
 	_beam_spot.light_energy = 1.7
 	_beam_spot.global_position = origin + aim * 0.15
-	var target: Vector3 = origin + aim * BEAM_RANGE
+	var target: Vector3 = origin + aim * _length
 	if _beam_spot.global_position.distance_to(target) > 0.01:
 		_beam_spot.look_at(target, Vector3.UP)
 	for i in range(_beam_lights.size()):
 		var lamp: OmniLight3D = _beam_lights[i]
-		var along: float = BEAM_RANGE * (float(i) + 0.5) / float(BEAM_LIGHTS)
+		var along: float = minf(_length, 18.0) * (float(i) + 0.5) / float(BEAM_LIGHTS)
 		lamp.visible = true
 		lamp.light_energy = 0.38
 		lamp.global_position = origin + aim * along + Vector3(0.0, -0.45, 0.0)
@@ -493,13 +549,14 @@ func _try_beam_hit() -> void:
 	var aim: Vector3 = _aim_dir()
 	var point: Vector3 = _player.global_position + Vector3(0.0, 0.6, 0.0)
 	var hit: bool = false
+	var bulk: float = float(_player.get("bulk")) if _player.get("bulk") != null else 0.0
 	# The model's barrels sit higher, so hits are judged from the same grid the sprite used.
 	for origin in (_fallback_barrels() if _rig != null else _barrels()):
 		var along: float = (point - origin).dot(aim)
-		if along < 0.2 or along > BEAM_RANGE:
+		if along < 0.2:
 			continue
 		var closest: Vector3 = origin + aim * along
-		if closest.distance_to(point) <= HIT_RADIUS:
+		if closest.distance_to(point) <= HIT_RADIUS + bulk:
 			hit = true
 			break
 	if not hit:
@@ -515,6 +572,19 @@ func make_elite() -> void:
 		_sprite.scale = Vector3(1.2, 1.2, 1.2)
 	if _rig != null:
 		_rig.scale = Vector3.ONE * 1.2
+
+var _knock := Vector3.ZERO
+
+func give() -> float:
+	return 0.5
+
+func touch_reach() -> float:
+	return 1.3
+
+## Pushes it away without hurting it.
+func knock(dir: Vector2, push: float) -> void:
+	if not _dead:
+		_knock = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(push) * 0.7
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _dead or amount <= 0.0:

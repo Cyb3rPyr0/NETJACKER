@@ -8,6 +8,7 @@ uniform float wear = 1.0;
 uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float glow_power = 1.0;
 uniform float heat = 0.0;
+uniform bool room_lit = true;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -63,7 +64,9 @@ void fragment() {
 	e = mix(e, flash.rgb, flash.a);
 	ALBEDO = c;
 	EMISSION = e;
-	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
+	if (room_lit) {
+		EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

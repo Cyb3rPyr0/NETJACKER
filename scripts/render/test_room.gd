@@ -17,7 +17,6 @@ const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn"
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
-const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const Foe := preload("res://scripts/render/foes/foe.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
@@ -81,7 +80,10 @@ const KIT_PROPS: Dictionary = {
 	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
 	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-cart"],
 }
-const LoungeProps := preload("res://scripts/render/test_prop_models.gd")
+const Hub := preload("res://scripts/render/test_hub.gd")
+const HubNotice := preload("res://scripts/render/hud/hub_notice.gd")
+const BossIntro := preload("res://scripts/render/hud/boss_intro.gd")
+const HUB_PROMPT := "WALK THROUGH THE DOOR TO START"
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -104,6 +106,8 @@ var _state: Dictionary = {}
 var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
 var _reroll_dismissed: bool = false
+## Shop hatches in this room, by slot.
+var _hatches: Dictionary = {}
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
 ## Debris left by broken props, one holder per room so it is still there on return.
@@ -116,6 +120,8 @@ var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _popup: ItemPopup
+var _notice: HubNotice
+var _intro: BossIntro
 var _menu: CanvasLayer
 var _touch: TouchControls
 var _prompt_left: float = 0.0
@@ -164,6 +170,14 @@ func _ready() -> void:
 	_popup.name = "ItemPopup"
 	add_child(_popup)
 	_popup.closed.connect(_on_popup_closed)
+	_notice = HubNotice.new()
+	_notice.name = "HubNotice"
+	add_child(_notice)
+	_notice.closed.connect(_on_popup_closed)
+	_intro = BossIntro.new()
+	_intro.name = "BossIntro"
+	add_child(_intro)
+	_intro.closed.connect(_on_intro_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	_music.set("volume_db", -11.0)
@@ -180,6 +194,8 @@ func _show_main_menu() -> void:
 	_in_lounge = false
 	_death_left = -1.0
 	_popup.close()
+	_notice.close()
+	_intro.close()
 	if get_tree().paused:
 		get_tree().paused = false
 	if _pause != null:
@@ -223,6 +239,7 @@ func _on_touch_changed(on: bool) -> void:
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
 	_popup.touch = on
+	_notice.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -231,6 +248,7 @@ func _on_pause_lounge() -> void:
 	_enter_lounge()
 
 func _enter_lounge() -> void:
+	_intro.close()
 	_save_room()
 	_in_lounge = true
 	_biome = "forge"
@@ -260,83 +278,23 @@ func _build_lounge() -> void:
 	_clear_enemies()
 	_doors.clear()
 	_grace = 0.45
-	# Match the 2D lounge room: 1152x704 px at the shared world scale.
-	var outline: PackedVector2Array = EnvRoom.rectangle(Scale.metres(1152.0), Scale.metres(704.0))
-	var north_z: float = -Scale.metres(704.0) * 0.5
-	var doors: Array = [{"position": Vector2(0, north_z), "dir": Vector2i(0, -1)}]
-	var spawn: Vector3 = _lounge_from_2d(Vector2(576, 430))
-	_player.global_position = spawn
-	var built: Dictionary = EnvRoom.build(self, outline, doors, 3, "lounge")
+	var outline := PackedVector2Array(Hub.OUTLINE)
+	var doors: Array = [{"position": Hub.GATE, "dir": Vector2i(0, -1)}]
+	_player.global_position = Hub.SPAWN
+	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "lounge", "hub")
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)
-	_build_lounge_furniture(north_z)
+	var hub := Hub.new()
+	hub.name = "EnvLounge"
+	add_child(hub)
+	_stands.append_array(hub.build(self))
 	EnvLights.bake(self)
 	EnvRoom.Batch.merge(self)
-	$Hud.set_room("LOUNGE")
+	$Hud.set_room("WORKSHOP")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
-	$Hud.show_prompt("WALK THROUGH THE DOOR TO START")
-
-
-func _lounge_from_2d(at: Vector2) -> Vector3:
-	return Vector3(Scale.metres(at.x - 576.0), 0.0, Scale.metres(at.y - 352.0))
-
-
-func _build_lounge_furniture(north_z: float) -> void:
-	var decor := Node3D.new()
-	decor.name = "EnvLounge"
-	add_child(decor)
-	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)))
-	_lounge_sofa(decor, _lounge_from_2d(Vector2(400, 400)))
-	_lounge_sofa(decor, _lounge_from_2d(Vector2(752, 400)))
-	_lounge_table(decor, _lounge_from_2d(Vector2(576, 360)))
-	_lounge_lamp(decor, _lounge_from_2d(Vector2(300, 280)))
-	_lounge_lamp(decor, _lounge_from_2d(Vector2(852, 280)))
-	_lounge_screen(decor, _lounge_from_2d(Vector2(576, 200)))
-	var door_label := Label3D.new()
-	door_label.name = "FloorLabel"
-	door_label.text = "FLOOR 1"
-	door_label.font = LoungeFont
-	door_label.font_size = 64
-	door_label.pixel_size = 0.012
-	door_label.modulate = Color(1.0, 0.7, 0.4, 1.0)
-	door_label.outline_modulate = Color(0.08, 0.03, 0.02, 1.0)
-	door_label.outline_size = 8
-	door_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	door_label.position = Vector3(0.0, 2.55, north_z + 0.55)
-	decor.add_child(door_label)
-
-
-func _lounge_model(parent: Node3D, stem: String, at: Vector3, solid: Vector3 = Vector3.ZERO, lift: float = 0.0) -> void:
-	var model: Node3D = LoungeProps.lounge(stem)
-	model.position = at
-	parent.add_child(model)
-	if solid != Vector3.ZERO:
-		EnvWalls.box(parent, at + Vector3.UP * (lift + solid.y * 0.5), solid, 0.0)
-
-
-func _lounge_rug(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "rug", at)
-	for mesh: MeshInstance3D in parent.get_child(-1).find_children("*", "MeshInstance3D", true, false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _lounge_sofa(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "sofa", at, Vector3(Scale.metres(140.0), 0.56, Scale.metres(44.0)))
-
-
-func _lounge_table(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "table", at, Vector3(Scale.metres(96.0), 0.52, Scale.metres(44.0)))
-
-
-func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "lamp", at, Vector3(0.12, 1.4, 0.12))
-	EnvLights.extra(self, at + Vector3(0, 1.55, 0), Color(1.0, 0.55, 0.22), 1.8, 4.4)
-
-
-func _lounge_screen(parent: Node3D, at: Vector3) -> void:
-	var height: float = Scale.metres(56.0)
-	_lounge_model(parent, "screen", at, Vector3(Scale.metres(180.0), height, 0.12), 1.55 - height * 0.5)
+	_prompt_left = 0.0
+	$Hud.show_prompt(HUB_PROMPT)
 
 
 func _start_floor(load_first: bool = false) -> void:
@@ -384,6 +342,7 @@ func _begin_floor(load_first: bool, enter: Callable) -> void:
 			continue
 		seen[look] = int(seen.get(look, 0)) + 1
 		rooms.append(_sample_room.bind(cell))
+	_intro.warm(FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).boss)
 	_loader.run(self, _biome, EnvBiome.title(_biome), rooms, func() -> void:
 		_cell = _layout.start_cell
 		_player.process_mode = Node.PROCESS_MODE_INHERIT
@@ -488,6 +447,8 @@ func _enter_room(from_dir: Vector2i) -> void:
 	$Hud.set_room("%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
+	if kind == "boss" and _locked and not _enemies.is_empty():
+		_show_intro(_enemies[0])
 
 func _room_spec(cell: Vector2i) -> Dictionary:
 	var seed_value := _seed_for(cell)
@@ -658,8 +619,24 @@ func _spawn_boss() -> void:
 	adopt_enemy(enemy)
 	enemy.connect("health_changed", _on_boss_health)
 	$Hud.call("name_boss", enemy.get("title"))
-	Sfx.later(self, 0.3, "boss-intro", -3.0)
+	if not BossIntro.SHOWS.has(id):
+		Sfx.later(self, 0.3, "boss-intro", -3.0)
 	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
+
+## Holds the fight behind the boss's showcase.
+func _show_intro(boss: Node3D) -> void:
+	var id := str(boss.get("id"))
+	if not BossIntro.SHOWS.has(id):
+		return
+	boss.call("settle")
+	$Camera.watch_now(boss.global_position)
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_intro.open(id, str(boss.get("title")))
+
+func _on_intro_closed() -> void:
+	_music.process_mode = Node.PROCESS_MODE_INHERIT
+	if _locked:
+		_fight_started_msec = Time.get_ticks_msec()
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	for i in range(count):
@@ -1267,7 +1244,7 @@ func barrel_blast(at: Vector3, radius: float) -> void:
 		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
 		if offset.length() <= radius + float(body.get_meta("reach", 0.0)):
 			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
-	if _player != null and _flat_distance(at) <= radius:
+	if _player != null and _flat_distance(at) <= radius + FoeFx.bulk(_player):
 		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)
 	for node in get_tree().get_nodes_in_group("breakable"):
 		var prop := node as Node3D
@@ -1304,7 +1281,8 @@ func _dismiss_reroll() -> void:
 	Sfx.cue(self, "ui-back", -6.0)
 	$Hud.hide_reroll()
 
-## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
+## Swaps the shop's unsold weapon, part and market offer for others. Works once per shop.
+## Bought slots stay empty and no new ones appear.
 func _reroll_shop() -> void:
 	var saved: Dictionary = _room_state()
 	if bool(saved.get("rerolled", false)):
@@ -1324,7 +1302,6 @@ func _reroll_shop() -> void:
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	saved["rerolled"] = true
-	saved["stocked"] = _roll_stock()
 	if part_left:
 		saved["part_offer"] = _part_offer((saved["part_offer"] as Resource).get("cybernetic"))
 	if weapon_left:
@@ -1347,8 +1324,31 @@ func _reroll_shop() -> void:
 	_flash("REROLLED")
 
 
+## The trapdoor a shop pedestal sinks through once bought. A bought slot shows it shut.
+func _shop_hatch(slot: int, at: Vector3, sold: bool) -> Node3D:
+	# A reroll keeps the hatches already in the floor.
+	if _hatches.has(slot):
+		return _hatches[slot]
+	var hatch: Node3D = HatchScript.new() as Node3D
+	add_child(hatch)
+	hatch.call("setup", slot, _biome, at)
+	_content.append(hatch)
+	_hatches[slot] = hatch
+	if sold:
+		hatch.call("seal")
+	return hatch
+
+
+func _sink_stand(stand: Dictionary) -> void:
+	var node: Node = stand.get("node") as Node
+	if node != null and is_instance_valid(node):
+		node.call("lower", stand.get("hatch"), true, 0.0)
+	_stands.erase(stand)
+
+
 func _spawn_market(saved: Dictionary) -> void:
 	if bool(saved.get("market_sold", false)):
+		_shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, true)
 		return
 	var choice: Dictionary = saved.get("market", {})
 	if choice.is_empty():
@@ -1370,7 +1370,8 @@ func _spawn_market(saved: Dictionary) -> void:
 	add_child(stand)
 	stand.global_position = EnvInterior.MARKET_SPOT
 	_content.append(stand)
-	_stands.append({"node": stand, "kind": "market", "choice": choice})
+	var hatch: Node3D = _shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, false)
+	_stands.append({"node": stand, "kind": "market", "choice": choice, "hatch": hatch})
 
 
 func _buy_market(stand: Dictionary) -> void:
@@ -1397,10 +1398,7 @@ func _buy_market(stand: Dictionary) -> void:
 	var saved: Dictionary = _room_state()
 	saved["market_sold"] = true
 	_state[_cell] = saved
-	var node: Node = stand.get("node") as Node
-	if node != null:
-		node.queue_free()
-	_stands.erase(stand)
+	_sink_stand(stand)
 	_reveal(choice)
 
 
@@ -1493,6 +1491,7 @@ func _spawn_shop(saved: Dictionary) -> void:
 		stocked.append(STOCK.items.size())
 	for entry in stocked:
 		var i: int = int(entry)
+		var hatch: Node3D = _shop_hatch(i, EnvInterior.shop_slot(i), sold.has(i))
 		if sold.has(i):
 			continue
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
@@ -1523,7 +1522,7 @@ func _spawn_shop(saved: Dictionary) -> void:
 		add_child(stand)
 		stand.global_position = EnvInterior.shop_slot(i)
 		_content.append(stand)
-		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
+		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data, "hatch": hatch})
 	if _is_boss_shop():
 		_spawn_market(saved)
 	_stands.append({"node": get_node("EnvInterior/Merchant"), "kind": "merchant", "reach": TALK_RANGE})
@@ -1538,6 +1537,9 @@ func _update_stands() -> void:
 		if node == null or not is_instance_valid(node):
 			continue
 		var dist: float = _flat_distance(node.global_position)
+		if stand.has("half"):
+			var off: Vector3 = (_player.global_position - node.global_position).abs()
+			dist = (Vector2(off.x, off.z) - (stand.half as Vector2)).max(Vector2.ZERO).length()
 		if dist < best_dist and dist < float(stand.get("reach", TAKE_RANGE)):
 			best_dist = dist
 			best = stand
@@ -1554,7 +1556,7 @@ func _update_stands() -> void:
 			$Hud.advance_talk()
 		return
 	if stand_in_reach:
-		_touch.offer((best.get("node") as Node3D).global_position, STAND_VERBS.get(str(best.get("kind", "")), "BUY"))
+		_touch.offer((best.get("node") as Node3D).global_position, best.get("verb", STAND_VERBS.get(str(best.get("kind", "")), "BUY")))
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
 		if pressed:
 			_use_stand(best)
@@ -1578,8 +1580,8 @@ func _update_stands() -> void:
 			_touch.offer((node as Node3D).global_position, "TAKE")
 			_offer("%s\n%s" % [str(item.get("display_name", "ITEM")).to_upper(), str(item.get("description", ""))])
 			return
-	if _prompt_left <= 0.0 and not _in_lounge:
-		$Hud.show_prompt("")
+	if _prompt_left <= 0.0:
+		$Hud.show_prompt(HUB_PROMPT if _in_lounge else "")
 
 ## A prompt for the interact button. A message that was just flashed stays up first.
 func _offer(text: String) -> void:
@@ -1590,6 +1592,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
+	if stand_kind == "hub":
+		return str(stand.name).to_upper()
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
 	if stand_kind == "item" or stand_kind == "market":
@@ -1627,10 +1631,13 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if _popup.is_open():
+	if _popup.is_open() or _notice.is_open():
 		return
 	var stand_kind: String = str(stand.get("kind", ""))
-	if stand_kind == "shop":
+	if stand_kind == "hub":
+		$Hud.set_messages_shown(false)
+		_notice.open(str(stand.name))
+	elif stand_kind == "shop":
 		_buy(stand)
 	elif stand_kind == "merchant":
 		$Hud.say(Merchant.line())
@@ -1701,10 +1708,7 @@ func _buy(stand: Dictionary) -> void:
 	sold.append(index)
 	saved["sold"] = sold
 	_state[_cell] = saved
-	var node: Node = stand.get("node") as Node
-	if node != null:
-		node.queue_free()
-	_stands.erase(stand)
+	_sink_stand(stand)
 	if kind_id == 1:
 		_reveal({"kind": "weapon", "display_name": str(data.get("display_name")), "data": data.get("weapon")})
 	elif kind_id == 2:
@@ -1915,6 +1919,7 @@ func _wipe_content() -> void:
 			node.free()
 	_content.clear()
 	_stands.clear()
+	_hatches.clear()
 	$Hud.hush()
 	$Hud.hide_reroll()
 

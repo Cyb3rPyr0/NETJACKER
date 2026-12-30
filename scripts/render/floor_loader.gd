@@ -290,8 +290,12 @@ func _attacks() -> void:
 	FoeFx.shock(_stage, at, Color.WHITE, 2.0, 2.0)
 	FoeFx.spray(_stage, at + Vector3.UP, Color.WHITE)
 	FoeFx.puff(_stage, at + Vector3.UP, Vector3.UP, Color.WHITE, 1.0, 2.0)
-	for look in ["orb", "missile", "can"]:
+	for look in ["orb", "missile", "can", "goo", "neon"]:
 		_still(FoeShot.fire(_stage, at, Vector3.BACK, {"look": look}))
+	_still(FoeShot.fire(_stage, at, Vector3.BACK, {"look": "missile", "grand": true}))
+	var clinic := preload("res://scripts/render/foes/clinic_fx.gd")
+	clinic.glow(_stage, clinic.CHARGE, clinic.RED, 1.0)
+	clinic.disc(_stage, clinic.WHIRL, clinic.RED, 1.0)
 
 func _offers(biome: String) -> void:
 	var hatch := Hatch.new()
