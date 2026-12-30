@@ -38,14 +38,34 @@ const OUTLINES: Dictionary = {
 	],
 }
 
+## Later floors give their special rooms shapes of their own. Door walls stay where the Forge has them.
+const THEMED: Dictionary = {
+	"undercity": {
+		"shop": [[-6, -7], [6, -7], [10, -3], [10, 3], [6, 7], [-6, 7], [-10, 3], [-10, -3]],
+		"item": [[-4, -10], [4, -10], [10, -4], [10, 4], [4, 10], [-4, 10], [-10, 4], [-10, -4]],
+		"boss": [[-10, -14], [10, -14], [18, -6], [18, 6], [10, 14], [-10, 14], [-18, 6], [-18, -6]],
+	},
+	"clinic": {
+		"shop": [[-8, -7], [8, -7], [8, -5], [10, -5], [10, 5], [8, 5], [8, 7], [-8, 7], [-8, 5], [-10, 5], [-10, -5], [-8, -5]],
+		"item": [[-4, -10], [4, -10], [4, -8], [8, -8], [8, -4], [10, -4], [10, 4], [8, 4], [8, 8], [4, 8], [4, 10], [-4, 10], [-4, 8], [-8, 8], [-8, 4], [-10, 4], [-10, -4], [-8, -4], [-8, -8], [-4, -8]],
+		"boss": [[-8, -14], [8, -14], [8, -12], [14, -12], [14, -8], [18, -8], [18, 8], [14, 8], [14, 12], [8, 12], [8, 14], [-8, 14], [-8, 12], [-14, 12], [-14, 8], [-18, 8], [-18, -8], [-14, -8], [-14, -12], [-8, -12]],
+	},
+	"vault": {
+		"shop": [[-8, -7], [8, -7], [10, -5], [10, 5], [8, 7], [-8, 7], [-10, 5], [-10, -5]],
+		"item": [[-6, -10], [6, -10], [6, -8], [8, -8], [8, -6], [10, -6], [10, 6], [8, 6], [8, 8], [6, 8], [6, 10], [-6, 10], [-6, 8], [-8, 8], [-8, 6], [-10, 6], [-10, -6], [-8, -6], [-8, -8], [-6, -8]],
+		"boss": [[-14, -14], [14, -14], [14, -10], [18, -10], [18, 10], [14, 10], [14, 14], [-14, 14], [-14, 10], [-18, 10], [-18, -10], [-14, -10]],
+	},
+}
+
 ## Room kinds that always use their own outline and interior.
 const SPECIAL: Array[String] = ["shop", "item", "boss", "cache"]
 const MIDDLE_GAP := 1.6
 const MIDDLE_SEARCH_GAP := 2.4
 
-static func outline(shape_name: String) -> PackedVector2Array:
+static func outline(shape_name: String, biome: String = "forge") -> PackedVector2Array:
 	var points := PackedVector2Array()
-	for corner in OUTLINES.get(shape_name, WIDE):
+	var themed: Dictionary = THEMED.get(biome, {})
+	for corner in themed.get(shape_name, OUTLINES.get(shape_name, WIDE)):
 		points.append(Vector2(corner[0], corner[1]))
 	return points
 

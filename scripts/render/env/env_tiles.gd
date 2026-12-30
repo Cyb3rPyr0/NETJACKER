@@ -24,6 +24,8 @@ const ZONES: Dictionary = {
 		"surgery": [[6, 6, 6, 7], 2.6], "pod": [[6, 6, 7], 1.8], "bed": [[5], 1.9],
 		"shelf": [[8], 1.9], "equip": [[8], 1.9], "cabinet": [[8], 1.7], "fridge": [[11], 1.8],
 		"lockers": [[14], 1.9], "medcounter": [[4], 1.9],
+		"shop-counter": [[5], 1.2], "shop-counter-wide": [[5], 1.2], "shop-shelf": [[8], 1.5], "shop-shelf-small": [[8], 1.2],
+		"item-post": [[6], 1.0], "item-shrine": [[6, 6, 7], 2.0], "boss-pillar": [[6], 1.6], "boss-gate": [[11], 2.0],
 	},
 	"vault": {},
 }
@@ -87,6 +89,16 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 		for cell in Vault.laid:
 			if cells.has(cell):
 				laid[cell] = [Vault.laid[cell], 0, true]
+	elif biome == "clinic" and theme == "boss":
+		# A ring of terrazzo round the quarantine seal.
+		for cell in cells:
+			var far: float = (cells[cell] as Vector2).length()
+			if far < 8.5:
+				laid[cell] = [9 if far > 6.5 else 5, 0, true]
+	elif biome == "clinic" and theme == "shop":
+		for cell in cells:
+			if absf(cells[cell].x) < 7.0 and cells[cell].y > -1.0 and cells[cell].y < 4.0:
+				laid[cell] = [4, 0, true]
 	elif not special or theme == "boss":
 		for cell in cells:
 			if EnvFloor.on_path(cells[cell], doors, middle):
@@ -108,8 +120,9 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 				var along: float = absf(off.dot(Vector2(front.y, -front.x)))
 				var out: float = off.dot(front)
 				var half: Vector2 = f.size * 0.5
-				var behind: float = half.y + (reach if kind == "surgery" else 1.0)
-				if along < half.x + (reach if kind == "surgery" else 0.8) and out < half.y + reach and out > -behind:
+				var round_it: bool = kind in ["surgery", "item-post", "boss-pillar"]
+				var behind: float = half.y + (reach if round_it else 1.0)
+				if along < half.x + (reach if round_it else 0.8) and out < half.y + reach and out > -behind:
 					if laid.has(cell) and laid[cell].size() > 2:
 						continue
 					laid[cell] = [tiles[rng.randi_range(0, tiles.size() - 1)], quarter, true]

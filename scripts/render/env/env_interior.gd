@@ -5,6 +5,7 @@ extends RefCounted
 
 const SignFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
+const Special := preload("res://scripts/render/env/env_special.gd")
 const SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 const SHOP_SLOTS := 5
@@ -58,16 +59,18 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 	root.name = "EnvInterior"
 	parent.add_child(root)
 	var free: Array[Vector2i] = SIDES.filter(func(side: Vector2i) -> bool: return not doors.any(func(door: Dictionary) -> bool: return door.dir == side))
+	if Special.has(biome, theme):
+		Special.build(root, biome, theme, free, solid, lamps)
+		if theme == "boss" and not outline.is_empty():
+			EnvBiome.Layout.build(root, biome, outline, doors, solid, seed_value, true)
+		return solid
 	match theme:
 		"shop":
 			_shop(root, free, solid, lamps)
 		"item":
 			_vault(root, free, solid, lamps, shell)
 		"boss":
-			if biome == "forge":
-				_arena(root, free, solid, lamps, shell)
-			else:
-				_biome_boss(root, free, solid, lamps)
+			_arena(root, free, solid, lamps, shell)
 		"cache":
 			if not shell:
 				_lay(root, _pad(), Vector3.ZERO, 0.0)
@@ -152,24 +155,6 @@ static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 			EnvBiome._place(root, "counter-50", reach, 180.0, Vector3(5.0, 1.0, 0.8), solid, biome)
 			continue
 		EnvBiome._place(root, "reactor", reach, _facing_in(side), Vector3(6.4, 2.6, 1.2), solid, biome)
-
-static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			var at := Vector3(x * 8.0, 0.0, z * 5.6)
-			var kind: String = "row" if biome == "vault" else ("bed" if biome == "clinic" else ("pipe-pump" if z < 0.0 else "pipe-manifold"))
-			if biome == "vault":
-				at = EnvBiome.vault_pad(at, 0.0)
-			EnvBiome._place(root, kind, at, 0.0, Vector3(1.6, 2.0, 1.0), solid, biome)
-			lamps.append({"at": at + Vector3(0.0, 1.6, 0.0), "kind": PILLAR_LIGHT})
-	for side in free:
-		if side == Vector2i(0, 1):
-			continue
-		var reach := Vector3(side.x * 12.0, 0.0, side.y * 10.0)
-		var extra: String = "cabinet" if biome == "clinic" else ("hatch" if biome == "undercity" else "row")
-		if biome == "vault":
-			reach = EnvBiome.vault_pad(reach, deg_to_rad(_facing_in(side)))
-		EnvBiome._place(root, extra, reach, _facing_in(side), Vector3(1.4, 1.6, 0.8), solid, biome)
 
 static func _facing_in(side: Vector2i) -> float:
 	return rad_to_deg(atan2(-float(side.x), -float(side.y)))
@@ -260,7 +245,7 @@ static func _reactor() -> Array:
 	parts.append([Vector3(0.0, 1.10, 0.55), Vector3(0.16, 1.1, 0.05), "orange"])
 	return parts
 
-static func _sign(root: Node3D, text: String, at: Vector3) -> void:
+static func _sign(root: Node3D, text: String, at: Vector3, colour: Color = EnvLights.COLOURS["shop"][0]) -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.font = SignFont
@@ -268,7 +253,7 @@ static func _sign(root: Node3D, text: String, at: Vector3) -> void:
 	label.pixel_size = 0.0062
 	label.outline_size = 14
 	label.outline_modulate = Color(0.03, 0.02, 0.03, 1.0)
-	label.modulate = EnvLights.COLOURS["shop"][0]
+	label.modulate = colour
 	label.position = at + Vector3(0.0, 0.0, 0.10)
 	label.rotation_degrees.x = -28.0
 	root.add_child(label)

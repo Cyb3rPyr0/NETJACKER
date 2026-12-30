@@ -425,7 +425,7 @@ func _room_spec(cell: Vector2i) -> Dictionary:
 	return {"outline": outline, "doors": doors, "seed": seed_value}
 
 func _outline_for(cell: Vector2i) -> PackedVector2Array:
-	return EnvShapes.outline(_shape_for(cell))
+	return EnvShapes.outline(_shape_for(cell), _biome)
 
 func _shape_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -858,6 +858,11 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	_props.clear()
 	_debris_outline = outline
 	if EnvInterior.PROPS.has(_theme()):
+		var own: Array = EnvInterior.Special.props(_biome, _theme())
+		if not own.is_empty():
+			for prop in own:
+				_props.append({"kind": prop[0], "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
+			return
 		for prop in EnvInterior.PROPS[_theme()]:
 			var kind: String = prop[0]
 			if _biome == "undercity":

@@ -68,6 +68,8 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	var store: Callable = {"forge": _forge_store, "vault": _vault_store, "clinic": _clinic_store, "undercity": _crate_pile}[biome]
 	if arena:
 		# Boss arenas keep their floor open, with supplies along the walls.
+		if biome != "forge":
+			_fill_arena()
 		if biome == "undercity":
 			_place_group(_barrel_pile)
 		for i in 3:
@@ -146,6 +148,34 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	_small = false
 	_fill_hazards()
 	_finish()
+
+## Machinery along the walls of the later floors' arenas, round the pillars and gates already there.
+static func _fill_arena() -> void:
+	for f in EnvBiome.fittings:
+		var half: Vector2 = f.size * 0.5
+		_taken.append({"shape": _corners(f.at, f.turn, Rect2(-half, f.size))})
+		_hubs.append(f.at)
+	# Room for the exit portal, which opens opposite the way in.
+	for door in _doors:
+		var back: Vector2 = -door.position
+		var turn := atan2(float(door.dir.x), float(door.dir.y))
+		_taken.append({"shape": _corners(back, turn, Rect2(-3.2, 0.0, 6.4, 5.0))})
+	_spare = 0.4
+	_spread = true
+	match _biome:
+		"undercity":
+			for make in [_pipe_pair, func() -> Array: return _line(["pipe-pump"]), _pipe_run, func() -> Array: return _line(["pipe-manifold"]), _pipe_pair]:
+				_place_wall(make.call())
+		"clinic":
+			for make in [_pod_bay, _equip_bay, _pod_bay, _cold_store, _equip_bay]:
+				_place_group(make)
+		"vault":
+			for i in 4:
+				_place_bank()
+			_on_mat("console", "vault-ups", "")
+			_on_mat("cooler", "", "vault-battery")
+	_spread = false
+	_spare = 1.0
 
 ## Makes sure a fight has somewhere for its hazards.
 static func _fill_hazards() -> void:
