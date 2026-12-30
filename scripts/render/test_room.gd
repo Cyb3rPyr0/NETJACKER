@@ -83,7 +83,12 @@ const KIT_PROPS: Dictionary = {
 const Hub := preload("res://scripts/render/test_hub.gd")
 const HubNotice := preload("res://scripts/render/hud/hub_notice.gd")
 const BossIntro := preload("res://scripts/render/hud/boss_intro.gd")
-const HUB_PROMPT := "WALK THROUGH THE DOOR TO START"
+const HUB_PROMPT := "NORTH: START RUN    WEST: ARMOURY    EAST: ARCHIVE"
+const Wing := preload("res://scripts/render/hub_wing.gd")
+const ArchiveScreen := preload("res://scripts/render/hud/archive_screen.gd")
+const ArmouryScreen := preload("res://scripts/render/hud/armoury_screen.gd")
+const Sheet := preload("res://scripts/render/hud/character_sheet.gd")
+const Records := preload("res://scripts/autoload/run_records.gd")
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -100,6 +105,12 @@ var _cleared: Dictionary = {}
 var _run_seed: int = 0
 var _enemies: Array[Node3D] = []
 var _in_lounge: bool = true
+## The side room of the lounge the player is in, or empty.
+var _wing: String = ""
+var _archive: ArchiveScreen
+var _armoury: ArmouryScreen
+## The run that just ended, waiting to be shown.
+var _ended: Dictionary = {}
 var _visited: Dictionary = {}
 var _kinds: Dictionary = {}
 var _state: Dictionary = {}
@@ -174,6 +185,16 @@ func _ready() -> void:
 	_notice.name = "HubNotice"
 	add_child(_notice)
 	_notice.closed.connect(_on_popup_closed)
+	_archive = ArchiveScreen.new()
+	_archive.name = "Archive"
+	add_child(_archive)
+	_archive.closed.connect(_on_archive_closed)
+	_armoury = ArmouryScreen.new()
+	_armoury.name = "Armoury"
+	_armoury.player = _player
+	add_child(_armoury)
+	_armoury.wear.connect(_wear)
+	_armoury.closed.connect(_on_popup_closed)
 	_intro = BossIntro.new()
 	_intro.name = "BossIntro"
 	add_child(_intro)
@@ -195,6 +216,11 @@ func _show_main_menu() -> void:
 	_death_left = -1.0
 	_popup.close()
 	_notice.close()
+	_ended = {}
+	_wing = ""
+	_archive.close()
+	_armoury.close()
+	_player.set("safe", false)
 	_intro.close()
 	if get_tree().paused:
 		get_tree().paused = false
@@ -240,6 +266,8 @@ func _on_touch_changed(on: bool) -> void:
 	_pause.set_touch(on)
 	_popup.touch = on
 	_notice.touch = on
+	_archive.touch = on
+	_armoury.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -251,6 +279,8 @@ func _enter_lounge() -> void:
 	_intro.close()
 	_save_room()
 	_in_lounge = true
+	_ended = {}
+	_player.set("safe", true)
 	_biome = "forge"
 	EnvPanels.use_biome("forge")
 	_death_left = -1.0
@@ -271,7 +301,9 @@ func _enter_lounge() -> void:
 	$Hud.hide_summary()
 	_build_lounge()
 
-func _build_lounge() -> void:
+func _build_lounge(from: String = "") -> void:
+	_wing = ""
+	_drop_debris()
 	_drop_portal()
 	_wipe_content()
 	EnvRoom.clear(self)
@@ -280,10 +312,17 @@ func _build_lounge() -> void:
 	_grace = 0.45
 	var outline := PackedVector2Array(Hub.OUTLINE)
 	var doors: Array = [{"position": Hub.GATE, "dir": Vector2i(0, -1)}]
+	for wing: String in Hub.WINGS:
+		doors.append({"position": Hub.WINGS[wing].at, "dir": Hub.WINGS[wing].dir, "wing": wing})
 	_player.global_position = Hub.SPAWN
+	_fit_lounge(outline)
 	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "lounge", "hub")
-	for item in built.doors:
+	for i in built.doors.size():
+		var item: Dictionary = built.doors[i]
 		item.open = 0.0
+		item["wing"] = str(doors[i].get("wing", ""))
+		if from != "" and item.wing == from:
+			_step_in(item)
 		_doors.append(item)
 	var hub := Hub.new()
 	hub.name = "EnvLounge"
@@ -296,8 +335,72 @@ func _build_lounge() -> void:
 	_prompt_left = 0.0
 	$Hud.show_prompt(HUB_PROMPT)
 
+func _build_wing(which: String) -> void:
+	_wing = which
+	_drop_debris()
+	_wipe_content()
+	EnvRoom.clear(self)
+	_clear_enemies()
+	_doors.clear()
+	_grace = 0.45
+	var outline := Wing.outline(which)
+	_fit_lounge(outline)
+	var built: Dictionary = EnvRoom.build(self, outline, Wing.doors(which), 4, "lounge", which)
+	for item in built.doors:
+		item.open = 0.0
+		item["wing"] = "home"
+		_step_in(item)
+		_doors.append(item)
+	var wing := Wing.new()
+	wing.name = "EnvLounge"
+	wing.which = which
+	add_child(wing)
+	_stands.append_array(wing.build(self))
+	_blocked.assign(wing.blocked)
+	_enemies.append_array(wing.dummies)
+	EnvLights.bake(self)
+	EnvRoom.Batch.merge(self)
+	$Hud.set_room(Wing.ROOMS[which].title)
+	_prompt_left = 0.0
+	$Hud.show_prompt(Wing.ROOMS[which].prompt)
+
+func _fit_lounge(outline: PackedVector2Array) -> void:
+	_debris_outline = outline
+	_blocked.clear()
+	_props.clear()
+	_middle = Vector3.ZERO
+
+func _step_in(door: Dictionary) -> void:
+	door.open = 1.0
+	_player.global_position = door.at - door.outward * 2.0
+	_player.global_position.y = 0.0
+
+func _lounge_prompt() -> String:
+	return HUB_PROMPT if _wing == "" else str(Wing.ROOMS[_wing].prompt)
+
+## Dresses the player in an armoury build, starting again from the default body.
+func _wear(build: Dictionary) -> void:
+	if not _in_lounge:
+		return
+	Sfx.muted = true
+	Run.reset()
+	_player.call("revive")
+	for chip in Records.items(build, "chips"):
+		_player.call("equip_chip", chip)
+	for cyber in Records.items(build, "cybernetics"):
+		_player.call("equip_cybernetic", cyber)
+		Run.add_cybernetic(cyber)
+	$Player/Weapon.call("set_weapon", Records.weapon(build))
+	$Player/Weapon.call("fill_magazine")
+	Sfx.muted = false
+
 
 func _start_floor(load_first: bool = false) -> void:
+	# Nothing from the armoury leaves the lounge.
+	_wear({})
+	_player.set("safe", false)
+	_wing = ""
+	_drop_debris()
 	_in_lounge = false
 	_pause.set("in_lounge", false)
 	_run_seed = int(Time.get_unix_time_from_system())
@@ -431,7 +534,6 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
 	if not _visited.has(_cell):
 		Run.stats.add("visited")
-	Run.stats.save()
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -654,6 +756,8 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	preload("res://scripts/render/test_death_fx.gd").blow(self, enemy)
 	Run.kills += 1
 	Run.stats.add("kills")
+	if Run.stats.active:
+		Run.records.note_kill($Player/Weapon.get("weapon"))
 	if _player != null and _player.has_method("note_kill"):
 		_player.call("note_kill")
 	if enemy.get("minion") == true:
@@ -738,13 +842,13 @@ func _physics_process(delta: float) -> void:
 		_death_left -= delta
 		if _death_left <= 0.0:
 			_death_left = -1.0
-			_enter_lounge()
+			_show_ending()
 		return
 	if _floor_clear_left >= 0.0:
 		_floor_clear_left -= delta
 		if _floor_clear_left <= 0.0:
 			_floor_clear_left = -1.0
-			_enter_lounge()
+			_show_ending()
 		return
 	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
@@ -764,7 +868,15 @@ func _physics_process(delta: float) -> void:
 		var outward: Vector3 = door.outward
 		if (_player.global_position - door.at).dot(outward) > 0.15:
 			if _in_lounge:
-				_start_floor(true)
+				var to := str(door.get("wing", ""))
+				if to == "":
+					_start_floor(true)
+					return
+				if to == "home":
+					_build_lounge(_wing)
+				else:
+					_build_wing(to)
+				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
 				return
 			if _has_room(_cell + door.dir):
 				_cell += door.dir
@@ -793,7 +905,7 @@ func _move_doors(delta: float) -> void:
 			door.unlocking = float(door.unlocking) - delta
 			wanted = false
 		elif _in_lounge:
-			wanted = _player.global_position.distance_to(door.at) < 1.6
+			wanted = _player.global_position.distance_to(door.at) < (1.6 if str(door.get("wing", "")) == "" else 2.6)
 		if wanted:
 			door.open = minf(was + delta / DOOR_OPEN_TIME, 1.0)
 		else:
@@ -861,9 +973,10 @@ func _on_player_health(health: int, _max_health: int) -> void:
 func _on_died() -> void:
 	if _on_main_menu:
 		return
-	_show_run_summary("DEAD")
-	Run.stats.finish("deaths")
-	_death_left = 2.6
+	if _floor_clear_left >= 0.0 or not _ended.is_empty():
+		return
+	_end_run(false)
+	_death_left = 1.8
 
 func _on_room_cleared() -> void:
 	FoeFx.clear(get_tree())
@@ -1060,7 +1173,6 @@ func _drop_debris() -> void:
 	_debris.clear()
 
 func _exit_tree() -> void:
-	Run.stats.save()
 	for holder in _debris.values():
 		if is_instance_valid(holder) and holder.get_parent() == null:
 			holder.free()
@@ -1581,7 +1693,7 @@ func _update_stands() -> void:
 			_offer("%s\n%s" % [str(item.get("display_name", "ITEM")).to_upper(), str(item.get("description", ""))])
 			return
 	if _prompt_left <= 0.0:
-		$Hud.show_prompt(HUB_PROMPT if _in_lounge else "")
+		$Hud.show_prompt(_lounge_prompt() if _in_lounge else "")
 
 ## A prompt for the interact button. A message that was just flashed stays up first.
 func _offer(text: String) -> void:
@@ -1594,6 +1706,10 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 		return "TALK"
 	if stand_kind == "hub":
 		return str(stand.name).to_upper()
+	if stand_kind in ["archive", "showcase", "armoury"]:
+		var lines := str(stand.name).split("\n", true, 1)
+		lines[0] = lines[0].to_upper()
+		return "\n".join(lines)
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
 	if stand_kind == "item" or stand_kind == "market":
@@ -1631,9 +1747,16 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if _popup.is_open() or _notice.is_open():
+	if _popup.is_open() or _notice.is_open() or _archive.is_open() or _armoury.is_open():
 		return
 	var stand_kind: String = str(stand.get("kind", ""))
+	if stand_kind in ["archive", "showcase", "armoury"]:
+		$Hud.visible = false
+		if stand_kind == "armoury":
+			_armoury.open()
+		else:
+			_archive.open(int(stand.get("pad", -1)))
+		return
 	if stand_kind == "hub":
 		$Hud.set_messages_shown(false)
 		_notice.open(str(stand.name))
@@ -1758,6 +1881,8 @@ func _reveal(item: Dictionary) -> void:
 	_popup.open(item)
 
 func _on_popup_closed() -> void:
+	if not _on_main_menu and not _pause.visible:
+		$Hud.visible = true
 	_music.process_mode = Node.PROCESS_MODE_INHERIT
 	$Hud.set_messages_shown(true)
 
@@ -1803,10 +1928,9 @@ func _check_portal() -> void:
 		if not _floors_left().is_empty():
 			_next_floor(true)
 			return
-		_show_run_summary("RUN COMPLETE")
 		Sfx.cue(self, "run-complete", -3.0, 1.0, 0.0)
-		Run.stats.finish("wins")
-		_floor_clear_left = 2.8
+		_end_run(true)
+		_floor_clear_left = 2.0
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -1826,9 +1950,49 @@ func _stop_music() -> void:
 	if _music != null:
 		_music.call("stop_music")
 
-func _show_run_summary(title: String) -> void:
-	var seconds: int = int(Run.stats.now("time"))
-	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, int(Run.stats.now("visited")) if Run.stats.now("visited") > 0 else _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
+## Logs the run the moment it ends, so quitting during the summary loses nothing.
+func _end_run(won: bool) -> void:
+	_pause.call("set_allow_pause", false)
+	$Hud.show_summary("RUN COMPLETE" if won else "DEAD")
+	if not Run.stats.active:
+		return
+	var record := Sheet.snapshot(_player)
+	Run.stats.finish("wins" if won else "deaths")
+	var floors: Array = []
+	for biome in _floors_done:
+		floors.append(EnvBiome.title(biome))
+	record["won"] = won
+	record["stats"] = Run.stats.run.duplicate()
+	record["floors"] = floors
+	record["floor_count"] = _all_floors().size()
+	if not won:
+		record["fell"] = _fell_at()
+	_ended = Run.records.add(record)
+
+func _fell_at() -> String:
+	var kind := _kind_for(_cell)
+	if kind == "boss":
+		for enemy in _enemies:
+			if is_instance_valid(enemy) and enemy.get("title") is String and enemy.get("title") != "":
+				return str(enemy.get("title")).to_upper()
+		return "BOSS"
+	return "" if kind == "combat" else kind.to_upper()
+
+func _show_ending() -> void:
+	if _ended.is_empty():
+		_pause.call("set_allow_pause", true)
+		_enter_lounge()
+		return
+	$Hud.hide_summary()
+	$Hud.visible = false
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_archive.open_summary(_ended)
+
+func _on_archive_closed() -> void:
+	_on_popup_closed()
+	if not _ended.is_empty() and not _on_main_menu:
+		_pause.call("set_allow_pause", true)
+		_enter_lounge()
 
 
 func _flash(text: String) -> void:

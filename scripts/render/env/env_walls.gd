@@ -106,8 +106,8 @@ static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, e
 		var id: String = LAMPED[(i + turn) % LAMPED.size()] if lit and not torch else PANELS[(i + turn) % PANELS.size()]
 		if not lit and not mix.is_empty():
 			id = mix[(i + turn) % mix.size()]
-		if EnvPanels.biome == "hub":
-			var own: Array = EnvPanels.Later.HUB.panel(at, i + turn)
+		if EnvPanels.Later.HOMES.has(EnvPanels.biome):
+			var own: Array = EnvPanels.Later.HOMES[EnvPanels.biome].panel(at, i + turn)
 			id = own[0]
 			lit = own[1]
 		_stand(places, EnvPanels.wall_mesh(id, lit and not torch), at, inward, width / EnvPanels.TILE)

@@ -73,6 +73,8 @@ var dodge_max: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
+## Nothing hurts in the lounge.
+var safe: bool = false
 var ability_ready: bool = true
 
 var _oil_count: int = 0
@@ -202,7 +204,7 @@ func swing_weapon(aim: Vector2) -> float:
 	return _body.swing_weapon(aim)
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
-	if dead or invulnerable or hit_invulnerable or amount <= 0:
+	if dead or safe or invulnerable or hit_invulnerable or amount <= 0:
 		return
 	if shielded:
 		shielded = false

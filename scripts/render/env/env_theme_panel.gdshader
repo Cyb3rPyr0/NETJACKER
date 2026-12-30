@@ -13,7 +13,7 @@ uniform int chase = -1;
 uniform float wear = 0.1;
 // Slot showing a train rushing past behind glass, or -1.
 uniform int rush = -1;
-// What shows through that slot: 0 a passing train, 1 deep space, 2 a neon city in the rain.
+// What shows through that slot: 0 a passing train, 1 deep space, 2 a neon city in the rain, 3 falling data.
 uniform int view = 0;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
@@ -108,6 +108,24 @@ void fragment() {
 		vec2 r = vec2(p.x * 9.0 + p.y * 1.5, p.y * 1.5 + TIME * 4.0);
 		float drop = step(0.8, hash(vec2(floor(r.x), 1.0))) * step(0.75, fract(r.y + hash(vec2(floor(r.x), 2.0)))) * step(0.7, fract(r.x));
 		c += vec3(0.25, 0.3, 0.45) * drop;
+		ALBEDO = c * 0.3;
+		EMISSION = c;
+	} else if (slot == rush && view == 3) {
+		vec2 p = vec2(world_at.x + world_at.z, world_at.y);
+		vec3 c = vec3(0.01, 0.02, 0.06) + vec3(0.05, 0.03, 0.14) * noise(p * 1.5 + TIME * 0.2);
+		for (int i = 0; i < 2; i++) {
+			float k = i == 0 ? 9.0 : 14.0;
+			vec2 q = p * k + float(i) * 31.0;
+			float col = floor(q.x);
+			float h = hash(vec2(col, float(i)));
+			float fall = fract(q.y / 18.0 + TIME * (0.25 + h * 0.5) + h * 7.0);
+			vec2 id = floor(q);
+			vec2 f = fract(q);
+			float bit = step(0.35, hash(id + floor(TIME * 3.0 + h * 10.0))) * step(0.2, f.x) * step(f.x, 0.8) * step(0.15, f.y) * step(f.y, 0.8);
+			vec3 hue = h < 0.65 ? vec3(0.15, 0.7, 1.0) : vec3(0.6, 0.35, 1.0);
+			float tail = pow(1.0 - fall, 3.0);
+			c += (hue * tail + vec3(0.6) * step(fall, 0.05)) * bit * (i == 0 ? 1.0 : 0.45);
+		}
 		ALBEDO = c * 0.3;
 		EMISSION = c;
 	} else if (slot == rush) {

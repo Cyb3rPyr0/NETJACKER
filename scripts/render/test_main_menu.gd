@@ -28,6 +28,7 @@ var _binds: Keybinds
 var _binds_button: Button
 var _stats: StatsPanel
 var _stats_button: Button
+var _last := preload("res://scripts/render/hud/last_run.gd").new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_items.add_child(_stats_button)
 	_items.add_child(_button("OPTIONS", _show_options, "left"))
 	_items.add_child(_button("QUIT", func() -> void: quit_requested.emit(), "left"))
+	_menu_wrap.add_child(_last)
 	_options_wrap = _build_options()
 	add_child(_options_wrap)
 	_options_wrap.visible = false
@@ -89,6 +91,9 @@ func _ready() -> void:
 func show_menu() -> void:
 	visible = true
 	_backdrop.wake(true)
+	var latest: Dictionary = Run.records.latest()
+	_backdrop.dress(latest)
+	_last.fill(latest)
 	_close_options()
 	_start.grab_focus()
 	_logo.scale = Vector2.ONE * 1.25
@@ -101,6 +106,8 @@ func show_menu() -> void:
 		item.modulate.a = 0.0
 		intro.tween_property(item, "modulate:a", 1.0, 0.25).set_delay(0.2 + i * 0.07)
 		i += 1
+	_last.modulate.a = 0.0
+	intro.tween_property(_last, "modulate:a", 1.0, 0.4).set_delay(0.35)
 
 func hide_menu() -> void:
 	_close_options()

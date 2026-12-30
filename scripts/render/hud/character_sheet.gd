@@ -12,6 +12,7 @@ const WIDTH := 420.0
 const PORTRAIT := Vector2(150, 230)
 ## Spider legs need a wider portrait.
 const WIDE := Vector2(185, 230)
+const Records := preload("res://scripts/autoload/run_records.gd")
 const UP := Color(0.45, 0.9, 0.55)
 
 var _col := VBoxContainer.new()
@@ -25,6 +26,9 @@ var _detail_name: Label
 var _detail_text: Label
 var _cells: Array[Control] = []
 var _worn: Dictionary = {}
+var _past := false
+## Set when the sheet sits inside another screen.
+var bare := false
 
 func _init() -> void:
 	color = Color(Art.SHADE, 0.9)
@@ -58,21 +62,40 @@ func hide_sheet() -> void:
 	set_process(false)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
+## Everything the sheet shows, in a form that can be kept.
+static func snapshot(player: Node) -> Dictionary:
+	var gun: Node = player.get_node("Weapon")
+	var body := {}
+	for key in ["health", "max_health", "shielded", "gun_damage_mult", "melee_mult", "fire_interval_mult", "_speed_mult",
+			"dodge_max", "_dodge_refresh_mult", "_damage_mult", "_radius_mult"]:
+		body[key] = player.get(key)
+	body["cooldown"] = float(player.call("_ability_cooldown"))
+	body["ammo"] = int(gun.get("ammo"))
+	body["magazine"] = int(gun.call("_magazine"))
+	return {"weapon": (gun.get("weapon") as Resource).resource_path, "chips": Records.paths(Run.chips),
+		"cybernetics": Records.paths(Run.cybernetics), "body": body}
+
 func show_sheet(player: Node) -> void:
+	show_build(snapshot(player))
+
+## `past` shows a finished run: no current health or ammo.
+func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	visible = true
-	for child in _col.get_children():
-		_col.remove_child(child)
-		child.queue_free()
+	_past = past
 	for icon in _icons.values():
 		if icon.get_parent() != null:
 			icon.get_parent().remove_child(icon)
-	var gun: Node = player.get_node("Weapon")
-	var data := gun.get("weapon") as WeaponData
-	var head := Art.slant("J4CK", 26)
+	for child in _col.get_children():
+		_col.remove_child(child)
+		child.queue_free()
+	var data := Records.weapon(build) as WeaponData
+	var chips := Records.items(build, "chips")
+	var player: Dictionary = build.get("body", {})
+	var head := Art.slant(heading, 26)
 	Art.shadow(head, 2.0)
 	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 10), 14, 5, Art.PINK))
 	_col.add_child(head)
-	_pose(data.resource_path.get_file().get_basename())
+	_pose(data.resource_path.get_file().get_basename(), chips)
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
@@ -111,17 +134,17 @@ func show_sheet(player: Node) -> void:
 	facts.add_theme_constant_override("separation", 0)
 	row.add_child(facts)
 	facts.add_child(Art.slant(data.display_name.to_upper(), 19, Art.GOLD))
-	var hit := data.damage * _damage_mult(player) * (float(player.get("melee_mult")) if data.melee else 1.0)
+	var hit := data.damage * _damage_mult(player) * (float(_v(player, "melee_mult")) if data.melee else 1.0)
 	_fact(facts, "DAMAGE", _num(hit) + (" x %d" % data.pellets if data.pellets > 1 and not data.melee else ""))
-	_fact(facts, "SWINGS" if data.melee else "FIRE RATE", "%.1f/S" % (1.0 / maxf(data.fire_interval * float(player.get("fire_interval_mult")), 0.01)))
+	_fact(facts, "SWINGS" if data.melee else "FIRE RATE", "%.1f/S" % (1.0 / maxf(data.fire_interval * float(_v(player, "fire_interval_mult")), 0.01)))
 	if not data.melee:
-		_fact(facts, "AMMO", "%d / %d" % [int(gun.get("ammo")), int(gun.call("_magazine"))])
+		_fact(facts, "AMMO", str(int(_v(player, "magazine"))) if past else "%d / %d" % [int(_v(player, "ammo")), int(_v(player, "magazine"))])
 		_fact(facts, "RELOAD", "%.1fS" % data.reload_time)
 
 	var parts: Array[Resource] = []
 	var owned: Array[Resource] = []
-	owned.append_array(Run.cybernetics)
-	for chip in Run.chips:
+	owned.append_array(Records.items(build, "cybernetics"))
+	for chip in chips:
 		if str(chip.get("part_slot")) != "":
 			parts.append(chip)
 		else:
@@ -158,13 +181,13 @@ func show_sheet(player: Node) -> void:
 		for item in rest:
 			grid.add_child(_cell(item, "", side))
 	if _cells.is_empty():
-		_col.add_child(Art.label("None installed yet.", 15, Art.DIM))
+		_col.add_child(Art.label("None installed." if past else "None installed yet.", 15, Art.DIM))
 	else:
 		_detail_name = Art.slant("", 17, Art.GOLD)
 		_detail_text = _wrapped("")
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
-		_detail(Run.chips[-1] if not Run.chips.is_empty() else owned[0])
+		_detail(chips[-1] if not chips.is_empty() else owned[0])
 
 func _empty_slot(text: String) -> Control:
 	var cell := Control.new()
@@ -220,30 +243,36 @@ func _detail(item: Resource) -> void:
 		if _worn.get(part.part_slot, "") != part.id:
 			_detail_text.text += " Hidden under a newer part, still active."
 
-func _damage_mult(player: Node) -> float:
-	# Matches the low-health bonus in test_weapon.gd.
-	return float(player.get("gun_damage_mult")) * (1.25 if int(player.get("health")) <= 2 else 1.0)
+func _v(player: Dictionary, key: String) -> float:
+	return float(player.get(key, 6.0 if key in ["health", "max_health", "cooldown"] else 1.0))
 
-func _numbers(box: Control, player: Node) -> void:
-	var health := int(player.get("health"))
-	var most := int(player.get("max_health"))
-	_fact(box, "HEALTH", "%s / %s" % [_num(health * 0.5), _num(most * 0.5)], 1.0 if most > 6 else 0.0)
-	_fact(box, "SHIELD", "ON" if player.get("shielded") else "NONE", 1.0 if player.get("shielded") else 0.0)
+func _damage_mult(player: Dictionary) -> float:
+	# Matches the low-health bonus in test_weapon.gd.
+	return _v(player, "gun_damage_mult") * (1.25 if not _past and int(_v(player, "health")) <= 2 else 1.0)
+
+func _numbers(box: Control, player: Dictionary) -> void:
+	var health := int(_v(player, "health"))
+	var most := int(_v(player, "max_health"))
+	if _past:
+		_fact(box, "MAX HEALTH", _num(most * 0.5), 1.0 if most > 6 else 0.0)
+	else:
+		_fact(box, "HEALTH", "%s / %s" % [_num(health * 0.5), _num(most * 0.5)], 1.0 if most > 6 else 0.0)
+		_fact(box, "SHIELD", "ON" if player.get("shielded") else "NONE", 1.0 if player.get("shielded") else 0.0)
 	var damage := _damage_mult(player)
 	_fact(box, "DAMAGE", _times(damage), damage - 1.0)
-	var rate := 1.0 / float(player.get("fire_interval_mult"))
+	var rate := 1.0 / float(_v(player, "fire_interval_mult"))
 	_fact(box, "FIRE RATE", _times(rate), rate - 1.0)
-	var speed := float(player.get("_speed_mult"))
+	var speed := float(_v(player, "_speed_mult"))
 	_fact(box, "SPEED", _times(speed), speed - 1.0)
-	var dodges := int(player.get("dodge_max"))
+	var dodges := int(_v(player, "dodge_max"))
 	_fact(box, "DODGES", str(dodges), dodges - 1)
-	var refresh := 3.0 * float(player.get("_dodge_refresh_mult"))
+	var refresh := 3.0 * float(_v(player, "_dodge_refresh_mult"))
 	_fact(box, "DODGE RECHARGE", "%.1fS" % refresh, 3.0 - refresh)
-	var cooldown := float(player.call("_ability_cooldown"))
+	var cooldown := float(_v(player, "cooldown"))
 	_fact(box, "PULSE RECHARGE", "%.1fS" % cooldown, 6.0 - cooldown)
-	var blast := float(player.get("_damage_mult"))
+	var blast := float(_v(player, "_damage_mult"))
 	_fact(box, "PULSE DAMAGE", _num(2.0 * blast), blast - 1.0)
-	var reach := float(player.get("_radius_mult"))
+	var reach := float(_v(player, "_radius_mult"))
 	_fact(box, "PULSE RANGE", _times(reach), reach - 1.0)
 
 func _num(value: float) -> String:
@@ -288,14 +317,14 @@ func _icon(data: Resource, size: Vector2) -> Control:
 		_icons[key] = icon
 	return _icons[key]
 
-func _pose(weapon_id: String) -> void:
+func _pose(weapon_id: String, chips: Array) -> void:
 	if _body == null:
 		_body = Body.new()
 		_view.add_child(_body)
 		_body.set_tint(Color(1.15, 1.15, 1.2) if Body.ROBOT else Color(1.7, 1.7, 1.8))
 		_body.face(Vector2(0.45, 1.0))
 		_body.set("_yaw", _body.get("_target_yaw"))
-	var worn := Parts.worn(Run.chips)
+	var worn := Parts.worn(chips)
 	for slot in Parts.SLOTS:
 		_body.fit_part(slot, str(worn.get(slot, "")))
 	Toon.unlit(_body)
@@ -313,8 +342,8 @@ func _pose(weapon_id: String) -> void:
 		var boxed: bool = _body.get("cabinet") != null
 		_camera.size = 3.0 if boxed else 2.4
 		_camera.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.3 if boxed else 1.12, 8))
-	if _held != weapon_id:
-		_held = weapon_id
+	if _held != weapon_id + str(worn):
+		_held = weapon_id + str(worn)
 		_body.equip(weapon_id)
 		Toon.unlit(_body)
 		for i in 20:
@@ -328,5 +357,7 @@ func _exit_tree() -> void:
 			icon.free()
 
 func _draw() -> void:
+	if bare:
+		return
 	draw_rect(Rect2(size.x - 2, 0, 2, size.y), Color(Art.CYAN, 0.35))
 	draw_rect(Rect2(size.x - 5, 0, 5, 120), Art.PINK)

@@ -8,6 +8,12 @@ const FLOORS: Dictionary = {
 	"dojo": preload("res://scripts/render/env/themes/dojo.gd"),
 	"market": preload("res://scripts/render/env/themes/market.gd"),
 }
+## The hideout and the rooms off it share this kit but are not floors of a run.
+const HOMES: Dictionary = {
+	"hub": preload("res://scripts/render/env/themes/hub.gd"),
+	"archive": preload("res://scripts/render/env/themes/archive.gd"),
+	"armoury": preload("res://scripts/render/env/themes/armoury.gd"),
+}
 const FITTINGS: Dictionary = {
 	"casino-slots": Vector3(2.3, 2.2, 1.5),
 	"casino-slots2": Vector3(1.55, 2.2, 1.5),
@@ -149,4 +155,4 @@ const PROPS: Dictionary = {
 ## The later floor a model belongs to, or nothing.
 static func floor_of(stem: String) -> String:
 	var head := stem.get_slice("-", 0)
-	return head if FLOORS.has(head) else ""
+	return head if FLOORS.has(head) or (HOMES.has(head) and head != "hub") else ""

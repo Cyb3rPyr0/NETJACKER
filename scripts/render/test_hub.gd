@@ -15,6 +15,11 @@ const OUTLINE: Array[Vector2] = [
 	Vector2(-15.0, 2.0), Vector2(-15.0, -9.0), Vector2(-13.0, -11.0), Vector2(-3.0, -11.0),
 ]
 const GATE := Vector2(0.0, -12.0)
+## Doors to the side rooms: room -> {at, dir, title, light}.
+const WINGS: Dictionary = {
+	"armoury": {"at": Vector2(-15.0, -6.6), "dir": Vector2i(-1, 0), "title": "ARMOURY", "light": Color(1.0, 0.55, 0.2)},
+	"archive": {"at": Vector2(17.0, -1.0), "dir": Vector2i(1, 0), "title": "ARCHIVE", "light": Color(0.68, 0.45, 1.0)},
+}
 const SPAWN := Vector3(0.0, 0.0, -1.0)
 const FLOOR_LIFT := 0.02
 
@@ -46,12 +51,12 @@ const STATIONS: Array[Dictionary] = [
 ## [model, x, z, turn in degrees].
 const DECOR: Array = [
 	["pylon", -2.3, -11.4, 0.0], ["pylon", 2.3, -11.4, 0.0], ["lockers", -4.5, -10.55, 0.0], ["chest", -11.7, -10.4, 0.0],
-	["drums", -13.8, -8.6, 15.0], ["shelf", -14.5, -6.2, 90.0], ["divider", -4.0, -8.4, 90.0], ["chest2", -7.8, -4.3, -8.0],
-	["welder", -5.2, -6.2, -60.0], ["scrapbin", -13.6, 0.6, 90.0], ["crates", -13.0, 2.9, 135.0], ["lamp", -5.6, 1.0, -40.0],
+	["drums", -13.3, -9.0, 15.0], ["divider", -4.0, -8.4, 90.0], ["chest2", -7.8, -4.3, -8.0],
+	["welder", -5.6, -4.6, -60.0], ["scrapbin", -13.6, 0.6, 90.0], ["crates", -13.0, 2.9, 135.0], ["lamp", -5.6, 1.0, -40.0],
 	["bike", -2.6, 4.3, -12.0], ["plant", 1.2, 5.4, 0.0], ["racks", 9.45, -7.0, -90.0], ["divider", 6.8, -2.5, 0.0],
-	["power", 6.6, 7.35, 180.0], ["plant", 4.8, 7.4, 0.0], ["bar", 12.0, -4.2, 0.0], ["vend", 16.45, -0.6, -90.0],
-	["arcade", 16.45, 1.0, -90.0], ["arcade", 16.45, 2.2, -90.0], ["table", 12.8, 3.4, 0.0], ["sofa", 12.8, 5.4, 180.0],
-	["chair", 10.6, 3.4, 90.0], ["plant", 16.4, 4.0, 0.0], ["plant", 9.4, 7.4, 0.0], ["plant", 14.4, -4.4, 0.0],
+	["power", 6.6, 7.35, 180.0], ["plant", 4.8, 7.4, 0.0], ["bar", 12.0, -4.2, 0.0], ["vend", 16.45, 1.0, -90.0],
+	["arcade", 16.45, 2.5, -90.0], ["arcade", 16.45, 3.7, -90.0], ["table", 12.8, 3.4, 0.0], ["sofa", 12.8, 5.4, 180.0],
+	["chair", 10.6, 3.4, 90.0], ["plant", 9.4, 7.4, 0.0], ["plant", 14.4, -4.4, 0.0],
 ]
 ## Light thrown by decor: [colour, energy, reach].
 const GLOWS: Dictionary = {
@@ -78,6 +83,11 @@ func build(room: Node3D) -> Array[Dictionary]:
 	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 1.5), ROSE, 1.6, 4.5)
 	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 6.0), ROSE, 1.0, 4.5)
 	EnvLights.extra(room, SPAWN + Vector3.UP * 2.0, Color(0.85, 0.8, 1.0), 1.2, 4.5)
+	for wing: Dictionary in WINGS.values():
+		var at := Vector3(wing.at.x, 0.0, wing.at.y)
+		var inward := -Vector3(wing.dir.x, 0.0, wing.dir.y)
+		_sign(wing.title, at + inward * 0.6 + Vector3.UP * 3.0, wing.light, 0.01)
+		EnvLights.extra(room, at + inward * 1.6 + Vector3.UP * 2.0, wing.light, 1.8, 4.5)
 	var stands: Array[Dictionary] = []
 	for station in STATIONS:
 		var at: Vector2 = station.at
