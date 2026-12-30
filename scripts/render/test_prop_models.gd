@@ -4,6 +4,26 @@ extends Object
 
 const Toon := preload("res://scripts/render/test_toon.gd")
 const BRIGHTEN: float = 1.5
+const WOOD: Shader = preload("res://scripts/render/test_wood.gdshader")
+const WOOD_KINDS: Array[String] = ["wood", "iron", "rope", "hollow", "stencil", "toxic", "glow"]
+
+static var _woods: Dictionary = {}
+const KIT: Shader = preload("res://scripts/render/test_kit.gdshader")
+## Order matches the palette the models were built with.
+const KIT_TONES: Dictionary = {
+	"white": "b4bcbc", "grey": "707a80", "steel": "848e98", "dark": "3a424e", "black": "1a1d24",
+	"teal": "3e7c7a", "red": "a8342e", "green": "3c7a4a", "yellow": "b8922e", "blue": "34507e",
+	"cardboard": "9a7a52", "orange": "b05e2c", "glow_cyan": "35d6ff", "glow_green": "5cf07a",
+	"glow_red": "ff4040", "glow_amber": "ffb030", "screen": "1c6c9a", "glass": "5a9aa8",
+	"purple": "6a4a9a", "chrome": "aab4be",
+	"iron": "55585a", "rust": "6e4630", "brass": "9a7a3a", "stone": "6e6252", "sewage": "2c4024", "verdigris": "56685a", "paintred": "7a3a2e",
+	"cloth": "5f9cb0",
+}
+## Darker casing for the Server vault.
+const VAULT_TONES: Dictionary = {"grey": "4a5466", "steel": "66728a", "dark": "2a303c", "white": "a0a8b4"}
+## Sooty steel and worn safety paint for the Forge.
+const FORGE_TONES: Dictionary = {"grey": "4c4c4e", "steel": "6c6c6e", "dark": "2e2e30", "black": "17171a", "white": "8c8c88", "orange": "74462c", "yellow": "9a7a2e", "glow_amber": "fba21c"}
+static var _kits: Dictionary = {}
 
 const PROPS: Dictionary = {
 	"boxes-a": {
@@ -21,17 +41,111 @@ const PROPS: Dictionary = {
 	"oil-barrel": {"model": preload("res://assets/models/props/oil-barrel.glb"), "solid": Vector3(0.62, 0.9, 0.62), "health": 2.0},
 	"secret": {"model": preload("res://assets/models/props/cabinet.glb"), "solid": Vector3(0.9, 1.1, 0.54), "health": 3.0},
 	"explosive-barrel": {"model": preload("res://assets/models/props/explosive-barrel.glb"), "solid": Vector3(0.7, 0.9, 0.7), "health": 2.0},
+	"wood-crate": {
+		"model": preload("res://assets/models/props/wood-crate.glb"), "solid": Vector3(0.8, 0.78, 0.8), "health": 2.0,
+		"crates": [[Vector3(0.0, 0.4, 0.0), Vector3(0.8, 0.74, 0.8), 0.0]],
+	},
+	"wood-stack": {
+		"model": preload("res://assets/models/props/wood-stack.glb"), "solid": Vector3(0.92, 1.03, 0.7), "health": 3.0,
+		"crates": [[Vector3(0.0, 0.28, 0.0), Vector3(0.92, 0.56, 0.7), 0.0], [Vector3(0.08, 0.8, -0.03), Vector3(0.56, 0.46, 0.5), 14.0]],
+	},
+	"wood-pile": {
+		"model": preload("res://assets/models/props/wood-pile.glb"), "solid": Vector3(1.15, 0.8, 0.8), "health": 3.0,
+		"crates": [[Vector3(-0.24, 0.45, -0.06), Vector3(0.62, 0.6, 0.62), -6.0], [Vector3(0.33, 0.33, 0.12), Vector3(0.42, 0.36, 0.42), 12.0]],
+	},
+	"wood-tall": {
+		"model": preload("res://assets/models/props/wood-tall.glb"), "solid": Vector3(0.7, 0.9, 0.7), "health": 2.0,
+		"crates": [[Vector3(0.0, 0.45, 0.0), Vector3(0.7, 0.9, 0.7), 0.0]],
+	},
+	"clinic-case": {"model": preload("res://assets/models/props/clinic-case.glb"), "solid": Vector3(0.72, 0.6, 0.52), "health": 2.0, "bits": ["white", "red", "grey"]},
+	"clinic-cases": {"model": preload("res://assets/models/props/clinic-cases.glb"), "solid": Vector3(0.88, 0.9, 0.62), "health": 3.0, "bits": ["white", "teal", "red"]},
+	"clinic-cart": {"model": preload("res://assets/models/props/clinic-cart.glb"), "solid": Vector3(0.85, 0.95, 0.55), "health": 2.0, "bits": ["white", "steel", "blue", "red"]},
+	"clinic-bin": {"model": preload("res://assets/models/props/clinic-bin.glb"), "solid": Vector3(0.55, 0.85, 0.55), "health": 2.0, "bits": ["yellow", "red", "dark"]},
+	"clinic-monitor": {"model": preload("res://assets/models/props/clinic-monitor.glb"), "solid": Vector3(0.55, 1.3, 0.5), "health": 2.0, "bits": ["white", "black", "steel"]},
+	"clinic-oxygen": {"model": preload("res://assets/models/props/clinic-oxygen.glb"), "solid": Vector3(0.7, 1.2, 0.5), "health": 2.0, "bits": ["green", "white", "red"], "blast": true},
+	"vault-case": {"model": preload("res://assets/models/props/vault-case.glb"), "solid": Vector3(0.82, 0.6, 0.58), "health": 2.0, "bits": ["blue", "black", "steel"]},
+	"vault-cases": {"model": preload("res://assets/models/props/vault-cases.glb"), "solid": Vector3(0.92, 0.92, 0.62), "health": 3.0, "bits": ["grey", "blue", "black"]},
+	"vault-ups": {"model": preload("res://assets/models/props/vault-ups.glb"), "solid": Vector3(0.52, 0.88, 0.72), "health": 2.0, "bits": ["dark", "grey", "yellow"]},
+	"vault-cart": {"model": preload("res://assets/models/props/vault-cart.glb"), "solid": Vector3(0.92, 0.9, 0.62), "health": 2.0, "bits": ["steel", "grey", "dark"]},
+	"vault-extinguisher": {"model": preload("res://assets/models/props/vault-extinguisher.glb"), "solid": Vector3(0.5, 1.05, 0.45), "health": 2.0, "bits": ["red", "black", "white"], "blast": true},
+	"vault-extinguisher-wall": {"model": preload("res://assets/models/props/vault-extinguisher-wall.glb"), "solid": Vector3(0.6, 1.0, 0.4), "health": 2.0, "bits": ["red", "black", "white"], "blast": true, "lift": 0.5},
+	"forge-cargo": {"model": preload("res://assets/models/props/forge-cargo.glb"), "solid": Vector3(1.2, 0.78, 0.75), "health": 3.0, "bits": ["grey", "dark", "yellow"]},
+	"forge-drums": {"model": preload("res://assets/models/props/forge-drums.glb"), "solid": Vector3(1.2, 0.94, 0.7), "health": 3.0, "bits": ["grey", "orange", "dark"]},
+	"forge-scrap": {"model": preload("res://assets/models/props/forge-scrap.glb"), "solid": Vector3(1.15, 0.75, 0.8), "health": 3.0, "bits": ["orange", "steel", "grey"]},
+	"forge-toolbox": {"model": preload("res://assets/models/props/forge-toolbox.glb"), "solid": Vector3(1.0, 1.0, 0.58), "health": 2.0, "bits": ["orange", "dark", "steel"]},
+	"forge-ingots": {"model": preload("res://assets/models/props/forge-ingots.glb"), "solid": Vector3(1.0, 0.66, 0.86), "health": 3.0, "bits": ["steel", "grey", "dark"]},
+	"toxic-barrel": {"model": preload("res://assets/models/props/toxic-barrel.glb"), "solid": Vector3(0.66, 0.96, 0.66), "health": 2.0},
 }
 
 static func build(kind: String) -> Node3D:
 	var model: Node3D = (PROPS[kind]["model"] as PackedScene).instantiate() as Node3D
+	if PROPS[kind].has("bits"):
+		paint_kit(model, kind.begins_with("vault"), kind.begins_with("forge"))
+		return model
+	if kind.begins_with("wood") or kind == "toxic-barrel":
+		for node in model.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			mesh.layers = Toon.DRAW_LAYER
+			for i in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(i, _wood(mesh.mesh.surface_get_material(i).resource_name, false))
+		return model
 	Toon.paint(model, BRIGHTEN, 0.012, Toon.GREYS)
 	return model
+
+static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -> void:
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		mesh.layers = Toon.DRAW_LAYER
+		for i in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, vault, forge))
+
+static func _kit(key: String, vault: bool = false, forge: bool = false) -> ShaderMaterial:
+	var id: String = key + str(vault) + str(forge)
+	if not _kits.has(id):
+		var tones := PackedColorArray()
+		for name in KIT_TONES:
+			var swap: Dictionary = FORGE_TONES if forge else (VAULT_TONES if vault else {})
+			tones.append(Color(str(swap.get(name, KIT_TONES[name]))))
+		var material := ShaderMaterial.new()
+		material.shader = KIT
+		material.set_shader_parameter("palette", tones)
+		material.set_shader_parameter("pick", KIT_TONES.keys().find(key))
+		if key != "kitglow":
+			var outline := ShaderMaterial.new()
+			outline.shader = Toon.OUTLINE
+			outline.set_shader_parameter("width", 0.008 if key == "kit" else 0.01)
+			material.next_pass = outline
+		_kits[id] = material
+	return _kits[id]
+
+static func _wood(key: String, loose: bool) -> ShaderMaterial:
+	var id: String = key + str(loose)
+	if not _woods.has(id):
+		var material := ShaderMaterial.new()
+		material.shader = WOOD
+		material.set_shader_parameter("kind", maxi(WOOD_KINDS.find(key), 0))
+		material.set_shader_parameter("loose", loose)
+		if key != "hollow" and key != "stencil" and key != "glow":
+			var outline := ShaderMaterial.new()
+			outline.shader = Toon.OUTLINE
+			outline.set_shader_parameter("width", 0.01 if loose else 0.006)
+			material.next_pass = outline
+		_woods[id] = material
+	return _woods[id]
 
 ## A loose grey piece for when a prop breaks.
 static func piece(mesh: Mesh, paint: String) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.layers = Toon.DRAW_LAYER
+	if paint.begins_with("forgekit-"):
+		part.material_override = _kit(paint.trim_prefix("forgekit-"), false, true)
+		return part
+	if paint.begins_with("kit-"):
+		part.material_override = _kit(paint.trim_prefix("kit-"))
+		return part
+	if paint.begins_with("plank"):
+		part.material_override = _wood(paint.trim_prefix("plank-") if paint != "plank" else "wood", true)
+		return part
 	part.material_override = Toon.single(paint, BRIGHTEN, 0.014, Toon.GREYS)
 	return part

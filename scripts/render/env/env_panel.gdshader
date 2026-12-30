@@ -1,7 +1,7 @@
 shader_type spatial;
 // Grey panels in four flat steps with drawn ink. The vertex colour picks the paint.
 
-uniform vec4 tones[32] : source_color;
+uniform vec4 tones[36] : source_color;
 uniform float self_light = 0.6;
 // Keeps the side of a slanted wall that is inside the room: normal x, normal z, distance.
 uniform vec3 cut = vec3(0.0, 0.0, -1.0);

@@ -6,8 +6,10 @@ const PickupScript := preload("res://scripts/render/test_pickup.gd")
 const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
+const Merchant := preload("res://scripts/render/test_merchant.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
+const PortalScript := preload("res://scripts/render/test_portal.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -26,7 +28,7 @@ const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
 const REROLL_PRICE := 3
 ## What the touch button says at each kind of stand. The rest are for sale.
-const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL"}
+const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -63,10 +65,14 @@ const BOSS_REACH: float = 7.0
 ## A locked room holds one of these: a heart, half a heart, or scrap.
 const LOCKED_DROPS: Array[Array] = [["health", 2], ["health", 1], ["scrap", 5]]
 const TAKE_RANGE: float = 1.8
+## The counter keeps the player further from the merchant than from a stand.
+const TALK_RANGE: float = 2.6
 ## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
-const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
-const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
-const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
+const KIT_PROPS: Dictionary = {
+	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
+	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-cart"],
+}
+const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
 const BLAST_CHAIN_DELAY: float = 0.14
@@ -87,8 +93,12 @@ var _kinds: Dictionary = {}
 var _state: Dictionary = {}
 var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
+var _reroll_dismissed: bool = false
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
+## Debris left by broken props, one holder per room so it is still there on return.
+var _debris: Dictionary = {}
+var _debris_outline := PackedVector2Array()
 ## Holes and fixed furniture, as {at, radius}.
 var _blocked: Array[Dictionary] = []
 var _middle: Vector3 = Vector3.ZERO
@@ -102,6 +112,9 @@ var _prompt_left: float = 0.0
 var stand_in_reach: bool = false
 var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
+var _entry_dir: Vector2i = Vector2i(0, 1)
+var _portal: Node3D
+var _biome: String = "forge"
 var _music: Node
 var _run_started_msec: int = 0
 var _fight_started_msec: int = 0
@@ -131,6 +144,8 @@ func _ready() -> void:
 	_touch.pause_pressed.connect(_pause.pause)
 	_touch.touch_changed.connect(_on_touch_changed)
 	_touch.setup(_player, hud)
+	hud.reroll_purchased.connect(_reroll_shop)
+	hud.reroll_dismissed.connect(_dismiss_reroll)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
@@ -151,6 +166,7 @@ func _show_main_menu() -> void:
 	_doors.clear()
 	_layout = null
 	_state.clear()
+	_drop_debris()
 	_cleared.clear()
 	_visited.clear()
 	_kinds.clear()
@@ -188,10 +204,13 @@ func _on_pause_lounge() -> void:
 func _enter_lounge() -> void:
 	_save_room()
 	_in_lounge = true
+	_biome = "forge"
+	EnvPanels.use_biome("forge")
 	_death_left = -1.0
 	_locked = false
 	_layout = null
 	_state.clear()
+	_drop_debris()
 	_cleared.clear()
 	_visited.clear()
 	_kinds.clear()
@@ -206,6 +225,7 @@ func _enter_lounge() -> void:
 	_build_lounge()
 
 func _build_lounge() -> void:
+	_drop_portal()
 	_wipe_content()
 	EnvRoom.clear(self)
 	_clear_enemies()
@@ -325,6 +345,10 @@ func _start_floor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed
 	_layout = FloorGeneratorScript.generate(rng)
+	var pick := RandomNumberGenerator.new()
+	pick.seed = _run_seed + 17
+	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
+	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
 	_cell = _layout.start_cell
 	_kinds.clear()
 	var cells: Array = _layout.cells
@@ -338,13 +362,15 @@ func _start_floor() -> void:
 	_enter_room(Vector2i(0, 1))
 
 func _enter_room(from_dir: Vector2i) -> void:
+	_entry_dir = from_dir
+	_drop_portal()
 	_save_room()
 	_wipe_content()
 	EnvRoom.clear(self)
 	_doors.clear()
 	_grace = 0.45
 	var spec: Dictionary = _room_spec(_cell)
-	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme())
+	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_blocked.assign(built.blocked)
 	_middle = Vector3(built.middle.x, 0.0, built.middle.y)
 	_stash = Vector3(built.stash.x, 0.0, built.stash.y)
@@ -359,7 +385,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	_clear_enemies()
-	_plan_props(spec.outline, spec.doors, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
+	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -370,7 +396,9 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_fight_health = int(_player.get("health"))
 		_spawn_enemies(spec.outline, int(spec.seed))
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
-	$Hud.set_room("%s %d,%d" % [kind.to_upper(), _cell.x, _cell.y])
+	if kind == "boss" and bool(_room_state().get("boss_drop", false)):
+		_raise_portal(true)
+	$Hud.set_room("%s  %s %d,%d" % [str(EnvBiome.NAMES.get(_biome, "THE FORGE")), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
 
@@ -446,7 +474,9 @@ func _door_for(dir: Vector2i) -> Dictionary:
 ## Shops, item rooms and the boss arena have their own floor, furniture and light.
 func _theme() -> String:
 	var kind: String = _kind_for(_cell)
-	return kind if kind in EnvShapes.SPECIAL else "fight"
+	if kind in EnvShapes.SPECIAL:
+		return kind
+	return "fight" if _biome == "forge" else _biome
 
 func _seed_for(cell: Vector2i) -> int:
 	var cells: Array = _layout.cells
@@ -640,6 +670,7 @@ func _physics_process(delta: float) -> void:
 		_on_room_cleared()
 		_refresh_map()
 	_update_stands()
+	_check_portal()
 	_move_doors(delta)
 	for door in _doors:
 		_guide_through(door, delta)
@@ -755,6 +786,7 @@ func _on_room_cleared() -> void:
 			if Run.rng.randf() < BOSS_MODULE_CHANCE:
 				_spawn_pickup(_player.global_position + Vector3(-1.2, 0, 0), "module", 1)
 		_state[_cell] = saved
+		_raise_portal(false)
 		return
 	if kind == "challenge":
 		if not bool(saved.get("challenge_drop", false)):
@@ -808,6 +840,8 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
 	_spawn_breakables(saved)
+	if _debris.has(_cell):
+		debris_holder()
 	_restore_pickups(saved)
 	_restore_slicks(saved)
 	_state[_cell] = saved
@@ -817,44 +851,44 @@ func _room_state() -> Dictionary:
 		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
 
-## Chooses where props stand: clear of doors, walkways, holes and each other. Crates keep to the walls.
-func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fight: bool) -> void:
+## Chooses which of the room's planned prop groups stand in it.
+func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> void:
 	_props.clear()
+	_debris_outline = outline
 	if EnvInterior.PROPS.has(_theme()):
 		for prop in EnvInterior.PROPS[_theme()]:
-			_props.append({"kind": prop[0], "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
+			var kind: String = prop[0]
+			if _biome == "undercity":
+				if kind.begins_with("boxes"):
+					kind = {"boxes-a": "wood-crate", "boxes-b": "wood-stack"}.get(kind, "wood-pile")
+				elif kind == "oil-barrel" or kind == "explosive-barrel":
+					continue
+			elif KIT_PROPS.has(_biome):
+				kind = _biome + ("-cases" if kind.begins_with("boxes") and kind != "boxes-a" else ("-case" if kind == "boxes-a" else ("-cart" if _biome == "clinic" else "-ups")))
+			_props.append({"kind": kind, "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
-	var kinds: Array[String] = QUIET_PROPS.duplicate()
-	if fight:
-		kinds = FIGHT_PROPS.duplicate()
-		for i in rng.randi_range(0, 2):
-			kinds.append(EXTRA_PROPS[rng.randi_range(0, EXTRA_PROPS.size() - 1)])
-	var bounds := _outline_bounds(outline)
-	for kind in kinds:
-		var by_wall: bool = kind.begins_with("boxes")
-		for _try in range(60):
-			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
-			var turn: float = rng.randf_range(-0.5, 0.5)
-			if _prop_fits(at, outline, doors, by_wall and _try < 40):
-				_props.append({"kind": kind, "at": Vector3(at.x, 0.0, at.y), "turn": turn})
-				break
+	if EnvBiome.Layout.has(_biome):
+		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 10}.get(_biome, 8) if fight else 4))
+		if fight and _biome == "vault":
+			_plan_extinguishers(rng)
+		elif fight:
+			var most: int = 1 if _biome == "undercity" else (rng.randi_range(2, 3) if _biome == "forge" else rng.randi_range(1, 2))
+			for spot in EnvFloor._shuffled(EnvBiome.Layout.hazards, rng).slice(0, most):
+				_props.append(spot)
 
-func _prop_fits(at: Vector2, outline: PackedVector2Array, doors: Array, by_wall: bool) -> bool:
-	if not _inside(outline, at) or EnvFloor.on_path(at, doors, Vector2(_middle.x, _middle.z), 0.5):
-		return false
-	if at.distance_to(Vector2(_middle.x, _middle.z)) < 3.0:
-		return false
-	var wall: float = EnvShapes.wall_distance(outline, at)
-	if wall < 0.85 or (by_wall and wall > 1.7):
-		return false
-	if at.distance_to(Vector2(_stash.x, _stash.z)) < 1.6:
-		return false
-	for door in doors:
-		if at.distance_to(door.position) < 3.2:
-			return false
-	return not _is_taken(Vector3(at.x, 0.0, at.y), 1.5)
+## Extinguishers only hang on walls or stand right beside a server rack.
+func _plan_extinguishers(rng: RandomNumberGenerator) -> void:
+	var hung: Array = EnvFloor._shuffled(EnvBiome.mounts.filter(func(m: Dictionary) -> bool: return m.kind == "vault-extinguisher-wall"), rng)
+	var stood: Array = EnvFloor._shuffled(EnvBiome.mounts.filter(func(m: Dictionary) -> bool: return m.kind == "vault-extinguisher"), rng)
+	var first: Array = stood if rng.randf() < 0.5 else hung
+	var second: Array = hung if is_same(first, stood) else stood
+	for group in [first, second + first]:
+		for mount in group:
+			if _props.all(func(prop: Dictionary) -> bool: return not str(prop.kind).begins_with("vault-extinguisher") or (prop.at as Vector3).distance_to(mount.at) > 4.0):
+				_props.append(mount.duplicate())
+				break
 
 ## True when a prop or a hole in the floor is closer than `gap`.
 func _is_taken(at: Vector3, gap: float) -> bool:
@@ -881,7 +915,48 @@ func _spawn_breakables(saved: Dictionary) -> void:
 		prop.smashed.connect(_on_smashed.bind(id))
 		_content.append(prop)
 
-func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
+func debris_holder() -> Node3D:
+	if not _debris.has(_cell):
+		var made := Node3D.new()
+		made.name = "Debris"
+		_debris[_cell] = made
+	var holder: Node3D = _debris[_cell]
+	if holder.get_parent() == null:
+		add_child(holder)
+	return holder
+
+func debris_inside(at: Vector3) -> bool:
+	var flat := Vector2(at.x, at.z)
+	return _debris_outline.is_empty() or (_inside(_debris_outline, flat) and EnvShapes.wall_distance(_debris_outline, flat) > 0.25)
+
+## Debris only stays where there is floor under it.
+func debris_fits(at: Vector3) -> bool:
+	if not _debris_outline.is_empty() and not _inside(_debris_outline, Vector2(at.x, at.z)):
+		return false
+	for cell in EnvFloor.wet_cells:
+		if absf(at.x - cell.x) < 1.15 and absf(at.z - cell.y) < 1.15:
+			return false
+	for hole in _blocked:
+		if Vector2(at.x - hole.at.x, at.z - hole.at.z).length() < float(hole.radius):
+			return false
+	return true
+
+func _drop_debris() -> void:
+	for node in get_tree().get_nodes_in_group("prop_break"):
+		node.remove_from_group("prop_break")
+		node.free()
+	for holder in _debris.values():
+		if is_instance_valid(holder):
+			holder.free()
+	_debris.clear()
+
+func _exit_tree() -> void:
+	for holder in _debris.values():
+		if is_instance_valid(holder) and holder.get_parent() == null:
+			holder.free()
+	_debris.clear()
+
+func _on_smashed(at: Vector3, oil: bool, acid: bool, id: String) -> void:
 	var saved: Dictionary = _room_state()
 	var broken: Array = saved.get("broken", [])
 	if not broken.has(id):
@@ -892,6 +967,8 @@ func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
 		slicks.append(at)
 		saved["slicks"] = slicks
 		_spawn_slick(at, true)
+	if acid:
+		_spawn_acid(at)
 	_state[_cell] = saved
 
 ## The locked door the player stands at, or nothing.
@@ -985,6 +1062,14 @@ func _spawn_secret(seed_value: int, saved: Dictionary) -> void:
 func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionary) -> void:
 	if seed_value % 4 != 0:
 		return
+	# In an arranged room the mimic takes the place of one of its crates.
+	var hiding: Dictionary = {}
+	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
+		for i in range(_props.size() - 1, -1, -1):
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "vault-case", "vault-cases"]:
+				hiding = _props[i]
+				_props.remove_at(i)
+				break
 	var broken: Array = saved.get("broken", [])
 	if broken.has("mimic"):
 		return
@@ -995,8 +1080,18 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
 	prop.name = "Mimic"
 	prop.call("setup", "mimic", "mimic")
+	if _biome == "undercity":
+		prop.set("disguise", "wood-crate")
+	elif KIT_PROPS.has(_biome):
+		prop.set("disguise", _biome + "-case")
+	if not hiding.is_empty():
+		prop.set("disguise", hiding.kind)
 	add_child(prop)
-	prop.global_position = _enemy_spot(outline, rng, spots)
+	if hiding.is_empty():
+		prop.global_position = _enemy_spot(outline, rng, spots)
+	else:
+		prop.global_position = hiding.at
+		prop.rotation.y = float(hiding.turn)
 	prop.smashed.connect(_on_smashed.bind("mimic"))
 	_content.append(prop)
 
@@ -1044,6 +1139,28 @@ func _blast_prop(prop: Node3D, away: Vector2) -> void:
 		prop.call("take_damage", BLAST_ENEMY_DAMAGE, away)
 
 
+func _near_merchant() -> bool:
+	var merchant: Node3D = get_node_or_null("EnvInterior/Merchant") as Node3D
+	return merchant != null and _flat_distance(merchant.global_position) < TALK_RANGE
+
+func _sync_reroll() -> void:
+	if _layout == null or _in_lounge or _kind_for(_cell) != "shop":
+		$Hud.hide_reroll()
+		return
+	if not _near_merchant():
+		_reroll_dismissed = false
+		$Hud.hide_reroll()
+		return
+	var saved: Dictionary = _room_state()
+	if _reroll_dismissed or bool(saved.get("rerolled", false)):
+		$Hud.hide_reroll()
+		return
+	$Hud.show_reroll(REROLL_PRICE)
+
+func _dismiss_reroll() -> void:
+	_reroll_dismissed = true
+	$Hud.hide_reroll()
+
 ## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
 func _reroll_shop() -> void:
 	var saved: Dictionary = _room_state()
@@ -1071,10 +1188,13 @@ func _reroll_shop() -> void:
 	_state[_cell] = saved
 	for stand in _stands:
 		var node: Node = stand.get("node") as Node
-		if node != null and is_instance_valid(node):
+		if node != null and is_instance_valid(node) and node.get_script() == StandScript:
 			node.queue_free()
 	_stands.clear()
 	_spawn_shop(saved)
+	Sfx.play(self, Sfx.MENU, "MenuSfx")
+	_reroll_dismissed = true
+	$Hud.hide_reroll()
 	_flash("REROLLED")
 
 
@@ -1212,28 +1332,33 @@ func _spawn_shop(saved: Dictionary) -> void:
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
 	if _is_boss_shop():
 		_spawn_market(saved)
-	if not bool(saved.get("rerolled", false)):
-		var reroll: Node3D = StandScript.new() as Node3D
-		reroll.call("setup", "chip", "REROLL  %d" % REROLL_PRICE, "")
-		add_child(reroll)
-		reroll.global_position = EnvInterior.REROLL_SPOT
-		_content.append(reroll)
-		_stands.append({"node": reroll, "kind": "reroll"})
+	_stands.append({"node": get_node("EnvInterior/Merchant"), "kind": "merchant", "reach": TALK_RANGE})
+	_reroll_dismissed = false
+	_sync_reroll()
 
 func _update_stands() -> void:
 	var best: Dictionary = {}
-	var best_dist: float = TAKE_RANGE
+	var best_dist: float = INF
 	for stand in _stands:
 		var node: Node3D = stand.get("node") as Node3D
 		if node == null or not is_instance_valid(node):
 			continue
 		var dist: float = _flat_distance(node.global_position)
-		if dist < best_dist:
+		if dist < best_dist and dist < float(stand.get("reach", TAKE_RANGE)):
 			best_dist = dist
 			best = stand
 	var pressed: bool = Input.is_action_just_pressed("interact")
 	stand_in_reach = not best.is_empty()
 	_touch.clear_offer()
+	_sync_reroll()
+	if str(best.get("kind", "")) != "merchant":
+		$Hud.hush()
+	elif $Hud.talking():
+		_touch.offer((best.get("node") as Node3D).global_position, "CLOSE")
+		$Hud.show_prompt("")
+		if pressed:
+			$Hud.advance_talk()
+		return
 	if stand_in_reach:
 		_touch.offer((best.get("node") as Node3D).global_position, STAND_VERBS.get(str(best.get("kind", "")), "BUY"))
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
@@ -1266,13 +1391,13 @@ func _offer(text: String) -> void:
 		$Hud.show_prompt(text.strip_edges(), "interact")
 
 func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
+	var stand_kind: String = str(stand.get("kind", ""))
+	if stand_kind == "merchant":
+		return "TALK"
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
-	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "item" or stand_kind == "market":
 		detail = str(stand.get("choice", {}).get("description", ""))
-	elif stand_kind == "reroll":
-		detail = "Swaps the unsold weapon and stock. One use per shop."
 	else:
 		var data: Resource = stand.get("data") as Resource
 		if data != null:
@@ -1307,8 +1432,8 @@ func _use_stand(stand: Dictionary) -> void:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "shop":
 		_buy(stand)
-	elif stand_kind == "reroll":
-		_reroll_shop()
+	elif stand_kind == "merchant":
+		$Hud.say(Merchant.line())
 	elif stand_kind == "market":
 		_buy_market(stand)
 	else:
@@ -1393,12 +1518,48 @@ func _take_choice(stand: Dictionary) -> void:
 	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
 
 func on_item_taken(_item: Dictionary) -> void:
-	if _in_lounge or _layout == null or _kind_for(_cell) != "boss":
+	pass
+
+func _raise_portal(instant: bool) -> void:
+	if _portal != null and is_instance_valid(_portal):
 		return
-	if _floor_clear_left >= 0.0:
+	var bounds: Rect2 = _outline_bounds(_outline_for(_cell))
+	var back := Vector2i(-_entry_dir.x, -_entry_dir.y)
+	if back == Vector2i.ZERO:
+		back = Vector2i(0, -1)
+	var reach: float = (bounds.size.y * 0.5 if back.y != 0 else bounds.size.x * 0.5) - 2.6
+	var at := Vector3(float(back.x) * reach, 0.0, float(back.y) * reach)
+	_portal = PortalScript.new() as Node3D
+	_portal.name = "ExitPortal"
+	add_child(_portal)
+	_portal.global_position = at
+	_portal.rotation.y = atan2(float(-back.x), float(-back.y))
+	_portal.call("setup", instant)
+	if _portal.has_signal("opened"):
+		_portal.connect("opened", _on_portal_opened)
+	if instant:
+		_on_portal_opened()
+	if not instant and $Camera.has_method("frame_rise"):
+		var inward := Vector3(float(-back.x), 0.0, float(-back.y))
+		$Camera.call("frame_rise", at, inward, 4.2)
+
+func _on_portal_opened() -> void:
+	$Hud.show_prompt("WALK INTO THE PORTAL")
+
+func _drop_portal() -> void:
+	if _portal != null and is_instance_valid(_portal):
+		_portal.free()
+	_portal = null
+	var leftover: Node = get_node_or_null("ExitPortal")
+	if leftover != null:
+		leftover.free()
+
+func _check_portal() -> void:
+	if _portal == null or not is_instance_valid(_portal) or _floor_clear_left >= 0.0:
 		return
-	_show_run_summary("FLOOR CLEAR")
-	_floor_clear_left = 2.8
+	if bool(_portal.call("contains", _player.global_position)):
+		_show_run_summary("FLOOR CLEAR")
+		_floor_clear_left = 2.8
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -1450,6 +1611,12 @@ func _beside_solid(at: Vector3) -> Vector3:
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
 
+func _spawn_acid(at: Vector3) -> void:
+	var acid: Area3D = AcidScript.new() as Area3D
+	add_child(acid)
+	acid.call("place", at)
+	_content.append(acid)
+
 func _spawn_slick(at: Vector3, fresh: bool = false) -> void:
 	var slick: Area3D = SlickScript.new() as Area3D
 	slick.set("fresh", fresh)
@@ -1487,11 +1654,19 @@ func _save_room() -> void:
 	_state[_cell] = saved
 
 func _wipe_content() -> void:
+	for node in get_tree().get_nodes_in_group("prop_break"):
+		node.remove_from_group("prop_break")
+		node.call("finish")
+	for holder in _debris.values():
+		if holder.get_parent() == self:
+			remove_child(holder)
 	for node in _content:
 		if node != null and is_instance_valid(node):
 			node.free()
 	_content.clear()
 	_stands.clear()
+	$Hud.hush()
+	$Hud.hide_reroll()
 
 func _flat_distance(at: Vector3) -> float:
 	var delta: Vector3 = _player.global_position - at

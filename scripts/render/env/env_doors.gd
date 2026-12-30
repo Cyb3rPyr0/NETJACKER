@@ -8,6 +8,7 @@ extends RefCounted
 const KINDS: Array[String] = ["boss", "cache", "item", "shop"]
 const KEYHOLE := Color("ff4303")
 const LEAVES: Dictionary = {"boss": "boss", "cache": "locked", "item": "item", "shop": "shop"}
+static var biome: String = "forge"
 
 ## Inside the shop every door shows what is beyond it, so the way back to a fight is a plain door.
 static func kind_between(room: String, beyond: String) -> String:
@@ -46,6 +47,14 @@ static func frame(kind: String) -> ArrayMesh:
 	parts.append([Vector3(0.0, 2.45, 0.12), Vector3(width - 0.2, 0.04, 0.09), "orange"])
 	# Lies on the floor in front, where it shows from every side of the room.
 	parts.append([Vector3(0.0, 0.012, 0.62), Vector3(1.10, 0.03, 0.10), "orange"])
+	if biome == "undercity":
+		parts.append([Vector3(0.0, 2.62, 0.16), Vector3(0.7, 0.12, 0.12), "metal"])
+	elif biome == "clinic":
+		parts.append([Vector3(0.0, 2.58, 0.28), Vector3(0.34, 0.08, 0.05), "orange"])
+		parts.append([Vector3(0.0, 2.58, 0.28), Vector3(0.08, 0.34, 0.05), "orange"])
+	elif biome == "vault":
+		for i in 3:
+			parts.append([Vector3((i - 1) * 0.22, 2.58, 0.2), Vector3(0.12, 0.12, 0.08), "gunlight"])
 	match kind:
 		"shop":
 			for i in 5:

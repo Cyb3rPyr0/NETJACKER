@@ -4,6 +4,7 @@ extends RefCounted
 ## Doors can be on any side, so every piece keeps clear of the four doorways.
 
 const SignFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
+const Merchant := preload("res://scripts/render/test_merchant.gd")
 const SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 const SHOP_SLOTS := 5
@@ -12,6 +13,7 @@ const MARKET_SPOT := Vector3(5.8, 0.0, 4.6)
 const REROLL_SPOT := Vector3(6.2, 0.0, -2.4)
 const COUNTER_Z := -4.4
 const RACK_Z := -6.6
+const MERCHANT_Z := -5.3
 const ITEM_SPREAD := 2.1
 const PYLON := 4.6
 const PILLAR := Vector2(8.0, 5.6)
@@ -23,6 +25,7 @@ const INLAY_Y := -0.002
 const PYLON_LIGHT := {"energy": 1.7, "reach": 5.0}
 const PILLAR_LIGHT := {"energy": 1.9, "reach": 5.6}
 const COUNTER_LIGHT := {"energy": 1.5, "reach": 4.4}
+static var biome: String = "forge"
 
 ## Crates and barrels with a set place, as [kind, x, z, yaw].
 const PROPS: Dictionary = {
@@ -33,9 +36,20 @@ const PROPS: Dictionary = {
 
 ## Returns {at, radius} for everything solid. Adds its own lights to `lamps`.
 ## A `shell` has its own floor markings, so only the shop keeps the pads under its wares.
-static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false) -> Array[Dictionary]:
+static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false, outline: PackedVector2Array = PackedVector2Array(), seed_value: int = 1) -> Array[Dictionary]:
 	var solid: Array[Dictionary] = []
+	EnvBiome.mounts.clear()
+	EnvBiome.Layout.clear()
 	if not theme in EnvShapes.SPECIAL:
+		var room := Node3D.new()
+		room.name = "EnvInterior"
+		parent.add_child(room)
+		if biome == "forge":
+			EnvBiome.forge(room, outline, doors, seed_value, solid, lamps)
+			if theme == "fight" and not outline.is_empty():
+				EnvBiome.Layout.build(room, biome, outline, doors, solid, seed_value)
+		else:
+			EnvBiome.dress(room, biome, outline, doors, solid, seed_value)
 		return solid
 	var root := Node3D.new()
 	root.name = "EnvInterior"
@@ -47,10 +61,16 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 		"item":
 			_vault(root, free, solid, lamps, shell)
 		"boss":
-			_arena(root, free, solid, lamps, shell)
+			if biome == "forge":
+				_arena(root, free, solid, lamps, shell)
+			else:
+				_biome_boss(root, free, solid, lamps)
 		"cache":
 			if not shell:
 				_lay(root, _pad(), Vector3.ZERO, 0.0)
+	EnvBiome.special(root, biome, theme, free, solid)
+	if theme == "boss" and EnvBiome.Layout.has(biome) and not outline.is_empty():
+		EnvBiome.Layout.build(root, biome, outline, doors, solid, seed_value, true)
 	return solid
 
 ## Wares stand in a shallow arc in front of the counter.
@@ -60,19 +80,27 @@ static func shop_slot(index: int) -> Vector3:
 
 static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
 	for side in [-1.0, 1.0]:
-		_stand(root, _counter(2.8), Vector3(side * 3.0, 0.0, COUNTER_Z), 0.0, Vector3(2.8, 1.0, 0.8), solid)
-		_stand(root, _rack(2.2), Vector3(side * 2.75, 0.0, RACK_Z), 0.0, Vector3(2.2, 2.0, 0.6), solid)
+		EnvBiome._place(root, "counter-28", Vector3(side * 3.0, 0.0, COUNTER_Z), 0.0, Vector3(2.8, 1.0, 0.8), solid, biome)
+		EnvBiome._place(root, "rack-22", Vector3(side * 2.75, 0.0, RACK_Z), 0.0, Vector3(2.2, 2.0, 0.6), solid, biome)
 		lamps.append({"at": Vector3(side * 3.0, 1.5, COUNTER_Z + 1.0), "kind": COUNTER_LIGHT})
 		for end in [-1.0, 1.0]:
-			_stand(root, _rack(1.8), Vector3(side * 9.6, 0.0, end * 2.7), -side * 90.0, Vector3(1.8, 2.0, 0.6), solid)
+			EnvBiome._place(root, "rack-18", Vector3(side * 9.6, 0.0, end * 2.7), -side * 90.0, Vector3(1.8, 2.0, 0.6), solid, biome)
 	if free.has(Vector2i(0, -1)):
-		_stand(root, _counter(3.2), Vector3(0.0, 0.0, COUNTER_Z), 0.0, Vector3(3.2, 1.0, 0.8), solid)
-		_stand(root, _rack(3.2), Vector3(0.0, 0.0, RACK_Z), 0.0, Vector3(3.2, 2.0, 0.6), solid)
+		EnvBiome._place(root, "counter-32", Vector3(0.0, 0.0, COUNTER_Z), 0.0, Vector3(3.2, 1.0, 0.8), solid, biome)
+		EnvBiome._place(root, "rack-32", Vector3(0.0, 0.0, RACK_Z), 0.0, Vector3(3.2, 2.0, 0.6), solid, biome)
+	# The middle counter is missing when the north door is there, so he works the left one, clear of its till.
+	_merchant(root, Vector3(0.0 if free.has(Vector2i(0, -1)) else -3.3, 0.0, MERCHANT_Z), solid)
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
-	_lay(root, _pad(), REROLL_SPOT, 0.0)
 	_sign(root, "SHOP", Vector3(0.0, 2.84, -7.5))
+
+static func _merchant(root: Node3D, at: Vector3, solid: Array[Dictionary]) -> void:
+	var model: Node3D = Merchant.build()
+	root.add_child(model)
+	model.position = at
+	_post(root, at, Merchant.RADIUS, Merchant.HEIGHT)
+	solid.append({"at": at, "radius": Merchant.RADIUS})
 
 static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var dais: Array = [
@@ -92,10 +120,10 @@ static func _vault(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * PYLON, 0.0, z * PYLON)
-			_stand(root, _pylon(), at, 45.0, Vector3(0.8, 2.4, 0.8), solid)
+			EnvBiome._place(root, "pylon", at, 45.0, Vector3(0.8, 2.4, 0.8), solid, biome)
 			lamps.append({"at": at * 0.78 + Vector3.UP * 1.5, "kind": PYLON_LIGHT})
 	for side in free:
-		_stand(root, _locker(), Vector3(side.x, 0.0, side.y) * 9.65, _facing_in(side), Vector3(2.8, 2.0, 0.7), solid)
+		EnvBiome._place(root, "locker", Vector3(side.x, 0.0, side.y) * 9.65, _facing_in(side), Vector3(2.8, 2.0, 0.7), solid, biome)
 
 static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary], shell: bool) -> void:
 	var seal: Array = []
@@ -110,7 +138,7 @@ static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * PILLAR.x, 0.0, z * PILLAR.y)
-			_lay(root, _pillar(), at, 0.0)
+			EnvBiome._place(root, "pillar", at, 0.0, Vector3(1.6, 2.6, 1.6), solid, biome)
 			_post(root, at, PILLAR_RADIUS, 2.6)
 			solid.append({"at": at, "radius": PILLAR_RADIUS})
 			lamps.append({"at": at + Vector3(-x * 1.3, 1.6, -z * 0.9), "kind": PILLAR_LIGHT})
@@ -118,9 +146,23 @@ static func _arena(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary]
 		var reach := Vector3(side.x * 17.3, 0.0, side.y * 13.3)
 		# The south one would hide the fight from the camera, so it stays low.
 		if side == Vector2i(0, 1):
-			_stand(root, _counter(5.0), reach, 180.0, Vector3(5.0, 1.0, 0.8), solid)
+			EnvBiome._place(root, "counter-50", reach, 180.0, Vector3(5.0, 1.0, 0.8), solid, biome)
 			continue
-		_stand(root, _reactor(), reach, _facing_in(side), Vector3(6.4, 2.6, 1.2), solid)
+		EnvBiome._place(root, "reactor", reach, _facing_in(side), Vector3(6.4, 2.6, 1.2), solid, biome)
+
+static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			var at := Vector3(x * 8.0, 0.0, z * 5.6)
+			var kind: String = "row" if biome == "vault" else ("bed" if biome == "clinic" else ("pipe-pump" if z < 0.0 else "pipe-manifold"))
+			EnvBiome._place(root, kind, at, 0.0, Vector3(1.6, 2.0, 1.0), solid, biome)
+			lamps.append({"at": at + Vector3(0.0, 1.6, 0.0), "kind": PILLAR_LIGHT})
+	for side in free:
+		if side == Vector2i(0, 1):
+			continue
+		var reach := Vector3(side.x * 12.0, 0.0, side.y * 10.0)
+		var extra: String = "cabinet" if biome == "clinic" else ("hatch" if biome == "undercity" else "row")
+		EnvBiome._place(root, extra, reach, _facing_in(side), Vector3(1.4, 1.6, 0.8), solid, biome)
 
 static func _facing_in(side: Vector2i) -> float:
 	return rad_to_deg(atan2(-float(side.x), -float(side.y)))

@@ -118,7 +118,8 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 	return layout
 
 
-## Turns spare combat rooms into a random shop, a challenge, locked rooms (kind "cache"), or a miniboss.
+## Turns spare combat rooms into a challenge, locked rooms (kind "cache"), or a miniboss.
+## The only shop is the one in front of the boss.
 ## At least one ordinary fight stays when the floor has room for it.
 static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary) -> void:
 	var cells: Array = layout.get("cells")
@@ -127,10 +128,6 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 	for i in range(cells.size()):
 		if str(kinds[i]) == "combat" and cells[i] != start:
 			combat.append(i)
-	if combat.size() >= 2 and rng.randf() < 0.5:
-		var shop_at: int = combat[rng.randi_range(0, combat.size() - 1)]
-		kinds[shop_at] = "shop"
-		combat.erase(shop_at)
 	var dead: Array[int] = []
 	for index in combat:
 		if _degree(cells[index], occupied) == 1:

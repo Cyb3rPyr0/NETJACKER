@@ -44,6 +44,7 @@ var _brightness: float = 0.82
 
 func _ready() -> void:
 	add_to_group("enemy")
+	add_to_group("flyer")
 	_sprite = $Body
 	_metal = StandardMaterial3D.new()
 	_metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

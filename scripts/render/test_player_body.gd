@@ -29,6 +29,7 @@ var _trail: Trail
 
 func _ready() -> void:
 	var model: Node3D = MODEL.instantiate() as Node3D
+	model.scale = Vector3.ONE * 1.15
 	add_child(model)
 	_anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

@@ -7,6 +7,9 @@ const DIR := "res://assets/models/rooms/"
 const FILES: Dictionary = {"shop": "shop", "item": "item", "boss": "boss", "cache": "locked"}
 ## Sinks the raised floor plates level with the ground, so pads and inlays lie on top of them.
 const DROP := 0.032
+## Side of the pieces the shell is cut into. The web build lights each piece with a limited number of lamps
+## (max_lights_per_object), and one that needs more shows a hard edge in the light.
+const CHUNK := 4.0
 ## Border in front of a gap, matching the one built into the shell.
 const SKIRT_HEIGHT := 0.16
 const LIP := 0.08
@@ -89,7 +92,7 @@ static func _parts(theme: String) -> Dictionary:
 		var parts: Dictionary = {}
 		for id in ["shell", "wall_plug", "wall_door"]:
 			var source: Mesh = (scene.find_child(id, true, false) as MeshInstance3D).mesh
-			parts[id] = EnvPanels.outlined(source, EnvPanels.CHUNK if id == "shell" else INF)
+			parts[id] = EnvPanels.outlined(source, CHUNK if id == "shell" else INF)
 			if id == "shell":
 				parts["lamps"] = EnvPanels.lamp_spots(source)
 		scene.free()

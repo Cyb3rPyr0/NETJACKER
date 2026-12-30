@@ -4,6 +4,11 @@ extends RefCounted
 ## Each model becomes one surface so a whole room of panels stays cheap to draw.
 
 const SHADER: Shader = preload("res://scripts/render/env/env_panel.gdshader")
+const UNDERCITY: Shader = preload("res://scripts/render/env/env_undercity.gdshader")
+const STONE: Texture2D = preload("res://assets/textures/undercity-slab.png")
+const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.png")
+const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-sewage.png")
+const GRATE_TEX: Texture2D = preload("res://assets/textures/undercity-grate.png")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const DIR := "res://assets/models/panels/"
 
@@ -19,7 +24,7 @@ const FLOOR_THICK := 0.08
 ## The dark backing of a doorway sits this far behind the wall.
 const VOID_DEPTH := 0.5
 
-const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "ink", "black", "orange"]
+const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "ink", "black", "orange", "water"]
 const INK := 5
 const INK_WIDTH := 0.02
 const INK_DROP := 0.005
@@ -35,32 +40,60 @@ const OCTAGON_SIDE := 0.414
 static var _meshes: Dictionary = {}
 static var _shafts: Dictionary = {}
 static var _paint: ShaderMaterial
+## Active floor look. The Forge keeps the grey panels.
+static var biome: String = "forge"
+
+static func use_biome(id: String) -> void:
+	if biome == id and _paint != null:
+		return
+	biome = id
+	_paint = null
 
 static func material() -> ShaderMaterial:
 	if _paint == null:
 		var tones := PackedColorArray()
+		var palette: Dictionary = EnvBiome.tones(biome)
 		for key in PAINTS:
-			for tone in Toon.GREYS[key]:
+			var row: Array = palette[key] if palette.has(key) else Toon.GREYS[key]
+			for tone in row:
 				tones.append(Color(str(tone)))
 		_paint = ShaderMaterial.new()
-		_paint.shader = SHADER
+		_paint.shader = UNDERCITY if biome == "undercity" else SHADER
 		_paint.set_shader_parameter("tones", tones)
+		if biome == "undercity":
+			_paint.set_shader_parameter("stone", STONE)
+			_paint.set_shader_parameter("panel", PANEL_TEX)
+			_paint.set_shader_parameter("water", WATER_TEX)
+			_paint.set_shader_parameter("grate", GRATE_TEX)
 	return _paint
+
+## Lines the Undercity stone slabs up with the room's floor grid.
+static func set_grid(corner: Vector2) -> void:
+	if biome == "undercity":
+		material().set_shader_parameter("grid", corner)
 
 ## Sets the colour of every lamp in the room.
 static func set_lamps(colour: Color) -> void:
 	material().set_shader_parameter("lamp", colour)
 
 static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	if biome != "forge" and EnvBiome.TONES.has(biome):
+		return EnvBiome.floor_mesh(biome, id, lit)
 	return _mesh("floor-" + id, Vector3.UP, lit)
 
 static func wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	if biome != "forge" and EnvBiome.TONES.has(biome):
+		return EnvBiome.wall_mesh(biome, id, lit)
 	return _mesh("wall-" + id, Vector3.BACK, lit)
 
 static func corner_mesh() -> ArrayMesh:
+	if biome == "undercity":
+		return EnvBiome.wall_mesh(biome, "corner", false)
 	return _mesh("wall-corner", Vector3.BACK)
 
 static func edge_mesh(id: String) -> ArrayMesh:
+	if biome == "undercity":
+		return EnvBiome.edge_mesh(id, EnvEdge.DEPTH)
 	return _mesh("edge-" + id, Vector3.UP)
 
 ## The dark shaft of a hole tile, measured on the model.
@@ -79,6 +112,8 @@ static func hole_bounds(id: String) -> AABB:
 	return _shafts[id]
 
 static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
+	if biome == "undercity":
+		return EnvBiome.wall_mesh(biome, "door", lit)
 	return _mesh("wall-door-" + id, Vector3.BACK, lit)
 
 static func door_mesh(id: String) -> ArrayMesh:
