@@ -225,7 +225,7 @@ static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rec
 	var places: Dictionary = {}
 	var lamps: Array[Dictionary] = []
 	var picked: Dictionary = {}
-	var most: int = 0 if theme in EnvShapes.SPECIAL else roundi(open.size() / CELLS_PER_LAMP)
+	var most: int = 0 if theme in EnvShapes.SPECIAL or theme == "lounge" else roundi(open.size() / CELLS_PER_LAMP)
 	var cells: Dictionary = {}
 	for cell in open.keys() + walk.keys():
 		cells[cell] = _middle(cell, Vector2i.ONE, bounds, step)

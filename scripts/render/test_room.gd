@@ -17,7 +17,6 @@ const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn"
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
-const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
 const Foe := preload("res://scripts/render/foes/foe.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
@@ -81,7 +80,9 @@ const KIT_PROPS: Dictionary = {
 	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
 	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-cart"],
 }
-const LoungeProps := preload("res://scripts/render/test_prop_models.gd")
+const Hub := preload("res://scripts/render/test_hub.gd")
+const HubNotice := preload("res://scripts/render/hud/hub_notice.gd")
+const HUB_PROMPT := "WALK THROUGH THE DOOR TO START"
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
@@ -118,6 +119,7 @@ var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _popup: ItemPopup
+var _notice: HubNotice
 var _menu: CanvasLayer
 var _touch: TouchControls
 var _prompt_left: float = 0.0
@@ -166,6 +168,10 @@ func _ready() -> void:
 	_popup.name = "ItemPopup"
 	add_child(_popup)
 	_popup.closed.connect(_on_popup_closed)
+	_notice = HubNotice.new()
+	_notice.name = "HubNotice"
+	add_child(_notice)
+	_notice.closed.connect(_on_popup_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	_music.set("volume_db", -11.0)
@@ -182,6 +188,7 @@ func _show_main_menu() -> void:
 	_in_lounge = false
 	_death_left = -1.0
 	_popup.close()
+	_notice.close()
 	if get_tree().paused:
 		get_tree().paused = false
 	if _pause != null:
@@ -225,6 +232,7 @@ func _on_touch_changed(on: bool) -> void:
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
 	_popup.touch = on
+	_notice.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -262,83 +270,23 @@ func _build_lounge() -> void:
 	_clear_enemies()
 	_doors.clear()
 	_grace = 0.45
-	# Match the 2D lounge room: 1152x704 px at the shared world scale.
-	var outline: PackedVector2Array = EnvRoom.rectangle(Scale.metres(1152.0), Scale.metres(704.0))
-	var north_z: float = -Scale.metres(704.0) * 0.5
-	var doors: Array = [{"position": Vector2(0, north_z), "dir": Vector2i(0, -1)}]
-	var spawn: Vector3 = _lounge_from_2d(Vector2(576, 430))
-	_player.global_position = spawn
+	var outline: PackedVector2Array = EnvRoom.rectangle(Hub.ROOM.x, Hub.ROOM.y)
+	var doors: Array = [{"position": Vector2(0, -Hub.ROOM.y * 0.5), "dir": Vector2i(0, -1)}]
+	_player.global_position = Hub.SPAWN
 	var built: Dictionary = EnvRoom.build(self, outline, doors, 3, "lounge")
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)
-	_build_lounge_furniture(north_z)
+	var hub := Hub.new()
+	hub.name = "EnvLounge"
+	add_child(hub)
+	_stands.append_array(hub.build(self))
 	EnvLights.bake(self)
 	EnvRoom.Batch.merge(self)
-	$Hud.set_room("LOUNGE")
+	$Hud.set_room("WORKSHOP")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
-	$Hud.show_prompt("WALK THROUGH THE DOOR TO START")
-
-
-func _lounge_from_2d(at: Vector2) -> Vector3:
-	return Vector3(Scale.metres(at.x - 576.0), 0.0, Scale.metres(at.y - 352.0))
-
-
-func _build_lounge_furniture(north_z: float) -> void:
-	var decor := Node3D.new()
-	decor.name = "EnvLounge"
-	add_child(decor)
-	_lounge_rug(decor, _lounge_from_2d(Vector2(576, 360)))
-	_lounge_sofa(decor, _lounge_from_2d(Vector2(400, 400)))
-	_lounge_sofa(decor, _lounge_from_2d(Vector2(752, 400)))
-	_lounge_table(decor, _lounge_from_2d(Vector2(576, 360)))
-	_lounge_lamp(decor, _lounge_from_2d(Vector2(300, 280)))
-	_lounge_lamp(decor, _lounge_from_2d(Vector2(852, 280)))
-	_lounge_screen(decor, _lounge_from_2d(Vector2(576, 200)))
-	var door_label := Label3D.new()
-	door_label.name = "FloorLabel"
-	door_label.text = "FLOOR 1"
-	door_label.font = LoungeFont
-	door_label.font_size = 64
-	door_label.pixel_size = 0.012
-	door_label.modulate = Color(1.0, 0.7, 0.4, 1.0)
-	door_label.outline_modulate = Color(0.08, 0.03, 0.02, 1.0)
-	door_label.outline_size = 8
-	door_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	door_label.position = Vector3(0.0, 2.55, north_z + 0.55)
-	decor.add_child(door_label)
-
-
-func _lounge_model(parent: Node3D, stem: String, at: Vector3, solid: Vector3 = Vector3.ZERO, lift: float = 0.0) -> void:
-	var model: Node3D = LoungeProps.lounge(stem)
-	model.position = at
-	parent.add_child(model)
-	if solid != Vector3.ZERO:
-		EnvWalls.box(parent, at + Vector3.UP * (lift + solid.y * 0.5), solid, 0.0)
-
-
-func _lounge_rug(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "rug", at)
-	for mesh: MeshInstance3D in parent.get_child(-1).find_children("*", "MeshInstance3D", true, false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _lounge_sofa(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "sofa", at, Vector3(Scale.metres(140.0), 0.56, Scale.metres(44.0)))
-
-
-func _lounge_table(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "table", at, Vector3(Scale.metres(96.0), 0.52, Scale.metres(44.0)))
-
-
-func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
-	_lounge_model(parent, "lamp", at, Vector3(0.12, 1.4, 0.12))
-	EnvLights.extra(self, at + Vector3(0, 1.55, 0), Color(1.0, 0.55, 0.22), 1.8, 4.4)
-
-
-func _lounge_screen(parent: Node3D, at: Vector3) -> void:
-	var height: float = Scale.metres(56.0)
-	_lounge_model(parent, "screen", at, Vector3(Scale.metres(180.0), height, 0.12), 1.55 - height * 0.5)
+	_prompt_left = 0.0
+	$Hud.show_prompt(HUB_PROMPT)
 
 
 func _start_floor(load_first: bool = false) -> void:
@@ -1562,6 +1510,9 @@ func _update_stands() -> void:
 		if node == null or not is_instance_valid(node):
 			continue
 		var dist: float = _flat_distance(node.global_position)
+		if stand.has("half"):
+			var off: Vector3 = (_player.global_position - node.global_position).abs()
+			dist = (Vector2(off.x, off.z) - (stand.half as Vector2)).max(Vector2.ZERO).length()
 		if dist < best_dist and dist < float(stand.get("reach", TAKE_RANGE)):
 			best_dist = dist
 			best = stand
@@ -1578,7 +1529,7 @@ func _update_stands() -> void:
 			$Hud.advance_talk()
 		return
 	if stand_in_reach:
-		_touch.offer((best.get("node") as Node3D).global_position, STAND_VERBS.get(str(best.get("kind", "")), "BUY"))
+		_touch.offer((best.get("node") as Node3D).global_position, best.get("verb", STAND_VERBS.get(str(best.get("kind", "")), "BUY")))
 		_offer(_stand_prompt(best, best.get("node") as Node3D))
 		if pressed:
 			_use_stand(best)
@@ -1602,8 +1553,8 @@ func _update_stands() -> void:
 			_touch.offer((node as Node3D).global_position, "TAKE")
 			_offer("%s\n%s" % [str(item.get("display_name", "ITEM")).to_upper(), str(item.get("description", ""))])
 			return
-	if _prompt_left <= 0.0 and not _in_lounge:
-		$Hud.show_prompt("")
+	if _prompt_left <= 0.0:
+		$Hud.show_prompt(HUB_PROMPT if _in_lounge else "")
 
 ## A prompt for the interact button. A message that was just flashed stays up first.
 func _offer(text: String) -> void:
@@ -1614,6 +1565,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
+	if stand_kind == "hub":
+		return str(stand.name).to_upper()
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
 	if stand_kind == "item" or stand_kind == "market":
@@ -1651,10 +1604,13 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if _popup.is_open():
+	if _popup.is_open() or _notice.is_open():
 		return
 	var stand_kind: String = str(stand.get("kind", ""))
-	if stand_kind == "shop":
+	if stand_kind == "hub":
+		$Hud.set_messages_shown(false)
+		_notice.open(str(stand.name))
+	elif stand_kind == "shop":
 		_buy(stand)
 	elif stand_kind == "merchant":
 		$Hud.say(Merchant.line())
