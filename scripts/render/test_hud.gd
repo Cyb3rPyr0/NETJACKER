@@ -81,6 +81,9 @@ var _reroll: RerollChoice
 var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
+var _data_label: Label
+## In the workshop the data count is what is stored. In a run it is what is carried.
+var _data_home := false
 var _summary_panel: PanelContainer
 var _summary: Label
 var _summary_rows: GridContainer
@@ -120,6 +123,9 @@ func bind(player: Node, weapon: Node) -> void:
 		Run.cybernetics_changed.connect(_on_cybernetics)
 	if not Run.keys_changed.is_connected(_on_keys):
 		Run.keys_changed.connect(_on_keys)
+	if not Run.data_changed.is_connected(_on_data):
+		Run.data_changed.connect(_on_data)
+	_on_data()
 	_scrap = Run.scrap
 	_on_keys(Run.keys)
 	_on_cybernetics()
@@ -239,7 +245,7 @@ func show_head_prompt(text: String, action: String) -> void:
 func show_summary(text: String) -> void:
 	_build()
 	_summary.text = text.get_slice("\n", 0)
-	var won := _summary.text.contains("COMPLETE")
+	var won := _summary.text.contains("COMPLETE") or _summary.text.contains("EXTRACTED")
 	Art.shadow(_summary, 5.0, Art.CYAN if won else Art.PINK)
 	for row in _summary_rows.get_children():
 		_summary_rows.remove_child(row)
@@ -292,6 +298,19 @@ func _on_scrap(scrap: int) -> void:
 		_pop(_scrap_label)
 	_scrap = scrap
 	_refresh()
+
+func set_data_home(home: bool) -> void:
+	_build()
+	_data_home = home
+	_data_label.text = ""
+	_on_data()
+
+func _on_data() -> void:
+	_build()
+	var now := str(Run.records.data if _data_home else Run.data)
+	if _data_label.text != "" and _data_label.text != now:
+		_pop(_data_label)
+	_data_label.text = now
 
 func _on_keys(keys: int) -> void:
 	_build()
@@ -542,7 +561,12 @@ func _build_vitals(root: Control) -> void:
 	scrap.add_child(Art.icon(Art.KEY, 34.0))
 	_key_label = Art.slant("", 26, Art.GOLD)
 	_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_key_label.custom_minimum_size = Vector2(36, 0)
 	scrap.add_child(_key_label)
+	scrap.add_child(Art.icon(Art.DATA, 34.0))
+	_data_label = Art.slant("", 26, Art.VIOLET)
+	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	scrap.add_child(_data_label)
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:

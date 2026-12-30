@@ -67,19 +67,19 @@ func pick_choices(count: int, rng: RandomNumberGenerator = null) -> Array[Dictio
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
 	var items: Array[Dictionary] = list_items()
-	# Gear carries between floors, so leave out what is already installed.
+	# Gear equipped once in a run never drops again. Gear on offer elsewhere waits if there is enough else.
 	var run: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Run")
 	if run != null:
 		var fresh: Array[Dictionary] = []
+		var unseen: Array[Dictionary] = []
 		for item in items:
 			var data: Resource = item.get("data")
-			if item.kind == "chip" and run.has_chip(str(data.get("id"))):
-				continue
-			if item.kind == "cybernetic" and run.cybernetics.has(data):
+			if run.was_equipped(data):
 				continue
 			fresh.append(item)
-		if fresh.size() >= count:
-			items = fresh
+			if not run.offered.has(data.resource_path):
+				unseen.append(item)
+		items = unseen if unseen.size() >= count else fresh
 	_shuffle(items, rng)
 	var parts: Array[Dictionary] = []
 	var arms: Array[Dictionary] = []
@@ -108,6 +108,10 @@ func pick_part(rng: RandomNumberGenerator, skip: Resource = null) -> Resource:
 	for part: Resource in _load_dir(PARTS_DIR):
 		if part != skip and (run == null or not run.has_chip(str(part.get("id")))):
 			fresh.append(part)
+	if run != null:
+		var unseen: Array[Resource] = fresh.filter(func(part: Resource) -> bool: return not run.offered.has(part.resource_path))
+		if not unseen.is_empty():
+			fresh = unseen
 	return fresh[rng.randi_range(0, fresh.size() - 1)] if not fresh.is_empty() else null
 
 

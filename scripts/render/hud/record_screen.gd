@@ -224,7 +224,7 @@ func _write(on: CanvasItem, at: Vector2, text: String, px: int, tint: Color, fon
 	on.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
 
 static func tint_of(record: Dictionary) -> Color:
-	return Art.GOLD if Records.won(record) else Art.PINK
+	return Art.GOLD if Records.won(record) else (Art.CYAN if Records.extracted(record) else Art.PINK)
 
 static func figure(record: Dictionary, key: String) -> String:
 	var v := Records.count(record, key)

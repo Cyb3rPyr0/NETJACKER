@@ -81,6 +81,7 @@ func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	var previous: Resource = weapon
 	var changed: bool = previous != null and previous.resource_path != data.resource_path
 	weapon = data
+	Run.note_held(data)
 	if _reloading:
 		_reloading = false
 		reload_finished.emit()

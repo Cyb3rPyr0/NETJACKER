@@ -4,7 +4,7 @@ extends RefCounted
 
 const PATH := "user://stats.cfg"
 const COUNTS: Array[String] = [
-	"runs", "wins", "deaths", "time", "kills", "elites", "bosses", "rooms", "visited", "clean",
+	"runs", "wins", "deaths", "extracts", "data", "time", "kills", "elites", "bosses", "rooms", "visited", "clean",
 	"scrap", "spent", "weapons", "cybernetics", "props", "shots", "dodges", "pulses", "damage",
 ]
 const RECORDS: Array[String] = ["best_kills", "best_rooms", "best_scrap", "fastest_win"]
@@ -43,7 +43,7 @@ func ever(key: String) -> float:
 		return maxf(kept, now(key.trim_prefix("best_")))
 	return kept + now(key)
 
-## `outcome` is "wins", "deaths", or empty for a run given up, which leaves no trace.
+## `outcome` is "wins", "deaths", "extracts", or empty for a run given up, which leaves no trace.
 func finish(outcome: String = "") -> void:
 	if not active:
 		return

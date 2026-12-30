@@ -90,6 +90,10 @@ const HUB_PROMPT := "NORTH: START RUN    WEST: ARMOURY    EAST: ARCHIVE"
 const Wing := preload("res://scripts/render/hub_wing.gd")
 const ArchiveScreen := preload("res://scripts/render/hud/archive_screen.gd")
 const ArmouryScreen := preload("res://scripts/render/hud/armoury_screen.gd")
+const BenchScreen := preload("res://scripts/render/hud/bench_screen.gd")
+## Size of the boss portals and how far each stands from the middle of the pair.
+const PORTAL_SIZE := 0.85
+const PORTAL_GAP := 4.0
 const Sheet := preload("res://scripts/render/hud/character_sheet.gd")
 const Records := preload("res://scripts/autoload/run_records.gd")
 const AcidScript := preload("res://scripts/render/test_acid.gd")
@@ -112,6 +116,7 @@ var _in_lounge: bool = true
 var _wing: String = ""
 var _archive: ArchiveScreen
 var _armoury: ArmouryScreen
+var _bench: BenchScreen
 ## The run that just ended, waiting to be shown.
 var _ended: Dictionary = {}
 var _visited: Dictionary = {}
@@ -145,6 +150,8 @@ var _on_main_menu: bool = false
 var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
+## The portal back to the workshop. The same as `_portal` after the last floor.
+var _home: Node3D
 var _biome: String = "forge"
 ## Floors played this run, in order.
 var _floors_done: Array[String] = []
@@ -198,6 +205,12 @@ func _ready() -> void:
 	add_child(_armoury)
 	_armoury.wear.connect(_wear)
 	_armoury.closed.connect(_on_popup_closed)
+	_bench = BenchScreen.new()
+	_bench.name = "Bench"
+	_bench.player = _player
+	add_child(_bench)
+	_bench.wear.connect(_wear)
+	_bench.closed.connect(_on_popup_closed)
 	_intro = BossIntro.new()
 	_intro.name = "BossIntro"
 	add_child(_intro)
@@ -223,6 +236,7 @@ func _show_main_menu() -> void:
 	_wing = ""
 	_archive.close()
 	_armoury.close()
+	_bench.close()
 	_player.set("safe", false)
 	_intro.close()
 	if get_tree().paused:
@@ -271,6 +285,7 @@ func _on_touch_changed(on: bool) -> void:
 	_notice.touch = on
 	_archive.touch = on
 	_armoury.touch = on
+	_bench.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -298,7 +313,8 @@ func _enter_lounge() -> void:
 	_kinds.clear()
 	Run.reset()
 	_player.call("revive")
-	$Player/Weapon.call("set_weapon", PISTOL)
+	$Player/Weapon.call("set_weapon", Run.records.start_weapon())
+	$Hud.set_data_home(true)
 	_pause.set("in_lounge", true)
 	_floor_clear_left = -1.0
 	_stop_music()
@@ -386,7 +402,7 @@ func _step_in(door: Dictionary) -> void:
 func _lounge_prompt() -> String:
 	return HUB_PROMPT if _wing == "" else str(Wing.ROOMS[_wing].prompt)
 
-## Dresses the player in armoury gear, starting again from the default body.
+## Dresses the player in armoury gear, starting again from the default body and the bench weapon.
 func _wear(build: Dictionary) -> void:
 	if not _in_lounge:
 		return
@@ -398,7 +414,7 @@ func _wear(build: Dictionary) -> void:
 	for cyber in Records.items(build, "cybernetics"):
 		_player.call("equip_cybernetic", cyber)
 		Run.add_cybernetic(cyber)
-	$Player/Weapon.call("set_weapon", Records.weapon(build))
+	$Player/Weapon.call("set_weapon", Records.weapon(build) if build.has("weapon") else Run.records.start_weapon())
 	$Player/Weapon.call("fill_magazine")
 	Sfx.muted = false
 
@@ -425,6 +441,8 @@ func _start_floor(load_first: bool = false) -> void:
 	_player.set("_foe_owed", 0.0)
 	_play_floor_music()
 	Run.stats.begin(EnvBiome.title(_biome))
+	Run.note_held($Player/Weapon.weapon)
+	$Hud.set_data_home(false)
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
 	_begin_floor(load_first, func() -> void:
@@ -1020,7 +1038,7 @@ func _on_room_cleared() -> void:
 		Run.stats.add("bosses")
 		if not bool(saved.get("boss_drop", false)):
 			saved["boss_drop"] = true
-			var choices: Array = POOL.pick_choices(1, Run.rng)
+			var choices: Array = _roll(1)
 			if not choices.is_empty():
 				var prize_at: Vector3 = _player.global_position + Vector3(1.2, 0, 0)
 				for way: Vector3 in [Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT]:
@@ -1035,13 +1053,19 @@ func _on_room_cleared() -> void:
 				if debris_fits(spot + way * 0.4) and debris_fits(spot):
 					break
 			_spawn_pickup(spot, "container", 1)
+			var core: Vector3 = _player.global_position + Vector3(0, 0, 1.4)
+			for way: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+				core = _player.global_position + way * 1.4
+				if debris_fits(core + way * 0.4) and debris_fits(core):
+					break
+			_spawn_pickup(core, "data", Records.boss_data(_depth()))
 		_state[_cell] = saved
 		_raise_portal(false)
 		return
 	if kind == "challenge":
 		if not bool(saved.get("challenge_drop", false)):
 			saved["challenge_drop"] = true
-			var prize: Array = POOL.pick_choices(1, Run.rng)
+			var prize: Array = _roll(1)
 			if not prize.is_empty():
 				_spawn_item(_middle, prize[0])
 		_maybe_cache_key()
@@ -1457,7 +1481,7 @@ func _reroll_shop() -> void:
 	if weapon_left:
 		saved["weapon_offer"] = _pick_shop_weapon(int(saved["weapon_offer"]))
 	if market_left:
-		for choice in POOL.pick_choices(2, Run.rng):
+		for choice in _roll(2):
 			if choice.get("data") != market.get("data"):
 				saved["market"] = choice
 				break
@@ -1500,9 +1524,11 @@ func _spawn_market(saved: Dictionary) -> void:
 	if bool(saved.get("market_sold", false)):
 		_shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, true)
 		return
-	var choice: Dictionary = saved.get("market", {})
+	var choice: Dictionary = _freshen(saved.get("market", {}))
+	if not choice.is_empty():
+		saved["market"] = choice
 	if choice.is_empty():
-		var picks: Array = POOL.pick_choices(1, Run.rng)
+		var picks: Array = _roll(1)
 		if picks.is_empty():
 			return
 		choice = picks[0]
@@ -1567,9 +1593,14 @@ func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
 func _spawn_item_room(saved: Dictionary) -> void:
 	var choices: Array = saved.get("choices", [])
 	if choices.is_empty():
-		choices = POOL.pick_choices(2, Run.rng)
+		choices = _roll(2)
 		saved["choices"] = choices
 	var taken: int = int(saved.get("taken", -1))
+	if taken < 0:
+		for i in choices.size():
+			var fresh := _freshen(choices[i], choices.map(func(c: Dictionary) -> Variant: return c.get("data")))
+			if not fresh.is_empty():
+				choices[i] = fresh
 	var spots: Array[Vector3] = [Vector3.LEFT * EnvInterior.ITEM_SPREAD, Vector3.RIGHT * EnvInterior.ITEM_SPREAD]
 	for i in range(mini(choices.size(), spots.size())):
 		var choice: Dictionary = choices[i]
@@ -1600,12 +1631,66 @@ func _roll_stock() -> Array:
 			rolled.append(i)
 	return rolled
 
-## Index of a weapon the player is not already holding, or -1. Never picks `skip`.
+## Rolls gear the player has not equipped this run, steering clear of what is on offer elsewhere.
+func _roll(count: int) -> Array:
+	_note_offers()
+	var picks: Array = POOL.pick_choices(count, Run.rng)
+	Run.offered.clear()
+	return picks
+
+func _note_offers(also: Array = []) -> void:
+	Run.offered.clear()
+	var seen: Array = also.duplicate()
+	for cell in _state:
+		var saved: Dictionary = _state[cell]
+		if int(saved.get("taken", -1)) < 0:
+			for choice in saved.get("choices", []):
+				seen.append(choice.get("data"))
+		if not bool(saved.get("market_sold", false)):
+			seen.append((saved.get("market", {}) as Dictionary).get("data"))
+		var sold: Array = saved.get("sold", [])
+		var gun := int(saved.get("weapon_offer", -1))
+		if gun >= 0 and not sold.has(STOCK.items.size()):
+			seen.append(STOCK.weapons[gun].weapon)
+		if saved.get("part_offer") != null and not sold.has(_part_slot()):
+			seen.append((saved["part_offer"] as Resource).get("cybernetic"))
+		if cell != _cell:
+			for drop in saved.get("pickups", []):
+				var item: Dictionary = drop.get("item", {})
+				if not item.get("dropped", false):
+					seen.append(item.get("data"))
+	for node in _content:
+		if node != null and is_instance_valid(node) and node.get_script() == PickupScript and not node.get("taken"):
+			var item: Dictionary = node.get("item")
+			if not item.get("dropped", false):
+				seen.append(item.get("data"))
+	for data in seen:
+		if data != null:
+			Run.offered[(data as Resource).resource_path] = true
+
+## Swaps an offer left behind for a fresh one when its gear was equipped elsewhere since.
+func _freshen(choice: Dictionary, also: Array = []) -> Dictionary:
+	if choice.is_empty() or choice.get("dropped", false) or not Run.was_equipped(choice.get("data")):
+		return choice
+	_note_offers(also)
+	var picks: Array = POOL.pick_choices(1, Run.rng)
+	Run.offered.clear()
+	return picks[0] if not picks.is_empty() else {}
+
+## Index of a weapon not held at any point this run, or -1. Never picks `skip`.
 func _pick_shop_weapon(skip: int = -1) -> int:
+	_note_offers()
 	var options: Array[int] = []
+	var unseen: Array[int] = []
 	for i in STOCK.weapons.size():
-		if i != skip and STOCK.weapons[i].weapon != $Player/Weapon.weapon:
+		var gun: Resource = STOCK.weapons[i].weapon
+		if i != skip and gun != $Player/Weapon.weapon and not Run.was_equipped(gun):
 			options.append(i)
+			if not Run.offered.has(gun.resource_path):
+				unseen.append(i)
+	Run.offered.clear()
+	if not unseen.is_empty():
+		options = unseen
 	if options.is_empty():
 		return -1
 	return options[Run.rng.randi_range(0, options.size() - 1)]
@@ -1618,7 +1703,9 @@ func _part_slot() -> int:
 	return -1
 
 func _part_offer(skip: Resource = null) -> Resource:
+	_note_offers()
 	var part: Resource = POOL.pick_part(Run.rng, skip)
+	Run.offered.clear()
 	if part == null:
 		return null
 	var offer := ShopItemData.new()
@@ -1636,6 +1723,12 @@ func _spawn_shop(saved: Dictionary) -> void:
 		saved["stocked"] = _roll_stock()
 	if not saved.has("weapon_offer"):
 		saved["weapon_offer"] = _pick_shop_weapon()
+	# Stock left behind gives way to something new once the same gear was equipped elsewhere.
+	var gun := int(saved["weapon_offer"])
+	if gun >= 0 and not sold.has(STOCK.items.size()) and Run.was_equipped(STOCK.weapons[gun].weapon):
+		saved["weapon_offer"] = _pick_shop_weapon()
+	if saved["part_offer"] != null and not sold.has(_part_slot()) and Run.was_equipped((saved["part_offer"] as Resource).get("cybernetic")):
+		saved["part_offer"] = _part_offer()
 	var stocked: Array = saved["stocked"].duplicate()
 	if int(saved["weapon_offer"]) >= 0:
 		stocked.append(STOCK.items.size())
@@ -1647,6 +1740,9 @@ func _spawn_shop(saved: Dictionary) -> void:
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
 		if i == _part_slot() and saved["part_offer"] != null:
 			data = saved["part_offer"]
+		elif i == _part_slot() and Run.was_equipped(data.get("cybernetic")):
+			hatch.call("seal")
+			continue
 		var stand: Node3D = StandScript.new() as Node3D
 		stand.set("biome", _biome)
 		stand.set("biome", _biome)
@@ -1742,7 +1838,7 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
-	if stand_kind == "hub":
+	if stand_kind == "hub" or stand_kind == "bench":
 		return str(stand.name).to_upper()
 	if stand_kind in ["archive", "showcase", "armoury"]:
 		var lines := str(stand.name).split("\n", true, 1)
@@ -1785,7 +1881,7 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if _popup.is_open() or _notice.is_open() or _archive.is_open() or _armoury.is_open():
+	if _popup.is_open() or _notice.is_open() or _archive.is_open() or _armoury.is_open() or _bench.is_open():
 		return
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind in ["archive", "showcase", "armoury"]:
@@ -1794,6 +1890,10 @@ func _use_stand(stand: Dictionary) -> void:
 			_armoury.open()
 		else:
 			_archive.open(int(stand.get("pad", -1)))
+		return
+	if stand_kind == "bench":
+		$Hud.visible = false
+		_bench.open()
 		return
 	if stand_kind == "hub":
 		$Hud.set_messages_shown(false)
@@ -1922,51 +2022,127 @@ func _on_popup_closed() -> void:
 	_music.process_mode = Node.PROCESS_MODE_INHERIT
 	$Hud.set_messages_shown(true)
 
+## Two portals rise side by side after a boss: one home to the workshop and one on to the next floor.
+## After the last floor only the way home is left.
 func _raise_portal(instant: bool) -> void:
 	if _portal != null and is_instance_valid(_portal):
 		return
-	var bounds: Rect2 = _outline_bounds(_outline_for(_cell))
-	var back := Vector2i(-_entry_dir.x, -_entry_dir.y)
-	if back == Vector2i.ZERO:
-		back = Vector2i(0, -1)
-	var reach: float = (bounds.size.y * 0.5 if back.y != 0 else bounds.size.x * 0.5) - 2.6
-	var at := Vector3(float(back.x) * reach, 0.0, float(back.y) * reach)
-	_portal = PortalScript.new() as Node3D
-	_portal.name = "ExitPortal"
-	add_child(_portal)
-	_portal.global_position = at
-	_portal.rotation.y = atan2(float(-back.x), float(-back.y))
-	_portal.call("setup", instant)
-	if _portal.has_signal("opened"):
-		_portal.connect("opened", _on_portal_opened)
+	var onward := not _floors_left().is_empty()
+	var at := _portal_spot(onward)
+	if onward:
+		_portal = _make_portal("ExitPortal", at + Vector3.RIGHT * PORTAL_GAP, instant, false)
+		_portal.call("label", "NEXT FLOOR", "CONTINUE\nWITH YOUR GEAR", Color(0.18, 0.84, 0.96), Color(0.96, 0.76, 0.24))
+		_home = _make_portal("HomePortal", at + Vector3.LEFT * PORTAL_GAP, instant, true)
+	else:
+		_portal = _make_portal("ExitPortal", at, instant, false)
+		_home = _portal
+	_home.call("label", "WORKSHOP", _home_note(), Color(0.72, 0.42, 1.0), Color(0.95, 0.85, 1.0))
+	_portal.connect("opened", _on_portal_opened)
 	if instant:
 		_on_portal_opened()
-	if not instant and $Camera.has_method("frame_rise"):
-		var inward := Vector3(float(-back.x), 0.0, float(-back.y))
-		$Camera.call("frame_rise", at, inward, 4.2)
+	elif $Camera.has_method("frame_rise"):
+		$Camera.call("frame_rise", at, Vector3.BACK, 4.2)
+
+func _make_portal(title: String, at: Vector3, instant: bool, quiet: bool) -> Node3D:
+	var portal: Node3D = PortalScript.new() as Node3D
+	portal.name = title
+	portal.set("quiet", quiet)
+	add_child(portal)
+	portal.global_position = at
+	portal.scale = Vector3.ONE * PORTAL_SIZE
+	portal.call("setup", instant)
+	# Nobody is carried off by a portal that rose under their feet.
+	portal.set("armed", not portal.call("covers", _player.global_position, 0.5))
+	return portal
+
+func _home_note() -> String:
+	var kept := Run.data + _loose_data()
+	return "EXTRACT\nKEEP %d DATA" % kept if kept > 0 else "EXTRACT"
+
+## The open floor nearest the far side of the arena that fits the portals.
+func _portal_spot(pair: bool) -> Vector3:
+	var outline := _outline_for(_cell)
+	var bounds: Rect2 = _outline_bounds(outline)
+	var back := Vector2(-_entry_dir.x, -_entry_dir.y)
+	if back == Vector2.ZERO:
+		back = Vector2.UP
+	var half := bounds.size * 0.5
+	var wide := (PORTAL_GAP if pair else 0.0) + PortalScript.SPAN * PORTAL_SIZE * 0.5 + 0.6
+	var goal := bounds.get_center() + back * Vector2(maxf(half.x - wide - 3.0, 0.0), maxf(half.y - 5.5, 0.0))
+	var best := bounds.get_center()
+	var best_cost := INF
+	var x := ceilf(bounds.position.x + wide)
+	while x <= bounds.end.x - wide:
+		var y := ceilf(bounds.position.y + 2.0)
+		while y <= bounds.end.y - 2.0:
+			var spot := Vector2(x, y)
+			var cost := spot.distance_to(goal)
+			if cost < best_cost and _portal_fits(outline, spot, wide):
+				best = spot
+				best_cost = cost
+			y += 1.0
+		x += 1.0
+	return Vector3(best.x, 0.0, best.y)
+
+func _portal_fits(outline: PackedVector2Array, spot: Vector2, wide: float) -> bool:
+	var dx := -wide
+	while dx <= wide + 0.01:
+		for dy: float in [-1.2, 0.0, 1.8]:
+			var p := spot + Vector2(dx, dy)
+			if not _inside(outline, p) or EnvShapes.wall_distance(outline, p) < 1.2:
+				return false
+			if not debris_fits(Vector3(p.x, 0.0, p.y)) or not _drop_fits(Vector3(p.x, 0.0, p.y), 0.6):
+				return false
+		dx += wide / 6.0
+	return true
 
 func _on_portal_opened() -> void:
-	$Hud.show_prompt("WALK INTO THE PORTAL")
+	_flash("CHOOSE A PORTAL" if _home != _portal else "WALK INTO THE PORTAL")
+	_prompt_left = 3.0
 
 func _drop_portal() -> void:
-	if _portal != null and is_instance_valid(_portal):
-		_portal.free()
+	for portal in [_portal, _home]:
+		if portal != null and is_instance_valid(portal):
+			portal.free()
 	_portal = null
-	var leftover: Node = get_node_or_null("ExitPortal")
-	if leftover != null:
-		leftover.free()
+	_home = null
+	for title in ["ExitPortal", "HomePortal"]:
+		var leftover: Node = get_node_or_null(title)
+		if leftover != null:
+			leftover.free()
 
 func _check_portal() -> void:
 	if _portal == null or not is_instance_valid(_portal) or _floor_clear_left >= 0.0:
 		return
-	if bool(_portal.call("contains", _player.global_position)):
-		Sfx.cue(self, "portal-enter", -4.0, 1.0, 0.0)
-		if not _floors_left().is_empty():
-			_next_floor(true)
-			return
-		Sfx.cue(self, "run-complete", -3.0, 1.0, 0.0)
-		_end_run(true)
-		_floor_clear_left = 2.0
+	var onward: bool = _home != _portal and bool(_portal.call("contains", _player.global_position))
+	var homeward: bool = bool(_home.call("contains", _player.global_position))
+	if not onward and not homeward:
+		return
+	Sfx.cue(self, "portal-enter", -4.0, 1.0, 0.0)
+	# Data left lying in the arena comes along.
+	Run.add_data(_loose_data(true))
+	if onward:
+		_next_floor(true)
+		return
+	Sfx.cue(self, "run-complete", -3.0, 1.0, 0.0)
+	_end_run(_floors_left().is_empty(), true)
+	_floor_clear_left = 2.0
+
+func _loose_data(take: bool = false) -> int:
+	var sum := 0
+	for node in _content:
+		if node != null and is_instance_valid(node) and node.get_script() == PickupScript and node.get("kind") == "data" and not node.get("taken"):
+			sum += int(node.get("amount"))
+			if take:
+				node.set("taken", true)
+				node.queue_free()
+	return sum
+
+func on_data_taken(amount: int) -> void:
+	_flash("+%d DATA    EXTRACT TO KEEP IT" % amount)
+	_prompt_left = 2.5
+	if _home != null and is_instance_valid(_home):
+		_home.call("retitle", _home_note())
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -1987,13 +2163,24 @@ func _stop_music() -> void:
 		_music.call("stop_music")
 
 ## Logs the run the moment it ends, so quitting during the summary loses nothing.
-func _end_run(won: bool) -> void:
+func _end_run(won: bool, extracted: bool = false) -> void:
 	_pause.call("set_allow_pause", false)
-	$Hud.show_summary("RUN COMPLETE" if won else "DEAD")
+	var carried := Run.data
+	var safe := won or extracted
+	var title := "RUN COMPLETE" if won else ("EXTRACTED" if extracted else "DEAD")
+	if carried > 0:
+		title += "\nDATA %s %d" % ["KEPT" if safe else "LOST", carried]
+	$Hud.show_summary(title)
 	if not Run.stats.active:
 		return
 	var record := Sheet.snapshot(_player)
-	Run.stats.finish("wins" if won else "deaths")
+	record["data"] = carried
+	record["extracted"] = extracted and not won
+	if safe:
+		Run.stats.add("data", Run.bank_data())
+	else:
+		Run.data = 0
+	Run.stats.finish("wins" if won else ("extracts" if extracted else "deaths"))
 	var floors: Array = []
 	for biome in _floors_done:
 		floors.append(EnvBiome.title(biome))
@@ -2042,7 +2229,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
 	if not _restoring:
-		var rare: bool = kind in ["key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
+		var rare: bool = kind in ["data", "key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
 	if kind in ["key", "container", "module", "shield", "ammo"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
@@ -2098,7 +2285,12 @@ var _restoring := false
 func _restore_pickups(saved: Dictionary) -> void:
 	_restoring = true
 	for drop in saved.get("pickups", []):
-		_spawn_pickup(drop.at, str(drop.kind), int(drop.amount), drop.get("item", {}), bool(drop.get("interact", false)))
+		var item: Dictionary = drop.get("item", {})
+		if str(drop.kind) == "item":
+			item = _freshen(item)
+			if item.is_empty():
+				continue
+		_spawn_pickup(drop.at, str(drop.kind), int(drop.amount), item, bool(drop.get("interact", false)))
 	_restoring = false
 	if bool(saved.get("boss_drop", false)) and _kind_for(_cell) == "boss":
 		pass

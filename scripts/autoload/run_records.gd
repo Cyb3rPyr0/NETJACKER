@@ -9,6 +9,15 @@ const RECENT := 10
 const SAVED := 50
 const SHOWN := 5
 const PISTOL := "res://data/weapons/pistol.tres"
+## What the weapons bench sells, and its price in data.
+const BENCH: Dictionary = {
+	"res://data/weapons/mac10.tres": 20,
+	"res://data/weapons/katana.tres": 30,
+	"res://data/weapons/ak47.tres": 40,
+}
+## Data a boss drops, and the extra for each floor behind it.
+const BOSS_DATA := 10
+const BOSS_DATA_STEP := 5
 const MONTHS: Array[String] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
 ## Run number -> record.
@@ -25,6 +34,10 @@ var mods: Array[String] = []
 ## Found during the run in progress. Kept only if the run is finished.
 var _run_kills: Dictionary = {}
 var _run_mods: Array[String] = []
+## Permanent currency, the weapons bought with it and the one each run starts with.
+var data := 0
+var bought: Array[String] = []
+var loadout := PISTOL
 
 func _init() -> void:
 	shown.resize(SHOWN)
@@ -52,6 +65,12 @@ func _init() -> void:
 			kills[str(path)] = int(tally[path])
 	for path in cfg.get_value("armoury", "mods", []):
 		mods.append(str(path))
+	data = maxi(int(cfg.get_value("bench", "data", 0)), 0)
+	for path in cfg.get_value("bench", "bought", []):
+		if BENCH.has(str(path)) and not bought.has(str(path)):
+			bought.append(str(path))
+	var chosen := str(cfg.get_value("bench", "loadout", PISTOL))
+	loadout = chosen if owns(chosen) else PISTOL
 
 func _known(list, most: int) -> Array[int]:
 	var out: Array[int] = []
@@ -150,6 +169,9 @@ func _store() -> void:
 	cfg.set_value("records", "shown", Array(shown))
 	cfg.set_value("armoury", "kills", kills)
 	cfg.set_value("armoury", "mods", Array(mods))
+	cfg.set_value("bench", "data", data)
+	cfg.set_value("bench", "bought", Array(bought))
+	cfg.set_value("bench", "loadout", loadout)
 	cfg.save(PATH)
 	changed.emit()
 
@@ -170,6 +192,38 @@ func drop_finds() -> void:
 func unlocked(data: Resource) -> bool:
 	var path := data.resource_path
 	return path == PISTOL or kills.has(path) or mods.has(path)
+
+# Weapons bench
+
+static func boss_data(depth: int) -> int:
+	return BOSS_DATA + BOSS_DATA_STEP * maxi(depth, 0)
+
+func add_data(amount: int) -> void:
+	data += maxi(amount, 0)
+	_store()
+
+func owns(path: String) -> bool:
+	return path == PISTOL or bought.has(path)
+
+## Buys a weapon for good and makes it the one runs start with.
+func buy(path: String) -> bool:
+	if not BENCH.has(path) or owns(path) or data < int(BENCH[path]):
+		return false
+	data -= int(BENCH[path])
+	bought.append(path)
+	loadout = path
+	_store()
+	return true
+
+func choose(path: String) -> bool:
+	if not owns(path):
+		return false
+	loadout = path
+	_store()
+	return true
+
+func start_weapon() -> Resource:
+	return weapon({"weapon": loadout})
 
 # Reading a record
 
@@ -206,8 +260,11 @@ static func count(record: Dictionary, key: String) -> float:
 static func won(record: Dictionary) -> bool:
 	return bool(record.get("won", false))
 
+static func extracted(record: Dictionary) -> bool:
+	return bool(record.get("extracted", false))
+
 static func outcome(record: Dictionary) -> String:
-	return "VICTORY" if won(record) else "DEFEATED"
+	return "VICTORY" if won(record) else ("EXTRACTED" if extracted(record) else "DEFEATED")
 
 static func floor_text(record: Dictionary) -> String:
 	return "FLOOR %d/%d" % [(record.get("floors", []) as Array).size(), int(record.get("floor_count", 9))]
