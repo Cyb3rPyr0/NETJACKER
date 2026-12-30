@@ -1,0 +1,77 @@
+shader_type spatial;
+// Modelled walls, borders and doors of the later floors. The vertex colour picks a kit palette colour.
+// Slot 28 is the room's lamp, 29 is ink.
+
+uniform vec4 palette[28] : source_color;
+uniform float self_light = 0.6;
+uniform vec3 cut = vec3(0.0, 0.0, -1.0);
+uniform float ceiling = 100.0;
+uniform vec4 lamp : source_color = vec4(0.984, 0.635, 0.11, 1.0);
+// Glow slot that chases along the wall, or -1.
+uniform int chase = -1;
+uniform float wear = 0.1;
+
+const vec3 KEY = vec3(-0.449, 0.639, 0.619);
+varying flat int slot;
+varying float bevel;
+varying vec3 world_at;
+varying vec3 local_at;
+
+void vertex() {
+	slot = int(round(COLOR.r * 255.0 / 8.0));
+	bevel = COLOR.g;
+	local_at = VERTEX;
+	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
+void fragment() {
+	if (world_at.y > ceiling) {
+		discard;
+	}
+	if (slot == 29) {
+		ALBEDO = vec3(0.006);
+		EMISSION = vec3(0.004);
+	} else if (slot == 28 || (slot >= 12 && slot <= 16)) {
+		vec3 tone = slot == 28 ? lamp.rgb : palette[slot].rgb;
+		float k = 0.9;
+		if (slot == 16) {
+			tone *= 0.85 + 0.15 * step(0.5, fract(local_at.y * 30.0));
+		}
+		if (slot == chase) {
+			float w = fract((world_at.x + world_at.z) * 0.25 + world_at.y * 0.3 - TIME * 0.6);
+			k = 0.45 + 0.75 * smoothstep(0.0, 0.15, w) * (1.0 - smoothstep(0.4, 0.7, w));
+			tone *= 0.7 + 0.3 * k;
+		}
+		ALBEDO = tone;
+		EMISSION = tone * k;
+	} else {
+		vec3 tone = palette[slot].rgb;
+		float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
+		float shade = lit > 0.95 ? 1.08 : (lit > 0.77 ? 0.95 : (lit > 0.45 ? 0.72 : 0.52));
+		if (slot == 17) {
+			tone *= 1.0 + step(0.7, fract((local_at.x + local_at.z) * 2.0 + local_at.y * 1.2)) * 0.25;
+		}
+		vec2 w = world_at.xz + vec2(world_at.y * 1.3, world_at.y * 0.7);
+		float n = noise(w * 5.0) * 0.65 + noise(w * 17.0) * 0.35;
+		tone *= 1.0 - wear * 0.6 + wear * n;
+		tone *= mix(0.8, 1.0, smoothstep(0.0, 0.5, world_at.y + (n - 0.5) * 0.2));
+		vec3 c = tone * shade * (1.0 + bevel * 0.15);
+		ALBEDO = c;
+		EMISSION = c * self_light * mood(world_at);
+	}
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}

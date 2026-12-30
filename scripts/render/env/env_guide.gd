@@ -15,6 +15,10 @@ static var size := Vector2i.ONE
 ## Where a lone door's line ends. Only meaningful with `lone`.
 static var stop := Vector2i.ZERO
 static var lone := false
+## Half width of a walkway planned along these lines. Zero plans the Clinic's thin line.
+static var wide := 0.0
+## Where the lines were meant to gather.
+static var hub_at := Vector2i.ZERO
 
 static var _cost := PackedInt32Array()
 static var _mouth := PackedByteArray()
@@ -33,8 +37,10 @@ static func plan(outline: PackedVector2Array, doors: Array, middle: Vector2, fit
 		var at := Vector2i((door.position as Vector2).round())
 		var way: int = WAYS.find(-door.dir)
 		var lead: Array[Vector2i] = [at]
-		for i in LEAD:
+		for i in (LEAD + 3 if wide > 0.0 else LEAD):
 			var next: Vector2i = lead[-1] + WAYS[way]
+			if i >= LEAD and _cost[_at(lead[-1])] >= 0:
+				break
 			if _at(next) < 0 or not Geometry2D.is_point_in_polygon(Vector2(next), outline):
 				break
 			lead.append(next)
@@ -44,6 +50,7 @@ static func plan(outline: PackedVector2Array, doors: Array, middle: Vector2, fit
 		mouths.append({"lead": lead, "way": way})
 	lone = mouths.size() == 1
 	var hub := _hub(mouths, middle, rng)
+	hub_at = hub
 	links[hub] = 0
 	mouths.sort_custom(func(a, b): return (a.lead[-1] - hub).length_squared() > (b.lead[-1] - hub).length_squared())
 	for m in mouths:
@@ -100,7 +107,13 @@ static func _measure(outline: PackedVector2Array, fittings: Array, props: Array)
 				_cost[i] = -1
 				continue
 			var c := 1
-			if wall < 2.5:
+			if wide > 0.0:
+				if wall < wide + 0.3:
+					_cost[i] = -1
+					continue
+				if wall < wide + 1.8:
+					c += 5 if wall < wide + 1.0 else 2
+			elif wall < 2.5:
 				c += 4 if wall < 1.9 else 2
 			for f in fittings:
 				var off: Vector2 = (p - f.at).rotated(f.turn).abs() - f.size * 0.5
@@ -118,7 +131,16 @@ static func _measure(outline: PackedVector2Array, fittings: Array, props: Array)
 ## Where the lines gather. Lined up with a door when one is close, and sometimes shifted for variety.
 static func _hub(mouths: Array, middle: Vector2, rng: RandomNumberGenerator) -> Vector2i:
 	var want := Vector2i(middle.round())
-	if lone:
+	if lone and wide > 0.0:
+		# A lone walkway runs straight in and ends near the middle.
+		var at: Vector2i = mouths[0].lead[0]
+		var way: Vector2i = WAYS[mouths[0].way]
+		var reach: int = maxi(roundi(Vector2(want - at).dot(Vector2(way))), 5)
+		for k in [0, -1, 1, -2, 2, -3, 3]:
+			var p: Vector2i = at + way * (reach + k)
+			if _at(p) >= 0 and _cost[_at(p)] == 1:
+				return p
+	elif lone:
 		# End on the middle of a tile, where the cross is laid.
 		var best := want
 		var score := INF
@@ -139,7 +161,7 @@ static func _hub(mouths: Array, middle: Vector2, rng: RandomNumberGenerator) -> 
 			want.x = at.x
 		elif WAYS[m.way].y == 0 and absi(at.y - want.y) <= 3:
 			want.y = at.y
-	if rng.randf() < 0.5:
+	if rng.randf() < (0.25 if wide > 0.0 else 0.5):
 		var shift: Vector2i = WAYS[rng.randi_range(0, 3)] * rng.randi_range(3, 5)
 		var i := _at(want + shift)
 		if i >= 0 and _cost[i] == 1 and mouths.all(func(m): return (m.lead[-1] - (want + shift)).length() > 4.0):
@@ -172,6 +194,17 @@ static func _route(from: Vector2i, heading: int) -> Array[Vector2i]:
 		var i := _at(p)
 		if i >= 0 and _cost[i] >= 0:
 			goal[i] = 1
+	var crowd := PackedByteArray()
+	crowd.resize(_cost.size())
+	if wide > 0.0:
+		# Join head on. Running alongside would widen the walkway.
+		var r := ceili(wide * 2.0)
+		for p in links:
+			for dx in range(-r, r + 1):
+				for dy in range(-r, r + 1):
+					var j := _at(p + Vector2i(dx, dy))
+					if j >= 0 and not goal[j]:
+						crowd[j] = 6
 	var best := PackedInt32Array()
 	best.resize(_cost.size() * 4)
 	best.fill(1 << 30)
@@ -207,7 +240,7 @@ static func _route(from: Vector2i, heading: int) -> Array[Vector2i]:
 				var next: int = cell + stride[way]
 				if x < 0 or x >= size.x or next < 0 or next >= _cost.size() or _cost[next] < 0:
 					continue
-				var c: int = now + _cost[next] + (TURN if way != was else 0)
+				var c: int = now + _cost[next] + crowd[next] + (TURN if way != was else 0)
 				if _mouth[next]:
 					c += 30
 				var n := next * 4 + way

@@ -17,10 +17,10 @@ static var _paints: Dictionary = {}
 static func build(biome: String, tones: Dictionary, brighten: float) -> MeshInstance3D:
 	if _mesh == null:
 		_mesh = _make()
-	var look := biome if Hatch.LOOKS.has(biome) else "forge"
+	var look := biome if Hatch.has_look(biome) else "forge"
 	if not _paints.has(look):
 		var palette := tones.duplicate()
-		var trim := Color(Hatch.LOOKS[look][2])
+		var trim := Color(Hatch.look_of(look)[2])
 		if look == "forge":
 			trim = trim.lightened(0.3)
 		var key := "trim_" + look

@@ -89,14 +89,40 @@ const FORGE_PIECES: Dictionary = {
 	"item-locker": ["item-locker", Vector3(2.8, 2.0, 0.7), 1.1], "boss-reactor": ["boss-reactor", Vector3(6.4, 2.6, 1.2), 1.15], "item-low": ["forge-item-low", Vector3(2.6, 0.8, 0.9), 1.1],
 	"boss-pillar": ["boss-pillar", Vector3(1.6, 2.6, 1.6), 1.3], "boss-low": ["shop-counter-50", Vector3(5.0, 1.0, 0.84), 1.25],
 }
+## Inlays of the later floors all share these sizes.
+const LATER_INLAYS: Dictionary = {"shop-pad": Vector2(1.9, 1.9), "shop-rug": Vector2(8.0, 2.4), "item-floor": Vector2(8.0, 8.0), "boss-floor": Vector2(11.2, 11.2)}
 const MOLTEN := Color(1.0, 0.5, 0.18)
 
 static var _inlays: Dictionary = {}
+## The later floor's own dressing, empty on the first four floors.
+static var _own: Dictionary = {}
+
+static func _stem() -> String:
+	return STEM.get(_biome, _biome)
+
+static func _four(at: Vector2) -> Array:
+	return [at, Vector2(-at.x, at.y), Vector2(at.x, -at.y), -at]
+
+## The later floors' fixed pieces, mirrored across the middle.
+static func _dress() -> void:
+	for side in [-1.0, 1.0]:
+		for p in _own.get(_theme, []):
+			var at := Vector2(side * float(p[1]), p[2])
+			var yaw: float = side * float(p[3])
+			if SIZES.has(p[0]) or p[0] == "shop-heap":
+				_put(p[0], at, yaw)
+			else:
+				_fit("%s-%s" % [_biome, p[0]], at, yaw)
+		for at: Vector2 in _own.get("lit", {}).get(_theme, []):
+			_light(Vector2(side * at.x, at.y), 1.8, GLOW)
 
 static func has(biome: String, theme: String) -> bool:
-	return STEM.has(biome) and theme in ["shop", "item", "boss"]
+	return (STEM.has(biome) or EnvPanels.Later.has(biome)) and theme in ["shop", "item", "boss"]
 
 static func props(biome: String, theme: String) -> Array:
+	if EnvPanels.Later.has(biome):
+		var own: Array = EnvPanels.Later.LOOKS[biome].SPECIAL.props.get(theme, [])
+		return own.map(func(p: Array) -> Array: return ["%s-%s" % [biome, p[0]], p[1], p[2], p[3]])
 	return PROPS.get(biome, {}).get(theme, [])
 
 static func build(root: Node3D, biome: String, theme: String, free: Array[Vector2i], solid: Array[Dictionary], lamps: Array[Dictionary]) -> void:
@@ -105,6 +131,7 @@ static func build(root: Node3D, biome: String, theme: String, free: Array[Vector
 	_theme = theme
 	_solid = solid
 	_lamps = lamps
+	_own = EnvPanels.Later.LOOKS[biome].SPECIAL if EnvPanels.Later.has(biome) else {}
 	var before := lamps.size()
 	match theme:
 		"shop":
@@ -175,11 +202,13 @@ static func _shop(free: Array[Vector2i]) -> void:
 			if free.has(side):
 				_put("shop-shelf-wide", Vector2(side.x * 9.55, 0.0), -side.x * 90.0)
 		_put("shop-heap", Vector2(-6.1, 5.7), 45.0)
-	EnvInterior._sign(_root, SIGNS[_biome][0], Vector3(0.0, 2.95, -7.5), SIGNS[_biome][1])
+	_dress()
+	var title: Array = SIGNS.get(_biome, _own.get("sign", []))
+	EnvInterior._sign(_root, title[0], Vector3(0.0, 2.95, -7.5), title[1])
 
 static func _item(free: Array[Vector2i]) -> void:
 	_inlay("item-floor", Vector2.ZERO)
-	for at: Vector2 in POSTS[_biome]:
+	for at: Vector2 in (POSTS[_biome] if _own.is_empty() else _four(_own.post)):
 		_put("item-post", at, 0.0)
 		if _biome == "undercity":
 			EnvLights.flame(_root, Vector3(at.x, 2.36, at.y), 1.9)
@@ -193,6 +222,8 @@ static func _item(free: Array[Vector2i]) -> void:
 				_put("item-low", way * 9.4, yaw)
 			elif _biome == "undercity":
 				_fit("hatch", way * 8.6, 0.0)
+			elif not _own.is_empty():
+				_fit("%s-%s" % [_biome, _own.low[0]], way * float(_own.low[1]), yaw)
 			else:
 				_fit("medcounter" if _biome == "clinic" else "console", way * 9.45, yaw)
 			continue
@@ -202,8 +233,9 @@ static func _item(free: Array[Vector2i]) -> void:
 		for side in [-1.0, 1.0]:
 			_put("item-locker", Vector2(side * 4.4, -9.5), 0.0)
 			_light(Vector2(side * 4.4, -8.2), 1.8, GLOW)
-	for piece in ITEM_DRESSING[_biome]:
+	for piece in ITEM_DRESSING.get(_biome, []):
 		_fit(piece[0], Vector2(piece[1], piece[2]), piece[3])
+	_dress()
 	if _biome == "vault":
 		for side in [-1.0, 1.0]:
 			_pad(Vector2(side * 8.0, -5.0), Vector2i(2, 1), Vault.MAT)
@@ -213,7 +245,7 @@ static func _item(free: Array[Vector2i]) -> void:
 
 static func _boss(free: Array[Vector2i]) -> void:
 	_inlay("boss-floor", Vector2.ZERO, 1.1 if _biome == "forge" else 1.15)
-	for at: Vector2 in PILLARS[_biome]:
+	for at: Vector2 in (PILLARS[_biome] if _own.is_empty() else _four(_own.pillar)):
 		_put("boss-pillar", at, 0.0)
 		_light(at - at.normalized() * 1.8, 2.2, WIDE_GLOW)
 		if _biome == "vault":
@@ -241,6 +273,7 @@ static func _boss(free: Array[Vector2i]) -> void:
 			_fit("stock", Vector2(side * 17.45, 6.3), -side * 90.0)
 			_fit("lathe", Vector2(side * 8.4, 13.4), 180.0)
 			_light(Vector2(side * 8.4, 12.0), 1.8, GLOW)
+	_dress()
 	if _biome == "undercity":
 		for side in [-1.0, 1.0]:
 			_put("lamp", Vector2(side * 6.0, -13.4), 0.0)
@@ -253,15 +286,19 @@ static func _pad(at: Vector2, span: Vector2i, tile: int) -> void:
 			Vault.laid[Vector2i(x, y)] = tile
 
 static func _put(kind: String, at: Vector2, yaw: float) -> void:
-	var file := "%s-%s" % [STEM[_biome], kind]
+	var file := "%s-%s" % [_stem(), kind]
 	var grow: float = GROW.get(kind, 1.0)
-	var base: Vector3 = SIZES.get(kind, HEAPS[_biome] if kind == "shop-heap" else Vector3(0.5, 2.3, 0.5))
+	var base: Vector3 = SIZES.get(kind, HEAPS.get(_biome, _own.get("heap", Vector3.ONE)) if kind == "shop-heap" else Vector3(0.5, 2.3, 0.5))
 	if _biome == "forge" and FORGE_PIECES.has(kind):
 		file = FORGE_PIECES[kind][0]
 		base = FORGE_PIECES[kind][1]
 		grow = FORGE_PIECES[kind][2]
-	var model := (load("res://assets/models/props/%s.glb" % file) as PackedScene).instantiate() as Node3D
-	Props.paint_kit(model, _biome == "vault", _biome == "forge")
+	var model: Node3D
+	if _own.is_empty():
+		model = (load("res://assets/models/props/%s.glb" % file) as PackedScene).instantiate() as Node3D
+		Props.paint_kit(model, _biome == "vault", _biome == "forge")
+	else:
+		model = Props.later(file)
 	EnvBiome.PropLava.add(model, file)
 	var spot := Vector3(at.x, 0.0, at.y)
 	var turn := deg_to_rad(yaw)
@@ -283,14 +320,14 @@ static func _put(kind: String, at: Vector2, yaw: float) -> void:
 		_solid.append({"at": spot + off, "radius": maxf(size.z, size.x / n) * 0.55})
 
 static func _fit(kind: String, at: Vector2, yaw: float) -> void:
-	EnvBiome._place(_root, kind, Vector3(at.x, 0.0, at.y), yaw, EnvBiome.FITTINGS[kind], _solid, _biome)
+	EnvBiome._place(_root, kind, Vector3(at.x, 0.0, at.y), yaw, EnvBiome.FITTINGS.get(kind, Vector3.ONE), _solid, _biome)
 
 static func _light(at: Vector2, height: float, kind: Dictionary) -> void:
-	_lamps.append({"at": Vector3(at.x, height, at.y), "kind": kind, "colour": LIGHTS[_biome][_theme]})
+	_lamps.append({"at": Vector3(at.x, height, at.y), "kind": kind, "colour": LIGHTS.get(_biome, _own.get("lights", {}))[_theme]})
 
 ## Flat floor markings, just above the floor.
 static func _inlay(kind: String, at: Vector2, grow: float = 1.0) -> void:
-	var id := "%s-%s" % [STEM[_biome], kind]
+	var id := "%s-%s" % [_stem(), kind]
 	if not _inlays.has(id):
 		var paint := ShaderMaterial.new()
 		paint.shader = INLAY
@@ -300,7 +337,7 @@ static func _inlay(kind: String, at: Vector2, grow: float = 1.0) -> void:
 			paint.set_shader_parameter("self_light", 0.9)
 		_inlays[id] = paint
 	var plane := PlaneMesh.new()
-	plane.size = INLAYS[id] * grow
+	plane.size = INLAYS.get(id, LATER_INLAYS[kind]) * grow
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = plane
 	mesh.material_override = _inlays[id]

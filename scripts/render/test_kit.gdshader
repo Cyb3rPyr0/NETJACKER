@@ -4,6 +4,8 @@ shader_type spatial;
 uniform vec4 palette[28] : source_color;
 uniform int pick = -1; // one colour for loose debris
 uniform float self_light = 0.6;
+// Later floors use the weathered slots as plain colours.
+uniform bool clean = false;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -44,7 +46,7 @@ void fragment() {
 			float band = step(0.7, fract((local_at.x + local_at.z) * 2.0 + local_at.y * 1.2));
 			tone *= 1.0 + band * 0.25;
 		}
-		if (slot >= 20 && slot < 27) {
+		if (slot >= 20 && slot < 27 && !clean) {
 			// Weathered sewer iron, brass and stone.
 			vec2 w = local_at.xz + vec2(local_at.y * 1.3, local_at.y * 0.7);
 			float n = noise(w * 7.0) * 0.6 + noise(w * 19.0) * 0.3 + noise(w * 45.0) * 0.1;

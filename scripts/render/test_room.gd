@@ -122,6 +122,7 @@ var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
 var _biome: String = "forge"
+static var _previews := 0
 var _music: Node
 var _fight_started_msec: int = 0
 var _fight_hurt: bool = false
@@ -338,7 +339,13 @@ func _start_floor() -> void:
 	var pick := RandomNumberGenerator.new()
 	pick.seed = _run_seed + 17
 	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
+	biomes.append_array(EnvPanels.Later.LOOKS.keys())
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
+	# Test build only: the first runs show each new floor in turn.
+	var fresh: Array = EnvPanels.Later.LOOKS.keys()
+	if _previews < fresh.size():
+		_biome = fresh[_previews]
+		_previews += 1
 	_cell = _layout.start_cell
 	_kinds.clear()
 	var cells: Array = _layout.cells
@@ -346,7 +353,7 @@ func _start_floor() -> void:
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
 	_play_floor_music()
-	Run.stats.begin(str(EnvBiome.NAMES.get(_biome, "THE FORGE")))
+	Run.stats.begin(EnvBiome.title(_biome))
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
 	_enter_room(Vector2i(0, 1))
@@ -391,7 +398,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
 	if kind == "boss" and bool(_room_state().get("boss_drop", false)):
 		_raise_portal(true)
-	$Hud.set_room("%s  %s %d,%d" % [str(EnvBiome.NAMES.get(_biome, "THE FORGE")), kind.to_upper(), _cell.x, _cell.y])
+	$Hud.set_room("%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
 
@@ -875,7 +882,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick({"forge": 12 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 12 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, (8 if _theme() == "boss" else 18) if EnvPanels.Later.has(_biome) else 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:
@@ -1073,8 +1080,9 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	# In an arranged room the mimic takes the place of one of its crates.
 	var hiding: Dictionary = {}
 	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
+		var masks: Array = EnvPanels.Later.LOOKS[_biome].GROUPS.mimic.map(func(k: String) -> String: return _biome + "-" + k) if EnvPanels.Later.has(_biome) else []
 		for i in range(_props.size() - 1, -1, -1):
-			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases", "vault-boxes", "vault-flight"]:
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases", "vault-boxes", "vault-flight"] or str(_props[i].kind) in masks:
 				hiding = _props[i]
 				_props.remove_at(i)
 				break
@@ -1090,6 +1098,8 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	prop.call("setup", "mimic", "mimic")
 	if _biome == "undercity":
 		prop.set("disguise", "wood-crate")
+	elif EnvPanels.Later.has(_biome):
+		prop.set("disguise", _biome + "-" + EnvPanels.Later.LOOKS[_biome].GROUPS.mimic[0])
 	elif KIT_PROPS.has(_biome):
 		prop.set("disguise", _biome + "-case")
 	if not hiding.is_empty():

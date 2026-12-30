@@ -70,6 +70,8 @@ const MIDDLE_SEARCH_GAP := 2.4
 static func outline(shape_name: String, biome: String = "forge") -> PackedVector2Array:
 	var points := PackedVector2Array()
 	var themed: Dictionary = THEMED.get(biome, {})
+	if EnvPanels.Later.has(biome):
+		themed = EnvPanels.Later.LOOKS[biome].SHAPES
 	for corner in themed.get(shape_name, OUTLINES.get(shape_name, WIDE)):
 		points.append(Vector2(corner[0], corner[1]))
 	return points

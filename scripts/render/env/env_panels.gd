@@ -10,6 +10,7 @@ const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.png"
 const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-sewage.png")
 const GRATE_TEX: Texture2D = preload("res://assets/textures/undercity-grate.png")
 const Toon := preload("res://scripts/render/test_toon.gd")
+const Later := preload("res://scripts/render/env/env_theme.gd")
 const DIR := "res://assets/models/panels/"
 
 ## Size the models were built to, in metres.
@@ -87,6 +88,8 @@ static func floor_material() -> ShaderMaterial:
 	return _calm
 
 static func material() -> ShaderMaterial:
+	if _paint == null and Later.has(biome):
+		_paint = Later.material(biome)
 	if _paint == null:
 		var tones := PackedColorArray()
 		var palette: Dictionary = EnvBiome.tones(biome)
@@ -373,6 +376,8 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, turn: Basis, paint
 		_vertex(st, at + turn * points[i], turn * normals[i], paint)
 
 static func _mesh(stem: String, face: Vector3, lit: bool = false) -> ArrayMesh:
+	if Later.has(biome) and not stem.begins_with("floor-"):
+		return Later.mesh(biome, stem, lit or stem.begins_with("edge"))
 	var key: String = stem + " lit" if lit else stem
 	if not _meshes.has(key):
 		_meshes[key] = _build(stem, face, lit)

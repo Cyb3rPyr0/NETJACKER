@@ -80,6 +80,11 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
+	if EnvPanels.Later.has(biome):
+		# Later floors are laid after their furniture, in env_theme.gd.
+		var none: Array[Dictionary] = []
+		var dark: Array[Dictionary] = []
+		return {"holes": none, "lamps": dark}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	var bounds := Rect2(outline[0], Vector2.ZERO)

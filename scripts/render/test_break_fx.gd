@@ -58,10 +58,11 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 	if host.has_method("debris_holder"):
 		effect._holder = host.call("debris_holder")
 		effect.add_to_group("prop_break")
-	var info: Dictionary = Models.PROPS.get(kind, {})
-	_set_bits(effect, info.get("bits", []), "forgekit-" if kind.begins_with("forge") else "kit-")
+	var info: Dictionary = Models.info(kind)
+	var later: String = Models.Later.floor_of(kind)
+	_set_bits(effect, info.get("bits", []), "later:%s:" % later if later != "" else "forgekit-" if kind.begins_with("forge") else "kit-")
 	if info.get("blast", false):
-		if kind == "clinic-oxygen":
+		if kind == "clinic-oxygen" or info.get("fire", false):
 			effect._fireball(blast)
 		else:
 			effect._foam_burst(blast, 0.5 + float(info.get("lift", 0.0)), Vector3.BACK.rotated(Vector3.UP, turn) if info.has("lift") else Vector3.ZERO)

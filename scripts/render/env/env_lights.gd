@@ -50,12 +50,17 @@ const CAMP_GLOW := {"energy": 4.5, "reach": 10.0}
 ## Most extra glows from lava or machines in one room.
 const MOST_GLOWS := 6
 
+static func colours(theme: String) -> Array:
+	return EnvPanels.Later.LOOKS[theme].LAMP if EnvPanels.Later.has(theme) else COLOURS[theme]
+
 ## `lamps` holds {at, kind} for every lit piece, and `theme` when it does not match the room.
 static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome: String = "forge", outline: PackedVector2Array = PackedVector2Array()) -> void:
 	var root := Node3D.new()
 	root.name = "EnvLights"
 	parent.add_child(root)
 	var mood: Dictionary = MOODS.get("lounge" if theme == "lounge" else biome, MOODS.lounge)
+	if theme != "lounge" and EnvPanels.Later.has(biome):
+		mood = EnvPanels.Later.LOOKS[biome].MOOD
 	var all: Array[Dictionary] = lamps.duplicate()
 	if theme != "lounge":
 		# First, so lower light settings keep them.
@@ -68,7 +73,7 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 		var kind: Dictionary = lamp.kind
 		var light := OmniLight3D.new()
 		light.position = lamp.at
-		light.light_color = COLOURS[lamp.theme if lamp.get("theme", "") != "" else theme][1]
+		light.light_color = colours(lamp.theme if lamp.get("theme", "") != "" else theme)[1]
 		light.light_energy = kind.energy * mood.lamps
 		light.omni_range = kind.reach
 		light.shadow_enabled = false
@@ -121,6 +126,8 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 
 ## Light spilling from the lava under the Forge floor and from the vault's machines.
 static func _glows(biome: String) -> Array[Dictionary]:
+	if EnvPanels.Later.has(biome):
+		return EnvPanels.Later.glows(biome, MOST_GLOWS)
 	var glows: Array[Dictionary] = []
 	var spots: Array[Vector2] = []
 	var from: Array[Vector2] = []

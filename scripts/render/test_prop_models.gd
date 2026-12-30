@@ -26,6 +26,7 @@ const FORGE_TONES: Dictionary = {"grey": "4c4c4e", "steel": "6c6c6e", "dark": "2
 ## Wine upholstery and dark wood for the lounge.
 const LOUNGE_TONES: Dictionary = {"purple": "3a1622", "red": "52202e", "orange": "4a2e22", "yellow": "8a6c34", "dark": "221a20", "grey": "4a4048", "white": "a89880", "glow_red": "ff4a8a", "glow_amber": "ffb060"}
 static var _kits: Dictionary = {}
+const Later := preload("res://scripts/render/env/themes/kit.gd")
 
 const PROPS: Dictionary = {
 	"boxes-a": {
@@ -93,7 +94,27 @@ const PROPS: Dictionary = {
 	"toxic-barrel": {"model": preload("res://assets/models/props/toxic-barrel.glb"), "solid": Vector3(0.66, 0.96, 0.66), "health": 2.0},
 }
 
+static func has(kind: String) -> bool:
+	return PROPS.has(kind) or Later.PROPS.has(kind)
+
+static func info(kind: String) -> Dictionary:
+	return PROPS[kind] if PROPS.has(kind) else Later.PROPS.get(kind, {})
+
+## A model of one of the later floors, in that floor's colours.
+static func later(stem: String) -> Node3D:
+	var model: Node3D = (load("res://assets/models/props/%s.glb" % stem) as PackedScene).instantiate() as Node3D
+	var floor_id: String = Later.floor_of(stem)
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		mesh.layers = Toon.DRAW_LAYER
+		for i in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, false, floor_id))
+	preload("res://scripts/render/env/env_mover.gd").attach(model)
+	return model
+
 static func build(kind: String) -> Node3D:
+	if Later.PROPS.has(kind):
+		return later(kind)
 	var model: Node3D = (PROPS[kind]["model"] as PackedScene).instantiate() as Node3D
 	if PROPS[kind].has("bits"):
 		paint_kit(model, kind.begins_with("vault"), kind.begins_with("forge"))
@@ -124,17 +145,21 @@ static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, vault, forge))
 
-static func _kit(key: String, vault: bool = false, forge: bool = false, home: bool = false) -> ShaderMaterial:
-	var id: String = key + str(vault) + str(forge) + str(home)
+static func _kit(key: String, vault: bool = false, forge: bool = false, home: bool = false, later_id: String = "") -> ShaderMaterial:
+	var id: String = key + str(vault) + str(forge) + str(home) + later_id
 	if not _kits.has(id):
 		var tones := PackedColorArray()
 		for name in KIT_TONES:
 			var swap: Dictionary = LOUNGE_TONES if home else FORGE_TONES if forge else (VAULT_TONES if vault else {})
+			if later_id != "":
+				swap = Later.FLOORS[later_id].TONES
 			tones.append(Color(str(swap.get(name, KIT_TONES[name]))))
 		var material := ShaderMaterial.new()
 		material.shader = KIT
 		material.set_shader_parameter("palette", tones)
 		material.set_shader_parameter("pick", KIT_TONES.keys().find(key))
+		if later_id != "":
+			material.set_shader_parameter("clean", Later.FLOORS[later_id].LOOK.get("clean", true))
 		if key != "kitglow":
 			var outline := ShaderMaterial.new()
 			outline.shader = Toon.OUTLINE
@@ -165,6 +190,10 @@ static func piece(mesh: Mesh, paint: String) -> MeshInstance3D:
 	part.layers = Toon.DRAW_LAYER
 	if paint.begins_with("forgekit-"):
 		part.material_override = _kit(paint.trim_prefix("forgekit-"), false, true)
+		return part
+	if paint.begins_with("later:"):
+		var bits := paint.split(":")
+		part.material_override = _kit(bits[2], false, false, false, bits[1])
 		return part
 	if paint.begins_with("kit-"):
 		part.material_override = _kit(paint.trim_prefix("kit-"))

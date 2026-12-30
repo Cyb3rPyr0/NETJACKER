@@ -74,6 +74,9 @@ static var fittings: Array[Dictionary] = []
 static var _floors: Dictionary = {}
 static var _walls: Dictionary = {}
 
+static func title(id: String) -> String:
+	return Props.Later.FLOORS[id].NAME if Props.Later.FLOORS.has(id) else NAMES.get(id, "THE FORGE")
+
 static func tones(id: String) -> Dictionary:
 	return TONES.get(id, {})
 
@@ -477,6 +480,17 @@ static func _panel_paint(root: Node3D) -> void:
 			mesh.add_child(extra)
 
 static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary], biome: String) -> void:
+	if Props.Later.FITTINGS.has(kind):
+		var piece: Node3D = Props.later(kind)
+		var full: Vector3 = Props.Later.FITTINGS[kind] * 1.15
+		piece.scale = Vector3.ONE * 1.15
+		piece.position = at
+		piece.rotation.y = deg_to_rad(yaw)
+		root.add_child(piece)
+		fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(full.x, full.z)})
+		EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
+		solid.append({"at": at, "radius": maxf(full.x, full.z) * 0.45})
+		return
 	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
 	var model: Node3D = packed.instantiate() as Node3D
 	if FITTINGS.has(kind):

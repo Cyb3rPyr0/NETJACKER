@@ -26,6 +26,14 @@ const LOOKS: Dictionary = {
 	"vault": ["465064", "2a3140", "9a7e34", "12161e", "080a10", "35d6ff", 0.011, 0.06],
 }
 
+const Kit := preload("res://scripts/render/env/themes/kit.gd")
+
+static func has_look(biome: String) -> bool:
+	return LOOKS.has(biome) or Kit.FLOORS.has(biome)
+
+static func look_of(biome: String) -> Array:
+	return LOOKS[biome] if LOOKS.has(biome) else Kit.FLOORS[biome].HATCH
+
 static var _meshes: Dictionary = {}
 static var _sinking: Dictionary = {}
 
@@ -47,8 +55,8 @@ var _opened := false
 ## `lift` carries the pedestal and `item` is what sinks with it, if anything.
 func setup(slot: int, biome: String, at: Vector3) -> void:
 	_slot = slot
-	_biome = biome if LOOKS.has(biome) else "forge"
-	_level = LOOKS[_biome][6]
+	_biome = biome if has_look(biome) else "forge"
+	_level = look_of(_biome)[6]
 	position = Vector3(at.x, 0.0, at.z)
 	var body := Node3D.new()
 	body.position.y = _level
@@ -87,7 +95,7 @@ func lower(lift: Node3D, item: Node3D, delay: float, sound: bool) -> void:
 		_item_from = item.position.y
 		_sink_paint(item, centre)
 	_light = OmniLight3D.new()
-	_light.light_color = Color(LOOKS[_biome][5])
+	_light.light_color = Color(look_of(_biome)[5])
 	_light.omni_range = 3.2
 	_light.light_energy = 0.0
 	_light.position.y = 0.5
@@ -157,7 +165,7 @@ func _pose(unlock: float, drop: float, open: float, glow: float) -> void:
 		paint.set_shader_parameter("glow_power", glow)
 
 func _paint(centre: Vector3, clipped: bool) -> ShaderMaterial:
-	var look: Array = LOOKS[_biome]
+	var look: Array = look_of(_biome)
 	var tones := PackedColorArray()
 	for i in 6:
 		tones.append(Color(look[i]))
@@ -262,7 +270,7 @@ static func _frame(st: SurfaceTool, biome: String) -> void:
 		for sz in [-1.0, 1.0]:
 			var c := Vector3(sx, 0.022, sz) * Vector3(HALF + RIM * 0.55, 1, HALF + RIM * 0.55)
 			_box(st, c, Vector3(0.1, 0.012, 0.1), INK)
-			_box(st, c + Vector3.UP * 0.006, Vector3(0.06, 0.012, 0.06), GLOW if biome in ["vault", "clinic"] else TRIM)
+			_box(st, c + Vector3.UP * 0.006, Vector3(0.06, 0.012, 0.06), GLOW if (biome in ["vault", "clinic"] or Kit.FLOORS.has(biome)) else TRIM)
 		# Running lights along the sides the doors slide under.
 		for k in [-1.0, 1.0]:
 			_box(st, Vector3(sx * (HALF + RIM * 0.55), 0.022, k * 0.25), Vector3(0.04, 0.01, 0.3), GLOW)
@@ -292,6 +300,11 @@ static func _door(st: SurfaceTool, biome: String) -> void:
 	_box(st, Vector3(w * 0.5, -DOOR * 0.5, 0), Vector3(w, DOOR, w * 2.0), INK)
 	_box(st, Vector3(w * 0.5, -0.002, 0), Vector3(w - 0.03, 0.01, w * 2.0 - 0.03), PLATE)
 	var y := 0.005
+	if Kit.FLOORS.has(biome):
+		# Each mark is [x, z, width, depth, tone, turn].
+		for mark in look_of(biome)[8]:
+			_box(st, Vector3(mark[0], y + (0.003 if mark[4] == GLOW else 0.0), mark[1]), Vector3(mark[2], 0.008, mark[3]), mark[4], mark[5] if mark.size() > 5 else 0.0)
+		return
 	match biome:
 		"undercity":
 			for i in 4:

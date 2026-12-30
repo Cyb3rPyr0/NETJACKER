@@ -24,7 +24,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvPanels.use_biome(biome)
 	EnvInterior.biome = biome
 	EnvDoors.biome = biome
-	EnvPanels.set_lamps(EnvLights.COLOURS[theme][0])
+	EnvPanels.set_lamps(EnvLights.colours(theme)[0])
 	var walls: PackedVector2Array = EnvEdge.outer(outline)
 	var ways: Array = []
 	for door in doors:
@@ -34,7 +34,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		way.glow = str(way.get("kind", ""))
 		if way.glow == "" and EnvShapes.SPECIAL.has(theme):
 			way.style = "a"
-			way.glow = "fight"
+			way.glow = biome if EnvPanels.Later.has(biome) else "fight"
 		way.position = door.position + Vector2(door.dir) * EnvEdge.DEPTH
 		ways.append(way)
 	_fit_floor(parent, walls)
@@ -68,10 +68,15 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	Tiles.Vault.clear()
 	if biome == "vault":
 		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss"])
+	EnvPanels.Later.Path.clear()
+	if EnvPanels.Later.has(biome):
+		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
+	if EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
+		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):
