@@ -169,8 +169,18 @@ static func _later_groups(list: String) -> Array:
 	return (_groups().get(list, []) as Array).map(func(g: Array) -> Callable: return _later_group.bind(g))
 
 static func _later_group(group: Array) -> Array:
-	var kinds: Array = (group[1 if _small else 0] as Array).map(func(k) -> Variant: return k if k is float else _named(k))
-	var items := _line(kinds, 0.2)
+	var kinds: Array = (group[1 if _small else 0] as Array).map(func(k) -> Variant: return k if k is float or k == "/" else _named(k))
+	var items: Array = []
+	var back := 0.0
+	# "/" starts another row in front.
+	while not kinds.is_empty():
+		var cut: int = kinds.find("/")
+		var row := _line(kinds.slice(0, cut) if cut >= 0 else kinds, 0.2, back)
+		kinds = kinds.slice(cut + 1) if cut >= 0 else []
+		back = _extent(row).end.y + 0.6
+		items.append_array(row)
+	if group.size() > 3:
+		return _flip(items)
 	var box := _extent(items)
 	if group.size() > 2:
 		# Out on the floor the pieces line up through their middles.
@@ -206,6 +216,8 @@ static func _fill_later(area: float) -> void:
 		if placed >= most:
 			break
 		if _place_free(make, 2.2, 2.4, [0]) or _place_free(make, 1.6, 1.8, [0]):
+			placed += 1
+		elif (make.get_bound_arguments()[0] as Array).size() > 3 and _place_free(make, 1.3, 1.5, [0, 1]):
 			placed += 1
 	_inward = false
 	var walls: Array = EnvFloor._shuffled(_later_groups("walls"), _rng)
