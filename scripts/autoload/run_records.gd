@@ -1,6 +1,6 @@
 extends RefCounted
 ## Finished runs kept between sessions: the latest few, the ones the player saved and the ones on show.
-## Only a record: it unlocks nothing.
+## Also keeps the gear the armoury lets the player try on.
 
 signal changed
 
@@ -8,7 +8,6 @@ const PATH := "user://records.cfg"
 const RECENT := 10
 const SAVED := 50
 const SHOWN := 5
-const BUILDS := 20
 const PISTOL := "res://data/weapons/pistol.tres"
 const MONTHS: Array[String] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
@@ -23,9 +22,6 @@ var _next := 1
 ## Armoury catalog: weapon path -> kills, and every mod path ever installed.
 var kills: Dictionary = {}
 var mods: Array[String] = []
-## Builds put together in the armoury, newest first: {name, weapon, chips, cybernetics}.
-var builds: Array[Dictionary] = []
-var _next_build := 1
 ## Found during the run in progress. Kept only if the run is finished.
 var _run_kills: Dictionary = {}
 var _run_mods: Array[String] = []
@@ -56,10 +52,6 @@ func _init() -> void:
 			kills[str(path)] = int(tally[path])
 	for path in cfg.get_value("armoury", "mods", []):
 		mods.append(str(path))
-	for b in cfg.get_value("armoury", "builds", []):
-		if b is Dictionary and builds.size() < BUILDS:
-			builds.append(b)
-	_next_build = int(cfg.get_value("armoury", "next", builds.size() + 1))
 
 func _known(list, most: int) -> Array[int]:
 	var out: Array[int] = []
@@ -158,8 +150,6 @@ func _store() -> void:
 	cfg.set_value("records", "shown", Array(shown))
 	cfg.set_value("armoury", "kills", kills)
 	cfg.set_value("armoury", "mods", Array(mods))
-	cfg.set_value("armoury", "builds", Array(builds))
-	cfg.set_value("armoury", "next", _next_build)
 	cfg.save(PATH)
 	changed.emit()
 
@@ -180,20 +170,6 @@ func drop_finds() -> void:
 func unlocked(data: Resource) -> bool:
 	var path := data.resource_path
 	return path == PISTOL or kills.has(path) or mods.has(path)
-
-func save_build(build: Dictionary) -> bool:
-	if builds.size() >= BUILDS:
-		return false
-	builds.push_front({"name": "BUILD %d" % _next_build, "weapon": build.get("weapon", PISTOL),
-		"chips": Array(build.get("chips", [])), "cybernetics": Array(build.get("cybernetics", []))})
-	_next_build += 1
-	_store()
-	return true
-
-func drop_build(index: int) -> void:
-	if index >= 0 and index < builds.size():
-		builds.remove_at(index)
-		_store()
 
 # Reading a record
 
