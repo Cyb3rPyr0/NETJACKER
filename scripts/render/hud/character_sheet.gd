@@ -1,6 +1,7 @@
 extends ColorRect
 ## Left side of the pause menu: the character, their numbers, weapon and cybernetics.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const ItemView := preload("res://scripts/render/hud/item_view.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
@@ -31,7 +32,7 @@ func _init() -> void:
 	_view.size = Vector2i(PORTRAIT * 1.5)
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.msaa_3d = Viewport.MSAA_4X
+	Graphics.follow(_view, Graphics.VIEW_GROUP)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
 	var camera := Camera3D.new()

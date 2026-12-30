@@ -10,6 +10,7 @@ const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const CharacterSheet := preload("res://scripts/render/hud/character_sheet.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
+const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 
 ## One see-through strip behind the menu, from the top of the screen to the bottom.
@@ -34,6 +35,8 @@ var _strip: ColorRect
 var _sheet: CharacterSheet
 var _stats: StatsPanel
 var _stats_button: Button
+var _graphics: GraphicsPanel
+var _graphics_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -62,6 +65,8 @@ func _ready() -> void:
 	col.add_child(_resume_button)
 	_stats_button = _button("STATS", _show_stats)
 	col.add_child(_stats_button)
+	_graphics_button = _button("GRAPHICS", _show_graphics)
+	col.add_child(_graphics_button)
 	_lounge_button = _button("BACK TO LOUNGE", _lounge)
 	col.add_child(_lounge_button)
 	col.add_child(_button("MAIN MENU", _menu))
@@ -82,6 +87,9 @@ func _ready() -> void:
 	_stats = StatsPanel.new()
 	add_child(_stats)
 	_stats.closed.connect(_hide_stats)
+	_graphics = GraphicsPanel.new()
+	add_child(_graphics)
+	_graphics.closed.connect(_hide_graphics)
 
 func _panel(wrap: Control) -> PanelContainer:
 	var panel := Art.group()
@@ -108,6 +116,10 @@ func _button(text: String, callback: Callable) -> Button:
 	return button
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _graphics.visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		_graphics.close()
+		get_viewport().set_input_as_handled()
+		return
 	if not allow_pause or not event.is_action_pressed("pause"):
 		return
 	if _stats.visible:
@@ -145,6 +157,7 @@ func pause() -> void:
 		_seed_label.text = "SEED %d" % run_seed
 	_set_wide(false)
 	_stats.visible = false
+	_graphics.visible = false
 	if player != null:
 		_sheet.show_sheet(player)
 	Run.stats.save()
@@ -154,6 +167,7 @@ func resume() -> void:
 	get_tree().paused = false
 	visible = false
 	_stats.visible = false
+	_graphics.visible = false
 	_sheet.hide_sheet()
 
 func _show_stats() -> void:
@@ -168,6 +182,18 @@ func _hide_stats() -> void:
 	if player != null:
 		_sheet.show_sheet(player)
 	_stats_button.grab_focus()
+
+func _show_graphics() -> void:
+	_main_panel.visible = false
+	_sheet.hide_sheet()
+	_set_wide(true)
+	# Lighter, so changes can be seen on the room behind.
+	_strip.color = Color(STRIP, 0.7)
+	_graphics.open()
+
+func _hide_graphics() -> void:
+	_hide_stats()
+	_graphics_button.grab_focus()
 
 ## The stats page needs the whole width.
 func _set_wide(wide: bool) -> void:

@@ -1,17 +1,50 @@
 extends Node
-## Remembers volume, fullscreen and changed binds. Applied as soon as the game starts.
+## Remembers volume, fullscreen, graphics and changed binds. Applied as soon as the game starts.
 
 const PATH: String = "user://options.cfg"
 const SECTION: String = "options"
 ## Only binds that differ from the project's own are kept, as "action.keys" or "action.pad".
 const BINDS: String = "binds"
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
+const Art := preload("res://scripts/render/hud/hud_art.gd")
+
+var graphics := Graphics.new()
+var _fps: Label
 var volume: float = 1.0
 var fullscreen: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Graphics.live = graphics
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	_fps = Art.label("", 16, Art.GOLD, true)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_fps.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fps.offset_top = 6
+	layer.add_child(_fps)
 	load_and_apply()
+	apply_graphics()
+
+
+func _process(_delta: float) -> void:
+	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+
+
+func apply_graphics() -> void:
+	graphics.apply()
+	_fps.visible = graphics.values.show_fps
+	set_process(_fps.visible)
+
+
+## Applies and saves a change made to `graphics`.
+func graphics_changed() -> void:
+	apply_graphics()
+	save()
 
 
 func load_and_apply() -> void:
@@ -19,6 +52,7 @@ func load_and_apply() -> void:
 	if cfg.load(PATH) == OK:
 		volume = clampf(float(cfg.get_value(SECTION, "volume", 1.0)), 0.0, 1.0)
 		fullscreen = bool(cfg.get_value(SECTION, "fullscreen", false))
+		graphics.load_from(cfg)
 		for action in KeyBinds.actions():
 			for pad in [false, true]:
 				var bind: InputEvent = KeyBinds.from_code(str(cfg.get_value(BINDS, _bind_name(action, pad), "")))
@@ -34,6 +68,7 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value(SECTION, "volume", volume)
 	cfg.set_value(SECTION, "fullscreen", fullscreen)
+	graphics.save_to(cfg)
 	for action in KeyBinds.actions():
 		for pad in [false, true]:
 			var id: String = KeyBinds.code(KeyBinds.bound(action, pad))

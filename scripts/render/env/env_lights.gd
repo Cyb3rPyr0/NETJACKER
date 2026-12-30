@@ -2,6 +2,7 @@ class_name EnvLights
 extends RefCounted
 ## One real light in front of every long lamp in the walls and the floor. The room between them stays dark.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const WALL := {"energy": 2.0, "reach": 5.6}
 const DOOR := {"energy": 1.5, "reach": 4.2}
 const FLOOR := {"energy": 1.1, "reach": 3.4}
@@ -39,6 +40,7 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String) -> vo
 			light.light_energy = 4.2
 			light.omni_range = 8.5
 			_sconce(root, lamp.at)
+	Graphics.follow(root, Graphics.LIGHTS_GROUP)
 	var world := root.get_viewport().get_world_3d()
 	if world != null and world.environment != null:
 		if theme == "undercity":

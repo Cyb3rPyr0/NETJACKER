@@ -1,6 +1,7 @@
 extends Node3D
 ## 3D floor host. The lounge starts the run. One room is built at a time.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const FloorGeneratorScript := preload("res://scripts/floor/floor_generator.gd")
 const PickupScript := preload("res://scripts/render/test_pickup.gd")
 const BreakableScript := preload("res://scripts/render/test_breakable.gd")
@@ -158,6 +159,7 @@ func _ready() -> void:
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
+	Graphics.live.attach(self)
 	_show_main_menu()
 
 func _show_main_menu() -> void:
@@ -945,6 +947,7 @@ func debris_holder() -> Node3D:
 	if not _debris.has(_cell):
 		var made := Node3D.new()
 		made.name = "Debris"
+		Graphics.follow(made, Graphics.DEBRIS_GROUP)
 		_debris[_cell] = made
 	var holder: Node3D = _debris[_cell]
 	if holder.get_parent() == null:

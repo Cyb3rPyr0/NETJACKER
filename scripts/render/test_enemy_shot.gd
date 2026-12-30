@@ -1,6 +1,7 @@
 extends Area3D
 ## Enemy bullet. Pulses in flight and lights the room. Hits the player, props, items and walls, ignores other enemies.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const GLOW := Color(1.0, 0.45, 0.12)
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_light.light_energy = 0.82
 	_light.omni_range = 1.9
 	_light.shadow_enabled = false
+	_light.visible = Graphics.full_effects
 	add_child(_light)
 	_trail = GPUParticles3D.new()
 	_trail.name = "ShotTrail"

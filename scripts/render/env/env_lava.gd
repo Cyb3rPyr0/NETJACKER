@@ -2,6 +2,7 @@ extends RefCounted
 ## Animated lava: a flowing surface, bubbles that swell and pop on it, and embers rising off it.
 ## Fill one of these with surfaces and effects, then `finish` it into a node.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const SURFACE: Shader = preload("res://scripts/render/env/env_lava.gdshader")
 const EFFECTS: Shader = preload("res://scripts/render/env/env_lava_fx.gdshader")
 
@@ -115,5 +116,6 @@ func finish(id: String, look: Dictionary) -> Node3D:
 		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if i == 1:
 			drawn.custom_aabb = _bounds.grow(0.3)
+			Graphics.follow(drawn, Graphics.EFFECTS_GROUP)
 		root.add_child(drawn)
 	return root

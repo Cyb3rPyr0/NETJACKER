@@ -2,6 +2,7 @@ extends Node3D
 ## How each room prop comes apart. Five looks, one per prop, all drawn: flat grey pieces, ink rims, round puffs.
 ## Frees itself when the last piece is gone.
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Models := preload("res://scripts/render/test_prop_models.gd")
 const PUFF: Shader = preload("res://scripts/render/test_puff.gdshader")
 const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
@@ -322,6 +323,8 @@ func _throw(node: Node3D, at: Vector3, speed: Vector3, spin: Vector3, rest: floa
 	return piece
 
 func _dust(at: Vector3, count: int, size: float, speed: float) -> void:
+	if not Graphics.full_effects:
+		count = ceili(count * 0.4)
 	for i in count:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / count + randf() * 0.5)
 		_puff(at + out * 0.25 + Vector3.UP * 0.18, size * randf_range(0.7, 1.2), out * speed * randf_range(0.7, 1.2) + Vector3.UP * 0.5, randf_range(0.38, 0.55), DUST)

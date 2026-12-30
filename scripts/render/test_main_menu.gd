@@ -7,6 +7,7 @@ signal quit_requested
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Keybinds := preload("res://scripts/render/test_keybinds.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
+const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
@@ -20,7 +21,8 @@ var _menu_wrap: Control
 var _options_wrap: Control
 var _volume: HSlider
 var _volume_value: Label
-var _fullscreen: Button
+var _graphics: GraphicsPanel
+var _graphics_button: Button
 var _back: Button
 var _options_open: bool = false
 var _binds: Keybinds
@@ -75,6 +77,13 @@ func _ready() -> void:
 		_binds_button.grab_focus()
 	)
 
+	_graphics = GraphicsPanel.new()
+	add_child(_graphics)
+	_graphics.closed.connect(func() -> void:
+		_options_wrap.visible = true
+		_graphics_button.grab_focus()
+	)
+
 func show_menu() -> void:
 	visible = true
 	_note.text = ""
@@ -93,7 +102,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _options_open:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		if _binds.visible:
+		if _graphics.visible:
+			_graphics.close()
+		elif _binds.visible:
 			_binds.close()
 		else:
 			_close_options()
@@ -120,6 +131,7 @@ func _show_options() -> void:
 func _close_options() -> void:
 	_options_open = false
 	_stats.visible = false
+	_graphics.visible = false
 	if _binds != null:
 		_binds.visible = false
 	if _options_wrap != null:
@@ -148,8 +160,11 @@ func _build_options() -> Control:
 	_style_slider(_volume)
 	_volume.value_changed.connect(_on_volume_changed)
 	col.add_child(_volume)
-	_fullscreen = _button("FULLSCREEN  OFF", _toggle_fullscreen)
-	col.add_child(_fullscreen)
+	_graphics_button = _button("GRAPHICS", func() -> void:
+		_options_wrap.visible = false
+		_graphics.open()
+	)
+	col.add_child(_graphics_button)
 	_binds_button = _button("KEYBINDS", func() -> void:
 		_options_wrap.visible = false
 		_binds.open()
@@ -203,13 +218,10 @@ func _style_slider(slider: HSlider) -> void:
 func _sync_options() -> void:
 	var settings: Node = get_node_or_null("/root/GameSettings")
 	var volume: float = 1.0
-	var fullscreen: bool = false
 	if settings != null:
 		volume = float(settings.get("volume"))
-		fullscreen = bool(settings.get("fullscreen"))
 	_volume.set_value_no_signal(volume * 100.0)
 	_refresh_volume_label(volume)
-	_refresh_fullscreen_label(fullscreen)
 
 func _on_volume_changed(value: float) -> void:
 	var volume: float = clampf(value / 100.0, 0.0, 1.0)
@@ -218,16 +230,5 @@ func _on_volume_changed(value: float) -> void:
 	if settings != null:
 		settings.call("set_volume", volume)
 
-func _toggle_fullscreen() -> void:
-	var settings: Node = get_node_or_null("/root/GameSettings")
-	var on: bool = true
-	if settings != null:
-		on = not bool(settings.get("fullscreen"))
-		settings.call("set_fullscreen", on)
-	_refresh_fullscreen_label(on)
-
 func _refresh_volume_label(volume: float) -> void:
 	_volume_value.text = "%d%%" % int(round(volume * 100.0))
-
-func _refresh_fullscreen_label(on: bool) -> void:
-	_fullscreen.text = "FULLSCREEN  ON" if on else "FULLSCREEN  OFF"

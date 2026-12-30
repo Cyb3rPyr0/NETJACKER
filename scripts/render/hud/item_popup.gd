@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal closed
 
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const ItemView := preload("res://scripts/render/hud/item_view.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -188,7 +189,7 @@ func _animate() -> void:
 	var t := _time
 	var gone := _span(_leaving, 0.0, LEAVE) if _leaving >= 0.0 else 0.0
 	_root.modulate.a = 1.0 - gone
-	var shake := (1.0 - _span(t, LAND, LAND + 0.35)) * (1.0 if t >= LAND else 0.0)
+	var shake := (1.0 - _span(t, LAND, LAND + 0.35)) * (1.0 if t >= LAND and Graphics.shake else 0.0)
 	_stage.position = (_root.size - STAGE) * 0.5 + Vector2(sin(t * 95.0), cos(t * 80.0)) * 9.0 * shake * shake
 	# The item spins up from below, overshoots and settles.
 	var rise := _span(t, 0.0, 0.5)
