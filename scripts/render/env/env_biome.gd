@@ -163,20 +163,16 @@ static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 	return EnvPanels.boxes(parts)
 
 static func _stone_wall(id: String, lit: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	var extra: Array = []
 	if id == "corner":
 		return Culvert.corner()
-	if id.begins_with("door"):
-		st.create_from(Culvert.doorway(EnvPanels.DOOR_OPENING, EnvPanels.DOOR_HEIGHT, EnvPanels.VOID_DEPTH), 0)
-		if lit:
-			extra.append([Vector3(0.0, 2.22, 0.1), Vector3(0.9, 0.06, 0.04), "orange"])
-	else:
-		st.create_from(Culvert.plain_wall(), 0)
-		extra.append([Vector3(0.0, 0.38, 0.22), Vector3(2.0, 0.2, 0.2), "gunlight"])
-		extra.append([Vector3(0.0, 0.62, 0.2), Vector3(2.0, 0.08, 0.12), "gunlight"])
-	if not extra.is_empty():
-		st.append_from(EnvPanels.boxes(extra), 0, Transform3D.IDENTITY)
+	if not id.begins_with("door"):
+		return Culvert.plain_wall()
+	var doorway: ArrayMesh = Culvert.doorway(EnvPanels.DOOR_OPENING, EnvPanels.DOOR_HEIGHT, EnvPanels.VOID_DEPTH)
+	if not lit:
+		return doorway
+	var st := SurfaceTool.new()
+	st.create_from(doorway, 0)
+	st.append_from(EnvPanels.boxes([[Vector3(0.0, 2.22, 0.1), Vector3(0.9, 0.06, 0.04), "orange"]]), 0, Transform3D.IDENTITY)
 	return st.commit()
 
 static func edge_mesh(id: String, depth: float) -> ArrayMesh:

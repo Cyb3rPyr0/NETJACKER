@@ -165,10 +165,12 @@ static func curb(sides: Array[int], top: bool = true) -> ArrayMesh:
 
 # Walls
 
-## Plain stone wall. The shader draws one large slab per 2 m, matching the floor.
+## Plain stone wall with a stepped stone base. The shader draws one large slab per 2 m, matching the floor.
 static func plain_wall() -> ArrayMesh:
 	_begin()
 	_box(-HALF, HALF, 0.0, TOP, -0.08, 0.08, MASONRY)
+	_box(-HALF, HALF, 0.0, 0.46, 0.08, 0.3, MASONRY, 0.92)
+	_box(-HALF, HALF, 0.46, 0.62, 0.08, 0.2, MASONRY, 0.96)
 	return _end()
 
 static func corner() -> ArrayMesh:
