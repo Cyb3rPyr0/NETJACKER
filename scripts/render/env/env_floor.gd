@@ -239,6 +239,8 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 	for cell in floor_cells:
 		if wet.has(cell):
 			continue
+		if not bridge.is_empty() and cell == bridge[0]:
+			continue
 		var mask: int = _wet_mask(cell, wet)
 		if mask == 0:
 			continue

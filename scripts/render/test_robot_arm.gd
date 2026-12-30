@@ -1,13 +1,16 @@
 extends StaticBody3D
-## Forge robot arm. A shot makes the whole arm jerk and spark, then it settles. Hits during that do nothing.
+## Forge robot arm. Shots keep it shaking and sparking. It settles after the shooting stops.
 
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
+const HOLD: float = 0.45
+const SETTLE: float = 0.55
 
 var look: Node3D
 
 var _busy: bool = false
+var _hold: float = 0.0
+var _settle: float = 0.0
 var _age: float = 0.0
-var _life: float = 1.0
 var _spark_in: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _rest := Transform3D.IDENTITY
@@ -21,34 +24,40 @@ func _ready() -> void:
 	_rng.randomize()
 
 func take_damage(_amount: float, _direction: Vector2, _knockback: float) -> void:
-	if _busy or look == null:
+	if look == null:
 		return
+	if not _busy:
+		_rest = look.transform
+		_phase = _rng.randf_range(0.0, TAU)
+		_speed = _rng.randf_range(14.0, 26.0)
+		_age = 0.0
 	_busy = true
-	_age = 0.0
-	_life = _rng.randf_range(0.9, 1.45)
+	_hold = HOLD
+	_settle = 0.0
 	_spark_in = 0.0
-	_phase = _rng.randf_range(0.0, TAU)
-	_speed = _rng.randf_range(14.0, 26.0)
-	_rest = look.transform
 	set_process(true)
 
 func _process(delta: float) -> void:
 	_age += delta
+	if _hold > 0.0:
+		_hold -= delta
+	elif _settle < SETTLE:
+		_settle += delta
 	_spark_in -= delta
-	if _spark_in <= 0.0:
+	var fade: float = 1.0 if _hold > 0.0 else 1.0 - clampf(_settle / SETTLE, 0.0, 1.0)
+	if _spark_in <= 0.0 and fade > 0.15:
 		_spark_in = _rng.randf_range(0.08, 0.16)
 		var at := global_position + Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(1.1, 1.7), _rng.randf_range(-0.2, 0.2))
 		var host: Node = get_parent()
 		if host != null:
 			ShotFx.sparks(host, at, Vector3.UP, ShotFx.ENEMY)
 			_flash(at, host)
-	var fade: float = 1.0 - clampf(_age / _life, 0.0, 1.0)
 	var wave: float = sin(_age * _speed + _phase)
 	look.transform = _rest
 	look.rotate_object_local(Vector3.UP, wave * 0.22 * fade)
 	look.rotate_object_local(Vector3.RIGHT, sin(_age * _speed * 1.7 + _phase) * 0.12 * fade)
 	look.position += Vector3(wave, 0.0, cos(_age * _speed + _phase)) * 0.05 * fade
-	if _age >= _life:
+	if _hold <= 0.0 and _settle >= SETTLE:
 		look.transform = _rest
 		_busy = false
 		set_process(false)

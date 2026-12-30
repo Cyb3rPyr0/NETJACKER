@@ -119,13 +119,15 @@ static func _lake() -> Array:
 ## One tile the player can walk. Local +Z is the way across the water.
 static func _bridge() -> Array:
 	var parts: Array = [
-		[Vector3(0.0, -0.58, 0.0), Vector3(1.92, 0.06, 1.92), "water"],
-		[Vector3(0.0, 0.08, 0.0), Vector3(1.7, 0.1, 2.0), "gunlight"],
+		[Vector3(0.0, -0.78, 0.0), Vector3(2.0, 0.08, 2.0), "black"],
+		[Vector3(0.0, -0.58, 0.0), Vector3(1.98, 0.06, 1.98), "water"],
 	]
-	for i in 5:
-		parts.append([Vector3(0.0, 0.14, -0.7 + i * 0.35), Vector3(1.55, 0.04, 0.16), "metal"])
+	for x in [-0.62, 0.62]:
+		parts.append([Vector3(x, 0.02, 0.0), Vector3(0.1, 0.08, 1.9), "metal"])
+	for i in 6:
+		parts.append([Vector3(0.0, 0.08, -0.8 + i * 0.32), Vector3(1.4, 0.05, 0.08), "metal"])
 	for x in [-0.82, 0.82]:
-		parts.append([Vector3(x, 0.28, 0.0), Vector3(0.12, 0.28, 2.0), "gun"])
+		parts.append([Vector3(x, 0.22, 0.0), Vector3(0.08, 0.22, 1.9), "gun"])
 	return parts
 
 ## Floor beside water. The id names which local sides drop: rim-1 is +Z, rim-c is a corner.
