@@ -5,6 +5,8 @@ extends Resource
 @export var display_name: String = "Pistol"
 ## A line about the weapon, shown when it is picked up.
 @export var description: String = ""
+## Shows the description in place of the plain stats when standing by the weapon.
+@export var brief: bool = false
 ## When true, the weapon swings in front of the player instead of firing a bullet.
 @export var melee: bool = false
 ## Bullets per shot. Each one deals `damage`.

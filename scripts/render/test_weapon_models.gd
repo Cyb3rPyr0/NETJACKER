@@ -98,16 +98,35 @@ const HOLDS: Dictionary = {
 	},
 }
 
-static func model_id(weapon_id: String) -> String:
-	return weapon_id if MODELS.has(weapon_id) else "pistol"
+const Arsenal := preload("res://scripts/render/weapons/arsenal_holds.gd")
+static var _tones: Dictionary = {}
 
+static func has(weapon_id: String) -> bool:
+	return MODELS.has(weapon_id) or Arsenal.HOLDS.has(weapon_id)
+
+static func model_id(weapon_id: String) -> String:
+	return weapon_id if has(weapon_id) else "pistol"
+
+static func hold_of(weapon_id: String) -> Dictionary:
+	var id := model_id(weapon_id)
+	return HOLDS[id] if HOLDS.has(id) else Arsenal.HOLDS[id]
+
+## The wider arsenal loads each model the first time it is needed.
 static func build(weapon_id: String, outline_width: float = 0.006) -> Node3D:
-	var model: Node3D = (MODELS[model_id(weapon_id)] as PackedScene).instantiate() as Node3D
-	Toon.paint(model, 1.35, outline_width, Toon.TONES, 0.0 if outline_width < 0.005 else (0.002 if outline_width < 0.006 else 0.004))
-	var hold: Dictionary = HOLDS[model_id(weapon_id)]
-	if not hold.has("size"):
+	var id := model_id(weapon_id)
+	var tones: Dictionary = Toon.TONES
+	var scene: PackedScene = MODELS.get(id)
+	if scene == null:
+		scene = Toon.Join.scene("res://assets/models/weapons/%s.glb" % id)
+		if _tones.is_empty():
+			_tones = Toon.TONES.merged(Arsenal.TONES)
+		tones = _tones
+	var model: Node3D = scene.instantiate() as Node3D
+	Toon.paint(model, 1.35, outline_width, tones, 0.0 if outline_width < 0.005 else (0.002 if outline_width < 0.006 else 0.004))
+	var hold: Dictionary = hold_of(id)
+	if not hold.has("size") and not hold.has("shift"):
 		return model
-	model.scale = Vector3.ONE * float(hold["size"])
+	model.scale = Vector3.ONE * float(hold.get("size", 1.0))
 	model.position = hold["shift"]
 	var holder := Node3D.new()
 	holder.add_child(model)
@@ -115,7 +134,7 @@ static func build(weapon_id: String, outline_width: float = 0.006) -> Node3D:
 
 ## What the hands hold: one gun, or a parent with "R" and "L" for a pair.
 static func build_held(weapon_id: String) -> Node3D:
-	var hold: Dictionary = HOLDS[model_id(weapon_id)]
+	var hold: Dictionary = hold_of(weapon_id)
 	if not hold.has("each"):
 		return build(weapon_id)
 	var pair := Node3D.new()

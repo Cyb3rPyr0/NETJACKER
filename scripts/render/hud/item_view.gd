@@ -45,9 +45,9 @@ func show_item(data: Resource) -> void:
 	turn.add_child(holder)
 	var room := 0.86
 	if data is WeaponData:
-		var hold: Dictionary = Models.HOLDS[Models.model_id(id)]
+		var hold: Dictionary = Models.hold_of(id)
 		var model: Node3D = Models.build(str(hold.get("each", id)), 0.004)
-		model.rotation.y = -PI * 0.5
+		model.rotation.y = -PI * 0.5 + deg_to_rad(float(hold.get("turn", 0.0)))
 		holder.add_child(model)
 		if hold.has("each"):
 			var other: Node3D = Models.build(str(hold["each"]), 0.004)

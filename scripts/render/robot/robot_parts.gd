@@ -15,6 +15,7 @@ const FRAME: Dictionary = {
 
 ## Per slot, each part's name and any effects it gives. Empty effects do nothing.
 ## "stab" adds damage to the close-range shove. "bulk" adds metres to how far out the body can be hit.
+## "snacks" swaps the shove for thrown snacks of that damage.
 ## Upgrade parts also have a file in data/parts/ for their plain stat changes and description.
 const PARTS: Dictionary = {
 	"core": {"frame": {"name": "Frame chassis", "effects": {}}},
@@ -22,6 +23,7 @@ const PARTS: Dictionary = {
 		"frame": {"name": "Frame chest", "effects": {}},
 		"furnace_core": {"name": "Furnace Core", "effects": {"burn": 1.0}},
 		"bulwark_plating": {"name": "Bulwark Plating", "effects": {"heart": true}},
+		"vending_machine": {"name": "Vending Machine", "effects": {"snacks": 2.5}},
 	},
 	"head": {
 		"frame": {"name": "Frame head", "effects": {}},

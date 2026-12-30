@@ -14,25 +14,28 @@ var _time: float = 0.0
 var _material: ShaderMaterial
 
 ## `side` is 1 for a right to left cut and -1 for left to right.
-static func spawn(host: Node3D, aim: Vector2, side: float, reach: float) -> void:
+static func spawn(host: Node3D, aim: Vector2, side: float, reach: float, tint := Color(0, 0, 0, 0), half := HALF_ANGLE, inner := INNER) -> void:
 	var slash = new()
 	slash.name = "Slash"
-	slash._build(side, reach)
+	slash._build(side, reach, half, inner)
+	if tint.a > 0.0:
+		slash._material.set_shader_parameter("body_color", tint)
+		slash._material.set_shader_parameter("edge_color", tint.lerp(Color.WHITE, 0.75))
 	host.add_child(slash)
 	slash.global_position = host.global_position + Vector3(0.0, HEIGHT, 0.0)
 	slash.global_rotation = Vector3(0.0, atan2(aim.x, aim.y), 0.0)
 	slash.rotate_object_local(Vector3.BACK, -TILT * side)
 
-func _build(side: float, reach: float) -> void:
+func _build(side: float, reach: float, half: float, inner: float) -> void:
 	var strip := SurfaceTool.new()
 	strip.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in STEPS + 1:
 		var along: float = float(i) / float(STEPS)
-		var angle: float = lerpf(-HALF_ANGLE, HALF_ANGLE, along) * side
+		var angle: float = lerpf(-half, half, along) * side
 		var out := Vector3(sin(angle), 0.0, cos(angle))
 		for row in 2:
 			strip.set_uv(Vector2(along, float(row)))
-			strip.add_vertex(out * lerpf(INNER, reach, float(row)))
+			strip.add_vertex(out * lerpf(inner, reach, float(row)))
 	mesh = strip.commit()
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER

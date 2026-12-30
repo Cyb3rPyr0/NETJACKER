@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemPool" load_steps=16 format=3]
+[gd_resource type="Resource" script_class="ItemPool" load_steps=43 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/item_pool.gd" id="1_pool"]
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="2_weapon"]
@@ -15,8 +15,35 @@
 [ext_resource type="Resource" path="res://data/weapons/mp5.tres" id="16_mp5"]
 [ext_resource type="Resource" path="res://data/weapons/battleaxe.tres" id="17_battleaxe"]
 [ext_resource type="Resource" path="res://data/weapons/energy_blade.tres" id="18_energy_blade"]
+[ext_resource type="Resource" path="res://data/weapons/railgun.tres" id="n_railgun"]
+[ext_resource type="Resource" path="res://data/weapons/minigun.tres" id="n_minigun"]
+[ext_resource type="Resource" path="res://data/weapons/double_barrel.tres" id="n_double_barrel"]
+[ext_resource type="Resource" path="res://data/weapons/burst_rifle.tres" id="n_burst_rifle"]
+[ext_resource type="Resource" path="res://data/weapons/grenade_launcher.tres" id="n_grenade_launcher"]
+[ext_resource type="Resource" path="res://data/weapons/rocket_launcher.tres" id="n_rocket_launcher"]
+[ext_resource type="Resource" path="res://data/weapons/flamethrower.tres" id="n_flamethrower"]
+[ext_resource type="Resource" path="res://data/weapons/arc_caster.tres" id="n_arc_caster"]
+[ext_resource type="Resource" path="res://data/weapons/disc_launcher.tres" id="n_disc_launcher"]
+[ext_resource type="Resource" path="res://data/weapons/cryo_sprayer.tres" id="n_cryo_sprayer"]
+[ext_resource type="Resource" path="res://data/weapons/smart_smg.tres" id="n_smart_smg"]
+[ext_resource type="Resource" path="res://data/weapons/crossbow.tres" id="n_crossbow"]
+[ext_resource type="Resource" path="res://data/weapons/plasma_cannon.tres" id="n_plasma_cannon"]
+[ext_resource type="Resource" path="res://data/weapons/harpoon_gun.tres" id="n_harpoon_gun"]
+[ext_resource type="Resource" path="res://data/weapons/toaster.tres" id="n_toaster"]
+[ext_resource type="Resource" path="res://data/weapons/confetti_cannon.tres" id="n_confetti_cannon"]
+[ext_resource type="Resource" path="res://data/weapons/twin_daggers.tres" id="n_twin_daggers"]
+[ext_resource type="Resource" path="res://data/weapons/shock_baton.tres" id="n_shock_baton"]
+[ext_resource type="Resource" path="res://data/weapons/rocket_hammer.tres" id="n_rocket_hammer"]
+[ext_resource type="Resource" path="res://data/weapons/chainsaw.tres" id="n_chainsaw"]
+[ext_resource type="Resource" path="res://data/weapons/spear.tres" id="n_spear"]
+[ext_resource type="Resource" path="res://data/weapons/nunchaku.tres" id="n_nunchaku"]
+[ext_resource type="Resource" path="res://data/weapons/monowire_whip.tres" id="n_monowire_whip"]
+[ext_resource type="Resource" path="res://data/weapons/power_fists.tres" id="n_power_fists"]
+[ext_resource type="Resource" path="res://data/weapons/chakram.tres" id="n_chakram"]
+[ext_resource type="Resource" path="res://data/weapons/riot_shield.tres" id="n_riot_shield"]
+[ext_resource type="Resource" path="res://data/weapons/rubber_chicken.tres" id="n_rubber_chicken"]
 
 [resource]
 script = ExtResource("1_pool")
-weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("7_rifle"), ExtResource("8_mac10"), ExtResource("9_ak47"), ExtResource("10_shotgun"), ExtResource("11_katana"), ExtResource("12_revolver"), ExtResource("13_desert_eagle"), ExtResource("14_dual_pistols"), ExtResource("15_dual_mac10s"), ExtResource("16_mp5"), ExtResource("17_battleaxe"), ExtResource("18_energy_blade")])
+weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("7_rifle"), ExtResource("8_mac10"), ExtResource("9_ak47"), ExtResource("10_shotgun"), ExtResource("11_katana"), ExtResource("12_revolver"), ExtResource("13_desert_eagle"), ExtResource("14_dual_pistols"), ExtResource("15_dual_mac10s"), ExtResource("16_mp5"), ExtResource("17_battleaxe"), ExtResource("18_energy_blade"), ExtResource("n_railgun"), ExtResource("n_minigun"), ExtResource("n_double_barrel"), ExtResource("n_burst_rifle"), ExtResource("n_grenade_launcher"), ExtResource("n_rocket_launcher"), ExtResource("n_flamethrower"), ExtResource("n_arc_caster"), ExtResource("n_disc_launcher"), ExtResource("n_cryo_sprayer"), ExtResource("n_smart_smg"), ExtResource("n_crossbow"), ExtResource("n_plasma_cannon"), ExtResource("n_harpoon_gun"), ExtResource("n_toaster"), ExtResource("n_confetti_cannon"), ExtResource("n_twin_daggers"), ExtResource("n_shock_baton"), ExtResource("n_rocket_hammer"), ExtResource("n_chainsaw"), ExtResource("n_spear"), ExtResource("n_nunchaku"), ExtResource("n_monowire_whip"), ExtResource("n_power_fists"), ExtResource("n_chakram"), ExtResource("n_riot_shield"), ExtResource("n_rubber_chicken")])
 cybernetics = Array[Resource]([])

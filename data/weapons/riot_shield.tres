@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Riot Shield"
+description = "Blocks shots from the front. Bashes enemies away."
+brief = true
+melee = true
+damage = 2.2
+magazine_size = 0
+chamber_bonus = 0
+fire_interval = 0.55
+reload_time = 0.0
+bullet_speed = 0.0
+bullet_range = 85.0
+knockback = 420.0

@@ -36,7 +36,6 @@ const LavaSpots := preload("res://scripts/render/foes/foe_lava_spots.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 static var _lava: Dictionary = {}
 
-var tint := Color(0, 0, 0, 0)
 var turn_rate := 10.0
 ## 0 to 1: how far unfolding parts are out.
 var open := 1.0

@@ -18,6 +18,8 @@ const HOLD: float = 0.3
 const BEAM_TIME: float = 0.32
 ## Only how far the beam is drawn when there is no room outline.
 const OPEN_REACH: float = 80.0
+## Height at which the beam looks for props in its way.
+const BLOCK_HEIGHT: float = 0.3
 const BEAM_DAMAGE: int = 2
 const KEEP: float = 6.0
 const GLOW := Color(1.0, 0.55, 0.16)
@@ -138,8 +140,13 @@ func _face_move(move: Vector3) -> void:
 		_face = Vector2(_aim.x, _aim.z).normalized()
 	_show_facing()
 
+## Share of its pace the player's weapons leave it. Zero holds it still.
+var drag := 1.0
+
 func _physics_process(delta: float) -> void:
 	if _dead:
+		return
+	if drag < 1.0 and preload("res://scripts/render/weapons/foe_status.gd").skips(self, "_knock", delta):
 		return
 	if _knock != Vector3.ZERO:
 		move_and_collide(_knock * delta)
@@ -220,20 +227,26 @@ func _build_beams() -> void:
 		n.top_level = true
 	_hide_beams()
 
-## How far the beam runs before it leaves the room. It has no range of its own.
+## How far the beam runs before a prop or wall stops it. It has no range of its own.
 func _reach(from: Vector3, aim: Vector3) -> float:
-	var o = get_parent().get("_debris_outline") if get_parent() != null else null
-	if o == null or (o as PackedVector2Array).size() < 3:
-		return OPEN_REACH
-	var outline: PackedVector2Array = o
+	var best := OPEN_REACH
 	var a := Vector2(from.x, from.z)
 	var d := Vector2(aim.x, aim.z)
-	var best := OPEN_REACH
-	for i in outline.size():
-		var hit = Geometry2D.segment_intersects_segment(a, a + d * OPEN_REACH, outline[i], outline[(i + 1) % outline.size()])
-		if hit != null:
-			best = minf(best, a.distance_to(hit))
-	return maxf(best, 0.5)
+	var o = get_parent().get("_debris_outline") if get_parent() != null else null
+	if o != null and (o as PackedVector2Array).size() >= 3:
+		var outline: PackedVector2Array = o
+		for i in outline.size():
+			var hit = Geometry2D.segment_intersects_segment(a, a + d * OPEN_REACH, outline[i], outline[(i + 1) % outline.size()])
+			if hit != null:
+				best = minf(best, a.distance_to(hit))
+	# Cast from the body, low enough to meet short props, in case the muzzle pokes into one.
+	var start := Vector3(global_position.x, BLOCK_HEIGHT, global_position.z)
+	var ahead := (from - global_position).dot(aim)
+	var q := PhysicsRayQueryParameters3D.create(start, start + aim * (ahead + best), 1, Fx._bodies(self))
+	var block := get_world_3d().direct_space_state.intersect_ray(q)
+	if not block.is_empty():
+		best = minf(best, ((block.position as Vector3) - from).dot(aim))
+	return maxf(best, 0.1)
 
 func _show_sight() -> void:
 	var aim := _aim_dir()
@@ -243,7 +256,7 @@ func _show_sight() -> void:
 	var far := _reach(from, aim)
 	var to := from + aim * far
 	if not locked and _player != null:
-		to = from + aim * clampf((_player.global_position - from).dot(aim), 0.5, far)
+		to = from + aim * clampf((_player.global_position - from).dot(aim), minf(0.5, far), far)
 	var flick := 1.5 if locked and fmod(_charge_left, 0.1) < 0.05 else 1.0
 	Fx.lay(_sight, from, to, AIM_WIDTH * (0.7 + 0.5 * spent) * flick)
 	_dot.visible = true
@@ -256,6 +269,8 @@ func _show_sight() -> void:
 func _show_beam() -> void:
 	var aim := _aim_dir()
 	var from := _muzzle()
+	# Measured again each frame, in case a prop in the way breaks.
+	_length = _reach(from, aim)
 	var to := from + aim * _length
 	var age := BEAM_TIME - _beam_left
 	var out := clampf(_beam_left / 0.12, 0.0, 1.0)
@@ -275,7 +290,6 @@ func _show_beam() -> void:
 func _fire() -> void:
 	var aim := _aim_dir()
 	var from := _muzzle()
-	_length = _reach(from, aim)
 	Fx.flash(get_parent(), from, GLOW, 3.0, 0.2)
 	Fx.spray(get_parent(), from, GLOW, 8, 9.0, aim)
 	_show_beam()
@@ -549,6 +563,9 @@ func _try_beam_hit() -> void:
 	var aim: Vector3 = _aim_dir()
 	var point: Vector3 = _player.global_position + Vector3(0.0, 0.6, 0.0)
 	var hit: bool = false
+	# A prop stops the beam before it reaches the player.
+	if (_player.global_position - _muzzle()).dot(aim) - 0.2 > _length:
+		return
 	var bulk: float = float(_player.get("bulk")) if _player.get("bulk") != null else 0.0
 	# The model's barrels sit higher, so hits are judged from the same grid the sprite used.
 	for origin in (_fallback_barrels() if _rig != null else _barrels()):

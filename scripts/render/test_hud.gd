@@ -318,7 +318,8 @@ func _on_ability(progress: float, ready: bool) -> void:
 func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_build()
 	_weapon_label.text = display_name.to_upper()
-	_gun.texture = GUNS[Models.model_id(weapon_id)]
+	var id: String = Models.model_id(weapon_id)
+	_gun.texture = GUNS[id] if GUNS.has(id) else load("res://assets/ui/hud/gun_%s.png" % id)
 
 func _on_health(health: int, max_health: int) -> void:
 	var before := _health

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Plasma Cannon"
+description = "A slow orb that zaps every enemy it passes."
+brief = true
+damage = 1.0
+magazine_size = 5
+chamber_bonus = 0
+fire_interval = 1.1
+reload_time = 2.0
+bullet_speed = 260.0
+bullet_range = 750.0
+knockback = 0.0

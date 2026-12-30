@@ -26,6 +26,7 @@ const SWEEP_ANGLE: float = deg_to_rad(95.0)
 
 const JAB_TIME: float = 0.28
 const JAB_REACH: float = 0.2
+const POKE_TIME: float = 0.24
 const FREE_ARM_LIFT: float = deg_to_rad(10.0)
 
 ## Finger curl in degrees: first joint, second joint, index first, index second, thumb swing, thumb bend.
@@ -58,6 +59,13 @@ var _run_weight: float = 0.0
 ## Seconds into a jab, or below zero.
 var _jab: float = -1.0
 var _jab_yaw: float = 0.0
+## Metres a thrust drives forward, for weapons that stab or punch.
+var _thrust: float = 0.0
+var _poke: float = -1.0
+## Set while a vending machine body is worn: how far each shoulder sits out from where it was.
+var wide: float = 0.0
+## Telescoping rod that carries the support arm across the cabinet.
+var strut: Node3D
 
 func _init(skeleton: Skeleton3D) -> void:
 	_skeleton = skeleton
@@ -77,8 +85,10 @@ func equip(weapon_id: String) -> void:
 	_model = Models.build_held(weapon_id)
 	Toon.mark(_model)
 	_skeleton.add_child(_model)
-	_hold = Models.HOLDS[Models.model_id(weapon_id)]
+	_hold = Models.hold_of(weapon_id)
 	_blade = bool(_hold.get("blade", false))
+	_thrust = float(_hold.get("thrust", 0.0))
+	_poke = -1.0
 	_pair = _hold.has("each")
 	_firing = "R"
 	_sweep_time = -1.0
@@ -90,6 +100,10 @@ func equip(weapon_id: String) -> void:
 		_add_fingers("L", TRIGGER_GRIP)
 	elif _hold.has("support"):
 		_add_fingers("L", FIST_GRIP if _blade else SUPPORT_GRIP)
+	if _hold.has("thrust") and not _hold.has("support"):
+		_add_fingers("R", FIST_GRIP)
+		if _pair:
+			_add_fingers("L", FIST_GRIP)
 
 ## Call before the clip advances, so the clip never blends from a held pose.
 func release() -> void:
@@ -112,6 +126,10 @@ func advance(delta: float, running: bool) -> void:
 		_jab += delta
 		if _jab > JAB_TIME:
 			_jab = -1.0
+	if _poke >= 0.0:
+		_poke += delta
+		if _poke > POKE_TIME:
+			_poke = -1.0
 	if _sweep_time >= 0.0:
 		_sweep_time += delta
 		if _sweep_time > SWEEP_TIME + SWEEP_HOLD + SWEEP_RETURN:
@@ -130,6 +148,20 @@ func aim(yaw: float) -> void:
 	release()
 	_solve()
 	_kick = 1.0
+
+## Keeps the weapon raised toward `yaw` without kicking, while it charges or spins up.
+func steady(yaw: float) -> void:
+	track(yaw)
+	_aim_left = AIM_HOLD
+	_aim_weight = maxf(_aim_weight, 0.6)
+
+func raise() -> void:
+	_aim_weight = 1.0
+
+func _poke_out() -> float:
+	if _poke < 0.0:
+		return 0.0
+	return smoothstep(0.0, 0.06, _poke) * (1.0 - smoothstep(0.09, POKE_TIME, _poke))
 
 ## Thrusts the weapon toward `yaw`. A blade sweeps instead.
 func jab(yaw: float) -> void:
@@ -157,6 +189,11 @@ func is_aiming() -> bool:
 	return _aim_weight > 0.0 or _sweep_time >= 0.0
 
 func sweep(yaw: float) -> float:
+	if _thrust > 0.0:
+		_poke = 0.03
+		aim(yaw)
+		_kick = 0.0
+		return -1.0 if _firing == "L" else 1.0
 	_sweep_side = -_sweep_side
 	_sweep_time = 0.0
 	aim(yaw)
@@ -176,6 +213,7 @@ func _solve() -> void:
 		yaw = lerpf(yaw, _jab_yaw, jab)
 		eased = maxf(eased, jab)
 	var thrust := Vector3(0.0, 0.0, JAB_REACH) * jab
+	var poke := Vector3(0.0, 0.0, _thrust) * _poke_out()
 	var chest: float = yaw + deg_to_rad(lerpf(float(_hold["chest_carry"]), float(_hold["chest_aim"]), eased))
 	var phase: float = 0.0
 	var sweep_weight: float = 0.0
@@ -186,11 +224,16 @@ func _solve() -> void:
 	var sweep_yaw: float = lerpf(-SWEEP_ANGLE, SWEEP_ANGLE, phase) * _sweep_side
 	chest = lerpf(chest, yaw + sweep_yaw * 0.62, sweep_weight)
 	chest = clampf(chest, -MAX_CHEST_YAW, MAX_CHEST_YAW)
-	_twist("spine", chest * 0.45)
-	if jab > 0.0:
+	if wide > 0.0:
+		# A cabinet does not twist. The whole body turns instead.
+		chest = 0.0
+	else:
+		_twist("spine", chest * 0.45)
+	if jab > 0.0 and wide <= 0.0:
 		var spine := _bone("spine")
 		_set_global_basis(spine, Basis(Basis(Vector3.UP, yaw) * Vector3.RIGHT, 0.3 * jab) * _skeleton.get_bone_global_pose(spine).basis)
-	_twist("chest", chest * 0.55)
+	if wide <= 0.0:
+		_twist("chest", chest * 0.55)
 	_twist("head", clampf(yaw - chest, -1.1, 1.1))
 
 	var middle: Vector3 = _shoulders()
@@ -205,15 +248,28 @@ func _solve() -> void:
 	swing *= lerpf(SWING_TWO, SWING_ONE, one_handed)
 	turn.x += swing.z * SWING_PITCH * one_handed
 	turn.y += rad_to_deg(shoulder_yaw) * lerpf(0.55, 0.2, one_handed)
+	var aim_at: Vector3 = _hold["aim"]
+	if wide > 0.0:
+		place = _outside(place)
+		aim_at = _outside(aim_at)
+		turn.y *= 0.5
 	var carry := Transform3D(_facing(turn.y, turn.x, turn.z), middle + Basis(Vector3.UP, shoulder_yaw * 0.4) * place + swing)
 	var aim_turn := Basis(Vector3.UP, yaw)
-	var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust
-	var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * _kick, 0.0), middle + aim_turn * ((_hold["aim"] as Vector3) + kick))
+	var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust + poke
+	var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * _kick, float(_hold.get("aim_roll", 0.0))), middle + aim_turn * (aim_at + kick))
 	var weapon: Transform3D = carry if _blade else carry.interpolate_with(held, eased)
 	if sweep_weight > 0.0:
 		weapon = weapon.interpolate_with(_sweep_pose(middle, yaw, sweep_yaw, phase), sweep_weight)
 	weapon = _place_hand("R", weapon, Basis(Vector3.UP, chest))
+	if strut != null:
+		strut.visible = false
 	if _hold.has("support") and free < 1.0:
+		var mount := _origin("upper.L")
+		if strut != null and free < 0.5:
+			var need: Vector3 = weapon * (_hold["support"] as Vector3) - mount
+			if need.length() > 0.4:
+				_move_bone("upper.L", mount + need.normalized() * (need.length() - 0.4))
+				_lay_strut(mount, _origin("upper.L"))
 		_place_left_hand(weapon, Basis(Vector3.UP, chest))
 		for bone in _left_arm:
 			_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone).slerp(_clean[bone], free))
@@ -231,8 +287,11 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 		var kick: float = _kick if side == _firing else 0.0
 		var swing: Vector3 = swings[side] * SWING_ONE
 		var turn: Vector3 = _hold["carry_turn"]
-		var carry := Transform3D(Basis(Vector3.UP, chest) * _facing(turn.y * mirror.x, turn.x + swing.z * SWING_PITCH, 0.0), middle + Basis(Vector3.UP, chest) * ((_hold["carry"] as Vector3) * mirror) + swing)
+		var carry := Transform3D(Basis(Vector3.UP, chest) * _facing(turn.y * mirror.x, turn.x + swing.z * SWING_PITCH, 0.0), middle + Basis(Vector3.UP, chest) * ((_hold["carry"] as Vector3) * mirror + Vector3(-wide * mirror.x, 0.0, 0.0)) + swing)
 		var place: Vector3 = (_hold["aim"] as Vector3) * mirror + Vector3(0.0, 0.01, -KICK_BACK) * kick + thrust
+		if _thrust > 0.0:
+			place += Vector3(0.0, 0.0, _thrust) * _poke_out() if side == _firing else Vector3(0.0, -0.06, -0.06) * _poke_out()
+		place.x += wide * 0.8 * mirror.x
 		var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * kick, 0.0), middle + aim_turn * place)
 		var gun: Transform3D = _place_hand(side, carry.interpolate_with(held, eased), Basis(Vector3.UP, chest))
 		(_model.get_node(side) as Node3D).transform = gun
@@ -240,6 +299,24 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 			muzzle = gun * Transform3D(Basis.IDENTITY, _hold["muzzle"])
 	for bone in _fingers:
 		_skeleton.set_bone_pose_rotation(bone, _fingers[bone])
+
+## Moves a grip out past the side and front of a cabinet body.
+func _outside(at: Vector3) -> Vector3:
+	return Vector3(at.x - wide * (0.75 if _hold.has("support") else 1.0), at.y, maxf(at.z, 0.3))
+
+func _move_bone(bone_name: String, to: Vector3) -> void:
+	var bone := _bone(bone_name)
+	var parent := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(bone))
+	_skeleton.set_bone_pose_position(bone, parent.affine_inverse() * to)
+
+func _lay_strut(from: Vector3, to: Vector3) -> void:
+	var d := to - from
+	if d.length() < 0.02:
+		return
+	strut.visible = true
+	var y := d.normalized()
+	var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
+	strut.transform = Transform3D(Basis(x * 0.05, y * d.length(), x.cross(y) * 0.05), (from + to) * 0.5)
 
 func _arm_swing(side: String) -> Vector3:
 	return (_origin("hand." + side) - _shoulders() - (_hang.get(side, Vector3.ZERO) as Vector3)).limit_length(0.3)
@@ -256,7 +333,7 @@ func _sweep_pose(middle: Vector3, yaw: float, sweep_yaw: float, phase: float) ->
 	var blade := Basis(Vector3.UP, yaw + sweep_yaw * 1.12)
 	# The edge is the blade's underside, so roll it to lead the cut.
 	var basis: Basis = blade * _facing(0.0, lerpf(14.0, -8.0, phase), -90.0 * _sweep_side)
-	return Transform3D(basis, middle + hands * Vector3(0.0, lerpf(-0.10, -0.24, phase), 0.34))
+	return Transform3D(basis, middle + hands * Vector3(-wide * 0.6, lerpf(-0.10, -0.24, phase), 0.34 + wide * 0.5))
 
 func _facing(yaw: float, pitch: float, roll: float) -> Basis:
 	return Basis(Vector3.UP, PI + deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.BACK, deg_to_rad(roll))

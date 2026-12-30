@@ -76,6 +76,7 @@ var leap := 0.0
 var air := -1.0
 ## Height the body has been lifted off the floor.
 var hover := 0.0
+var tint := Color(0, 0, 0, 0)
 var _gait: Gait
 var _parts: Dictionary = {}
 var _rest: Dictionary = {}
@@ -190,6 +191,8 @@ func _process(delta: float) -> void:
 	_flash -= delta
 	if _flash > 0.0:
 		_shade("flash", Color(1, 1, 1, 0.45))
+	elif tint.a > 0.0:
+		_shade("flash", tint)
 	else:
 		_shade("flash", Color(light, 0.1 * _crouch))
 	_shade("heat", maxf(_crouch, _kick))

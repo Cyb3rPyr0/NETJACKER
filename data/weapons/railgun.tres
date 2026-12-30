@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Railgun"
+description = "Charges up, then fires. The shot pierces every enemy in a line."
+brief = true
+damage = 6.0
+magazine_size = 4
+chamber_bonus = 0
+fire_interval = 1.2
+reload_time = 1.8
+bullet_speed = 3000.0
+bullet_range = 1400.0
+knockback = 250.0

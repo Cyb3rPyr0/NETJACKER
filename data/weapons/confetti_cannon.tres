@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Confetti Cannon"
+description = "A festive blast. Kills burst into streamers."
+brief = true
+damage = 0.7
+magazine_size = 6
+chamber_bonus = 0
+fire_interval = 0.6
+reload_time = 1.6
+bullet_speed = 700.0
+bullet_range = 420.0
+knockback = 100.0
+pellets = 8
+spread_degrees = 28.0

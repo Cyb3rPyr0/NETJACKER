@@ -10,6 +10,7 @@ const Glow := preload("res://scripts/render/test_player_glow.gd")
 const Trail := preload("res://scripts/render/test_dodge_trail.gd")
 const Rig := preload("res://scripts/render/robot/robot_rig.gd")
 const Spider := preload("res://scripts/render/robot/spider_legs.gd")
+const Cabinet := preload("res://scripts/render/robot/cabinet.gd")
 
 ## True draws the modular robot. False brings back the original coated character.
 const ROBOT := true
@@ -35,6 +36,10 @@ var _trail: Trail
 var rig: Rig
 ## Drives the spider legs while they are worn.
 var spider: Spider
+## Holds the limbs on a vending machine body while one is worn.
+var cabinet: Cabinet
+var _face_left: float = 0.0
+var _face_yaw: float = 0.0
 
 func _ready() -> void:
 	var model: Node3D = MODEL.instantiate() as Node3D
@@ -84,6 +89,10 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	var speed: float = travel.length()
 	if speed > RUN_MIN_SPEED:
 		_target_yaw = _yaw_of(travel)
+	if _face_left > 0.0:
+		_face_left -= delta
+		if _face_left > 0.0 and not dashing:
+			_target_yaw = _face_yaw
 	if spider != null:
 		# Six legs take a moment to come round.
 		var left := angle_difference(_yaw, _target_yaw)
@@ -94,6 +103,8 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	else:
 		_yaw = lerp_angle(_yaw, _target_yaw, 1.0 - exp(-TURN_RATE * delta))
 	rotation.y = _yaw
+	if cabinet != null:
+		cabinet.release()
 	if spider != null:
 		_play("idle", 1.0)
 		spider.release()
@@ -106,6 +117,8 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	_anim.advance(delta)
 	if spider != null:
 		spider.advance(delta, dashing)
+	if cabinet != null:
+		cabinet.advance(delta, 0.0 if spider != null else speed, spider != null)
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing and spider == null)
 	if _coat != null:
 		_coat.advance(delta, speed)
@@ -122,6 +135,16 @@ func fit_part(slot: String, id: String, side: String = "") -> bool:
 	elif not crawls and spider != null:
 		spider.release()
 		spider = null
+	var boxed := rig.fitted("chest") == Cabinet.ID
+	if boxed and cabinet == null:
+		cabinet = Cabinet.new(_skeleton)
+		_hold.wide = Cabinet.SHOULDER
+		_hold.strut = cabinet.strut
+	elif not boxed and cabinet != null:
+		cabinet.free_up()
+		cabinet = null
+		_hold.wide = 0.0
+		_hold.strut = null
 	_trail.rebind(rig.bodies())
 	return true
 
@@ -130,20 +153,62 @@ func equip(weapon_id: String) -> void:
 
 ## Turns the upper body and weapon to `direction` right away and returns the barrel tip in the world.
 func aim_weapon(direction: Vector2) -> Vector3:
-	_hold.aim(_yaw_of(direction) - _yaw)
+	_hold.aim(_turn_to(direction))
 	return _skeleton.global_transform * _hold.muzzle.origin
+
+## A cabinet body turns whole toward the aim. Returns the turn left for the upper body.
+func _turn_to(direction: Vector2) -> float:
+	if cabinet == null:
+		return _yaw_of(direction) - _yaw
+	_face_yaw = _yaw_of(direction)
+	_face_left = Hold.AIM_HOLD
+	_target_yaw = _face_yaw
+	_yaw = _face_yaw
+	rotation.y = _yaw
+	return 0.0
+
+func steady_weapon(direction: Vector2) -> Vector3:
+	_hold.steady(_turn_to(direction))
+	return _skeleton.global_transform * _hold.muzzle.origin
+
+## Keeps a shield up toward `direction`, turning the body when the aim swings too far round.
+func guard(direction: Vector2) -> void:
+	if cabinet != null or _face_left > 0.0 or absf(wrapf(_yaw_of(direction) - _yaw, -PI, PI)) > Hold.MAX_AIM_YAW * 0.8:
+		_face_yaw = _yaw_of(direction)
+		_face_left = 0.1 if absf(wrapf(_face_yaw - _yaw, -PI, PI)) > 0.3 or cabinet != null else 0.0
+	_hold.steady(wrapf(_yaw_of(direction) - _yaw, -PI, PI) if cabinet == null else 0.0)
+	_hold.raise()
+
+func held() -> Node3D:
+	return _hold.model()
+
+## Where a thrown snack leaves the body.
+func dispense(direction: Vector2) -> Vector3:
+	if cabinet == null:
+		return global_position + Vector3(direction.x, 1.2, direction.y) * 0.5 + Vector3.UP * 0.6
+	cabinet.kick()
+	if not _hold.is_aiming():
+		_turn_to(direction)
+	return _skeleton.global_transform * Cabinet.SLOT
 
 ## Keeps a raised weapon on the aim while the body turns under it.
 func track_aim(direction: Vector2) -> void:
 	if _hold.is_aiming():
+		if cabinet != null:
+			_face_yaw = _yaw_of(direction)
+			_face_left = 0.05
+			return
 		_hold.track(_yaw_of(direction) - _yaw)
 
 ## Starts a blade sweep. Returns 1 for right to left and -1 for left to right.
 func swing_weapon(direction: Vector2) -> float:
-	return _hold.sweep(_yaw_of(direction) - _yaw)
+	return _hold.sweep(_turn_to(direction))
 
 ## A short jab with whatever is held, toward `direction`.
 func jab(direction: Vector2) -> void:
+	if cabinet != null:
+		_hold.jab(_turn_to(direction))
+		return
 	var turn := wrapf(_yaw_of(direction) - _yaw, -PI, PI)
 	if absf(turn) > Hold.MAX_AIM_YAW:
 		_target_yaw = _yaw_of(direction)
@@ -151,7 +216,7 @@ func jab(direction: Vector2) -> void:
 
 func start_dash(direction: Vector2) -> void:
 	_target_yaw = _yaw_of(direction)
-	if spider == null:
+	if spider == null and cabinet == null:
 		_anim.stop(true)
 		_anim.play("dash", 0.03, 1.0)
 	_trail.start(Vector3(direction.x, 0.0, direction.y))

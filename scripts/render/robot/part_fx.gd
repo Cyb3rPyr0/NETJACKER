@@ -5,6 +5,12 @@ extends Node3D
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Pulse := preload("res://scripts/render/test_pulse.gd")
 const Spider := preload("res://scripts/render/robot/spider_legs.gd")
+const Shot := preload("res://scripts/render/weapons/arsenal_shot.gd")
+const K := preload("res://scripts/render/weapons/arsenal_kit.gd")
+const SNACK_REACH := 7.0
+const SNACK_EVERY := 1.6
+## Helpful snacks turn up less often.
+const SNACK_BAG: Array[String] = ["soda", "soda", "crisps", "crisps", "bar", "bar", "gum", "gum", "ice", "ice", "energy", "donut"]
 const FIRE := Color(1.0, 0.45, 0.1)
 const HUNT := Color(1.0, 0.15, 0.6)
 const QUAKE := Color(1.0, 0.75, 0.25)
@@ -29,6 +35,8 @@ var _time := 0.0
 var _aura: MeshInstance3D
 var _mark: Node3D
 var stab := 0.0
+var snacks := 0.0
+var _snack_wait := 0.0
 var _stab_wait := 0.0
 var _stab_left := -1.0
 var _stab_foe: Node3D
@@ -54,6 +62,9 @@ func set_effects(effects: Dictionary) -> void:
 		_ring(_mark, 1.0, HUNT, 0.82, 1.0)
 	if _mark != null:
 		_mark.visible = false
+	snacks = float(effects.get("snacks", 0.0))
+	if effects.is_empty():
+		_snack_wait = 0.0
 	var was := stab
 	stab = float(effects.get("stab", 0.0))
 	if stab != was or effects.is_empty():
@@ -104,7 +115,40 @@ func _physics_process(delta: float) -> void:
 		if _mark.visible:
 			_mark.global_position = Fx.flat(alive[0].global_position) + Vector3.UP * 0.03
 			_mark.get_child(0).position.y = 2.8 + sin(_time * 6.0) * 0.2
+	if snacks > 0.0:
+		_update_snacks(delta, host, alive, off)
+		# Spider legs keep their own stab.
+		if stab <= 0.0:
+			return
 	_update_stab(delta, host, alive, off)
+
+## The vending machine throws a random snack in place of the shove.
+func _update_snacks(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -> void:
+	_snack_wait -= delta
+	if off or _snack_wait > 0.0 or host.get("invulnerable") == true:
+		return
+	var best: Node3D = null
+	var near := SNACK_REACH
+	for foe in alive:
+		if not K.alive(foe) or foe.get("shielded") == true:
+			continue
+		var gap := K.off(host.global_position, foe.global_position).length() - K.size(foe)
+		if gap < near and K.wall(host, host.global_position, foe.global_position).is_empty():
+			near = gap
+			best = foe
+	if best == null:
+		return
+	_snack_wait = SNACK_EVERY
+	var d := K.off(host.global_position, best.global_position).normalized()
+	var from: Vector3 = host.get_node("Body").call("dispense", K.v2(d))
+	var what: String = SNACK_BAG.pick_random()
+	if what == "donut" and not host.call("can_heal"):
+		what = "soda"
+	var power := snacks * float(host.get("gun_damage_mult")) * float(host.get("melee_mult"))
+	Shot.fire(host.get_parent(), "snack", from, d, {"snack": what, "target": best, "owner_body": host,
+		"speed": 16.0, "reach": SNACK_REACH + 5.0, "damage": power, "radius": 0.3, "lift": from.y - K.FLY})
+	Fx.flash(host.get_parent(), from, Shot.SNACKS[what][1], 1.6, 0.15)
+	Fx.Sfx.cue(host, "vend", -7.0, 1.0, 0.08, 0.2)
 
 func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -> void:
 	_stab_wait -= delta
