@@ -16,6 +16,7 @@ var cybernetics: Array[Resource] = []
 var keys: int = 0
 var chips: Array[Resource] = []
 var kills: int = 0
+var stats := preload("res://scripts/autoload/run_stats.gd").new()
 
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func add_scrap(amount: int) -> void:
 	scrap += amount
 	if amount > 0:
 		scrap_earned += amount
+		stats.add("scrap", amount)
 	scrap_changed.emit(scrap)
 
 
@@ -50,6 +52,7 @@ func spend_scrap(amount: int) -> bool:
 	if amount > scrap:
 		return false
 	scrap -= amount
+	stats.add("spent", amount)
 	scrap_changed.emit(scrap)
 	return true
 
@@ -86,6 +89,7 @@ func has_chip(id: String) -> bool:
 
 ## Clears everything for a fresh run.
 func reset() -> void:
+	stats.finish()
 	scrap = 0
 	scrap_earned = 0
 	keys = 0

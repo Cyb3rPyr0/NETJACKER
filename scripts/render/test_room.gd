@@ -121,7 +121,6 @@ var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
 var _biome: String = "forge"
 var _music: Node
-var _run_started_msec: int = 0
 var _fight_started_msec: int = 0
 var _fight_hurt: bool = false
 var _fight_health: int = 0
@@ -134,10 +133,11 @@ func _ready() -> void:
 	_player.health_changed.connect(_on_player_health)
 	_pause = PauseScript.new()
 	_pause.name = "Pause"
+	_pause.set("player", _player)
 	add_child(_pause)
 	_pause.lounge_requested.connect(_on_pause_lounge)
 	_pause.main_menu_requested.connect(_show_main_menu)
-	_pause.visibility_changed.connect(func() -> void: $Hud.set_messages_shown(not _pause.visible))
+	_pause.visibility_changed.connect(func() -> void: $Hud.visible = not _pause.visible and not _on_main_menu)
 	_menu = MenuScene.instantiate() as CanvasLayer
 	_menu.name = "MainMenu"
 	add_child(_menu)
@@ -367,7 +367,7 @@ func _start_floor() -> void:
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
 	_play_floor_music()
-	_run_started_msec = Time.get_ticks_msec()
+	Run.stats.begin(str(EnvBiome.NAMES.get(_biome, "THE FORGE")))
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
 	_enter_room(Vector2i(0, 1))
@@ -397,6 +397,9 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_player.global_position.y = 0.0
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
+	if not _visited.has(_cell):
+		Run.stats.add("visited")
+	Run.stats.save()
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -584,12 +587,14 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
 	Run.kills += 1
+	Run.stats.add("kills")
 	if _player != null and _player.has_method("note_kill"):
 		_player.call("note_kill")
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
 	if enemy.get("elite") == true:
+		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
 		if Run.rng.randf() < 0.45:
 			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
@@ -673,6 +678,7 @@ func _physics_process(delta: float) -> void:
 			_floor_clear_left = -1.0
 			_enter_lounge()
 		return
+	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
 	if _locked and _enemies_down():
@@ -783,12 +789,15 @@ func _on_died() -> void:
 	if _on_main_menu:
 		return
 	_show_run_summary("DEAD")
+	Run.stats.finish("deaths")
 	_death_left = 2.6
 
 func _on_room_cleared() -> void:
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
+	Run.stats.add("rooms")
 	if kind == "boss":
+		Run.stats.add("bosses")
 		if not bool(saved.get("boss_drop", false)):
 			saved["boss_drop"] = true
 			var choices: Array = POOL.pick_choices(1, Run.rng)
@@ -828,6 +837,7 @@ func _on_room_cleared() -> void:
 	if _fight_started_msec > 0 and not _fight_hurt:
 		_spawn_pickup(_middle + Vector3(-0.6, 0, 0.6), "scrap", 2)
 		_flash("CLEAN CLEAR")
+		Run.stats.add("clean")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
@@ -967,6 +977,7 @@ func _drop_debris() -> void:
 	_debris.clear()
 
 func _exit_tree() -> void:
+	Run.stats.save()
 	for holder in _debris.values():
 		if is_instance_valid(holder) and holder.get_parent() == null:
 			holder.free()
@@ -977,6 +988,7 @@ func _on_smashed(at: Vector3, oil: bool, acid: bool, id: String) -> void:
 	var broken: Array = saved.get("broken", [])
 	if not broken.has(id):
 		broken.append(id)
+		Run.stats.add("props")
 	saved["broken"] = broken
 	if oil:
 		var slicks: Array = saved.get("slicks", [])
@@ -1508,6 +1520,9 @@ func _buy(stand: Dictionary) -> void:
 		granted = _player.add_health_module()
 	if not granted:
 		Run.add_scrap(price)
+		Run.scrap_earned -= price
+		Run.stats.add("scrap", -price)
+		Run.stats.add("spent", -price)
 		_flash("CAN'T BUY")
 		return
 	Sfx.play(self, Sfx.PICKUP, "PickupSfx")
@@ -1558,6 +1573,7 @@ func on_item_taken(item: Dictionary) -> void:
 func _reveal(item: Dictionary) -> void:
 	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
 		return
+	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
 	_prompt_left = 0.0
 	$Hud.show_prompt("")
 	$Hud.set_messages_shown(false)
@@ -1607,6 +1623,7 @@ func _check_portal() -> void:
 		return
 	if bool(_portal.call("contains", _player.global_position)):
 		_show_run_summary("FLOOR CLEAR")
+		Run.stats.finish("wins")
 		_floor_clear_left = 2.8
 
 func _owns_cyber(cyber: Resource) -> bool:
@@ -1626,9 +1643,7 @@ func _stop_music() -> void:
 		_music.call("stop_music")
 
 func _show_run_summary(title: String) -> void:
-	var seconds: int = 0
-	if _run_started_msec > 0:
-		seconds = int((Time.get_ticks_msec() - _run_started_msec) / 1000)
+	var seconds: int = int(Run.stats.now("time"))
 	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
 
 

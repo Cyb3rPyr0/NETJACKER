@@ -8,6 +8,8 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const CharacterSheet := preload("res://scripts/render/hud/character_sheet.gd")
+const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 
 ## One see-through strip behind the menu, from the top of the screen to the bottom.
@@ -27,6 +29,11 @@ var _keys: Array[HudKey] = []
 var _key_hint: Control
 var _main_panel: Control
 var run_seed: int = 0
+var player: Node
+var _strip: ColorRect
+var _sheet: CharacterSheet
+var _stats: StatsPanel
+var _stats_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,6 +47,7 @@ func _ready() -> void:
 	strip.offset_left = -STRIP_WIDTH * 0.5
 	strip.offset_right = STRIP_WIDTH * 0.5
 	add_child(strip)
+	_strip = strip
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -52,6 +60,8 @@ func _ready() -> void:
 	col.add_child(_seed_label)
 	_resume_button = _button("RESUME", resume)
 	col.add_child(_resume_button)
+	_stats_button = _button("STATS", _show_stats)
+	col.add_child(_stats_button)
 	_lounge_button = _button("BACK TO LOUNGE", _lounge)
 	col.add_child(_lounge_button)
 	col.add_child(_button("MAIN MENU", _menu))
@@ -66,6 +76,12 @@ func _ready() -> void:
 		hint.add_child(key)
 		hint.add_child(_text("TO RESUME" if pad else "OR", 13, Art.DIM))
 	_build_confirm(wrap)
+	_sheet = CharacterSheet.new()
+	add_child(_sheet)
+	_sheet.hide_sheet()
+	_stats = StatsPanel.new()
+	add_child(_stats)
+	_stats.closed.connect(_hide_stats)
 
 func _panel(wrap: Control) -> PanelContainer:
 	var panel := Art.group()
@@ -94,7 +110,9 @@ func _button(text: String, callback: Callable) -> Button:
 func _unhandled_input(event: InputEvent) -> void:
 	if not allow_pause or not event.is_action_pressed("pause"):
 		return
-	if get_tree().paused:
+	if _stats.visible:
+		_stats.close()
+	elif get_tree().paused:
 		resume()
 	else:
 		pause()
@@ -125,11 +143,39 @@ func pause() -> void:
 	if _seed_label != null:
 		_seed_label.visible = not in_lounge and run_seed != 0
 		_seed_label.text = "SEED %d" % run_seed
+	_set_wide(false)
+	_stats.visible = false
+	if player != null:
+		_sheet.show_sheet(player)
+	Run.stats.save()
 	_resume_button.grab_focus()
 
 func resume() -> void:
 	get_tree().paused = false
 	visible = false
+	_stats.visible = false
+	_sheet.hide_sheet()
+
+func _show_stats() -> void:
+	_main_panel.visible = false
+	_sheet.hide_sheet()
+	_set_wide(true)
+	_stats.open(not in_lounge)
+
+func _hide_stats() -> void:
+	_set_wide(false)
+	_main_panel.visible = true
+	if player != null:
+		_sheet.show_sheet(player)
+	_stats_button.grab_focus()
+
+## The stats page needs the whole width.
+func _set_wide(wide: bool) -> void:
+	_strip.anchor_left = 0.0 if wide else 0.5
+	_strip.anchor_right = 1.0 if wide else 0.5
+	_strip.offset_left = 0.0 if wide else -STRIP_WIDTH * 0.5
+	_strip.offset_right = 0.0 if wide else STRIP_WIDTH * 0.5
+	_strip.color = Color(STRIP, 0.88) if wide else STRIP
 
 func _lounge() -> void:
 	if _confirm == null:

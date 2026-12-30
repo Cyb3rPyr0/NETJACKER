@@ -6,6 +6,7 @@ signal quit_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Keybinds := preload("res://scripts/render/test_keybinds.gd")
+const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
@@ -24,6 +25,8 @@ var _back: Button
 var _options_open: bool = false
 var _binds: Keybinds
 var _binds_button: Button
+var _stats: StatsPanel
+var _stats_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -48,6 +51,10 @@ func _ready() -> void:
 	col.add_child(sub)
 	_start = _button("START RUN", func() -> void: start_requested.emit())
 	col.add_child(_start)
+	_stats_button = _button("STATS", func() -> void:
+		_menu_wrap.visible = false
+		_stats.open(false))
+	col.add_child(_stats_button)
 	col.add_child(_button("OPTIONS", _show_options))
 	col.add_child(_button("QUIT", func() -> void: quit_requested.emit()))
 	_note = _label("", FONT, 14, DIM)
@@ -56,6 +63,11 @@ func _ready() -> void:
 	_options_wrap = _build_options()
 	add_child(_options_wrap)
 	_options_wrap.visible = false
+	_stats = StatsPanel.new()
+	add_child(_stats)
+	_stats.closed.connect(func() -> void:
+		_menu_wrap.visible = true
+		_stats_button.grab_focus())
 	_binds = Keybinds.new()
 	add_child(_binds)
 	_binds.closed.connect(func() -> void:
@@ -74,6 +86,10 @@ func hide_menu() -> void:
 	visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if visible and _stats.visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		_stats.close()
+		get_viewport().set_input_as_handled()
+		return
 	if not visible or not _options_open:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
@@ -103,6 +119,7 @@ func _show_options() -> void:
 
 func _close_options() -> void:
 	_options_open = false
+	_stats.visible = false
 	if _binds != null:
 		_binds.visible = false
 	if _options_wrap != null:

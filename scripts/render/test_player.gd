@@ -166,6 +166,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		hit_invulnerable = true
 		_hit_invuln_left = 0.4
 		return
+	Run.stats.add("damage", mini(amount, health))
 	health = maxi(health - amount, 0)
 	health_changed.emit(health, max_health)
 	if health <= 0:
@@ -185,6 +186,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	Sfx.play(self, Sfx.HIT, "HitSfx")
 
 func _on_shot_fired() -> void:
+	Run.stats.add("shots")
 	_fire_left = FIRE_TIME
 
 func _paint_body(color: Color) -> void:
@@ -235,6 +237,7 @@ func _try_dodge(input_dir: Vector2) -> void:
 		return
 	_dodge_direction = _dodge_direction.normalized()
 	_dodge_time_left = DODGE_DURATION
+	Run.stats.add("dodges")
 	invulnerable = true
 	_body.start_dash(_dodge_direction)
 	dodge_charges -= 1
@@ -421,6 +424,7 @@ func _try_pulse() -> void:
 	if not ability_ready or dead:
 		return
 	ability_ready = false
+	Run.stats.add("pulses")
 	_ability_charge = 0.0
 	var pulse: Node3D = PulseScript.new() as Node3D
 	get_parent().add_child(pulse)
