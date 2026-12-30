@@ -10,6 +10,7 @@ static func attach(model: Node3D) -> void:
 		var node := model.find_child(part, true, false) as Node3D
 		if node == null:
 			continue
+		node.set_meta("keep", true)
 		var mover: Node = load("res://scripts/render/env/env_mover.gd").new()
 		mover._part = node
 		mover._axis = Vector3.UP if part == "spin" else Vector3.BACK

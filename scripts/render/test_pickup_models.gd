@@ -96,7 +96,7 @@ static func chip(id: String) -> Node3D:
 ## The stand under a shop offer or an item-room choice.
 static func plinth(biome: String = "forge") -> Node3D:
 	var model: Node3D = PLINTH.instantiate() as Node3D
-	Toon.paint(model, BRIGHTEN, 0.009, TONES)
+	Toon.paint(model, BRIGHTEN, 0.009, TONES, 0.004)
 	model.add_child(PlinthDetail.build(biome, TONES, BRIGHTEN))
 	return model
 

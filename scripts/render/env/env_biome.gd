@@ -453,6 +453,8 @@ static func _rack() -> Array:
 		parts.append([Vector3(0.38, 0.35 + row * 0.3, 0.33), Vector3(0.06, 0.06, 0.03), "orange"])
 	return parts
 
+static var _outlined: Dictionary = {}
+
 ## Same paints and ink as the room panels, so a prop matches the floor it stands on.
 static func _panel_paint(root: Node3D) -> void:
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -468,7 +470,10 @@ static func _panel_paint(root: Node3D) -> void:
 					var dull := paint.duplicate()
 					dull.resource_name = "gun"
 					source.surface_set_material(surface, dull)
-		var made: Array[ArrayMesh] = EnvPanels.outlined(source)
+		var key := [mesh.mesh, source != mesh.mesh]
+		if not _outlined.has(key):
+			_outlined[key] = EnvPanels.outlined(source)
+		var made: Array[ArrayMesh] = _outlined[key]
 		if made.is_empty():
 			continue
 		mesh.mesh = made[0]
@@ -491,7 +496,7 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 		EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
 		solid.append({"at": at, "radius": maxf(full.x, full.z) * 0.45})
 		return
-	var packed: PackedScene = load("res://assets/models/props/%s.glb" % MODELS[kind])
+	var packed: PackedScene = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % MODELS[kind])
 	var model: Node3D = packed.instantiate() as Node3D
 	if FITTINGS.has(kind):
 		Props.paint_kit(model, str(MODELS[kind]).begins_with("vault"), biome == "forge")

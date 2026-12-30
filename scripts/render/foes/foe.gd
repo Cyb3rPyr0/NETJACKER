@@ -118,6 +118,7 @@ func _ready() -> void:
 		l.light_cull_mask = 1
 		l.position.y = 1.2 + radius
 		add_child(l)
+		preload("res://scripts/render/env/env_lamp_map.gd").live(l)
 	cool = randf_range(0.8, 1.8)
 	_side = 1.0 if randf() < 0.5 else -1.0
 	if id == "vault-turret":

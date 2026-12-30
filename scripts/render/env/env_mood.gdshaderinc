@@ -1,3 +1,5 @@
+#include "res://scripts/render/env/env_lamps.gdshaderinc"
+
 // The mood of the room's light, set by env_lights.gd. Scales the light baked into walls, floors and props.
 // room_light: tint in rgb, how far the light falls off toward the walls in a.
 // room_box: centre x, centre z, half width, half depth.

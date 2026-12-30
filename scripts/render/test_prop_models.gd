@@ -25,6 +25,7 @@ const VAULT_TONES: Dictionary = {"grey": "4a5466", "steel": "66728a", "dark": "2
 const FORGE_TONES: Dictionary = {"grey": "4c4c4e", "steel": "6c6c6e", "dark": "2e2e30", "black": "17171a", "white": "8c8c88", "orange": "74462c", "yellow": "9a7a2e", "glow_amber": "fba21c", "glow_red": "ff3a2a"}
 ## Wine upholstery and dark wood for the lounge.
 const LOUNGE_TONES: Dictionary = {"purple": "3a1622", "red": "52202e", "orange": "4a2e22", "yellow": "8a6c34", "dark": "221a20", "grey": "4a4048", "white": "a89880", "glow_red": "ff4a8a", "glow_amber": "ffb060"}
+const Join := preload("res://scripts/render/mesh_join.gd")
 static var _kits: Dictionary = {}
 const Later := preload("res://scripts/render/env/themes/kit.gd")
 
@@ -102,11 +103,15 @@ static func info(kind: String) -> Dictionary:
 
 ## A model of one of the later floors, in that floor's colours.
 static func later(stem: String) -> Node3D:
-	var model: Node3D = (load("res://assets/models/props/%s.glb" % stem) as PackedScene).instantiate() as Node3D
+	var model: Node3D = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % stem).instantiate() as Node3D
 	var floor_id: String = Later.floor_of(stem)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
+		var joined: String = Join.kit(mesh)
+		if joined != "":
+			mesh.set_surface_override_material(0, _kit(joined, false, false, false, floor_id))
+			continue
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, false, floor_id))
 	preload("res://scripts/render/env/env_mover.gd").attach(model)
@@ -123,8 +128,9 @@ static func build(kind: String) -> Node3D:
 		for node in model.find_children("*", "MeshInstance3D", true, false):
 			var mesh := node as MeshInstance3D
 			mesh.layers = Toon.DRAW_LAYER
-			for i in mesh.mesh.get_surface_count():
-				mesh.set_surface_override_material(i, _wood(mesh.mesh.surface_get_material(i).resource_name, false))
+			mesh.mesh = Join.join(mesh.mesh, "wood", func(key: String, _s: int) -> Array:
+				return [maxi(WOOD_KINDS.find(key), 0), not key in ["hollow", "stencil", "glow"], -1.0])
+			mesh.set_surface_override_material(0, _wood("many", false))
 		return model
 	paint_kit(model, false, true)
 	return model
@@ -134,6 +140,10 @@ static func lounge(stem: String) -> Node3D:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
+		var joined: String = Join.kit(mesh)
+		if joined != "":
+			mesh.set_surface_override_material(0, _kit(joined, false, false, true))
+			continue
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, true))
 	return model
@@ -142,6 +152,10 @@ static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
+		var joined: String = Join.kit(mesh)
+		if joined != "":
+			mesh.set_surface_override_material(0, _kit(joined, vault, forge))
+			continue
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, vault, forge))
 
@@ -173,7 +187,7 @@ static func _wood(key: String, loose: bool) -> ShaderMaterial:
 	if not _woods.has(id):
 		var material := ShaderMaterial.new()
 		material.shader = WOOD
-		material.set_shader_parameter("kind", maxi(WOOD_KINDS.find(key), 0))
+		material.set_shader_parameter("kind", -1 if key == "many" else maxi(WOOD_KINDS.find(key), 0))
 		material.set_shader_parameter("loose", loose)
 		if key != "hollow" and key != "stencil" and key != "glow":
 			var outline := ShaderMaterial.new()

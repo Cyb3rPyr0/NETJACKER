@@ -1,8 +1,8 @@
 class_name EnvLights
 extends RefCounted
-## One real light in front of every long lamp in the walls and the floor, and the mood of each floor.
+## One baked light in front of every long lamp in the walls and the floor, and the mood of each floor.
 
-const Graphics := preload("res://scripts/autoload/graphics.gd")
+const LampMap := preload("res://scripts/render/env/env_lamp_map.gd")
 const WALL := {"energy": 2.0, "reach": 5.6}
 const DOOR := {"energy": 1.5, "reach": 4.2}
 const FLOOR := {"energy": 1.1, "reach": 3.4}
@@ -69,23 +69,22 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 			all.append_array(lamps)
 		else:
 			all.append_array(_glows(biome))
+	var map := LampMap.new()
+	map.name = "LampMap"
 	for lamp in all:
 		var kind: Dictionary = lamp.kind
-		var light := OmniLight3D.new()
-		light.position = lamp.at
-		light.light_color = colours(lamp.theme if lamp.get("theme", "") != "" else theme)[1]
-		light.light_energy = kind.energy * mood.lamps
-		light.omni_range = kind.reach
-		light.shadow_enabled = false
-		root.add_child(light)
+		var colour: Color = colours(lamp.theme if lamp.get("theme", "") != "" else theme)[1]
+		var energy: float = kind.energy * mood.lamps
+		var reach: float = kind.reach
 		if lamp.has("colour"):
-			light.light_color = lamp.colour
+			colour = lamp.colour
 		elif theme == "undercity" and lamp.at.y > 1.4:
-			light.light_color = Color(1.0, 0.58, 0.24)
-			light.light_energy = 4.2
-			light.omni_range = 8.5
+			colour = Color(1.0, 0.58, 0.24)
+			energy = 4.2
+			reach = 8.5
 			_sconce(root, lamp.at)
-	Graphics.follow(root, Graphics.LIGHTS_GROUP)
+		map.add(lamp.at, colour, energy, reach)
+	root.add_child(map)
 	var baked: Vector3 = mood.baked
 	var lift := 1.0
 	var key_energy: float = mood.key[1]
@@ -123,6 +122,20 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 	if glow != null:
 		glow.light_energy = fill
 		glow.light_color = Color(1.0, 0.72, 0.42) if biome == "undercity" and SHIFTS.has(theme) else mood.fill[0]
+		glow.visible = false
+		map.add(glow.position, glow.light_color, glow.light_energy, glow.omni_range, false)
+
+## Adds a fixed light to the room's baked lamps.
+static func extra(parent: Node, at: Vector3, colour: Color, energy: float, reach: float) -> void:
+	var map := parent.get_node_or_null("EnvLights/LampMap")
+	if map != null:
+		map.add(at, colour, energy, reach, false)
+
+static func bake(parent: Node) -> void:
+	var map := parent.get_node_or_null("EnvLights/LampMap")
+	if map != null:
+		var live: RefCounted = preload("res://scripts/autoload/graphics.gd").live
+		map.bake(live.values.lights if live != null else 2)
 
 ## Light spilling from the lava under the Forge floor and from the vault's machines.
 static func _glows(biome: String) -> Array[Dictionary]:
@@ -191,7 +204,7 @@ static func _flame_cards() -> ArrayMesh:
 	return _flame_mesh
 
 static func _sconce(root: Node3D, at: Vector3) -> void:
-	var packed: PackedScene = load("res://assets/models/props/torch-sconce.glb")
+	var packed: PackedScene = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/torch-sconce.glb")
 	var model: Node3D = packed.instantiate() as Node3D
 	# The cone in the model is only a marker. The real flame is the animated cards.
 	var marker := model.find_child("flame", true, false) as MeshInstance3D

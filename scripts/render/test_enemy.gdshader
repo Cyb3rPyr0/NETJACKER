@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Painted enemy models, shaded like the room props. UV2.x picks a palette colour, UV2.y marks bevelled edges.
 
 uniform vec4 palette[12] : source_color;
@@ -30,6 +31,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+#include "res://scripts/render/env/env_lamps.gdshaderinc"
+
 void fragment() {
 	vec3 tone = palette[slot].rgb;
 	vec3 c;
@@ -60,6 +63,7 @@ void fragment() {
 	e = mix(e, flash.rgb, flash.a);
 	ALBEDO = c;
 	EMISSION = e;
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

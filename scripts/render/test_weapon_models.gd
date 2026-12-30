@@ -103,7 +103,7 @@ static func model_id(weapon_id: String) -> String:
 
 static func build(weapon_id: String, outline_width: float = 0.006) -> Node3D:
 	var model: Node3D = (MODELS[model_id(weapon_id)] as PackedScene).instantiate() as Node3D
-	Toon.paint(model, 1.35, outline_width)
+	Toon.paint(model, 1.35, outline_width, Toon.TONES, 0.0 if outline_width < 0.005 else (0.002 if outline_width < 0.006 else 0.004))
 	var hold: Dictionary = HOLDS[model_id(weapon_id)]
 	if not hold.has("size"):
 		return model

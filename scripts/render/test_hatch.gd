@@ -100,6 +100,7 @@ func lower(lift: Node3D, item: Node3D, delay: float, sound: bool) -> void:
 	_light.light_energy = 0.0
 	_light.position.y = 0.5
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 
 func _process(delta: float) -> void:
 	if _lift == null:
@@ -205,7 +206,7 @@ func _sink_copy(old: ShaderMaterial, centre: Vector3) -> ShaderMaterial:
 		var head := "uniform vec3 hatch_centre;\nuniform float hatch_half = 0.56;\nvarying vec3 hatch_at;\n"
 		if code.contains("void vertex() {"):
 			code = code.replace("void vertex() {", head + "void vertex() {")
-			code = code.replace("VERTEX += NORMAL * width;", "VERTEX += NORMAL * width;\n\thatch_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;")
+			code = code.replace("// hatch_hook", "hatch_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;")
 		else:
 			code = code.replace("void fragment() {", head + "void vertex() {\n\thatch_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n}\nvoid fragment() {")
 		code = code.replace("void fragment() {", """void fragment() {

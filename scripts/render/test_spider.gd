@@ -177,7 +177,8 @@ func _build_lights() -> void:
 	_eye_light.position = EYE
 	_eye_light.rotation = Vector3(-0.27, PI, 0.0)
 	_body.add_child(_eye_light)
-	for foot in FEET:
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_eye_light)
+	for foot in FEET.slice(0, 0):
 		var leg := OmniLight3D.new()
 		leg.light_color = GLOW
 		leg.light_energy = 0.35
@@ -199,6 +200,7 @@ func _build_core_light() -> void:
 	_core_light.shadow_enabled = false
 	_core_light.position = Vector3(0.0, 1.5, 0.5)
 	_body.add_child(_core_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_core_light)
 	_leg_lights.append(_core_light)
 
 func _set_lights(on: bool) -> void:

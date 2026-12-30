@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Undercity stone, grate and sewage. Paint comes from the vertex colour.
 
 uniform vec4 tones[36] : source_color;
@@ -195,6 +196,7 @@ void fragment() {
 	if (paint != LAMP) {
 		EMISSION *= mood(world_at);
 	}
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

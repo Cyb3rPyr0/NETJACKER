@@ -36,6 +36,7 @@ func _ready() -> void:
 	# A hung prop's hit box reaches the floor, so every shot and swing connects.
 	size.y += _look.position.y
 	add_child(_look)
+	preload("res://scripts/render/env/env_batch.gd").cheap_shadow(_look)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size

@@ -242,6 +242,7 @@ func _pose(weapon_id: String) -> void:
 	if _held != weapon_id:
 		_held = weapon_id
 		_body.equip(weapon_id)
+		preload("res://scripts/render/test_toon.gd").unlit(_body)
 		for i in 20:
 			_body.animate(0.05, Vector2.ZERO, false)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS

@@ -274,7 +274,8 @@ func _build_lights() -> void:
 	_eye_light.shadow_enabled = false
 	_eye_light.light_cull_mask = 1
 	add_child(_eye_light)
-	for i in range(4):
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_eye_light)
+	for i in range(0):
 		var lamp := OmniLight3D.new()
 		lamp.light_color = GLOW
 		lamp.light_energy = 0.35

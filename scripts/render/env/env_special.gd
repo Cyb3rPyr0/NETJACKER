@@ -298,7 +298,7 @@ static func _put(kind: String, at: Vector2, yaw: float) -> void:
 		grow = FORGE_PIECES[kind][2]
 	var model: Node3D
 	if _own.is_empty():
-		model = (load("res://assets/models/props/%s.glb" % file) as PackedScene).instantiate() as Node3D
+		model = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % file).instantiate() as Node3D
 		Props.paint_kit(model, _biome == "vault", _biome == "forge")
 	else:
 		model = Props.later(file)

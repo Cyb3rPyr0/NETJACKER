@@ -145,6 +145,7 @@ func _explode() -> void:
 	_light.omni_range = 5.5 * p
 	_light.position = _centre + Vector3.UP * 0.5
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(1.9 * p)
 	var ring: Dictionary = _flashes[-1]
 	ring["born"] = _age
@@ -261,6 +262,7 @@ static func _tear(mesh: Mesh) -> Array:
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var col: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var lists: Array[PackedInt32Array] = []
 		for t in TEARS:
@@ -292,6 +294,7 @@ static func _tear(mesh: Mesh) -> Array:
 			var v := PackedVector3Array()
 			var n := PackedVector3Array()
 			var u := PackedVector2Array()
+			var c8 := PackedColorArray()
 			var idx := PackedInt32Array()
 			for i in list:
 				if not remap.has(i):
@@ -299,6 +302,8 @@ static func _tear(mesh: Mesh) -> Array:
 					v.append(points[i])
 					n.append(normals[i])
 					u.append(uv[i])
+					if not col.is_empty():
+						c8.append(col[i])
 				idx.append(remap[i])
 			var count := v.size()
 			v.append_array(v)
@@ -314,6 +319,9 @@ static func _tear(mesh: Mesh) -> Array:
 			out[Mesh.ARRAY_VERTEX] = v
 			out[Mesh.ARRAY_NORMAL] = n
 			out[Mesh.ARRAY_TEX_UV2] = u
+			if not c8.is_empty():
+				c8.append_array(c8)
+				out[Mesh.ARRAY_COLOR] = c8
 			out[Mesh.ARRAY_INDEX] = idx
 			built[t].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	_torn[mesh] = built

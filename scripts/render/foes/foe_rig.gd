@@ -74,14 +74,12 @@ func _make(id: String) -> void:
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
 	_paints[0].next_pass = outline
-	var model: Node3D = (load("res://assets/models/enemies/%s.glb" % id) as PackedScene).instantiate()
+	var model: Node3D = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/enemies/%s.glb" % id).instantiate()
 	add_child(model)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
-		for i in mesh.mesh.get_surface_count():
-			var lit: bool = mesh.mesh.surface_get_material(i).resource_name == "kitglow"
-			mesh.set_surface_override_material(i, _paints[1 if lit else 0])
+		mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
 	_time = randf() * 10.0

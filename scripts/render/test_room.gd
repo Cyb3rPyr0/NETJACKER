@@ -28,6 +28,7 @@ const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tsc
 const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
 const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
+const FloorLoader := preload("res://scripts/render/floor_loader.gd")
 const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
@@ -128,6 +129,7 @@ var _biome: String = "forge"
 ## Floors played this run, in order.
 var _floors_done: Array[String] = []
 var _music: Node
+var _loader: FloorLoader
 var _fight_started_msec: int = 0
 var _fight_hurt: bool = false
 var _fight_health: int = 0
@@ -165,6 +167,9 @@ func _ready() -> void:
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
+	_loader = FloorLoader.new()
+	_loader.name = "Loader"
+	add_child(_loader)
 	Graphics.live.attach(self)
 	_show_main_menu()
 
@@ -263,6 +268,8 @@ func _build_lounge() -> void:
 		item.open = 0.0
 		_doors.append(item)
 	_build_lounge_furniture(north_z)
+	EnvLights.bake(self)
+	EnvRoom.Batch.merge(self)
 	$Hud.set_room("LOUNGE")
 	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
 	$Hud.show_prompt("WALK THROUGH THE DOOR TO START")
@@ -321,12 +328,7 @@ func _lounge_table(parent: Node3D, at: Vector3) -> void:
 
 func _lounge_lamp(parent: Node3D, at: Vector3) -> void:
 	_lounge_model(parent, "lamp", at, Vector3(0.12, 1.4, 0.12))
-	var glow := OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.55, 0.22)
-	glow.light_energy = 1.8
-	glow.omni_range = 4.4
-	glow.position = at + Vector3(0, 1.55, 0)
-	parent.add_child(glow)
+	EnvLights.extra(self, at + Vector3(0, 1.55, 0), Color(1.0, 0.55, 0.22), 1.8, 4.4)
 
 
 func _lounge_screen(parent: Node3D, at: Vector3) -> void:
@@ -334,7 +336,7 @@ func _lounge_screen(parent: Node3D, at: Vector3) -> void:
 	_lounge_model(parent, "screen", at, Vector3(Scale.metres(180.0), height, 0.12), 1.55 - height * 0.5)
 
 
-func _start_floor() -> void:
+func _start_floor(load_first: bool = false) -> void:
 	_in_lounge = false
 	_pause.set("in_lounge", false)
 	_run_seed = int(Time.get_unix_time_from_system())
@@ -352,7 +354,47 @@ func _start_floor() -> void:
 	Run.stats.begin(EnvBiome.title(_biome))
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
-	_enter_room(Vector2i(0, 1))
+	_begin_floor(load_first, func() -> void: _enter_room(Vector2i(0, 1)))
+
+## Enters the first room of a floor, behind the loading screen when `load_first` is set.
+func _begin_floor(load_first: bool, enter: Callable) -> void:
+	if not load_first:
+		enter.call()
+		return
+	_drop_portal()
+	_wipe_content()
+	_clear_enemies()
+	_doors.clear()
+	_pause.call("set_allow_pause", false)
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	# One room of each look, and a few fights for their props.
+	var rooms: Array[Callable] = []
+	var seen: Dictionary = {}
+	for cell: Vector2i in _layout.cells:
+		if cell == _layout.start_cell:
+			continue
+		var kind := _kind_for(cell)
+		var look := kind if kind in EnvShapes.SPECIAL else "fight"
+		if int(seen.get(look, 0)) >= (3 if look == "fight" else 1):
+			continue
+		seen[look] = int(seen.get(look, 0)) + 1
+		rooms.append(_sample_room.bind(cell))
+	_loader.run(self, _biome, EnvBiome.title(_biome), rooms, func() -> void:
+		_cell = _layout.start_cell
+		_player.process_mode = Node.PROCESS_MODE_INHERIT
+		_pause.call("set_allow_pause", true)
+		enter.call())
+
+func _sample_room(cell: Vector2i) -> Dictionary:
+	_cell = cell
+	EnvRoom.clear(self)
+	var spec := _room_spec(cell)
+	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
+	_plan_props(spec.outline, int(spec.seed), true)
+	var at := Vector3(built.middle.x, 0.0, built.middle.y)
+	_player.global_position = at
+	$Camera.call("_snap")
+	return {"at": at, "props": _props.map(func(p: Dictionary) -> String: return str(p.kind))}
 
 func _all_floors() -> Array[String]:
 	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
@@ -375,7 +417,7 @@ func _read_layout() -> void:
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
 
 ## Moves on to a floor not yet played this run. Gear, scrap and health come along.
-func _next_floor() -> void:
+func _next_floor(load_first: bool = false) -> void:
 	_layout = null
 	_wipe_content()
 	_state.clear()
@@ -391,9 +433,10 @@ func _next_floor() -> void:
 	_layout = FloorGeneratorScript.generate(rng)
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
-	_enter_room(Vector2i(0, 1))
-	_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
-	_prompt_left = 3.0
+	_begin_floor(load_first, func() -> void:
+		_enter_room(Vector2i(0, 1))
+		_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
+		_prompt_left = 3.0)
 
 func _enter_room(from_dir: Vector2i) -> void:
 	_entry_dir = from_dir
@@ -703,7 +746,7 @@ func _has_room(cell: Vector2i) -> bool:
 	return false
 
 func _physics_process(delta: float) -> void:
-	if _player == null or _on_main_menu:
+	if _player == null or _on_main_menu or _loader.busy:
 		return
 	if _death_left >= 0.0:
 		_death_left -= delta
@@ -735,7 +778,7 @@ func _physics_process(delta: float) -> void:
 		var outward: Vector3 = door.outward
 		if (_player.global_position - door.at).dot(outward) > 0.15:
 			if _in_lounge:
-				_start_floor()
+				_start_floor(true)
 				return
 			if _has_room(_cell + door.dir):
 				_cell += door.dir
@@ -1676,7 +1719,7 @@ func _check_portal() -> void:
 		return
 	if bool(_portal.call("contains", _player.global_position)):
 		if not _floors_left().is_empty():
-			_next_floor()
+			_next_floor(true)
 			return
 		_show_run_summary("RUN COMPLETE")
 		Run.stats.finish("wins")

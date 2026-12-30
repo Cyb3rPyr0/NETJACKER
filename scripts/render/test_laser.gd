@@ -23,7 +23,7 @@ const BEAM_COUNT: int = 9
 const BEAM_WIDTH: float = 0.12
 const AIM_WIDTH: float = 0.04
 const HIT_RADIUS: float = 0.38
-const BEAM_LIGHTS: int = 16
+const BEAM_LIGHTS: int = 3
 
 var health: float = MAX_HEALTH
 var elite: bool = false
@@ -249,6 +249,7 @@ func _build_fx() -> void:
 	_charge_light.shadow_enabled = false
 	_charge_light.visible = false
 	add_child(_charge_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_charge_light)
 	_beam_spot = SpotLight3D.new()
 	_beam_spot.name = "BeamSpot"
 	_beam_spot.light_color = GLOW
@@ -258,15 +259,17 @@ func _build_fx() -> void:
 	_beam_spot.shadow_enabled = false
 	_beam_spot.visible = false
 	add_child(_beam_spot)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_beam_spot)
 	for i in range(BEAM_LIGHTS):
 		var lamp := OmniLight3D.new()
 		lamp.name = "BeamLight%d" % i
 		lamp.light_color = GLOW
 		lamp.light_energy = 0.0
-		lamp.omni_range = 1.7
+		lamp.omni_range = 3.5
 		lamp.shadow_enabled = false
 		lamp.visible = false
 		add_child(lamp)
+		preload("res://scripts/render/env/env_lamp_map.gd").live(lamp)
 		_beam_lights.append(lamp)
 
 func _pull_process() -> ParticleProcessMaterial:

@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Floors of the later floors: a 4x4 tile atlas with a walkway drawn over it from door to door.
 // The walkway art is 1024x1024: the top quarter is one side of the walkway (centre at the top, edge at
 // the bottom, repeating along x), below it a medallion on the left and a plain fill on the right.
@@ -121,6 +122,7 @@ void fragment() {
 	vec3 c = tone * gain;
 	ALBEDO = c;
 	EMISSION = c * self_light * mood(at) + tone * glow * 2.2;
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0, 1.0, 0.0)));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

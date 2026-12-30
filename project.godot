@@ -145,3 +145,63 @@ room_box={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)
 }
+lamp_map={
+"type": "sampler2D",
+"value": ""
+}
+lamp_box={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+lamp_live={
+"type": "int",
+"value": 0
+}
+live_at0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+live_col0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_at1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+live_col1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_at2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+live_col2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_at3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+live_col3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_at4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+live_col4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_at5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+live_col5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

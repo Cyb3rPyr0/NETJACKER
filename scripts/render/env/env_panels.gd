@@ -340,6 +340,7 @@ static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D], p
 		var drawn := MultiMeshInstance3D.new()
 		drawn.multimesh = many
 		drawn.material_override = paint if paint != null else material()
+		drawn.set_meta("places", chunks[key])
 		root.add_child(drawn)
 
 static func single(mesh: ArrayMesh, place: Transform3D) -> MeshInstance3D:
@@ -575,6 +576,8 @@ static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVec
 		var size: Vector3 = (bounds[_root(parent, spots[index[i]])] as AABB).size
 		size -= face * size.dot(face)
 		var width: float = minf(most, minf(size.x if size.x > 0.0 else 9.0, maxf(size.y, size.z)) * 0.3)
+		var grows := Vector3.ZERO
+		var line: Array[Vector3] = []
 		for j in 3:
 			var out: Vector3 = sums[spots[index[i + j]]]
 			out -= face * out.dot(face)
@@ -585,7 +588,12 @@ static func _ink(st: SurfaceTool, points: PackedVector3Array, normals: PackedVec
 				grow.y = 0.0
 			if absf(out.z) < 0.2:
 				grow.z = 0.0
-			_vertex(st, points[index[i + j]] + grow - face * INK_DROP, face, INK)
+			grows += grow.abs()
+			line.append(points[index[i + j]] + grow - face * INK_DROP)
+		# A line that never leaves its face stays hidden under it.
+		if grows != Vector3.ZERO:
+			for p in line:
+				_vertex(st, p, face, INK)
 
 static func _root(parent: Dictionary, spot: Vector3i) -> Vector3i:
 	while parent[spot] != spot:

@@ -39,6 +39,7 @@ func _ready() -> void:
 	_light.shadow_enabled = false
 	_light.visible = Graphics.full_effects
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_trail = GPUParticles3D.new()
 	_trail.name = "ShotTrail"
 	_trail.amount = 18

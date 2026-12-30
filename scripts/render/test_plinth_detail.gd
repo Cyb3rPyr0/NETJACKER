@@ -25,16 +25,14 @@ static func build(biome: String, tones: Dictionary, brighten: float) -> MeshInst
 			trim = trim.lightened(0.3)
 		var key := "trim_" + look
 		palette[key] = [0.45, 0.7, 0.9, 1.05].map(func(k: float) -> String: return (trim * k).to_html(false))
-		var paints: Array[ShaderMaterial] = []
+		var keys: Array[String] = []
 		for slot in SLOTS:
-			var paint := Toon.single(key if slot == "trim" else slot, brighten, 0.006, palette)
-			paints.append(paint)
-		_paints[look] = paints
+			keys.append(key if slot == "trim" else slot)
+		_paints[look] = Toon.many(keys, brighten, 0.006, palette)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _mesh
 	mesh.layers = Toon.DRAW_LAYER
-	for i in SLOTS.size():
-		mesh.set_surface_override_material(i, _paints[look][i])
+	mesh.set_surface_override_material(0, _paints[look])
 	return mesh
 
 static func _make() -> ArrayMesh:
@@ -95,7 +93,7 @@ static func _make() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for st in tools:
 		st.commit(mesh)
-	return mesh
+	return Toon.Join.join(mesh, "plinth", func(_k: String, s: int) -> Array: return [0, s != GLOW, float(s) + 0.25])
 
 static func _box(tools: Array[SurfaceTool], at: Vector3, size: Vector3, slot: int, turn: Basis = Basis()) -> void:
 	var st := tools[slot]

@@ -9,6 +9,7 @@ const Glow := preload("res://scripts/render/test_player_glow.gd")
 const OUTLINE := 0.007
 ## Halo size and strength per slot.
 const HALOS: Dictionary = {"eyes": [0.05, 0.2], "chest": [0.08, 0.16]}
+const SHELLS := 5
 const HALO: Array = [0.05, 0.08]
 
 ## Built meshes, shared by every rig: key -> {mesh, ink, halo, skin}.
@@ -71,23 +72,19 @@ func _wear(mount: String, slot: String, id: String, side: String) -> void:
 	if not _built.has(key):
 		_built[key] = _build(slot, id, side)
 	var made: Dictionary = _built[key]
-	var holder := Node3D.new()
 	var body := MeshInstance3D.new()
 	body.mesh = made.mesh
-	holder.add_child(body)
+	body.layers = Toon.DRAW_LAYER
 	var tones: Dictionary = Parts.TONES.merged(Parts.info(slot, id).get("tones", {}), true)
-	for paint in Toon.paint(holder, 1.0, OUTLINE, tones):
-		paint.next_pass = null
-		paint.set_shader_parameter("tint", _tint)
-	Toon.mark(holder)
-	holder.remove_child(body)
-	holder.free()
+	var paint := Toon.many(made.keys, 1.0, 0.0, tones)
+	paint.set_shader_parameter("tint", _tint)
+	body.set_surface_override_material(0, paint)
+	Toon.mark(body)
 	var worn: Array = _mounts[mount].meshes
 	_attach(worn, body, made.skin, mount)
 	_attach(worn, _layer(made.ink, _ink()), made.skin, mount + "_ink")
 	if made.halo != null:
-		var h: Array = HALOS.get(slot, HALO)
-		_attach(worn, _layer(made.halo, _halo(h[0], h[1])), made.skin, mount + "_glow")
+		_attach(worn, _layer(made.halo, _halo()), made.skin, mount + "_glow")
 
 static var _shared: Dictionary = {}
 
@@ -99,11 +96,13 @@ func _ink() -> ShaderMaterial:
 		_shared["ink"] = ink
 	return _shared["ink"]
 
-func _halo(size: float, strength: float) -> ShaderMaterial:
-	var key := "%s %s" % [size, strength]
-	if not _shared.has(key):
-		_shared[key] = Glow._layers(size, strength)
-	return _shared[key]
+func _halo() -> ShaderMaterial:
+	if not _shared.has("halo"):
+		var paint := ShaderMaterial.new()
+		paint.shader = Glow.SHADER
+		paint.set_shader_parameter("baked", true)
+		_shared["halo"] = paint
+	return _shared["halo"]
 
 func _layer(mesh: Mesh, paint: Material) -> MeshInstance3D:
 	var layer := MeshInstance3D.new()
@@ -124,7 +123,6 @@ func _build(slot: String, id: String, side: String) -> Dictionary:
 	var scene: Node = (load(Parts.path(slot, id)) as PackedScene).instantiate()
 	var skin := Skin.new()
 	var groups: Dictionary = {}
-	var sources: Dictionary = {}
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var piece := node as MeshInstance3D
 		var bone_name := str(piece.name)
@@ -142,7 +140,6 @@ func _build(slot: String, id: String, side: String) -> Dictionary:
 		for i in piece.mesh.get_surface_count():
 			var source := piece.mesh.surface_get_material(i)
 			var tone := source.resource_name
-			sources[tone] = source
 			if not groups.has(tone):
 				groups[tone] = _empty()
 			_add(groups[tone], piece.mesh.surface_get_arrays(i), piece.transform, bind)
@@ -150,12 +147,41 @@ func _build(slot: String, id: String, side: String) -> Dictionary:
 	var mesh := ArrayMesh.new()
 	var ink := _empty()
 	var halo := _empty()
+	var whole := _empty()
+	var keys: Array[String] = []
+	var picks := PackedVector2Array()
 	for tone in groups:
-		var at := mesh.get_surface_count()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(groups[tone]))
-		mesh.surface_set_material(at, sources[tone])
-		_join(halo if tone in Toon.LIT else ink, groups[tone])
-	return {"mesh": mesh, "skin": skin, "ink": _rounded(ink), "halo": _rounded(halo) if not (halo.v as Array).is_empty() else null}
+		var g: Dictionary = groups[tone]
+		var pick := PackedVector2Array()
+		pick.resize(g.v.size())
+		pick.fill(Vector2(mini(keys.size(), Toon.SLOTS - 1) + 0.25, 0.0))
+		picks.append_array(pick)
+		if keys.size() < Toon.SLOTS:
+			keys.append(tone)
+		_join(whole, g)
+		_join(halo if tone in Toon.LIT else ink, g)
+	var arrays := _arrays(whole)
+	arrays[Mesh.ARRAY_TEX_UV] = picks
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return {"mesh": mesh, "keys": keys, "skin": skin, "ink": _rounded(ink), "halo": _shells(halo, HALOS.get(slot, HALO)) if not (halo.v as Array).is_empty() else null}
+
+## Every shell of the halo in one mesh. UV holds each shell's growth and strength.
+func _shells(g: Dictionary, look: Array) -> ArrayMesh:
+	_round(g)
+	var all := _empty()
+	var uv := PackedVector2Array()
+	for i in SHELLS:
+		var share := (i + 0.75) / SHELLS
+		var one := PackedVector2Array()
+		one.resize(g.v.size())
+		one.fill(Vector2(look[0] * share, look[1] * (1.15 - share) * Glow.LAYERS / SHELLS))
+		uv.append_array(one)
+		_join(all, g)
+	var arrays := _arrays(all)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 func _empty() -> Dictionary:
 	return {"v": [], "n": [], "b": [], "i": []}
@@ -197,7 +223,7 @@ func _arrays(g: Dictionary) -> Array:
 	return arrays
 
 ## Shared corner normals, so a grown shell stays closed over hard edges.
-func _rounded(g: Dictionary) -> ArrayMesh:
+func _round(g: Dictionary) -> void:
 	var sums: Dictionary = {}
 	var keys: Array[Vector4i] = []
 	for k in g.v.size():
@@ -207,7 +233,10 @@ func _rounded(g: Dictionary) -> ArrayMesh:
 		sums[key] = (sums.get(key, Vector3.ZERO) as Vector3) + g.n[k]
 	for k in keys.size():
 		g.n[k] = (sums[keys[k]] as Vector3).normalized()
+
+func _rounded(g: Dictionary) -> ArrayMesh:
+	_round(g)
 	var mesh := ArrayMesh.new()
-	if not keys.is_empty():
+	if not (g.v as Array).is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(g))
 	return mesh

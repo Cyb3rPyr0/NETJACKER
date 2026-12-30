@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // The spider's dark metal. Lit from a fixed side of the room, rimmed so it reads against dark floors,
 // and warmed by its own furnace and lamps. UV2.x picks a palette colour, UV2.y marks bevelled edges.
 
@@ -112,6 +113,7 @@ void fragment() {
 	e = mix(e, flash.rgb, flash.a);
 	ALBEDO = c * 0.62;
 	EMISSION = e;
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

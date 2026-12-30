@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Clinic and Server vault floor tiles from a 4x4 atlas. Lit like env_panel.gdshader.
 // Vertex red scales brightness, green marks a lamp.
 
@@ -68,6 +69,7 @@ void fragment() {
 		ALBEDO = tone;
 		EMISSION = tone * self_light * mood(vec3(ground.x, 0.0, ground.y));
 	}
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0, 1.0, 0.0)));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

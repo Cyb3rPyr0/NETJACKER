@@ -2,6 +2,7 @@ class_name EnvRoom
 extends RefCounted
 ## Builds one room from data. Gameplay nodes stay outside this builder.
 
+const Batch := preload("res://scripts/render/env/env_batch.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
@@ -84,6 +85,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var built: Array = []
 	for i in range(ways.size()):
 		built.append(_door(parent, ways[i], i))
+	EnvLights.bake(parent)
+	Batch.merge(parent)
 	return {"doors": built, "blocked": blocked, "middle": middle, "stash": spots.stash}
 
 static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
@@ -137,13 +140,7 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	panel.name = "EnvDoor%d" % index
 	panel.material_override = EnvPanels.door_material(paint if kind == "" else EnvDoors.leaf_material(kind))
 	parent.add_child(panel)
-	var fill := OmniLight3D.new()
-	fill.name = "EnvDoorFill%d" % index
-	fill.light_color = Color(0.8, 0.84, 0.95)
-	fill.light_energy = 2.2
-	fill.omni_range = 4.2
-	fill.position = Vector3(pos.x, 2.0, pos.y) + outward * 1.4
-	parent.add_child(fill)
+	EnvLights.extra(parent, Vector3(pos.x, 2.0, pos.y) + outward * 1.4, Color(0.8, 0.84, 0.95), 2.2, 4.2)
 	var body := StaticBody3D.new()
 	body.name = "EnvDoorBody%d" % index
 	var shape := CollisionShape3D.new()

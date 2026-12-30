@@ -133,13 +133,12 @@ func _build(what: String, biome: String) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
-		for i in mesh.mesh.get_surface_count():
-			var lit: bool = mesh.mesh.surface_get_material(i).resource_name == "kitglow"
-			var slot := 1 if lit else 0
-			if what == "spider" and not lit:
-				var part := String(mesh.name)
-				slot = 2 if part.begins_with("leg") else 3 if part.begins_with("shin") else 4 if part.begins_with("fang") else 0
-			mesh.set_surface_override_material(i, _paints[slot])
+		var lit: bool = preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow"
+		var slot := 1 if lit else 0
+		if what == "spider" and not lit:
+			var part := String(mesh.name)
+			slot = 2 if part.begins_with("leg") else 3 if part.begins_with("shin") else 4 if part.begins_with("fang") else 0
+		mesh.set_surface_override_material(0, _paints[slot])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
 	_time = randf() * 10.0

@@ -70,6 +70,8 @@ func show_item(data: Resource) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.get_surface_override_material_count():
 			var paint := mesh.get_surface_override_material(i) as ShaderMaterial
+			if paint != null:
+				paint.set_shader_parameter("room_lit", false)
 			if paint != null and paint.next_pass != null:
 				paint.set_shader_parameter("tint", Vector3.ONE * 1.5)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if _still else SubViewport.UPDATE_ALWAYS

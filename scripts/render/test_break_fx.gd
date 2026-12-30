@@ -114,6 +114,7 @@ func _foam_burst(blast: float, up: float, away: Vector3) -> void:
 	_light.omni_range = blast * 2.4
 	_light.position = Vector3(0.0, 1.2, 0.0)
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(blast, true)
 	_puff(Vector3(0.0, up, 0.0), 1.8, Vector3.UP * 0.6, 0.8, FOAM)
 	for i in 12:
@@ -213,6 +214,7 @@ func _fireball(blast: float) -> void:
 	_light.omni_range = blast * 2.6
 	_light.position = Vector3(0.0, 1.2, 0.0)
 	add_child(_light)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(blast)
 	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.62)
 	for i in 9:

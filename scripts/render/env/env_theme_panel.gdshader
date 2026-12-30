@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode specular_disabled;
 // Modelled walls, borders and doors of the later floors. The vertex colour picks a kit palette colour.
 // Slot 28 is the room's lamp, 29 is ink.
 
@@ -125,6 +126,7 @@ void fragment() {
 		ALBEDO = c;
 		EMISSION = c * self_light * mood(world_at);
 	}
+	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
