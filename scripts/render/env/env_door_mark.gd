@@ -1,98 +1,60 @@
 extends RefCounted
-## A lit outline around every plain doorway, so it stands out from the wall on any floor.
+## Arrows on the floor in front of every plain doorway, styled to match the floor.
 ## Built facing the room from the foot of the wall: x along the wall, y up, z into the room.
 
 const SHADER: Shader = preload("res://scripts/render/env/env_door_mark.gdshader")
-## Colour per floor, chosen to stand apart from its walls. New floors fall back to FALLBACK.
-const COLOURS: Dictionary = {
-	"forge": "e8f4ff", "undercity": "ffe2a0", "clinic": "1f7bff", "vault": "e8f4ff",
-	"casino": "fff0d0", "transit": "ff8a3c", "station": "4fa8ff", "dojo": "ffe9c4", "market": "7dff9a", "hub": "ffd45a", "archive": "e8f0ff", "armoury": "e8f4ff",
+## Per floor: the shader's style, then glow, second colour, casing and ink.
+const STYLES: Dictionary = {
+	"forge": [0, "ff5a10", "ffb030", "5a5654", "120e0c"],
+	"undercity": [1, "ffd070", "fff4d0", "e0a040", "1c1006"],
+	"clinic": [2, "20c8ff", "f0fcff", "1a78e0", "0c2a50"],
+	"vault": [3, "40d8ff", "60ffb0", "1c5cc8", "060c1c"],
+	"casino": [4, "ffc840", "fff4c0", "3a1030", "14060e"],
+	"transit": [5, "ff8a20", "ffd070", "f0f0e8", "14161a"],
+	"station": [6, "50b8ff", "ffae40", "5c6066", "121316"],
+	"dojo": [7, "fff0d8", "ffb830", "e8b8a0", "1a0c0a"],
+	"market": [8, "ff3aa8", "30d8ff", "2c2e3a", "120c1a"],
 }
-const FALLBACK := "eef6ff"
-const HALF := EnvPanels.DOOR_OPENING * 0.5
-const TOP := EnvPanels.DOOR_HEIGHT
-const LINE := 0.09
-const RIM := 0.05
-## Floor height of the marks, clear of tiles and inlays.
+const FALLBACK: Array = [6, "eef6ff", "eef6ff", "50545c", "101014"]
+## Floor height of the arrows, clear of tiles and inlays.
 const LIFT := 0.05
+## The wall nearest the camera hides the floor just behind it.
+const NEAR_REACH := 2.5
+const SCALE := 0.9
+const AREA := Rect2(-1.1, -0.4, 2.2, 2.7)
 
+static var _paints: Dictionary = {}
 static var _meshes: Dictionary = {}
 
-## One paint for the open doors of a room and one for the shut ones.
-static func paints(biome: String) -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = []
-	for open in [1.0, 0.0]:
+## The hideout and its side rooms have arrows of their own painted on the floor.
+static func wanted(biome: String) -> bool:
+	return not EnvPanels.Later.HOMES.has(biome)
+
+static func build(biome: String, near: bool, place: Transform3D) -> MeshInstance3D:
+	if not _paints.has(biome):
+		var look: Array = STYLES.get(biome, FALLBACK)
 		var paint := ShaderMaterial.new()
 		paint.shader = SHADER
-		paint.set_shader_parameter("glow", Color(COLOURS.get(biome, FALLBACK)))
-		paint.set_shader_parameter("open", open)
-		out.append(paint)
-	return out
-
-## `near` is for the wall nearest the camera, which hides the floor just behind it.
-static func build(biome: String, style: String, near: bool, place: Transform3D, paint: ShaderMaterial) -> MeshInstance3D:
-	var key := "%s %s %s" % [biome, style, near]
-	if not _meshes.has(key):
-		_meshes[key] = _mesh(style, 1.9 if near else 0.0)
+		paint.set_shader_parameter("style", look[0])
+		var names := ["glow", "second", "casing", "ink"]
+		for i in names.size():
+			paint.set_shader_parameter(names[i], Color(look[i + 1]))
+		_paints[biome] = paint
+	if not _meshes.has(near):
+		_meshes[near] = _mesh(EnvEdge.DEPTH + 0.2 + (NEAR_REACH if near else 0.0))
 	var drawn := MeshInstance3D.new()
-	drawn.mesh = _meshes[key]
-	drawn.material_override = paint
+	drawn.mesh = _meshes[near]
+	drawn.material_override = _paints[biome]
 	drawn.transform = place
 	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return drawn
 
-static func _mesh(style: String, reach: float) -> ArrayMesh:
-	var wall := EnvPanels.door_wall_mesh(style, style == "a")
-	var box := wall.get_aabb()
-	var back := -EnvPanels.WALL_THICK
-	# Stands just proud of whatever trim this floor's doorway has.
-	var front := clampf(box.end.z - EnvPanels.WALL_THICK * 0.5, 0.04, 0.24) + 0.03
-	var cap := maxf(box.end.y, EnvPanels.WALL_HEIGHT) + 0.01
-	var sill := maxf(EnvPanels.edge_mesh("door").get_aabb().end.y - EnvPanels.FLOOR_DROP, 0.0) + 0.02
+static func _mesh(start: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x := HALF + LINE * 0.5 + 0.03
-	var wide := (x + LINE * 0.5) * 2.0
-	var y := TOP + LINE * 0.5 + 0.03
-	var depth := front + 0.02
-	# Dark backing, so the line reads on pale walls too.
-	for side in [-1.0, 1.0]:
-		_box(st, Vector3(side * x, (y + RIM) * 0.5, depth * 0.5 - 0.03), Vector3(LINE + RIM * 2.0, y + RIM, depth), 0.0)
-		_box(st, Vector3(side * x, y * 0.5, depth * 0.5 - 0.01), Vector3(LINE, y, depth), 1.0)
-	_box(st, Vector3(0, y, depth * 0.5 - 0.03), Vector3(wide + RIM * 2.0, LINE + RIM * 2.0, depth), 0.0)
-	_box(st, Vector3(0, y, depth * 0.5 - 0.005), Vector3(wide, LINE, depth), 1.0)
-	# Over the top, for doors in the wall nearest the camera.
-	var span := front - back
-	_box(st, Vector3(0, cap, (front + back) * 0.5), Vector3(wide + RIM * 2.0, 0.06, span + 0.06), 0.0)
-	_box(st, Vector3(0, cap + 0.03, (front + back) * 0.5), Vector3(wide, 0.04, 0.14), 1.0)
-	# Rails through the border and out onto the floor.
-	var edge := EnvEdge.DEPTH
-	for side in [-1.0, 1.0]:
-		_box(st, Vector3(side * x, sill * 0.5, edge * 0.5), Vector3(LINE + RIM * 2.0, sill, edge), 0.0)
-		_box(st, Vector3(side * x, sill, edge * 0.5), Vector3(LINE, 0.02, edge), 1.0)
-		_flat(st, Vector2(side * x, edge), Vector2(side * x, edge + reach + 0.9), LINE + RIM * 2.0, LIFT, 0.0)
-		_flat(st, Vector2(side * x, edge), Vector2(side * x, edge + reach + 0.85), LINE, LIFT + 0.008, 1.0)
-	# Two arrows pointing out.
-	for i in 2:
-		var z := edge + reach + 0.2 + i * 0.38
-		for side in [-1.0, 1.0]:
-			var tip := Vector2(0, z)
-			var end := Vector2(side * 0.34, z + 0.26)
-			_flat(st, tip - (end - tip).normalized() * 0.05, end + (end - tip).normalized() * 0.04, 0.2, LIFT, 0.0)
-			_flat(st, tip - (end - tip).normalized() * 0.03, end, 0.11, LIFT + 0.008, 1.0, true, i)
+	var a := AREA.position
+	var b := AREA.end
+	for p: Vector2 in [a, Vector2(b.x, a.y), b, a, b, Vector2(a.x, b.y)]:
+		st.set_uv(p)
+		st.add_vertex(Vector3(p.x * SCALE, LIFT, start + p.y * SCALE))
 	return st.commit()
-
-static func _box(st: SurfaceTool, at: Vector3, size: Vector3, lit: float) -> void:
-	var box := BoxMesh.new()
-	box.size = size
-	st.set_color(Color(lit, 0, 0))
-	st.set_uv(Vector2.ZERO)
-	for p in box.get_faces():
-		st.add_vertex(at + p)
-
-static func _flat(st: SurfaceTool, a: Vector2, b: Vector2, width: float, y: float, lit: float, arrow: bool = false, order: int = 0) -> void:
-	var n := (b - a).normalized().orthogonal() * width * 0.5
-	st.set_color(Color(lit, 1.0 if arrow else 0.0, 0))
-	st.set_uv(Vector2(1.0 - order, 0))
-	for p: Vector2 in [a - n, b - n, b + n, a - n, b + n, a + n]:
-		st.add_vertex(Vector3(p.x, y, p.y))
