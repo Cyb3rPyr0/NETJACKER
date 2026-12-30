@@ -68,6 +68,8 @@ static func wall_mesh(biome: String, id: String, lit: bool) -> ArrayMesh:
 static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 	if id == "lake":
 		return EnvPanels.boxes(_lake())
+	if id == "drain":
+		return EnvPanels.boxes(_drain())
 	if id == "bridge":
 		return EnvPanels.boxes(_bridge())
 	if id.begins_with("rim-"):
@@ -122,12 +124,24 @@ static func _bridge() -> Array:
 		[Vector3(0.0, -0.78, 0.0), Vector3(2.0, 0.08, 2.0), "black"],
 		[Vector3(0.0, -0.58, 0.0), Vector3(1.98, 0.06, 1.98), "water"],
 	]
-	for x in [-0.62, 0.62]:
-		parts.append([Vector3(x, 0.02, 0.0), Vector3(0.1, 0.08, 1.9), "metal"])
-	for i in 6:
-		parts.append([Vector3(0.0, 0.08, -0.8 + i * 0.32), Vector3(1.4, 0.05, 0.08), "metal"])
-	for x in [-0.82, 0.82]:
-		parts.append([Vector3(x, 0.22, 0.0), Vector3(0.08, 0.22, 1.9), "gun"])
+	for i in 7:
+		parts.append([Vector3(0.0, 0.07, -0.78 + i * 0.26), Vector3(1.48, 0.05, 0.08), "metal"])
+	for x in [-0.86, 0.86]:
+		parts.append([Vector3(x, 0.2, 0.0), Vector3(0.08, 0.2, 1.92), "gun"])
+	return parts
+
+## Wall end of a waterway. Local +Z faces the wall, and the grate lets the water pass in.
+static func _drain() -> Array:
+	var parts: Array = _lake()
+	parts.append([Vector3(0.0, 0.42, 0.58), Vector3(1.28, 1.05, 0.04), "black"])
+	for i in 5:
+		parts.append([Vector3(-0.48 + i * 0.24, 0.42, 0.5), Vector3(0.07, 0.98, 0.06), "metal"])
+	for i in 4:
+		parts.append([Vector3(0.0, 0.02 + i * 0.26, 0.5), Vector3(1.2, 0.06, 0.06), "metal"])
+	parts.append([Vector3(0.0, 1.0, 0.54), Vector3(1.5, 0.1, 0.14), "gun"])
+	parts.append([Vector3(-0.7, 0.42, 0.54), Vector3(0.1, 1.15, 0.14), "gun"])
+	parts.append([Vector3(0.7, 0.42, 0.54), Vector3(0.1, 1.15, 0.14), "gun"])
+	parts.append([Vector3(0.0, -0.12, 0.54), Vector3(1.5, 0.1, 0.14), "gun"])
 	return parts
 
 ## Floor beside water. The id names which local sides drop: rim-1 is +Z, rim-c is a corner.
@@ -159,10 +173,11 @@ static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 	parts.append([Vector3(0.0, 0.1, 0.02), Vector3(2.0, 0.2, 0.2), "dark"])
 	match biome:
 		"undercity":
-			parts.append([Vector3(0.0, 1.55, 0.12), Vector3(1.7, 0.22, 0.16), "metal"])
-			parts.append([Vector3(0.0, 0.85, 0.12), Vector3(1.7, 0.16, 0.14), "polymer"])
-			if id == "a" or id == "c":
-				parts.append([Vector3(0.0, 1.9, 0.1), Vector3(1.1, 0.08, 0.06), "orange" if lit else "dark"])
+			parts.append([Vector3(0.0, 0.38, 0.22), Vector3(2.0, 0.2, 0.2), "gunlight"])
+			parts.append([Vector3(0.0, 0.62, 0.2), Vector3(2.0, 0.08, 0.12), "gunlight"])
+			if id == "c":
+				parts.append([Vector3(0.0, 1.35, 0.1), Vector3(0.7, 0.7, 0.05), "dark"])
+				parts.append([Vector3(0.0, 1.35, 0.13), Vector3(0.46, 0.46, 0.04), "gun"])
 		"clinic":
 			parts.append([Vector3(0.0, 1.3, 0.1), Vector3(1.6, 0.06, 0.05), "metal"])
 			parts.append([Vector3(0.0, 1.3, 0.11), Vector3(0.06, 0.7, 0.05), "metal"])

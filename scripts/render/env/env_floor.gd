@@ -203,7 +203,7 @@ static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictio
 			return false
 	return true
 
-## Cuts sewage out of an Undercity floor. Water stays off the door paths and keeps the room walkable.
+## Cuts sewage channels out of an Undercity floor. Each channel runs wall to wall.
 static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, count: Vector2i, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var floor_cells: Dictionary = {}
 	var owner: Dictionary = {}
@@ -217,29 +217,45 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 	wet_cells.clear()
 	var wet: Dictionary = {}
 	var lakes: Array[Dictionary] = []
-	if rng.randf() < 0.88:
-		var want: int = 1 if rng.randf() < 0.55 else 2
-		for _n in want:
-			var grown: Array[Vector2i] = _grow_lake(floor_cells, wet, doors, spots, rng)
-			if grown.is_empty():
-				continue
-			for cell in grown:
-				wet[cell] = true
+	var lines: Array = _channel_lines(floor_cells, doors)
+	var picked: Array = _pick_channels(lines, rng)
+	for line in picked:
+		for cell in line:
+			wet[cell] = true
+	var bridges: Array = []
+	for line in picked:
+		var bridge: Array = _bridge_on(line, floor_cells, wet, spots)
+		if bridge.is_empty():
+			continue
+		wet.erase(bridge[0])
+		bridges.append(bridge)
 	if wet.is_empty():
 		return lakes
-	var bridge: Array = _bridge_cell(wet, floor_cells)
-	if not bridge.is_empty():
-		wet.erase(bridge[0])
+	if not _still_open(floor_cells, wet, doors, spots):
+		return lakes
 	_strip_tiles(places, lit, owner, wet, floor_cells, bounds, step)
+	var ends: Dictionary = {}
+	for line in picked:
+		if line.is_empty():
+			continue
+		ends[line[0]] = true
+		ends[line[line.size() - 1]] = true
 	for cell in wet:
 		var at: Vector2 = floor_cells[cell]
-		_lay(places, "lake", _place(at, 0, step))
+		if ends.has(cell):
+			_lay(places, "drain", _place(at, _drain_turn(cell, floor_cells), step))
+		else:
+			_lay(places, "lake", _place(at, 0, step))
 		wet_cells.append(at)
 		lakes.append({"at": Vector3(at.x, 0.0, at.y), "radius": 1.05})
 	for cell in floor_cells:
 		if wet.has(cell):
 			continue
-		if not bridge.is_empty() and cell == bridge[0]:
+		var on_bridge := false
+		for bridge in bridges:
+			if cell == bridge[0]:
+				on_bridge = true
+		if on_bridge:
 			continue
 		var mask: int = _wet_mask(cell, wet)
 		if mask == 0:
@@ -248,23 +264,87 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 		var at: Vector2 = floor_cells[cell]
 		_drop_cell(places, lit, cell, owner)
 		_lay(places, rim[0], _place(at, rim[1], step))
-	if not bridge.is_empty():
+	for bridge in bridges:
 		var cell: Vector2i = bridge[0]
 		var at: Vector2 = floor_cells[cell]
 		_drop_cell(places, lit, cell, owner)
 		_lay(places, "bridge", _place(at, bridge[1], step))
 	return lakes
 
-## One walkable tile across a one-cell channel. Quarter turns it so +Z is the crossing.
-static func _bridge_cell(wet: Dictionary, floor_cells: Dictionary) -> Array:
-	for cell in wet:
-		var across_x: bool = wet.has(cell + Vector2i(1, 0)) and wet.has(cell + Vector2i(-1, 0))
-		var across_z: bool = wet.has(cell + Vector2i(0, 1)) and wet.has(cell + Vector2i(0, -1))
-		if across_x and floor_cells.has(cell + Vector2i(0, 1)) and floor_cells.has(cell + Vector2i(0, -1)) and not wet.has(cell + Vector2i(0, 1)) and not wet.has(cell + Vector2i(0, -1)):
-			return [cell, 0]
-		if across_z and floor_cells.has(cell + Vector2i(1, 0)) and floor_cells.has(cell + Vector2i(-1, 0)) and not wet.has(cell + Vector2i(1, 0)) and not wet.has(cell + Vector2i(-1, 0)):
-			return [cell, 1]
-	return []
+## Straight runs that touch a wall at both ends and stay off the doors.
+static func _channel_lines(floor_cells: Dictionary, doors: Array) -> Array:
+	var lines: Array = []
+	var seen: Dictionary = {}
+	for cell in floor_cells:
+		for dir in [Vector2i(1, 0), Vector2i(0, 1)]:
+			if floor_cells.has(cell - dir):
+				continue
+			var run: Array[Vector2i] = []
+			var walk: Vector2i = cell
+			var clear := true
+			while floor_cells.has(walk):
+				run.append(walk)
+				var at: Vector2 = floor_cells[walk]
+				for door in doors:
+					if at.distance_to(door.position) < 2.8:
+						clear = false
+				walk += dir
+			if clear and run.size() >= 4 and not floor_cells.has(run[run.size() - 1] + dir):
+				var key := str(run[0]) + str(dir)
+				if not seen.has(key):
+					seen[key] = true
+					lines.append(run)
+	return lines
+
+static func _pick_channels(lines: Array, rng: RandomNumberGenerator) -> Array:
+	var order: Array = _shuffled(lines, rng)
+	var picked: Array = []
+	var want: int = 2 if order.size() > 2 and rng.randf() < 0.7 else 1
+	for line in order:
+		if picked.size() >= want:
+			break
+		if _channels_clear(picked, line):
+			picked.append(line)
+	return picked
+
+static func _channels_clear(picked: Array, line: Array) -> bool:
+	for other in picked:
+		for cell in line:
+			for held in other:
+				if cell == held or cell.distance_to(held) < 2.1:
+					return false
+	return true
+
+## Bridge cell on a channel, turned so the walk crosses the water. Local +Z is the crossing.
+static func _bridge_on(line: Array, floor_cells: Dictionary, wet: Dictionary, spots: Dictionary) -> Array:
+	var best: Array = []
+	var best_gap := INF
+	for i in range(1, line.size() - 1):
+		var cell: Vector2i = line[i]
+		var along: Vector2i = line[i] - line[i - 1]
+		var side := Vector2i(along.y, along.x)
+		if not floor_cells.has(cell + side) or not floor_cells.has(cell - side):
+			continue
+		if wet.has(cell + side) or wet.has(cell - side):
+			continue
+		var gap: float = (floor_cells[cell] as Vector2).distance_to(spots.middle)
+		if gap < best_gap:
+			best_gap = gap
+			# Channel along X is crossed by walking Z, quarter 0. Channel along Z is crossed by walking X, quarter 1.
+			best = [cell, 0 if along.x != 0 else 1]
+	return best
+
+## Quarter turn so the drain grate faces the wall. Local +Z is the wall.
+static func _drain_turn(cell: Vector2i, floor_cells: Dictionary) -> int:
+	if not floor_cells.has(cell + Vector2i(0, 1)):
+		return 0
+	if not floor_cells.has(cell + Vector2i(1, 0)):
+		return 1
+	if not floor_cells.has(cell + Vector2i(0, -1)):
+		return 2
+	if not floor_cells.has(cell + Vector2i(-1, 0)):
+		return 3
+	return 0
 
 static func _cover(id: String, place: Transform3D, bounds: Rect2, step: Vector2) -> Array[Vector2i]:
 	var span: Vector2i = LARGE.get(id, Vector2i.ONE)
@@ -279,40 +359,6 @@ static func _cover(id: String, place: Transform3D, bounds: Rect2, step: Vector2)
 		for y in span.y:
 			cells.append(start + Vector2i(x, y))
 	return cells
-
-static func _grow_lake(floor_cells: Dictionary, wet: Dictionary, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
-	var seeds: Array = _shuffled(floor_cells.keys(), rng)
-	for seed_cell in seeds:
-		var at: Vector2 = floor_cells[seed_cell]
-		if wet.has(seed_cell) or _lake_blocked(at, doors, spots):
-			continue
-		var lake: Array[Vector2i] = [seed_cell]
-		var channel: bool = true
-		var dir: Vector2i = [Vector2i(1, 0), Vector2i(0, 1)][rng.randi_range(0, 1)]
-		var goal: int = rng.randi_range(5, 8)
-		var guard: int = 0
-		while lake.size() < goal and guard < 24:
-			guard += 1
-			var from: Vector2i = lake[lake.size() - 1] if channel else lake[rng.randi_range(0, lake.size() - 1)]
-			var step_dir: Vector2i = dir if channel else [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)][rng.randi_range(0, 3)]
-			var next: Vector2i = from + step_dir
-			if not floor_cells.has(next) or lake.has(next) or wet.has(next):
-				if channel:
-					break
-				continue
-			if _lake_blocked(floor_cells[next], doors, spots):
-				if channel:
-					break
-				continue
-			lake.append(next)
-		if lake.size() < 3:
-			continue
-		var trial: Dictionary = wet.duplicate()
-		for cell in lake:
-			trial[cell] = true
-		if _still_open(floor_cells, trial, doors, spots):
-			return lake
-	return []
 
 static func _lake_blocked(at: Vector2, doors: Array, spots: Dictionary) -> bool:
 	if on_path(at, doors, spots.middle, 0.4):

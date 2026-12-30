@@ -5,8 +5,10 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://scripts/render/env/env_panel.gdshader")
 const UNDERCITY: Shader = preload("res://scripts/render/env/env_undercity.gdshader")
-const STONE: Texture2D = preload("res://assets/textures/undercity-stone.png")
-const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-water.png")
+const STONE: Texture2D = preload("res://assets/textures/undercity-slab.png")
+const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.png")
+const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-sewage.png")
+const GRATE_TEX: Texture2D = preload("res://assets/textures/undercity-grate.png")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const DIR := "res://assets/models/panels/"
 
@@ -60,7 +62,9 @@ static func material() -> ShaderMaterial:
 		_paint.set_shader_parameter("tones", tones)
 		if biome == "undercity":
 			_paint.set_shader_parameter("stone", STONE)
+			_paint.set_shader_parameter("panel", PANEL_TEX)
 			_paint.set_shader_parameter("water", WATER_TEX)
+			_paint.set_shader_parameter("grate", GRATE_TEX)
 	return _paint
 
 ## Sets the colour of every lamp in the room.
