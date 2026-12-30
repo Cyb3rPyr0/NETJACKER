@@ -270,10 +270,10 @@ func _build_lounge() -> void:
 	_clear_enemies()
 	_doors.clear()
 	_grace = 0.45
-	var outline: PackedVector2Array = EnvRoom.rectangle(Hub.ROOM.x, Hub.ROOM.y)
-	var doors: Array = [{"position": Vector2(0, -Hub.ROOM.y * 0.5), "dir": Vector2i(0, -1)}]
+	var outline := PackedVector2Array(Hub.OUTLINE)
+	var doors: Array = [{"position": Hub.GATE, "dir": Vector2i(0, -1)}]
 	_player.global_position = Hub.SPAWN
-	var built: Dictionary = EnvRoom.build(self, outline, doors, 3, "lounge")
+	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "lounge", "hub")
 	for item in built.doors:
 		item.open = 0.0
 		_doors.append(item)

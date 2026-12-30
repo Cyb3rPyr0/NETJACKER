@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://daik003fcgmwb"
-path="res://.godot/imported/hub-lane.glb-4e1f2718ca225dc6109c8bf84cd4bca1.scn"
+uid="uid://ch8shnngnp78y"
+path="res://.godot/imported/hub-wall-c.glb-4e51eb8968e5947f4d2d9807959b3167.scn"
 
 [deps]
 
-source_file="res://assets/models/props/hub-lane.glb"
-dest_files=["res://.godot/imported/hub-lane.glb-4e1f2718ca225dc6109c8bf84cd4bca1.scn"]
+source_file="res://assets/models/panels/themes/hub-wall-c.glb"
+dest_files=["res://.godot/imported/hub-wall-c.glb-4e51eb8968e5947f4d2d9807959b3167.scn"]
 
 [params]
 

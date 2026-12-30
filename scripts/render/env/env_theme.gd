@@ -7,6 +7,8 @@ const Path := preload("res://scripts/render/env/env_path.gd")
 const PANEL: Shader = preload("res://scripts/render/env/env_theme_panel.gdshader")
 const FLOOR: Shader = preload("res://scripts/render/env/env_theme_floor.gdshader")
 const LOOKS: Dictionary = Props.Later.FLOORS
+## The hideout shares this kit but is not a floor of a run.
+const HUB := preload("res://scripts/render/env/themes/hub.gd")
 const LAMP := 28
 const INK := 29
 const TOP := 0.008
@@ -17,14 +19,14 @@ static var arena := ""
 static var _floors: Dictionary = {}
 
 static func has(biome: String) -> bool:
-	return LOOKS.has(biome)
+	return LOOKS.has(biome) or biome == "hub"
 
 static func look(biome: String) -> Dictionary:
-	return LOOKS[biome].LOOK
+	return HUB.LOOK if biome == "hub" else LOOKS[biome].LOOK
 
 static func palette(biome: String) -> PackedColorArray:
 	var tones := PackedColorArray()
-	var swap: Dictionary = LOOKS[biome].TONES
+	var swap: Dictionary = HUB.TONES if biome == "hub" else LOOKS[biome].TONES
 	for key in Props.KIT_TONES:
 		tones.append(Color(str(swap.get(key, Props.KIT_TONES[key]))))
 	return tones
@@ -116,6 +118,9 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 
 static func floor_build(root: Node3D, biome: String, theme: String, outline: PackedVector2Array, fittings: Array, seed_value: int) -> void:
 	var l := look(biome)
+	if l.has("painting"):
+		_painted(root, biome, outline, l.painting)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 31 + 977
 	var bounds := Rect2(outline[0], Vector2.ZERO)
@@ -197,6 +202,29 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 		drawn.mesh = (chunks[key] as SurfaceTool).commit()
 		drawn.material_override = paint
 		root.add_child(drawn)
+
+## One painting stretched over the whole room.
+static func _painted(root: Node3D, biome: String, outline: PackedVector2Array, area: Rect2) -> void:
+	if not _floors.has(biome):
+		var paint := ShaderMaterial.new()
+		paint.shader = FLOOR
+		paint.set_shader_parameter("atlas", load("res://assets/textures/%s-floor.png" % biome))
+		paint.set_shader_parameter("gain", look(biome).get("gain", 1.0))
+		paint.set_shader_parameter("lane", 1.6)
+		_floors[biome] = paint
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var index := Geometry2D.triangulate_polygon(outline)
+	for i in range(0, index.size(), 3):
+		var tri: Array[Vector2] = [outline[index[i]], outline[index[i + 1]], outline[index[i + 2]]]
+		if (tri[1] - tri[0]).cross(tri[2] - tri[0]) < 0.0:
+			tri.reverse()
+		for p in tri:
+			EnvRoom.Tiles._put(st, p, TOP, (p - area.position) / area.size, Color(0.5, 0.0, 0.0))
+	var drawn := MeshInstance3D.new()
+	drawn.mesh = st.commit()
+	drawn.material_override = _floors[biome]
+	root.add_child(drawn)
 
 static func _floor_paint(biome: String) -> ShaderMaterial:
 	if not _floors.has(biome):

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://thg7y7aigv5h"
-path="res://.godot/imported/hub-bay-f.glb-8038624c1aab91267b96800689d5db27.scn"
+uid="uid://b53o3828pl8wd"
+path="res://.godot/imported/hub-wall-door-b.glb-0996349d23359a089f551b23006f4802.scn"
 
 [deps]
 
-source_file="res://assets/models/props/hub-bay-f.glb"
-dest_files=["res://.godot/imported/hub-bay-f.glb-8038624c1aab91267b96800689d5db27.scn"]
+source_file="res://assets/models/panels/themes/hub-wall-door-b.glb"
+dest_files=["res://.godot/imported/hub-wall-door-b.glb-0996349d23359a089f551b23006f4802.scn"]
 
 [params]
 
