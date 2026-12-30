@@ -261,7 +261,7 @@ func _show_main_menu() -> void:
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	$Hud.visible = false
 	_floor_clear_left = -1.0
-	_stop_music()
+	_music.call("play_menu")
 	_menu.call("show_menu")
 
 func _on_menu_start() -> void:
@@ -2257,10 +2257,6 @@ func _owns_cyber(cyber: Resource) -> bool:
 func _play_floor_music() -> void:
 	if _music != null:
 		_music.call("play_floor", _biome, _locked and _layout != null and _kind_for(_cell) in FIGHT_MUSIC)
-
-func _stop_music() -> void:
-	if _music != null:
-		_music.call("stop_music")
 
 ## Logs the run the moment it ends, so quitting during the summary loses nothing.
 func _end_run(won: bool, extracted: bool = false) -> void:

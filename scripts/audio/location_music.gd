@@ -1,7 +1,7 @@
 class_name LocationMusic
 extends AudioStreamPlayer
-## Plays looping music. Each floor has a calm track and a fight track, and the lounge has its own.
-## Changes crossfade. The main menu stays silent.
+## Plays looping music. Each floor has a calm track and a fight track. The main menu and the lounge have their own.
+## Changes crossfade.
 
 const DIR := "res://assets/audio/music/%s.ogg"
 const FALLBACK := "forge"
@@ -32,6 +32,12 @@ func play_floor(biome: String, fight: bool = false) -> void:
 	var id := biome if ResourceLoader.exists(DIR % (biome + "-calm")) else FALLBACK
 	current_location = id
 	play_track(id + ("-fight" if fight else "-calm"), 0.6 if fight else 1.8)
+
+
+func play_menu() -> void:
+	current_location = "menu"
+	_left.clear()
+	play_track("menu", 1.0)
 
 
 func play_lounge() -> void:
