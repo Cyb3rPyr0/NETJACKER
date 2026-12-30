@@ -5,7 +5,12 @@ render_mode cull_disabled;
 uniform sampler2D art : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float self_light = 0.6;
 
+#include "res://scripts/render/env/env_hatch.gdshaderinc"
+
 void fragment() {
+	if (in_hatch((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) {
+		discard;
+	}
 	vec4 c = texture(art, UV);
 	ALBEDO = c.rgb * 0.95;
 	EMISSION = c.rgb * 0.95 * self_light;

@@ -6,6 +6,7 @@ const PickupScript := preload("res://scripts/render/test_pickup.gd")
 const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
+const HatchScript := preload("res://scripts/render/test_hatch.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
@@ -1270,11 +1271,16 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		choices = POOL.pick_choices(2, Run.rng)
 		saved["choices"] = choices
 	var taken: int = int(saved.get("taken", -1))
-	if taken >= 0:
-		return
 	var spots: Array[Vector3] = [Vector3.LEFT * EnvInterior.ITEM_SPREAD, Vector3.RIGHT * EnvInterior.ITEM_SPREAD]
 	for i in range(mini(choices.size(), spots.size())):
 		var choice: Dictionary = choices[i]
+		var hatch: Node3D = HatchScript.new() as Node3D
+		add_child(hatch)
+		hatch.call("setup", i, _biome, spots[i])
+		_content.append(hatch)
+		if taken >= 0:
+			hatch.call("seal")
+			continue
 		var stand: Node3D = StandScript.new() as Node3D
 		var weapon_id: String = ""
 		var data: Resource = choice.get("data") as Resource
@@ -1284,7 +1290,7 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		add_child(stand)
 		stand.global_position = spots[i]
 		_content.append(stand)
-		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice})
+		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice, "hatch": hatch})
 
 func _roll_stock() -> Array:
 	var rolled: Array = []
@@ -1522,7 +1528,8 @@ func _take_choice(stand: Dictionary) -> void:
 	for other in _stands:
 		var node: Node = other.get("node") as Node
 		if node != null and is_instance_valid(node):
-			node.queue_free()
+			var chosen: bool = int(other.get("index", -1)) == index
+			node.call("lower", other.get("hatch"), chosen, 0.0 if chosen else 0.3)
 	_stands.clear()
 	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
 
