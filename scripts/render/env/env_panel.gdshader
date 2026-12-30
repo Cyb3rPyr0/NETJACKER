@@ -20,7 +20,12 @@ void vertex() {
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#include "res://scripts/render/env/env_hatch.gdshaderinc"
+
 void fragment() {
+	if (in_hatch(world_at)) {
+		discard;
+	}
 	if (dot(world_at.xz, cut.xy) < cut.z || world_at.y > ceiling) {
 		discard;
 	}

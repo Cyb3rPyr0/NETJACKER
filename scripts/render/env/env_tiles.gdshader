@@ -41,7 +41,12 @@ float guide_gap(vec2 p) {
 	return gap;
 }
 
+#include "res://scripts/render/env/env_hatch.gdshaderinc"
+
 void fragment() {
+	if (in_hatch(vec3(ground.x, 0.0, ground.y))) {
+		discard;
+	}
 	if (COLOR.g > 0.5) {
 		ALBEDO = lamp.rgb;
 		EMISSION = lamp.rgb;

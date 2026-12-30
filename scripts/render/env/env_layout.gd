@@ -68,6 +68,8 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	var store: Callable = {"forge": _forge_store, "vault": _vault_store, "clinic": _clinic_store, "undercity": _crate_pile}[biome]
 	if arena:
 		# Boss arenas keep their floor open, with supplies along the walls.
+		if biome != "forge":
+			_fill_arena()
 		if biome == "undercity":
 			_place_group(_barrel_pile)
 		for i in 3:
@@ -146,6 +148,34 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 	_small = false
 	_fill_hazards()
 	_finish()
+
+## Machinery along the walls of the later floors' arenas, round the pillars and gates already there.
+static func _fill_arena() -> void:
+	for f in EnvBiome.fittings:
+		var half: Vector2 = f.size * 0.5
+		_taken.append({"shape": _corners(f.at, f.turn, Rect2(-half, f.size))})
+		_hubs.append(f.at)
+	# Room for the exit portal, which opens opposite the way in.
+	for door in _doors:
+		var back: Vector2 = -door.position
+		var turn := atan2(float(door.dir.x), float(door.dir.y))
+		_taken.append({"shape": _corners(back, turn, Rect2(-3.2, 0.0, 6.4, 5.0))})
+	_spare = 0.4
+	_spread = true
+	match _biome:
+		"undercity":
+			for make in [_pipe_pair, func() -> Array: return _line(["pipe-pump"]), _pipe_run, func() -> Array: return _line(["pipe-manifold"]), _pipe_pair]:
+				_place_wall(make.call())
+		"clinic":
+			for make in [_pod_bay, _equip_bay, _pod_bay, _cold_store, _equip_bay]:
+				_place_group(make)
+		"vault":
+			for i in 4:
+				_place_bank()
+			_on_mat("console", "vault-ups", "")
+			_on_mat("cooler", "", "vault-battery")
+	_spread = false
+	_spare = 1.0
 
 ## Makes sure a fight has somewhere for its hazards.
 static func _fill_hazards() -> void:
@@ -292,7 +322,22 @@ static func _fill_vault(area: float) -> void:
 		_place_desk()
 	if not _on_mat("cooler", "", "vault-ups"):
 		_on_mat("cooler", "", "")
+	# Stacks of supplies out on the open floor go first, so the prop limit keeps them.
+	var held: Array[Dictionary] = props.duplicate()
+	props.clear()
+	_spread = true
+	_inward = true
+	for i in clampi(roundi(area / 140.0), 2, 5):
+		if not _place_free(_vault_stack, 2.4, 2.0):
+			_place_free(_vault_stack, 1.6, 1.4)
+	_inward = false
 	_place_group(_vault_store)
+	for i in (3 if _large else 2):
+		if props.size() + held.size() >= 18:
+			break
+		_place_group(_vault_spares)
+	_spread = false
+	props.append_array(held)
 	if props.size() < 4:
 		_small = true
 		_place_wall(_vault_store(), true)
@@ -766,6 +811,21 @@ static func _vault_store() -> Array:
 	items.append(_item("vault-ups", -0.9, 1.35))
 	items.append(_item("vault-case", 0.15, 1.2))
 	return _flip(items)
+
+## Deliveries and spare parts stacked out on the open floor.
+static func _vault_stack() -> Array:
+	var big: Array = EnvFloor._shuffled(["vault-boxes", "vault-blades", "vault-flight", "vault-battery", "vault-cases"], _rng)
+	var items := _line([big[0], big[1]], 0.15)
+	if not _small:
+		items.append(_item(big[2], -0.55, 1.6, PI))
+		items.append(_item(_pick(["vault-case", "vault-drives", "vault-ups"]), 0.8, 1.55))
+	for item in items:
+		item.yaw += _rng.randf_range(-0.1, 0.1)
+	return _flip(items)
+
+static func _vault_spares() -> Array:
+	var kinds: Array = EnvFloor._shuffled(["vault-boxes", "vault-blades", "vault-flight", "vault-battery", "vault-drives"], _rng)
+	return _line(kinds.slice(0, 2 if _small else 3), 0.15)
 
 static func _ward() -> Array:
 	# Beds stand head to the wall, each in its own bay between curtain rails.

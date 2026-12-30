@@ -6,6 +6,7 @@ const PickupScript := preload("res://scripts/render/test_pickup.gd")
 const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
+const HatchScript := preload("res://scripts/render/test_hatch.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
@@ -425,7 +426,7 @@ func _room_spec(cell: Vector2i) -> Dictionary:
 	return {"outline": outline, "doors": doors, "seed": seed_value}
 
 func _outline_for(cell: Vector2i) -> PackedVector2Array:
-	return EnvShapes.outline(_shape_for(cell))
+	return EnvShapes.outline(_shape_for(cell), _biome)
 
 func _shape_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -858,6 +859,11 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	_props.clear()
 	_debris_outline = outline
 	if EnvInterior.PROPS.has(_theme()):
+		var own: Array = EnvInterior.Special.props(_biome, _theme())
+		if not own.is_empty():
+			for prop in own:
+				_props.append({"kind": prop[0], "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
+			return
 		for prop in EnvInterior.PROPS[_theme()]:
 			var kind: String = prop[0]
 			if _biome == "undercity":
@@ -872,7 +878,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18}.get(_biome, 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:
@@ -1068,7 +1074,7 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 	var hiding: Dictionary = {}
 	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
 		for i in range(_props.size() - 1, -1, -1):
-			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases"]:
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "forge-cargo", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "clinic-box", "clinic-boxes", "vault-case", "vault-cases", "vault-boxes", "vault-flight"]:
 				hiding = _props[i]
 				_props.remove_at(i)
 				break
@@ -1265,11 +1271,16 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		choices = POOL.pick_choices(2, Run.rng)
 		saved["choices"] = choices
 	var taken: int = int(saved.get("taken", -1))
-	if taken >= 0:
-		return
 	var spots: Array[Vector3] = [Vector3.LEFT * EnvInterior.ITEM_SPREAD, Vector3.RIGHT * EnvInterior.ITEM_SPREAD]
 	for i in range(mini(choices.size(), spots.size())):
 		var choice: Dictionary = choices[i]
+		var hatch: Node3D = HatchScript.new() as Node3D
+		add_child(hatch)
+		hatch.call("setup", i, _biome, spots[i])
+		_content.append(hatch)
+		if taken >= 0:
+			hatch.call("seal")
+			continue
 		var stand: Node3D = StandScript.new() as Node3D
 		var weapon_id: String = ""
 		var data: Resource = choice.get("data") as Resource
@@ -1279,7 +1290,7 @@ func _spawn_item_room(saved: Dictionary) -> void:
 		add_child(stand)
 		stand.global_position = spots[i]
 		_content.append(stand)
-		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice})
+		_stands.append({"node": stand, "kind": "item", "index": i, "choice": choice, "hatch": hatch})
 
 func _roll_stock() -> Array:
 	var rolled: Array = []
@@ -1517,7 +1528,8 @@ func _take_choice(stand: Dictionary) -> void:
 	for other in _stands:
 		var node: Node = other.get("node") as Node
 		if node != null and is_instance_valid(node):
-			node.queue_free()
+			var chosen: bool = int(other.get("index", -1)) == index
+			node.call("lower", other.get("hatch"), chosen, 0.0 if chosen else 0.3)
 	_stands.clear()
 	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
 

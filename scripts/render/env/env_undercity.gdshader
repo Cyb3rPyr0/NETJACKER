@@ -85,7 +85,12 @@ void vertex() {
 	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
+#include "res://scripts/render/env/env_hatch.gdshaderinc"
+
 void fragment() {
+	if (in_hatch(world_at)) {
+		discard;
+	}
 	if (dot(world_at.xz, cut.xy) < cut.z || world_at.y > ceiling) {
 		discard;
 	}

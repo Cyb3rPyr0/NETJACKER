@@ -32,7 +32,9 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String) -> vo
 		light.omni_range = kind.reach
 		light.shadow_enabled = false
 		root.add_child(light)
-		if theme == "undercity" and lamp.at.y > 1.4:
+		if lamp.has("colour"):
+			light.light_color = lamp.colour
+		elif theme == "undercity" and lamp.at.y > 1.4:
 			light.light_color = Color(1.0, 0.58, 0.24)
 			light.light_energy = 4.2
 			light.omni_range = 8.5
@@ -98,13 +100,21 @@ static func _sconce(root: Node3D, at: Vector3) -> void:
 	if flat.length() > 0.1:
 		model.rotation.y = atan2(flat.x, flat.z)
 	model.scale = Vector3.ONE * 1.45
-	var flame := MeshInstance3D.new()
-	flame.name = "flame"
-	flame.mesh = _flame_cards()
+	flame(model, Vector3.ZERO, 1.0, at)
+	root.add_child(model)
+
+## Animated fire, as in a sconce or a brazier.
+static func flame(parent: Node3D, at: Vector3, size: float = 1.0, seed_at: Vector3 = Vector3.INF) -> void:
+	if seed_at == Vector3.INF:
+		seed_at = at
+	var fire := MeshInstance3D.new()
+	fire.name = "flame"
+	fire.mesh = _flame_cards()
+	fire.position = at
+	fire.scale = Vector3.ONE * size
 	var paint := ShaderMaterial.new()
 	paint.shader = FLAME
-	paint.set_shader_parameter("seed", at.x * 0.7 + at.z * 1.3)
-	flame.material_override = paint
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	model.add_child(flame)
-	root.add_child(model)
+	paint.set_shader_parameter("seed", seed_at.x * 0.7 + seed_at.z * 1.3)
+	fire.material_override = paint
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(fire)
