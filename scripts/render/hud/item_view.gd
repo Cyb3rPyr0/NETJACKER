@@ -67,6 +67,17 @@ func show_item(data: Resource) -> void:
 		holder.add_child(chip)
 	else:
 		return
+	_frame(holder, room, 1.15 if PartLook.has(id) else 1.5)
+
+## Shows the bare frame part of a slot.
+func show_frame(slot: String) -> void:
+	clear()
+	var holder := Node3D.new()
+	turn.add_child(holder)
+	holder.add_child(PartLook.build_in(slot, "frame"))
+	_frame(holder, 0.95, 1.15)
+
+func _frame(holder: Node3D, room: float, tint: float) -> void:
 	var box := _bounds(holder)
 	holder.position = -box.get_center()
 	var aspect := float(_view.size.x) / float(_view.size.y)
@@ -79,7 +90,7 @@ func show_item(data: Resource) -> void:
 			if paint != null:
 				paint.set_shader_parameter("room_lit", false)
 			if paint != null and paint.next_pass != null:
-				paint.set_shader_parameter("tint", Vector3.ONE * (1.15 if PartLook.has(id) else 1.5))
+				paint.set_shader_parameter("tint", Vector3.ONE * tint)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if _still else SubViewport.UPDATE_ALWAYS
 
 ## Takes up new weapon colours without rebuilding the model.

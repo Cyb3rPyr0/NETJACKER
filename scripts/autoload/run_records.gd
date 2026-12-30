@@ -11,26 +11,26 @@ const SHOWN := 5
 const PISTOL := "res://data/weapons/pistol.tres"
 ## What the weapons bench sells, and its price in data.
 const BENCH: Dictionary = {
-	"res://data/weapons/mac10.tres": 20,
-	"res://data/weapons/katana.tres": 30,
-	"res://data/weapons/ak47.tres": 40,
+	"res://data/weapons/mac10.tres": 30,
+	"res://data/weapons/katana.tres": 40,
+	"res://data/weapons/ak47.tres": 50,
 }
 ## Basic body mods the assembly table sells, two per slot, and their price in data.
 const MODS: Dictionary = {
-	"res://data/parts/hard_hat.tres": 10,
-	"res://data/parts/relay_mast.tres": 10,
-	"res://data/parts/marksman_head.tres": 15,
-	"res://data/parts/broker_head.tres": 10,
-	"res://data/parts/capacitor_chest.tres": 10,
-	"res://data/parts/medic_vest.tres": 15,
-	"res://data/parts/brawler_arms.tres": 10,
-	"res://data/parts/loader_arms.tres": 10,
-	"res://data/parts/nimble_hands.tres": 15,
-	"res://data/parts/salvager_claws.tres": 10,
-	"res://data/parts/runner_legs.tres": 10,
-	"res://data/parts/spring_legs.tres": 10,
-	"res://data/parts/glide_skates.tres": 10,
-	"res://data/parts/shock_boots.tres": 10,
+	"res://data/parts/hard_hat.tres": 20,
+	"res://data/parts/relay_mast.tres": 20,
+	"res://data/parts/marksman_head.tres": 20,
+	"res://data/parts/broker_head.tres": 20,
+	"res://data/parts/capacitor_chest.tres": 20,
+	"res://data/parts/medic_vest.tres": 20,
+	"res://data/parts/brawler_arms.tres": 20,
+	"res://data/parts/loader_arms.tres": 20,
+	"res://data/parts/nimble_hands.tres": 20,
+	"res://data/parts/salvager_claws.tres": 20,
+	"res://data/parts/runner_legs.tres": 20,
+	"res://data/parts/spring_legs.tres": 20,
+	"res://data/parts/glide_skates.tres": 20,
+	"res://data/parts/shock_boots.tres": 20,
 }
 ## Data a boss drops, and the extra for each floor behind it.
 const BOSS_DATA := 10
@@ -289,6 +289,11 @@ func toggle_mod(path: String) -> bool:
 		fitted[slot] = path
 	_store()
 	return true
+
+## Goes back to the default part in a slot.
+func unfit(slot: String) -> void:
+	if fitted.erase(slot):
+		_store()
 
 func start_mods() -> Array:
 	return fitted.values()

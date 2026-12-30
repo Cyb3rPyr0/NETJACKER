@@ -21,10 +21,14 @@ static func has(id: String) -> bool:
 
 ## The part centred on the origin. `tip` leans it back for a camera above.
 static func build(id: String, tip: float = 0.0) -> Node3D:
-	var slot := Parts.slot_of(id)
-	if not _built.has(id):
-		_built[id] = _make(slot, id)
-	var made: Dictionary = _built[id]
+	return build_in(Parts.slot_of(id), id, tip)
+
+## As `build`, for parts that share an id across slots, such as the frame.
+static func build_in(slot: String, id: String, tip: float = 0.0) -> Node3D:
+	var key := slot + "/" + id
+	if not _built.has(key):
+		_built[key] = _make(slot, id)
+	var made: Dictionary = _built[key]
 	var holder := Node3D.new()
 	var lean := Node3D.new()
 	lean.rotation.x = tip

@@ -13,6 +13,8 @@ const BodyView := preload("res://scripts/render/hud/body_view.gd")
 const Paint := preload("res://scripts/render/paint.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const ICON := Vector2i(120, 96)
+## Followed by a slot, names that slot's default part.
+const DEFAULT := "default:"
 
 var player: Node
 var _assembly := false
@@ -48,6 +50,7 @@ var _text: Label
 var _act: Button
 var _purse: Label
 var _status: Label
+var _mouse := false
 func _ready() -> void:
 	super()
 	_stage.position = Vector2(30, 22)
@@ -82,7 +85,7 @@ func open(assembly := false) -> void:
 	_assembly = assembly
 	_colours = false
 	_channel = "primary"
-	_focus = Records.MODS.keys()[0] if assembly else Run.records.loadout
+	_focus = str(Run.records.fitted.get("hat", DEFAULT + "hat")) if assembly else Run.records.loadout
 	_said = ""
 	_guns = [load(Records.PISTOL)]
 	for w in POOL.weapons:
@@ -197,7 +200,9 @@ func _show_stage() -> void:
 
 func _dress(trying := "") -> void:
 	var worn := Parts.worn(Records.items({"chips": Run.records.start_mods()}, "chips"))
-	if trying != "":
+	if trying.begins_with(DEFAULT):
+		worn.erase(_slot_of(trying))
+	elif trying != "":
 		var mod := load(trying) as ChipData
 		worn[mod.part_slot] = mod.id
 	_body.dress(worn)
@@ -303,23 +308,21 @@ func _use(path: String) -> void:
 # Body mods
 
 func _build_mods() -> Control:
-	_note(page, "Mods bought here are yours for good. Fit one per slot and every run starts with them.", Art.DIM, 15)
+	_note(page, "Mods bought here are yours for good. Fit one part per slot and every run starts with them.", Art.DIM, 15)
 	var list := _scroll(page)
 	list.add_theme_constant_override("separation", 3)
 	var row: HBoxContainer
 	var slot := ""
 	for path: String in Records.MODS:
-		var mod := load(path) as ChipData
-		if mod.part_slot != slot:
-			slot = mod.part_slot
-			row = _row(list, 8)
-			var tag := Art.slant(str(Sheet.SLOT_NAMES.get(slot, slot)), 15, Art.DIM)
-			tag.custom_minimum_size.x = 70
+		if _slot_of(path) != slot:
+			slot = _slot_of(path)
+			row = _row(list, 6)
+			var tag := Art.slant(str(Sheet.SLOT_NAMES.get(slot, slot)), 14, Art.DIM)
+			tag.custom_minimum_size.x = 58
 			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			row.add_child(tag)
-		var cell := _mod_cell(path, mod)
-		row.add_child(cell)
-		_cells[path] = cell
+			_mod_cell(row, DEFAULT + slot)
+		_mod_cell(row, path)
 	var info := _row(page, 10)
 	info.custom_minimum_size.y = 64
 	var words := _col(info, 0)
@@ -334,50 +337,70 @@ func _build_mods() -> Control:
 	_pick(_focus)
 	return _cells[_focus]
 
+func _slot_of(path: String) -> String:
+	return path.trim_prefix(DEFAULT) if path.begins_with(DEFAULT) else (load(path) as ChipData).part_slot
+
+func _title_of(path: String) -> String:
+	if path.begins_with(DEFAULT):
+		var slot := _slot_of(path)
+		return "NO HAT" if slot == "hat" else "FRAME " + str(Sheet.SLOT_NAMES[slot])
+	return (load(path) as ChipData).display_name.to_upper()
+
+func _owned(path: String) -> bool:
+	return path.begins_with(DEFAULT) or Run.records.owned_mods.has(path)
+
 func _fitted(path: String) -> bool:
+	if path.begins_with(DEFAULT):
+		return not Run.records.fitted.has(_slot_of(path))
 	return Run.records.fitted.values().has(path)
 
-func _mod_cell(path: String, mod: ChipData) -> Button:
+func _mod_cell(row: Control, path: String) -> void:
 	var cell := _bare(Vector2(0, 62 if touch else 50))
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title := _title_of(path)
+	var plain := path.begins_with(DEFAULT)
+	var empty := plain and str(Parts.FRAME.get(_slot_of(path), "")) == ""
 	cell.draw.connect(func() -> void:
 		var r: Records = Run.records
 		var box := Rect2(Vector2.ONE, cell.size - Vector2.ONE * 2)
 		var shape := Art.cut(box, 8)
 		var on := _fitted(path)
-		var owned := r.owned_mods.has(path)
-		var price := int(Records.MODS[path])
+		var owned := _owned(path)
+		var price := int(Records.MODS.get(path, 0))
 		if on:
 			cell.draw_colored_polygon(shape, Color(Art.CYAN, 0.18))
 		Art.ring(cell, shape, Art.CYAN if on else Color(Art.DIM, 0.28), 2.0 if on else 1.5)
 		if path == _focus:
 			Art.brackets(cell, box, 14, Art.PINK, 3.0)
 		var mid := cell.size.y * 0.5
-		_write(cell, Vector2(70, mid - 2), mod.display_name.to_upper(), 16, Art.CYAN if on else Art.GOLD, Art.FONT_SLANT)
-		var state := "FITTED" if on else ("OWNED" if owned else "%d DATA" % price)
-		var tint := Art.CYAN if on else (GOOD if owned else (Art.VIOLET if r.data >= price else Color(Art.VIOLET, 0.55)))
-		_write(cell, Vector2(70, mid + 16), state, 13, tint, Art.FONT_BOLD))
-	var pic := Art.icon(_icons.get(path), 0)
-	pic.position = Vector2(8, 3)
-	pic.size = Vector2(56, cell.custom_minimum_size.y - 6)
-	cell.add_child(pic)
-	if pic.texture == null:
-		_waiting[path] = pic
-		_queue.append(path)
-		if not _baking:
-			_bake.call_deferred()
+		if empty:
+			cell.draw_arc(Vector2(28, mid), 11, 0, TAU, 32, Color(Art.DIM, 0.6), 2.5, true)
+			cell.draw_line(Vector2(20, mid + 8), Vector2(36, mid - 8), Color(Art.DIM, 0.6), 2.5, true)
+		_write(cell, Vector2(56, mid - 2), title, 15, Art.CYAN if on else (Art.PALE if plain else Art.GOLD), Art.FONT_SLANT)
+		var state := "FITTED" if on else ("DEFAULT" if plain else ("OWNED" if owned else "%d DATA" % price))
+		var tint := Art.CYAN if on else (Art.DIM if plain else (GOOD if owned else (Art.VIOLET if r.data >= price else Color(Art.VIOLET, 0.55))))
+		_write(cell, Vector2(56, mid + 16), state, 13, tint, Art.FONT_BOLD))
+	if not empty:
+		var pic := Art.icon(_icons.get(path), 0)
+		pic.position = Vector2(5, 3)
+		pic.size = Vector2(46, cell.custom_minimum_size.y - 6)
+		cell.add_child(pic)
+		if pic.texture == null:
+			_waiting[path] = pic
+			_queue.append(path)
+			if not _baking:
+				_bake.call_deferred()
 	if not touch:
 		cell.focus_entered.connect(_pick.bind(path))
 		cell.mouse_entered.connect(cell.grab_focus)
 	cell.pressed.connect(func() -> void:
-		# Pressing the chosen mod fits or removes it. Buying with a pointer takes the button below.
-		if path == _focus and (Run.records.owned_mods.has(path) or not (_mouse or touch)):
+		# Pressing the chosen part fits or removes it. Buying with a pointer takes the button below.
+		if path == _focus and (_owned(path) or not (_mouse or touch)):
 			_use_mod(path)
 		else:
 			_pick(path))
-	return cell
-
-var _mouse := false
+	row.add_child(cell)
+	_cells[path] = cell
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
@@ -386,18 +409,18 @@ func _input(event: InputEvent) -> void:
 		_mouse = false
 	super(event)
 
-## Shows a mod on the robot before it is bought or fitted.
+## Shows a part on the robot before it is bought or fitted.
 func _pick(path: String) -> void:
 	if path != _focus:
 		_say("")
 	_focus = path
-	var mod := load(path) as ChipData
 	var r: Records = Run.records
-	var price := int(Records.MODS[path])
-	_name.text = mod.display_name.to_upper()
-	_text.text = mod.description
-	var owned := r.owned_mods.has(path)
-	_act.text = "REMOVE" if _fitted(path) else ("FIT" if owned else "BUY  %d DATA" % price)
+	var price := int(Records.MODS.get(path, 0))
+	var plain := path.begins_with(DEFAULT)
+	_name.text = _title_of(path)
+	_text.text = "Default. No effect." if plain else (load(path) as ChipData).description
+	var owned := _owned(path)
+	_act.text = ("IN USE" if plain else "REMOVE") if _fitted(path) else ("FIT" if owned else "BUY  %d DATA" % price)
 	_act.add_theme_color_override("font_color", Art.DIM if owned or r.data >= price else Color(Art.DIM, 0.5))
 	_act.queue_redraw()
 	for cell: Button in _cells.values():
@@ -406,8 +429,14 @@ func _pick(path: String) -> void:
 
 func _use_mod(path: String) -> void:
 	var r: Records = Run.records
-	var title := (load(path) as ChipData).display_name.to_upper()
-	if r.owned_mods.has(path):
+	var title := _title_of(path)
+	if path.begins_with(DEFAULT):
+		if _fitted(path):
+			return
+		r.unfit(_slot_of(path))
+		Sfx.cue(self, "install", -6.0)
+		_say("%s FITTED" % title)
+	elif r.owned_mods.has(path):
 		r.toggle_mod(path)
 		Sfx.cue(self, "install" if _fitted(path) else "ui-back", -6.0)
 		_say("%s %s" % [title, "FITTED" if _fitted(path) else "REMOVED"])
@@ -431,7 +460,10 @@ func _bake() -> void:
 	_baking = true
 	while not _queue.is_empty():
 		var path: String = _queue.pop_front()
-		_baker.show_item(load(path))
+		if path.begins_with(DEFAULT):
+			_baker.show_frame(_slot_of(path))
+		else:
+			_baker.show_item(load(path))
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var image := (_baker.get("_view") as SubViewport).get_texture().get_image()
