@@ -52,6 +52,15 @@ const DETAILED: Dictionary = {
 	"vent-a": "plain", "vent-b": "plain", "vent-c": "plain",
 }
 const DETAIL_Y := 0.0955
+## Paint of the warm inside of a vent, known to env_panel.gdshader.
+const EMBER := 9
+## Modelled grate tiles: the dark bed as [x, z, half width, half depth], whether its bars run along x,
+## and the gap between its bars.
+const GRATES: Dictionary = {
+	"b": [0.0, 0.0, 0.56, 0.54, false, 0.21],
+	"2x4-a": [0.0, 0.0, 0.53, 1.55, true, 0.45],
+	"4x4-b": [0.0, -0.15, 1.15, 0.7, false, 0.45],
+}
 ## How far Forge floor tones are pulled toward the middle grey, so the floor sits behind the props.
 const CALM := 0.25
 const CALM_INK := 0.016
@@ -127,7 +136,50 @@ static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
 		if not _meshes.has(id):
 			_meshes[id] = _plain(PLAIN[id])
 		return _meshes[id]
+	if GRATES.has(id) and biome == "forge":
+		var key := "grate-" + id + str(lit)
+		if not _meshes.has(key):
+			_meshes[key] = _grate(id, lit)
+		return _meshes[key]
 	return _mesh("floor-" + id, Vector3.UP, lit)
+
+static func _grate(id: String, lit: bool) -> ArrayMesh:
+	var st := _build_into("floor-" + id, Vector3.UP, lit)
+	var g: Array = GRATES[id]
+	var c := Vector2(g[0], g[1])
+	var h := Vector2(g[2], g[3])
+	var along_x: bool = g[4]
+	var gap: float = g[5]
+	var wide := gap > 0.3
+	_ember(st, c, h, 0.095, 0.6 if wide else 0.8)
+	if wide:
+		# Extra bars close the wide gaps, so the glow stays inside the grate.
+		var reach: float = h.y if along_x else h.x
+		var count := floori(reach / (gap / 3.0))
+		for i in range(-count, count + 1):
+			if i % 3 == 0:
+				continue
+			var o := i * gap / 3.0
+			if along_x:
+				_flat(st, c + Vector2(0, o), Vector2(h.x - 0.03, 0.04), 0.098, 4)
+			else:
+				_flat(st, c + Vector2(o, 0), Vector2(0.04, h.y - 0.05), 0.098, 4)
+	else:
+		for i in 6:
+			_flat(st, c + Vector2((i - 2.5) * gap, 0), Vector2(0.035, h.y - 0.02), 0.098, 4)
+	return st.commit()
+
+## The floor of a vent, warmest in the middle.
+static func _ember(st: SurfaceTool, c: Vector2, h: Vector2, y: float, heat: float = 1.0) -> void:
+	var n := 4
+	for i in n:
+		for j in n:
+			for k in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var u := Vector2(i + k.x, j + k.y) / n * 2.0 - Vector2.ONE
+				var warm := (1.0 - 0.75 * smoothstep(0.2, 1.15, u.length())) * heat
+				st.set_color(Color8(EMBER * 16, roundi(warm * 255.0), 0))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(c.x + u.x * h.x, y, c.y + u.y * h.y))
 
 static func _plain(plates: Array) -> ArrayMesh:
 	return _plain_into(plates).commit()
@@ -220,7 +272,8 @@ static func _detailed(id: String) -> ArrayMesh:
 			for i in 4:
 				for j in 4:
 					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24), Vector2(0.08, 0.08), y + 0.004, 4)
-					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24 - 0.02), Vector2(0.08, 0.06), y + 0.006, INK)
+					var near := 1.0 - Vector2(i - 1.5, j - 1.5).length() * 0.25
+					_ember(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24 - 0.02), Vector2(0.08, 0.06), y + 0.006, near)
 	return st.commit()
 
 ## A small grille sunk into a plate: a rim, a dark well and `slats` bars across it.
@@ -228,12 +281,12 @@ static func _vent(st: SurfaceTool, c: Vector2, h: Vector2, slats: int) -> void:
 	var y := DETAIL_Y
 	_flat(st, c, h + Vector2(0.05, 0.05), y, INK)
 	_flat(st, c, h + Vector2(0.035, 0.035), y + 0.002, 3)
-	_flat(st, c, h, y + 0.004, INK)
+	_ember(st, c, h, y + 0.004)
 	var pitch := h.y * 2.0 / slats
 	for i in slats:
 		var z := c.y - h.y + (i + 0.5) * pitch
-		_flat(st, Vector2(c.x, z), Vector2(h.x - 0.02, pitch * 0.24), y + 0.006, 1)
-		_flat(st, Vector2(c.x, z - pitch * 0.16), Vector2(h.x - 0.02, pitch * 0.08), y + 0.008, 2)
+		_flat(st, Vector2(c.x, z), Vector2(h.x, pitch * 0.26), y + 0.006, 1)
+		_flat(st, Vector2(c.x, z - pitch * 0.16), Vector2(h.x, pitch * 0.08), y + 0.008, 2)
 	if h.x > 0.3:
 		_flat(st, c, Vector2(0.02, h.y), y + 0.01, 3)
 
@@ -302,8 +355,9 @@ static func crusher_pad(count: int) -> ArrayMesh:
 		_flat(st, Vector2(0, z), Vector2(1.94, 0.93), y + 0.002, 2)
 		for s in [-1.0, 1.0]:
 			_flat(st, Vector2(s * 2.24, z), Vector2(0.16, 0.7), y, INK)
+			_ember(st, Vector2(s * 2.24, z), Vector2(0.13, 0.67), y + 0.001, 0.55)
 			for g in 7:
-				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.04), y + 0.002, 1)
+				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.06), y + 0.002, 1)
 	_meshes[key] = st.commit()
 	return _meshes[key]
 
