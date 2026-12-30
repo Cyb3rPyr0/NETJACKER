@@ -51,13 +51,13 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 	host.add_child(effect)
 	effect.global_position = at
 	match kind:
-		"boxes-a":
-			effect._burst_open(turn, push)
-		"boxes-b":
-			effect._knock_down(turn, push)
+		"boxes-a", "wood-crate":
+			effect._burst_open(kind, turn, push)
+		"boxes-b", "wood-stack":
+			effect._knock_down(kind, turn, push)
 		"boxes-c":
 			effect._chain_pop(turn, push)
-		"oil-barrel":
+		"oil-barrel", "toxic-barrel":
 			effect._spill(push)
 		"explosive-barrel":
 			effect._fireball(blast)
@@ -65,23 +65,23 @@ static func spawn(host: Node, kind: String, at: Vector3, turn: float, push: Vect
 			effect._dust(Vector3.ZERO, 9, 0.5, 2.1)
 
 ## Single crate: the lid jumps straight up and the four sides fall open.
-func _burst_open(turn: float, push: Vector3) -> void:
-	var crate: Array = _placed(Models.PROPS["boxes-a"]["crates"][0], turn)
+func _burst_open(kind: String, turn: float, push: Vector3) -> void:
+	var crate: Array = _placed(Models.PROPS[kind]["crates"][0], turn)
 	_flash(crate[0], 1.3, 6.0, 0.11, DUST[0])
-	_shatter(crate, push * 0.6, 1.0, true)
+	_shatter(crate, push * 0.6, 1.0, true, "wood" if kind.begins_with("wood") else "polymer")
 	_dust(crate[0] * Vector3(1, 0, 1), 7, 0.55, 1.6)
 
 ## Stack of two: the bottom crate breaks at once, the top one is knocked off and breaks where it lands.
-func _knock_down(turn: float, push: Vector3) -> void:
-	var crates: Array = Models.PROPS["boxes-b"]["crates"]
+func _knock_down(kind: String, turn: float, push: Vector3) -> void:
+	var crates: Array = Models.PROPS[kind]["crates"]
 	var low: Array = _placed(crates[0], turn)
 	var top: Array = _placed(crates[1], turn)
 	_flash(low[0], 1.2, 5.0, 0.10, DUST[0])
-	_shatter(low, push * 0.5, 0.8, false)
+	_shatter(low, push * 0.5, 0.8, false, "wood" if kind.begins_with("wood") else "polymer")
 	_dust(low[0] * Vector3(1, 0, 1), 5, 0.5, 1.4)
 	var whole := Node3D.new()
 	var size: Vector3 = top[1]
-	whole.add_child(_box(size, "polymer", Vector3.ZERO))
+	whole.add_child(_box(size, "wood" if kind.begins_with("wood") else "polymer", Vector3.ZERO))
 	whole.add_child(_box(Vector3(size.x * 1.03, 0.05, size.z * 1.03), "gun", Vector3(0.0, size.y * 0.5, 0.0)))
 	whole.add_child(_box(Vector3(size.x * 0.56, size.y * 0.46, 0.02), "dark", Vector3(0.0, 0.0, size.z * 0.5)))
 	whole.add_child(_box(Vector3(0.05, 0.03, 0.05), "orange", Vector3(-0.18, size.y * 0.5 + 0.03, 0.14)))
@@ -171,7 +171,7 @@ func _placed(crate: Array, turn: float) -> Array:
 	return [(crate[0] as Vector3).rotated(Vector3.UP, turn), crate[1], turn + deg_to_rad(float(crate[2]))]
 
 ## Breaks one crate, given as [centre, size, yaw], into planks, a lid and corner caps.
-func _shatter(crate: Array, push: Vector3, force: float, fall_open: bool) -> void:
+func _shatter(crate: Array, push: Vector3, force: float, fall_open: bool, paint: String = "polymer") -> void:
 	var centre: Vector3 = crate[0]
 	var size: Vector3 = crate[1]
 	var turn: float = crate[2]
@@ -184,7 +184,7 @@ func _shatter(crate: Array, push: Vector3, force: float, fall_open: bool) -> voi
 			var tall: float = size.y / rows
 			var up: float = (row + 0.5) * tall - size.y * 0.5
 			var plank := Node3D.new()
-			plank.add_child(_box(Vector3(wide * 0.94, tall * 0.92, 0.035), "polymer", Vector3.ZERO))
+			plank.add_child(_box(Vector3(wide * 0.94, tall * 0.92, 0.035), paint, Vector3.ZERO))
 			plank.add_child(_box(Vector3(wide * 0.56, tall * 0.5, 0.05), "dark", Vector3.ZERO))
 			var speed: Vector3 = out * randf_range(1.5, 2.4) * force + push + Vector3.UP * (randf_range(0.4, 1.0) if fall_open else randf_range(1.2, 3.0)) * force
 			var spin: Vector3 = out.cross(Vector3.DOWN) * (4.2 if fall_open else randf_range(4.0, 9.0)) + Vector3(0.0, 0.0 if fall_open else randf_range(-4.0, 4.0), 0.0)

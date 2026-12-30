@@ -40,6 +40,11 @@ const GREYS: Dictionary = {
 	"black": ["030303", "060606", "090909", "0c0c0c"],
 	"orange": ["fba21c", "fba21c", "fba21c", "fba21c"],
 	"water": ["07140e", "0c2218", "123024", "1a4030"],
+	"wood": ["3a2414", "5a3a20", "7a5230", "9a6c40"],
+	"wooddark": ["24160c", "3a2414", "52341c", "6a4628"],
+	"woodlight": ["6a4a2c", "8a6440", "a88054", "c09868"],
+	"toxic": ["143010", "1e4a16", "2c6a1e", "3c8a28"],
+	"toxiclight": ["3c8a28", "58b034", "74d048", "96e868"],
 }
 ## Materials that shine by themselves: no ink line and no tint.
 const LIT: Array[String] = ["cyan", "orange", "amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue"]

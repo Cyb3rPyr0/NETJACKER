@@ -71,6 +71,10 @@ const TALK_RANGE: float = 2.6
 const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
 const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
 const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
+const SEWER_FIGHT: Array[String] = ["wood-crate", "wood-stack", "wood-crate", "toxic-barrel"]
+const SEWER_EXTRA: Array[String] = ["wood-crate", "wood-stack"]
+const SEWER_QUIET: Array[String] = ["wood-stack", "wood-crate"]
+const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
 const BLAST_PLAYER_DAMAGE: int = 2
 const BLAST_CHAIN_DELAY: float = 0.14
@@ -847,18 +851,26 @@ func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fig
 	_props.clear()
 	if EnvInterior.PROPS.has(_theme()):
 		for prop in EnvInterior.PROPS[_theme()]:
-			_props.append({"kind": prop[0], "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
+			var kind: String = prop[0]
+			if _biome == "undercity":
+				if kind.begins_with("boxes"):
+					kind = "wood-stack" if kind != "boxes-a" else "wood-crate"
+				elif kind == "oil-barrel" or kind == "explosive-barrel":
+					continue
+			_props.append({"kind": kind, "at": Vector3(prop[1], 0.0, prop[2]), "turn": prop[3]})
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
-	var kinds: Array[String] = QUIET_PROPS.duplicate()
+	var sewer: bool = _biome == "undercity"
+	var kinds: Array[String] = (SEWER_QUIET if sewer else QUIET_PROPS).duplicate()
 	if fight:
-		kinds = FIGHT_PROPS.duplicate()
+		kinds = (SEWER_FIGHT if sewer else FIGHT_PROPS).duplicate()
+		var extra: Array[String] = SEWER_EXTRA if sewer else EXTRA_PROPS
 		for i in rng.randi_range(0, 2):
-			kinds.append(EXTRA_PROPS[rng.randi_range(0, EXTRA_PROPS.size() - 1)])
+			kinds.append(extra[rng.randi_range(0, extra.size() - 1)])
 	var bounds := _outline_bounds(outline)
 	for kind in kinds:
-		var by_wall: bool = kind.begins_with("boxes")
+		var by_wall: bool = kind.begins_with("boxes") or kind.begins_with("wood")
 		for _try in range(60):
 			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
 			var turn: float = rng.randf_range(-0.5, 0.5)
@@ -873,6 +885,8 @@ func _prop_fits(at: Vector2, outline: PackedVector2Array, doors: Array, by_wall:
 		return false
 	var wall: float = EnvShapes.wall_distance(outline, at)
 	if wall < 0.85 or (by_wall and wall > 1.7):
+		return false
+	if EnvFloor.in_water(at):
 		return false
 	if at.distance_to(Vector2(_stash.x, _stash.z)) < 1.6:
 		return false
@@ -906,7 +920,7 @@ func _spawn_breakables(saved: Dictionary) -> void:
 		prop.smashed.connect(_on_smashed.bind(id))
 		_content.append(prop)
 
-func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
+func _on_smashed(at: Vector3, oil: bool, acid: bool, id: String) -> void:
 	var saved: Dictionary = _room_state()
 	var broken: Array = saved.get("broken", [])
 	if not broken.has(id):
@@ -917,6 +931,8 @@ func _on_smashed(at: Vector3, oil: bool, id: String) -> void:
 		slicks.append(at)
 		saved["slicks"] = slicks
 		_spawn_slick(at, true)
+	if acid:
+		_spawn_acid(at)
 	_state[_cell] = saved
 
 ## The locked door the player stands at, or nothing.
@@ -1540,6 +1556,12 @@ func _beside_solid(at: Vector3) -> Vector3:
 
 func _spawn_item(at: Vector3, choice: Dictionary) -> void:
 	_spawn_pickup(at, "item", 1, choice, true)
+
+func _spawn_acid(at: Vector3) -> void:
+	var acid: Area3D = AcidScript.new() as Area3D
+	add_child(acid)
+	acid.call("place", at)
+	_content.append(acid)
 
 func _spawn_slick(at: Vector3, fresh: bool = false) -> void:
 	var slick: Area3D = SlickScript.new() as Area3D

@@ -21,6 +21,15 @@ const PROPS: Dictionary = {
 	"oil-barrel": {"model": preload("res://assets/models/props/oil-barrel.glb"), "solid": Vector3(0.62, 0.9, 0.62), "health": 2.0},
 	"secret": {"model": preload("res://assets/models/props/cabinet.glb"), "solid": Vector3(0.9, 1.1, 0.54), "health": 3.0},
 	"explosive-barrel": {"model": preload("res://assets/models/props/explosive-barrel.glb"), "solid": Vector3(0.7, 0.9, 0.7), "health": 2.0},
+	"wood-crate": {
+		"model": preload("res://assets/models/props/wood-crate.glb"), "solid": Vector3(0.78, 0.72, 0.78), "health": 2.0,
+		"crates": [[Vector3(0.0, 0.34, 0.0), Vector3(0.72, 0.64, 0.72), 0.0]],
+	},
+	"wood-stack": {
+		"model": preload("res://assets/models/props/wood-stack.glb"), "solid": Vector3(0.86, 1.05, 0.72), "health": 3.0,
+		"crates": [[Vector3(0.0, 0.28, 0.0), Vector3(0.78, 0.52, 0.64), 0.0], [Vector3(0.06, 0.78, 0.04), Vector3(0.58, 0.46, 0.50), 14.0]],
+	},
+	"toxic-barrel": {"model": preload("res://assets/models/props/toxic-barrel.glb"), "solid": Vector3(0.66, 0.96, 0.66), "health": 2.0},
 }
 
 static func build(kind: String) -> Node3D:

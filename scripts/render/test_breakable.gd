@@ -9,7 +9,7 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 const BLAST_RADIUS: float = 2.6
 const SHAKE_TIME: float = 0.16
 
-signal smashed(at: Vector3, oil: bool)
+signal smashed(at: Vector3, oil: bool, acid: bool)
 
 var kind: String = "boxes-a"
 var health: float = 2.0
@@ -59,7 +59,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 	health = 0.0
 	var at: Vector3 = global_position
 	var room: Node = get_parent()
-	smashed.emit(at, kind == "oil-barrel")
+	smashed.emit(at, kind == "oil-barrel", kind == "toxic-barrel")
 	BreakFx.spawn(room, _model(), at, rotation.y, Vector3(dir.x, 0.0, dir.y).limit_length(1.0) * 1.6, BLAST_RADIUS)
 	var sound: AudioStreamPlayer = Sfx.play(room, Sfx.SHOT if kind == "explosive-barrel" else Sfx.HIT, "BreakSfx")
 	if sound != null:
@@ -71,7 +71,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 			_tell(room, "spawn_secret_loot", [at])
 		"explosive-barrel":
 			_tell(room, "barrel_blast", [at, BLAST_RADIUS])
-		"oil-barrel":
+		"oil-barrel", "toxic-barrel":
 			pass
 		_:
 			_tell(room, "spawn_break_drop", [at, kind == "boxes-c"])

@@ -8,7 +8,7 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const Culvert := preload("res://scripts/render/env/env_culvert.gd")
 const MODELS: Dictionary = {
 	"furnace": "forge-furnace", "press": "forge-press", "arm": "forge-arm",
-	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "server": "vault-rack",
+	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "pipe": "sewer-pipe", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
 	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
@@ -463,7 +463,9 @@ static func dress(root: Node3D, biome: String, outline: PackedVector2Array, door
 		var yaw: float = rad_to_deg(atan2(-at.x, -at.z))
 		match biome:
 			"undercity":
-				_place(root, "pipe" if i % 2 == 0 else "hatch", at, yaw, Vector3(1.8, 1.1, 0.6), solid, biome)
+				var fitting: String = ["pipe", "hatch", "valve"][i % 3]
+				var size := Vector3(0.7, 1.0, 0.7) if fitting == "valve" else Vector3(1.8, 1.1, 0.6)
+				_place(root, fitting, at, yaw, size, solid, biome)
 			"clinic":
 				_place(root, "bed" if i % 2 == 0 else "cabinet", at, yaw, Vector3(1.8, 0.8, 0.9), solid, biome)
 			"vault":
