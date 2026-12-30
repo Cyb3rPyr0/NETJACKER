@@ -21,6 +21,8 @@ uniform vec4 hub = vec4(0.0);
 // Open area of plain fill: centre xy, half size zw.
 uniform vec4 plaza = vec4(0.0);
 uniform float chase = 0.0;
+// A moving walkway: speed in x, and how far across the moving part reaches in y.
+uniform vec2 scroll = vec2(0.0);
 
 varying vec2 ground;
 
@@ -92,7 +94,7 @@ void fragment() {
 	}
 	float all_d = min(min(gap, hub_d), plaza_d);
 	float across = clamp(1.0 + all_d / half_width, 0.0, 1.0);
-	vec4 w = strip(along, across);
+	vec4 w = strip(across < scroll.y ? along - TIME * scroll.x : along, across);
 	vec2 f = fract(ground / 2.0);
 	vec2 fdx = dFdx(ground / 4.0);
 	vec2 fdy = dFdy(ground / 4.0);

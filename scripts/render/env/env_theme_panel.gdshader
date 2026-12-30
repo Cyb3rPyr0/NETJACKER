@@ -10,6 +10,8 @@ uniform vec4 lamp : source_color = vec4(0.984, 0.635, 0.11, 1.0);
 // Glow slot that chases along the wall, or -1.
 uniform int chase = -1;
 uniform float wear = 0.1;
+// Slot showing a train rushing past behind glass, or -1.
+uniform int rush = -1;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -44,6 +46,29 @@ void fragment() {
 	if (slot == 29) {
 		ALBEDO = vec3(0.006);
 		EMISSION = vec3(0.004);
+	} else if (slot == rush) {
+		float u = world_at.x + world_at.z;
+		float y = world_at.y;
+		// A train passes every few seconds. Between trains the tunnel lights blink by.
+		float run = mod(TIME * 16.0 + u, 160.0);
+		vec3 c = vec3(0.02, 0.025, 0.04);
+		vec3 e = vec3(0.0);
+		if (run < 70.0) {
+			float car = fract(run / 14.0);
+			c = vec3(0.32, 0.34, 0.38);
+			if (y > 0.75 && y < 0.95) c = vec3(0.6, 0.2, 0.05);
+			if (y > 1.15 && y < 1.6 && car > 0.08 && car < 0.92 && fract(run / 2.0) < 0.8) {
+				c = vec3(1.0, 0.8, 0.5);
+				e = c * 0.6;
+			}
+			if (car < 0.04) c = vec3(0.03);
+		} else if (abs(y - 1.5) < 0.06 && fract(run / 10.0) < 0.15) {
+			c = vec3(0.2, 0.7, 1.0);
+			e = c;
+		}
+		c += vec3(0.04) * step(0.8, fract(u * 0.7 + y * 0.5));
+		ALBEDO = c;
+		EMISSION = c * 0.5 + e;
 	} else if (slot == 28 || (slot >= 12 && slot <= 16)) {
 		vec3 tone = slot == 28 ? lamp.rgb : palette[slot].rgb;
 		float k = 0.9;

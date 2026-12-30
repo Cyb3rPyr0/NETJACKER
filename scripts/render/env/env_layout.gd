@@ -179,8 +179,8 @@ static func _later_group(group: Array) -> Array:
 	return _flip(items)
 
 static func _later_store() -> Array:
-	var big: Array = EnvFloor._shuffled(_groups().store, _rng)
-	var little: Array = EnvFloor._shuffled(_groups().small, _rng)
+	var big: Array = EnvFloor._shuffled(_groups().get("arena_store", _groups().store) if _arena else _groups().store, _rng)
+	var little: Array = EnvFloor._shuffled(_groups().get("arena_small", _groups().small) if _arena else _groups().small, _rng)
 	if _small:
 		return _flip(_line([_named(big[0]), _named(little[0])], 0.15))
 	var items := _line([_named(big[0]), _named(big[1]), _named(little[0])], 0.15)

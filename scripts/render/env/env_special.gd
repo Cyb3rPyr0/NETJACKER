@@ -244,7 +244,7 @@ static func _item(free: Array[Vector2i]) -> void:
 			_pad(Vector2(side * 5.0, -5.0), Vector2i(1, 1), Vault.VENT)
 
 static func _boss(free: Array[Vector2i]) -> void:
-	_inlay("boss-floor", Vector2.ZERO, 1.1 if _biome == "forge" else 1.15)
+	_inlay("boss-floor", Vector2.ZERO, _own.get("inlay", 1.1 if _biome == "forge" else 1.15))
 	for at: Vector2 in (PILLARS[_biome] if _own.is_empty() else _four(_own.pillar)):
 		_put("boss-pillar", at, 0.0)
 		_light(at - at.normalized() * 1.8, 2.2, WIDE_GLOW)
@@ -253,7 +253,10 @@ static func _boss(free: Array[Vector2i]) -> void:
 	for side in free:
 		var way := Vector2(side)
 		var yaw := rad_to_deg(atan2(-way.x, -way.y))
-		var wall := Vector2(way.x * 18.0, way.y * 14.0)
+		var reach: Vector2 = _own.get("reach", Vector2(18.0, 14.0))
+		var wall := Vector2(way.x * reach.x, way.y * reach.y)
+		if _own.has("gates") and not _own.gates.has(side):
+			continue
 		if side == Vector2i(0, 1):
 			_put("boss-low", wall - way * 0.6, yaw)
 			continue

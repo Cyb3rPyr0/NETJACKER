@@ -121,3 +121,4 @@ static func paint(material: ShaderMaterial, look: Dictionary) -> void:
 	material.set_shader_parameter("hub", Vector4(hub.x, hub.y, hub_size, look.get("shape", 0.0)))
 	material.set_shader_parameter("plaza", Vector4(plaza.get_center().x, plaza.get_center().y, plaza.size.x * 0.5, plaza.size.y * 0.5))
 	material.set_shader_parameter("chase", look.get("chase", 0.0))
+	material.set_shader_parameter("scroll", look.get("scroll", Vector2.ZERO))

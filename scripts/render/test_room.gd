@@ -343,6 +343,7 @@ func _start_floor() -> void:
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
 	# Test build only: the first runs show each new floor in turn.
 	var fresh: Array = EnvPanels.Later.LOOKS.keys()
+	fresh.reverse()
 	if _previews < fresh.size():
 		_biome = fresh[_previews]
 		_previews += 1
@@ -552,6 +553,12 @@ func _spawn_boss() -> void:
 	enemy.name = "Boss"
 	add_child(enemy)
 	enemy.global_position = -_player.global_position.limit_length(BOSS_REACH)
+	if EnvPanels.Later.has(_biome):
+		var own: Dictionary = EnvPanels.Later.LOOKS[_biome].SPECIAL
+		if own.has("spawn"):
+			enemy.global_position.z = clampf(enemy.global_position.z, -own.spawn.y, own.spawn.y)
+			if absf(enemy.global_position.x) > 1.0:
+				enemy.global_position.x = signf(enemy.global_position.x) * own.spawn.x
 	_enemies.append(enemy)
 	if enemy.has_signal("died"):
 		enemy.died.connect(_on_enemy_died.bind(enemy))

@@ -22,6 +22,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvFloor.drains.clear()
 	EnvBiome.fittings.clear()
 	EnvPanels.use_biome(biome)
+	EnvPanels.Later.arena = EnvPanels.Later.look(biome).get("arena_walls", "") if theme == "boss" and EnvPanels.Later.has(biome) else ""
 	EnvInterior.biome = biome
 	EnvDoors.biome = biome
 	EnvPanels.set_lamps(EnvLights.colours(theme)[0])
@@ -77,6 +78,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
 	if EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
 		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
+		if EnvPanels.Later.arena != "":
+			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):

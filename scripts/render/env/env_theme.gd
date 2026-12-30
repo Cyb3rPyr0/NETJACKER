@@ -12,6 +12,8 @@ const INK := 29
 const TOP := 0.008
 
 static var _meshes: Dictionary = {}
+## Set while a boss arena with walls of its own is being built.
+static var arena := ""
 static var _floors: Dictionary = {}
 
 static func has(biome: String) -> bool:
@@ -35,11 +37,14 @@ static func material(biome: String) -> ShaderMaterial:
 	paint.set_shader_parameter("palette", palette(biome))
 	var l := look(biome)
 	paint.set_shader_parameter("chase", Props.KIT_TONES.keys().find(l.get("chase", "")))
+	paint.set_shader_parameter("rush", Props.KIT_TONES.keys().find(l.get("rush", "")))
 	paint.set_shader_parameter("wear", l.get("wear", 0.1))
 	paint.set_shader_parameter("self_light", l.get("wall_light", 0.6))
 	return paint
 
 static func mesh(biome: String, part: String, lit: bool = true) -> ArrayMesh:
+	if arena != "" and part.begins_with("wall-"):
+		part = arena + part
 	var key := "%s-%s-%s" % [biome, part, lit]
 	if not _meshes.has(key):
 		_meshes[key] = _build(biome, part, lit)
@@ -50,6 +55,7 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 	var source: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	var face := Vector3.UP if part.begins_with("edge") else Vector3.BACK
 	var off: int = Props.KIT_TONES.keys().find(look(biome).get("lamp_off", "dark"))
+	var rush: int = Props.KIT_TONES.keys().find(look(biome).get("rush", ""))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for surface in source.get_surface_count():
@@ -64,7 +70,7 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 			var a: Vector3 = points[index[i]]
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
 			var glows := slot == LAMP or (slot >= 12 and slot <= 16)
-			if slot != INK and not glows:
+			if slot != INK and not glows and slot != rush:
 				inked.append_array([index[i], index[i + 1], index[i + 2]])
 			if face == Vector3.UP and flat.y < -0.5:
 				continue
@@ -150,10 +156,11 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 				if along < h.x + (reach if all_round else 0.7) and out < h.y + reach and out > -(h.y + (reach if all_round else 1.0)):
 					laid[cell] = [zone[0][rng.randi_range(0, zone[0].size() - 1)], quarter]
 	# A border course along the walls.
-	if l.has("rim"):
+	var rim: int = l.get("rims", {}).get(theme, l.get("rim", -1))
+	if rim >= 0:
 		for cell in cells:
 			if not laid.has(cell) and EnvShapes.wall_distance(outline, cells[cell]) < 1.6:
-				laid[cell] = [l.rim, 0]
+				laid[cell] = [rim, 0]
 	var patches: Array = EnvFloor._shuffled(l.get("patches", []), rng) if theme == biome else []
 	var made := 0
 	for cell in EnvFloor._shuffled(whole.keys(), rng):
