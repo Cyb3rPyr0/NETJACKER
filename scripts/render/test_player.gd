@@ -306,6 +306,7 @@ func _dodge_strike() -> void:
 		if dist > 1.15 + float(body.get_meta("reach", 0.0)) or not body.has_method("take_damage"):
 			continue
 		_dodge_hits[body] = true
+		Sfx.cue(self, "ram", -8.0, 1.0, 0.1, 0.1)
 		body.call("take_damage", 1.0 + float(parts.get("ram", 0.0)), _dodge_direction, 40.0)
 
 
@@ -410,6 +411,7 @@ func slow(mult: float, time: float = 0.15) -> void:
 	_slow_left = maxf(_slow_left, time)
 
 func rush(mult: float, time: float) -> void:
+	Sfx.cue(self, "speed-up", -8.0, 1.0, 0.03, 0.5)
 	_rush = mult
 	_rush_left = time
 

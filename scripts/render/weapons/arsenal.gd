@@ -12,32 +12,33 @@ const Holds := preload("res://scripts/render/weapons/arsenal_holds.gd")
 const LOOKS := {
 	"railgun": [Color(0.2, 0.8, 1.0), "rail-shot", -3.0, 1.0],
 	"minigun": [Color(1.0, 0.75, 0.3), "shot-minigun", -8.0, 1.0],
-	"double_barrel": [Color(1.0, 0.6, 0.25), "shot-shotgun", -1.0, 0.8],
-	"burst_rifle": [Color(0.2, 0.9, 0.75), "shot-rifle", -6.0, 1.15],
-	"grenade_launcher": [Color(1.0, 0.6, 0.2), "lob", -4.0, 0.8],
-	"rocket_launcher": [Color(1.0, 0.5, 0.15), "foe-missile", -3.0, 0.85],
+	"double_barrel": [Color(1.0, 0.6, 0.25), "shot-double", -2.0, 1.0],
+	"burst_rifle": [Color(0.2, 0.9, 0.75), "shot-burst", -6.0, 1.0],
+	"grenade_launcher": [Color(1.0, 0.6, 0.2), "shot-grenade", -4.0, 1.0],
+	"rocket_launcher": [Color(1.0, 0.5, 0.15), "shot-rocket", -4.0, 1.0],
 	"flamethrower": [Color(1.0, 0.45, 0.1), "flame", -8.0, 1.0],
-	"arc_caster": [Color(0.7, 0.45, 1.0), "pulse-chain", -7.0, 1.2],
-	"disc_launcher": [Color(1.0, 0.3, 0.3), "saw", -9.0, 1.4],
+	"arc_caster": [Color(0.7, 0.45, 1.0), "shot-arc", -6.0, 1.0],
+	"disc_launcher": [Color(1.0, 0.3, 0.3), "shot-disc", -6.0, 1.0],
 	"cryo_sprayer": [Color(0.5, 0.85, 1.0), "cryo", -9.0, 1.0],
-	"smart_smg": [Color(1.0, 0.3, 0.35), "shot-smg", -9.0, 1.2],
-	"crossbow": [Color(0.6, 0.95, 0.3), "foe-arrow", -4.0, 0.9],
+	"smart_smg": [Color(1.0, 0.3, 0.35), "shot-smart", -9.0, 1.0],
+	"crossbow": [Color(0.6, 0.95, 0.3), "shot-crossbow", -4.0, 1.0],
 	"plasma_cannon": [Color(1.0, 0.3, 0.85), "plasma", -5.0, 1.0],
 	"harpoon_gun": [Color(0.2, 0.9, 0.8), "harpoon", -5.0, 1.0],
 	"toaster": [Color(1.0, 0.5, 0.1), "toaster", -6.0, 1.0],
 	"confetti_cannon": [Color(1.0, 0.4, 0.8), "party-pop", -4.0, 1.0],
-	"twin_daggers": [Color(1.0, 0.3, 0.3), "swing-katana", -10.0, 1.5],
-	"shock_baton": [Color(0.35, 0.6, 1.0), "swing-energy", -8.0, 1.2],
-	"rocket_hammer": [Color(1.0, 0.6, 0.15), "swing-axe", -4.0, 0.85],
+	"twin_daggers": [Color(1.0, 0.3, 0.3), "swing-dagger", -9.0, 1.0],
+	"shock_baton": [Color(0.35, 0.6, 1.0), "swing-baton", -7.0, 1.0],
+	"rocket_hammer": [Color(1.0, 0.6, 0.15), "swing-hammer", -5.0, 1.0],
 	"chainsaw": [Color(1.0, 0.6, 0.15), "chainsaw", -10.0, 1.0],
-	"spear": [Color(0.2, 0.8, 1.0), "swing-katana", -7.0, 0.9],
-	"nunchaku": [Color(1.0, 0.8, 0.4), "swing-katana", -10.0, 1.3],
+	"spear": [Color(0.2, 0.8, 1.0), "thrust-spear", -6.0, 1.0],
+	"nunchaku": [Color(1.0, 0.8, 0.4), "swing-nunchaku", -8.0, 1.0],
 	"monowire_whip": [Color(1.0, 0.3, 0.8), "whip", -5.0, 1.0],
-	"power_fists": [Color(1.0, 0.75, 0.2), "shove", -10.0, 1.3],
-	"chakram": [Color(0.35, 0.95, 0.5), "foe-star", -6.0, 0.9],
-	"riot_shield": [Color(0.3, 0.8, 1.0), "shove", -6.0, 0.8],
-	"rubber_chicken": [Color(1.0, 0.9, 0.3), "swing-katana", -10.0, 1.1],
+	"power_fists": [Color(1.0, 0.75, 0.2), "swing-fist", -9.0, 1.0],
+	"chakram": [Color(0.35, 0.95, 0.5), "throw-chakram", -6.0, 1.0],
+	"riot_shield": [Color(0.3, 0.8, 1.0), "swing-shield", -6.0, 1.0],
+	"rubber_chicken": [Color(1.0, 0.9, 0.3), "swing-chicken", -9.0, 1.0],
 }
+const HITS: Dictionary = {"spear": "hit-spear", "nunchaku": "hit-nunchaku", "monowire_whip": "hit-whip"}
 const LOOPS: Array[String] = ["flamethrower", "cryo_sprayer", "chainsaw"]
 const CHARGE := 0.7
 const SPIN_UP := 0.6
@@ -49,6 +50,7 @@ var id := ""
 var _charge := 0.0
 var _charging := false
 var _spin := 0.0
+var _spun := false
 var _burst := 0
 var _burst_wait := 0.0
 var _combo := 0
@@ -70,6 +72,7 @@ func _reset() -> void:
 	_charge = 0.0
 	_charging = false
 	_spin = 0.0
+	_spun = false
 	_burst = 0
 	_combo = 0
 	_guard = 0.0
@@ -126,6 +129,9 @@ func _physics_process(delta: float) -> void:
 			if sp != null:
 				sp.rotation.z += delta * 40.0 * _spin
 			if not Input.is_action_pressed("shoot") or gun._reloading:
+				if _spun:
+					_spun = false
+					Fx.Sfx.cue(gun, "spin-down", -10.0, 1.0, 0.0, 0.5)
 				_spin = maxf(_spin - delta * 1.5, 0.0)
 			player.set("weapon_pace", lerpf(1.0, 0.6, _spin))
 		"monowire_whip":
@@ -209,6 +215,7 @@ func trigger(delta: float, held: bool) -> void:
 			if _spin < 0.5:
 				_body().steady_weapon(_aim())
 			elif ready:
+				_spun = true
 				fire()
 				gun._cooldown /= _spin
 		_:
@@ -388,7 +395,7 @@ func _arc(tip: Vector3, start: Vector3, d: Vector3, dmg: float, reach: float) ->
 			end = w.position
 			if (w.collider as Node).has_method("take_damage"):
 				w.collider.call("take_damage", dmg, K.v2(d), 0.0)
-		Fx.cut(host, tip, K.up(end, tip.y), c, 1.6, 0.2, Fx.BOLT)
+		Fx.cut(host, tip, K.up(end, tip.y), c, 1.6, 0.2, Fx.BOLT, false)
 		Fx.sparks(host, K.up(end), c, -d)
 		return
 	var done: Array = []
@@ -398,7 +405,9 @@ func _arc(tip: Vector3, start: Vector3, d: Vector3, dmg: float, reach: float) ->
 	for i in 5:
 		var to := K.up(n.global_position, 0.9)
 		done.append(n)
-		Fx.cut(host, from, to, c, 1.8 - i * 0.2, 0.25, Fx.BOLT)
+		Fx.cut(host, from, to, c, 1.8 - i * 0.2, 0.25, Fx.BOLT, false)
+		if i == 1:
+			Fx.Sfx.cue(host, "plasma-zap", -10.0, 0.9, 0.1, 0.2)
 		Fx.flash(host, to, c, 2.2, 0.18)
 		Fx.sparks(host, to, c, to - from)
 		K.hit(n, power, K.off(from, to), _data().knockback)
@@ -503,11 +512,13 @@ func _melee(aim: Vector2, d: Vector3, dmg: float, reach: float) -> void:
 				if back:
 					Fx.flash(host, spot, c, 3.0, 0.2)
 					Fx.spray(host, spot, c, 12, 10.0)
-					Fx.Sfx.cue(host, "cut", -6.0, 1.3, 0.05, 0.15)
-				Fx.Sfx.cue(host, "hit-blade", -9.0, 1.3, 0.1)
+					Fx.Sfx.cue(host, "hit-backstab", -6.0, 1.0, 0.05, 0.15)
+				else:
+					Fx.Sfx.cue(host, "hit-dagger", -8.0, 1.0, 0.1)
 			"shock_baton":
 				Fx.sparks(host, spot, c, way)
-				Fx.cut(host, spot + Vector3.UP * 1.2, spot - Vector3.UP * 0.8, c, 1.2, 0.2, Fx.BOLT)
+				Fx.cut(host, spot + Vector3.UP * 1.2, spot - Vector3.UP * 0.8, c, 1.2, 0.2, Fx.BOLT, false)
+				Fx.Sfx.cue(host, "hit-baton", -7.0, 1.0, 0.08)
 				if not K.hit(n, dmg, way, push) and K.status(n) != null:
 					K.status(n).stun(0.8, c)
 			"power_fists":
@@ -517,6 +528,7 @@ func _melee(aim: Vector2, d: Vector3, dmg: float, reach: float) -> void:
 					K.shove(n, way, 500.0)
 					Fx.shock(host, spot, c, 1.8, 0.25)
 					Fx.jolt(player, 0.06)
+					Fx.Sfx.cue(host, "hit-finisher", -4.0)
 				Fx.flash(host, spot, c, 1.2 + _combo * 0.4, 0.15)
 				Fx.spray(host, spot, c, 3 + _combo * 2, 8.0, way)
 				Fx.Sfx.cue(host, "punch", -6.0, 1.1 - _combo * 0.05, 0.05)
@@ -524,7 +536,7 @@ func _melee(aim: Vector2, d: Vector3, dmg: float, reach: float) -> void:
 				K.hit(n, dmg, way, 0.0)
 				K.shove(n, way, push)
 				Fx.flash(host, spot, c, 2.2, 0.15)
-				Fx.Sfx.cue(host, "block-shield", -6.0, 0.8)
+				Fx.Sfx.cue(host, "hit-shield", -6.0)
 			"rubber_chicken":
 				K.hit(n, dmg, way, 0.0)
 				K.shove(n, way, push)
@@ -534,7 +546,7 @@ func _melee(aim: Vector2, d: Vector3, dmg: float, reach: float) -> void:
 			_:
 				K.hit(n, dmg, way, push)
 				Fx.sparks(host, spot, c, way)
-				Fx.Sfx.cue(host, "punch" if id == "nunchaku" else "hit-blade", -9.0, 1.3 if id == "nunchaku" else 1.0, 0.1)
+				Fx.Sfx.cue(host, HITS.get(id, "hit-blade"), -8.0, 1.0, 0.1)
 	var struck := K.along(props, at, d, reach, 0.4) if id == "spear" else K.cone(props, at, d, reach, half)
 	for n in struck:
 		K.hit(n, dmg, d, push)

@@ -438,7 +438,7 @@ func _use_mod(path: String) -> void:
 		_say("%s FITTED" % title)
 	elif r.owned_mods.has(path):
 		r.toggle_mod(path)
-		Sfx.cue(self, "install" if _fitted(path) else "ui-back", -6.0)
+		Sfx.cue(self, "install" if _fitted(path) else "ui-remove", -6.0)
 		_say("%s %s" % [title, "FITTED" if _fitted(path) else "REMOVED"])
 	elif r.buy_mod(path):
 		Sfx.cue(self, "buy", -5.0)
@@ -524,7 +524,9 @@ func _build_colours() -> Control:
 				Art.ring(s, Art.cut(Rect2(Vector2.ONE, s.size - Vector2.ONE * 2), 11), Art.PALE, 3.0)
 			if s.has_focus():
 				Art.brackets(s, Rect2(Vector2.ZERO, s.size), 14, Art.PINK, 3.5))
-		s.pressed.connect(func() -> void: _paint(_swatch(i)))
+		s.pressed.connect(func() -> void:
+			Sfx.cue(self, "paint", -9.0, 1.0, 0.1)
+			_paint(_swatch(i)))
 		grid.add_child(s)
 		_marks.append(s)
 	_section(right, "MIX YOUR OWN")
@@ -599,6 +601,7 @@ func _paint(hex: String) -> void:
 
 func _slide(v: float, i: int) -> void:
 	_hsv[i] = v
+	Sfx.cue(self, "ui-hover", -9.0, 0.8 + v * 0.5, 0.0, 0.08)
 	Run.records.set_paint(_what(), _channel, Color.from_hsv(_hsv.x, _hsv.y, _hsv.z).to_html(false), false)
 	_unsaved = 0.4
 	_redraw()
@@ -606,6 +609,7 @@ func _slide(v: float, i: int) -> void:
 
 func _reset_paint() -> void:
 	Run.records.clear_paint(_what())
+	Sfx.cue(self, "ui-remove", -8.0)
 	_unsaved = 0.0
 	_read_colour()
 	_changed()

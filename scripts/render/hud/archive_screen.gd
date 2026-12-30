@@ -263,6 +263,7 @@ func _toggle_keep() -> void:
 			return
 		_sure = false
 		r.forget(_pick)
+		Sfx.cue(self, "ui-remove", -7.0)
 	else:
 		r.keep(_pick)
 		Sfx.cue(self, "install", -6.0)
@@ -288,10 +289,12 @@ func _show(pad: int) -> void:
 	_build()
 
 func _hide() -> void:
+	Sfx.cue(self, "ui-remove", -7.0)
 	_records().clear_pad(_records().pad_of(_pick))
 	_focus_key = "show"
 	_build()
 
 func _clear_pad() -> void:
+	Sfx.cue(self, "ui-remove", -7.0)
 	_records().clear_pad(_pad)
 	leave()

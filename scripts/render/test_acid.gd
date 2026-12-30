@@ -81,6 +81,7 @@ func _try_hit(body: Node3D, here: Vector2, delta: float, player: bool) -> void:
 		_cool[body] = left
 		return
 	_cool[body] = TICK
+	preload("res://scripts/render/test_sfx.gd").cue(get_parent(), "acid-burn", -10.0 if player else -14.0, 1.0, 0.1, 0.6)
 	if body.has_method("take_damage"):
 		if player:
 			body.call("take_damage", 1, Vector2.ZERO, 0.0)

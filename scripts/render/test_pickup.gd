@@ -5,7 +5,7 @@ extends Area3D
 const Look := preload("res://scripts/render/test_item_look.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 ## Healing, hearts, shields and robot parts make their own sound on the player.
-const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item", "data": "get-key"}
+const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item", "data": "get-data"}
 
 var kind: String = "scrap"
 var amount: int = 1

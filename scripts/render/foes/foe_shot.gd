@@ -4,6 +4,7 @@ extends Node3D
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Kit := preload("res://scripts/render/foes/shot_kit.gd")
 const Glow := preload("res://scripts/render/test_shot_fx.gd")
+const LANDS := {"can": "foe-can", "needle": "foe-glass", "syringe": "foe-glass", "goo": "foe-splat", "arrow": "foe-thunk", "rivet": "foe-thunk", "star": "foe-thunk"}
 const SOUNDS := {"can": "foe-throw", "needle": "foe-needle", "rivet": "foe-rivet", "arrow": "foe-arrow", "card": "foe-card",
 	"chip": "foe-chip", "coin": "foe-coin", "star": "foe-star", "sign": "foe-throw", "dice": "foe-dice",
 	"syringe": "foe-needle", "missile": "foe-missile", "wave": "foe-wave", "bit": "foe-bit"}
@@ -344,7 +345,7 @@ func _end() -> void:
 	if radius >= 0.5 or (look == "missile" and grand):
 		Fx.sound(get_parent(), "blast-small", false, -10.0, 0.15)
 	elif _age <= life:
-		Fx.sound(get_parent(), "foe-fizz", false, -14.0, 0.15)
+		Fx.sound(get_parent(), LANDS.get(look, "foe-fizz"), false, -14.0, 0.15)
 	if radius >= 0.5 or (look == "missile" and grand):
 		var k := maxf(radius * 2.0, 1.0)
 		Fx.blast(get_parent(), global_position, colour, k * 2.4, 0.3)

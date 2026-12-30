@@ -734,7 +734,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		else:
 			enemy.global_position = _enemy_spot(outline, rng, spots)
 		adopt_enemy(enemy)
-	Sfx.later(self, 0.35, "fight-start", -9.0)
+	Sfx.later(self, 0.35, "challenge-start" if kind == "challenge" else "fight-start", -7.0 if kind == "challenge" else -9.0)
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
@@ -2195,6 +2195,8 @@ func _end_run(won: bool, extracted: bool = false) -> void:
 	var record := Sheet.snapshot(_player)
 	record["data"] = carried
 	record["extracted"] = extracted and not won
+	if carried > 0:
+		Sfx.later(self, 0.6 if safe else 0.9, "data-banked" if safe else "data-lost", -6.0)
 	if safe:
 		Run.stats.add("data", Run.bank_data())
 	else:

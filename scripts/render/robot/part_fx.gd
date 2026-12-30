@@ -253,6 +253,7 @@ func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -
 		Fx.slash(host.get_parent(), host.global_position, to.normalized(), SHOVE, clampf(to.length(), 1.2, 2.2), 0.7, 0.2, false)
 		_stab_wait = SHOVE_EVERY
 		_stab_left = SHOVE_WIND
+		Fx.Sfx.cue(host, "swing-fist", -13.0, 0.9, 0.1, 0.2)
 	_stab_foe = best
 
 ## The near side of the foe's body.

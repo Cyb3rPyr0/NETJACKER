@@ -340,11 +340,13 @@ static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, 
 		m.material_override.set_shader_parameter("flip", 1.0 if randf() < 0.5 else -1.0)
 		return m)
 
-static func cut(host: Node, from: Vector3, to: Vector3, c: Color, width := 1.5, t := 0.35, kind: int = CUT) -> void:
+static func cut(host: Node, from: Vector3, to: Vector3, c: Color, width := 1.5, t := 0.35, kind: int = CUT, loud := true) -> void:
 	var l := from.distance_to(to)
 	if l < 0.1:
 		return
-	if kind == CUT:
+	if not loud:
+		pass
+	elif kind == CUT:
 		sound(host, "cut", false, -7.0, 0.12)
 	elif kind == BOLT:
 		sound(host, "zap", false, -9.0, 0.15)

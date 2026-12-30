@@ -641,6 +641,7 @@ func die() -> void:
 	if _stolen > 0 and host.has_method("_spawn_pickup"):
 		host._spawn_pickup(global_position, "scrap", _stolen)
 		say("SCRAP RECOVERED")
+		Fx.Sfx.cue(host, "recovered", -7.0)
 	died.emit()
 	await get_tree().create_timer(1.0, false).timeout
 	queue_free()
@@ -692,6 +693,7 @@ func _link(delta: float) -> void:
 		for a in allies():
 			if a is CharacterBody3D and a.has_method("heal") and not a.d.get("link", false) and not _links.has(a) and _links.size() < 2 and a.global_position.distance_to(global_position) < 10.0:
 				_links.append(a)
+				sfx("foe-link", -13.0, 1.0)
 	for i in 2:
 		if i < _links.size():
 			_links[i].boost = 0.3

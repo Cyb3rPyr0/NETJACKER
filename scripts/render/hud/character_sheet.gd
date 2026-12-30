@@ -234,6 +234,7 @@ func _cell(item: Resource, caption: String = "", side: float = 50.0) -> Button:
 			Art.ring(cell, box, Color(Art.CYAN, 0.45), 1.5))
 	cell.set_meta("item", item)
 	cell.pressed.connect(_detail.bind(item))
+	cell.pressed.connect(func() -> void: preload("res://scripts/render/test_sfx.gd").cue(self, "ui-select", -8.0))
 	_cells.append(cell)
 	return cell
 
