@@ -79,6 +79,17 @@ func _ready() -> void:
 	if id == "casino-house":
 		d.turn = 3.0
 
+## Takes its opening place and faces the player before the fight starts.
+func settle() -> void:
+	if _outside:
+		global_position = Vector3(global_position.x, 0, _edge + 0.6)
+		face(Vector3.BACK)
+	else:
+		look()
+	_rig.face = Vector2(aim.x, aim.z)
+	_rig.snap()
+	_follow_trail()
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if health <= 0.0 or d.get("decoy", false):

@@ -82,6 +82,7 @@ const KIT_PROPS: Dictionary = {
 }
 const Hub := preload("res://scripts/render/test_hub.gd")
 const HubNotice := preload("res://scripts/render/hud/hub_notice.gd")
+const BossIntro := preload("res://scripts/render/hud/boss_intro.gd")
 const HUB_PROMPT := "WALK THROUGH THE DOOR TO START"
 const AcidScript := preload("res://scripts/render/test_acid.gd")
 const BLAST_ENEMY_DAMAGE: float = 3.0
@@ -120,6 +121,7 @@ var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _popup: ItemPopup
 var _notice: HubNotice
+var _intro: BossIntro
 var _menu: CanvasLayer
 var _touch: TouchControls
 var _prompt_left: float = 0.0
@@ -172,6 +174,10 @@ func _ready() -> void:
 	_notice.name = "HubNotice"
 	add_child(_notice)
 	_notice.closed.connect(_on_popup_closed)
+	_intro = BossIntro.new()
+	_intro.name = "BossIntro"
+	add_child(_intro)
+	_intro.closed.connect(_on_intro_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	_music.set("volume_db", -11.0)
@@ -189,6 +195,7 @@ func _show_main_menu() -> void:
 	_death_left = -1.0
 	_popup.close()
 	_notice.close()
+	_intro.close()
 	if get_tree().paused:
 		get_tree().paused = false
 	if _pause != null:
@@ -241,6 +248,7 @@ func _on_pause_lounge() -> void:
 	_enter_lounge()
 
 func _enter_lounge() -> void:
+	_intro.close()
 	_save_room()
 	_in_lounge = true
 	_biome = "forge"
@@ -334,6 +342,7 @@ func _begin_floor(load_first: bool, enter: Callable) -> void:
 			continue
 		seen[look] = int(seen.get(look, 0)) + 1
 		rooms.append(_sample_room.bind(cell))
+	_intro.warm(FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).boss)
 	_loader.run(self, _biome, EnvBiome.title(_biome), rooms, func() -> void:
 		_cell = _layout.start_cell
 		_player.process_mode = Node.PROCESS_MODE_INHERIT
@@ -438,6 +447,8 @@ func _enter_room(from_dir: Vector2i) -> void:
 	$Hud.set_room("%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
+	if kind == "boss" and _locked and not _enemies.is_empty():
+		_show_intro(_enemies[0])
 
 func _room_spec(cell: Vector2i) -> Dictionary:
 	var seed_value := _seed_for(cell)
@@ -608,8 +619,24 @@ func _spawn_boss() -> void:
 	adopt_enemy(enemy)
 	enemy.connect("health_changed", _on_boss_health)
 	$Hud.call("name_boss", enemy.get("title"))
-	Sfx.later(self, 0.3, "boss-intro", -3.0)
+	if not BossIntro.SHOWS.has(id):
+		Sfx.later(self, 0.3, "boss-intro", -3.0)
 	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
+
+## Holds the fight behind the boss's showcase.
+func _show_intro(boss: Node3D) -> void:
+	var id := str(boss.get("id"))
+	if not BossIntro.SHOWS.has(id):
+		return
+	boss.call("settle")
+	$Camera.watch_now(boss.global_position)
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_intro.open(id, str(boss.get("title")))
+
+func _on_intro_closed() -> void:
+	_music.process_mode = Node.PROCESS_MODE_INHERIT
+	if _locked:
+		_fight_started_msec = Time.get_ticks_msec()
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	for i in range(count):

@@ -38,6 +38,14 @@ func watch(at: Vector3) -> void:
 	_watch_at = at
 	_watch_left = 0.2
 
+## Frames a boss at once, without easing in.
+func watch_now(at: Vector3) -> void:
+	watch(at)
+	_watch = 1.0
+	_frame_left = 0.0
+	_frame_weight = 0.0
+	_snap()
+
 ## One short knock of the view, `size` metres at its strongest.
 func jolt(size: float) -> void:
 	if not Graphics.shake:
