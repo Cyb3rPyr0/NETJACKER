@@ -28,10 +28,10 @@ const PARTS: Dictionary = {
 
 ## Dark, mid, light and highlight per material. A part may bring its own "tones".
 const TONES: Dictionary = {
-	"shell": ["3e4050", "5e6074", "808296", "a0a2b4"],
+	"shell": ["383a48", "54566a", "707284", "8a8c9e"],
 	"plate": ["2c2d3a", "43455a", "5c5e74", "74768c"],
 	"frame": ["14141c", "20202c", "2e2e3e", "3e3e50"],
-	"steel": ["3a3c48", "585a68", "7a7c8a", "9a9ca8"],
+	"steel": ["30323c", "484a58", "626472", "7a7c8a"],
 	"black": ["050508", "0a0a10", "101018", "16161e"],
 	"trim": ["1a4a5a", "24687e", "2e88a4", "3aa4c0"],
 	"cyan": ["1fb8da", "1fb8da", "1fb8da", "1fb8da"],
