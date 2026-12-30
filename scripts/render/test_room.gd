@@ -1257,6 +1257,7 @@ func _spawn_market(saved: Dictionary) -> void:
 	if data != null:
 		weapon_id = data.resource_path.get_file().get_basename()
 	stand.call("setup", look, "%s  1 HEART" % str(choice.get("display_name", "ITEM")).to_upper(), weapon_id)
+	stand.call("set_price", 1, true)
 	add_child(stand)
 	stand.global_position = EnvInterior.MARKET_SPOT
 	_content.append(stand)
@@ -1377,7 +1378,9 @@ func _spawn_shop(saved: Dictionary) -> void:
 			var weapon: Resource = data.get("weapon") as Resource
 			if weapon != null:
 				weapon_id = weapon.resource_path.get_file().get_basename()
-		stand.call("setup", look_kind, "%s  %d" % [str(data.get("display_name")).to_upper(), _shop_price(int(data.get("price")))], weapon_id)
+		var cost: int = _shop_price(int(data.get("price")))
+		stand.call("setup", look_kind, "%s  %d SCRAP" % [str(data.get("display_name")).to_upper(), cost], weapon_id)
+		stand.call("set_price", cost)
 		add_child(stand)
 		stand.global_position = EnvInterior.shop_slot(i)
 		_content.append(stand)
