@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Shotgun"
+description = "A wide blast of pellets. Devastating up close."
 damage = 0.7
 pellets = 6
 spread_degrees = 24.0

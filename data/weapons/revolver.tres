@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Revolver"
+description = "Six heavy rounds. Make every one count."
 damage = 2.0
 magazine_size = 6
 chamber_bonus = 0

@@ -8,6 +8,7 @@ const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const HatchScript := preload("res://scripts/render/test_hatch.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
+const ItemPopup := preload("res://scripts/render/hud/item_popup.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 const PortalScript := preload("res://scripts/render/test_portal.gd")
@@ -108,6 +109,7 @@ var _middle: Vector3 = Vector3.ZERO
 var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
+var _popup: ItemPopup
 var _menu: CanvasLayer
 var _touch: TouchControls
 var _prompt_left: float = 0.0
@@ -149,6 +151,10 @@ func _ready() -> void:
 	_touch.setup(_player, hud)
 	hud.reroll_purchased.connect(_reroll_shop)
 	hud.reroll_dismissed.connect(_dismiss_reroll)
+	_popup = ItemPopup.new()
+	_popup.name = "ItemPopup"
+	add_child(_popup)
+	_popup.closed.connect(_on_popup_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
 	add_child(_music)
@@ -158,6 +164,7 @@ func _show_main_menu() -> void:
 	_on_main_menu = true
 	_in_lounge = false
 	_death_left = -1.0
+	_popup.close()
 	if get_tree().paused:
 		get_tree().paused = false
 	if _pause != null:
@@ -197,6 +204,7 @@ func _on_menu_quit() -> void:
 func _on_touch_changed(on: bool) -> void:
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
+	_popup.touch = on
 	TouchControls.fit_menu(_menu, on)
 
 func _on_pause_lounge() -> void:
@@ -1250,7 +1258,7 @@ func _buy_market(stand: Dictionary) -> void:
 	if node != null:
 		node.queue_free()
 	_stands.erase(stand)
-	_flash("BOUGHT %s" % str(choice.get("display_name", "ITEM")).to_upper())
+	_reveal(choice)
 
 
 func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
@@ -1438,12 +1446,15 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 		"kind": "weapon",
 		"display_name": str(data.get("display_name")),
 		"description": POOL._weapon_text(data),
+		"dropped": true,
 		"data": data,
 	}
 	_spawn_item(at + Vector3(0.8, 0, 0.4), choice)
 
 
 func _use_stand(stand: Dictionary) -> void:
+	if _popup.is_open():
+		return
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "shop":
 		_buy(stand)
@@ -1509,7 +1520,12 @@ func _buy(stand: Dictionary) -> void:
 	if node != null:
 		node.queue_free()
 	_stands.erase(stand)
-	_flash("BOUGHT %s" % str(data.get("display_name")).to_upper())
+	if kind_id == 1:
+		_reveal({"kind": "weapon", "display_name": str(data.get("display_name")), "data": data.get("weapon")})
+	elif kind_id == 2:
+		_reveal({"kind": "cybernetic", "display_name": str(data.get("display_name")), "description": str(cyber.get("description")), "data": cyber})
+	else:
+		_flash("BOUGHT %s" % str(data.get("display_name")).to_upper())
 
 func _take_choice(stand: Dictionary) -> void:
 	var choice: Dictionary = stand.get("choice", {})
@@ -1531,10 +1547,26 @@ func _take_choice(stand: Dictionary) -> void:
 			var chosen: bool = int(other.get("index", -1)) == index
 			node.call("lower", other.get("hatch"), chosen, 0.0 if chosen else 0.3)
 	_stands.clear()
-	_flash("TOOK %s" % str(choice.get("display_name", "ITEM")).to_upper())
+	_reveal(choice)
 
-func on_item_taken(_item: Dictionary) -> void:
-	pass
+func on_item_taken(item: Dictionary) -> void:
+	# Swapping back to a weapon already held this run needs no second reveal.
+	if not bool(item.get("dropped", false)):
+		_reveal(item)
+
+## Pauses the run on a big look at what was just picked up.
+func _reveal(item: Dictionary) -> void:
+	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
+		return
+	_prompt_left = 0.0
+	$Hud.show_prompt("")
+	$Hud.set_messages_shown(false)
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_popup.open(item)
+
+func _on_popup_closed() -> void:
+	_music.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.set_messages_shown(true)
 
 func _raise_portal(instant: bool) -> void:
 	if _portal != null and is_instance_valid(_portal):

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Desert Eagle"
+description = "Hand cannon. Each shot lands like a hammer."
 damage = 2.6
 magazine_size = 7
 chamber_bonus = 1

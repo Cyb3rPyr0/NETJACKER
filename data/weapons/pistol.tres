@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Pistol"
+description = "Your trusty sidearm. Dependable in any fight."
 damage = 1.0
 magazine_size = 7
 chamber_bonus = 1

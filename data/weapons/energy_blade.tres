@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Energy Blade"
+description = "A humming edge built for rapid, relentless slashes."
 melee = true
 damage = 1.9
 magazine_size = 0

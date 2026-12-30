@@ -84,7 +84,7 @@ func _player() -> Node:
 	return get_tree().get_first_node_in_group("player")
 
 func _try_take(body: Node) -> void:
-	if taken or body == null:
+	if taken or body == null or (kind == "item" and get_tree().paused):
 		return
 	if kind == "health":
 		if not body.has_method("can_heal") or not body.can_heal():

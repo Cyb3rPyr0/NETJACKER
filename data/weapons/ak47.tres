@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "AK-47"
+description = "Hard-hitting assault rifle. Steady full-auto fire that gets the job done."
 damage = 1.25
 spread_degrees = 4.0
 auto_spread_degrees = 4.0

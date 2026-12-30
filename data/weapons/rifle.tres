@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_weapon")
 display_name = "Rifle"
+description = "Accurate long-range rifle with solid stopping power."
 damage = 1.5
 auto_spread_degrees = 3.0
 magazine_size = 12
