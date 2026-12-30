@@ -875,7 +875,7 @@ func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
 	if EnvBiome.Layout.has(_biome):
-		_props.assign(EnvBiome.Layout.pick({"forge": 6 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, 8) if fight else 4))
+		_props.assign(EnvBiome.Layout.pick({"forge": 12 if _theme() == "boss" else 24, "undercity": 22, "clinic": 18, "vault": 6 if _theme() == "boss" else 18}.get(_biome, 8) if fight else 4))
 		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
 		elif fight:

@@ -1,10 +1,10 @@
 class_name EnvShell
 extends RefCounted
-## One-piece walls for the special rooms. Their floor is laid from tiles. The shell leaves a gap at each of the four door spots,
+## One-piece walls for the locked room. Their floor is laid from tiles. The shell leaves a gap at each of the four door spots,
 ## and every gap takes a wall piece: plain, or with a doorway.
 
 const DIR := "res://assets/models/rooms/"
-const FILES: Dictionary = {"shop": "shop", "item": "item", "boss": "boss", "cache": "locked"}
+const FILES: Dictionary = {"cache": "locked"}
 ## Sinks the raised floor plates level with the ground, so pads and inlays lie on top of them.
 const DROP := 0.032
 ## Side of the pieces the shell is cut into. The web build lights each piece with a limited number of lamps

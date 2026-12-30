@@ -213,7 +213,7 @@ static func _plan_crushers(root: Node3D, open: Dictionary, walk: Dictionary, bou
 			return
 
 ## Lays the Forge's detailed tiles, never the same one twice side by side. Returns its floor lamps.
-## Special rooms keep the lamps of their shell.
+## Special rooms are lit by their own fittings.
 static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int, theme: String, outline: PackedVector2Array, doors: Array, spots: Dictionary) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 13 + 611

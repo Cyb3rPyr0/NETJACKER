@@ -38,8 +38,13 @@ const OUTLINES: Dictionary = {
 	],
 }
 
-## Later floors give their special rooms shapes of their own. Door walls stay where the Forge has them.
+## Each floor gives its special rooms shapes of their own. Door walls stay where the first outlines had them.
 const THEMED: Dictionary = {
+	"forge": {
+		"shop": [[-10, -7], [10, -7], [10, 7], [-10, 7]],
+		"item": [[-8, -10], [8, -10], [10, -8], [10, 8], [8, 10], [-8, 10], [-10, 8], [-10, -8]],
+		"boss": [[-14, -14], [14, -14], [18, -10], [18, 10], [14, 14], [-14, 14], [-18, 10], [-18, -10]],
+	},
 	"undercity": {
 		"shop": [[-6, -7], [6, -7], [10, -3], [10, 3], [6, 7], [-6, 7], [-10, 3], [-10, -3]],
 		"item": [[-4, -10], [4, -10], [10, -4], [10, 4], [4, 10], [-4, 10], [-10, 4], [-10, -4]],
