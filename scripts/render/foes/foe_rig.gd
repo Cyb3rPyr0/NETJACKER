@@ -31,6 +31,11 @@ const SWAPS: Dictionary = {
 	"market-courier": {4: "d04030", 7: "30e0ff", 8: "c0f8ff"},
 }
 
+const Lava := preload("res://scripts/render/env/env_lava.gd")
+const LavaSpots := preload("res://scripts/render/foes/foe_lava_spots.gd")
+const Graphics := preload("res://scripts/autoload/graphics.gd")
+static var _lava: Dictionary = {}
+
 var tint := Color(0, 0, 0, 0)
 var turn_rate := 10.0
 ## 0 to 1: how far unfolding parts are out.
@@ -85,7 +90,42 @@ func _make(id: String) -> void:
 	_time = randf() * 10.0
 	_size = clampf((_parts["hull"] as MeshInstance3D).get_aabb().size.length() / 2.2, 0.6, 2.5)
 	stride_size = 1.0 / sqrt(_size)
+	if LavaSpots.SPOTS.has(id):
+		_add_lava(id)
 	phase(1)
+
+## Flowing lava, bubbles and embers riding on the parts that hold it.
+func _add_lava(id: String) -> void:
+	if not _lava.has(id):
+		var made := {}
+		var fills := {}
+		for s: Array in LavaSpots.SPOTS[id]:
+			if not fills.has(s[0]):
+				fills[s[0]] = Lava.new(fills.size() + 3)
+			var fill = fills[s[0]]
+			match s[1]:
+				"pool": fill.pool(s[2], s[3], s[4], s[5], s[6])
+				"trough": fill.trough(s[2], s[3], Vector2(1, 0), s[4], s[5], s[6])
+				"fall": fill.fall(s[2], s[3], s[4], s[5])
+		var look := {"speed": 0.35, "scale": 1.5 if _size > 2.0 else 3.2, "glow": 0.9, "crust": 0.62}
+		for key in fills:
+			var root: Node3D = fills[key].finish(id, look)
+			made[key] = []
+			for drawn: MeshInstance3D in root.get_children():
+				made[key].append([drawn.mesh, drawn.material_override, drawn.custom_aabb, drawn.is_in_group(Graphics.EFFECTS_GROUP)])
+			root.free()
+		_lava[id] = made
+	for key in _lava[id]:
+		for s: Array in _lava[id][key]:
+			var drawn := MeshInstance3D.new()
+			drawn.mesh = s[0]
+			drawn.material_override = s[1]
+			drawn.layers = Toon.DRAW_LAYER
+			drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if s[3]:
+				drawn.custom_aabb = s[2]
+				Graphics.follow(drawn, Graphics.EFFECTS_GROUP)
+			_parts[key].add_child(drawn)
 
 ## Phase two strips some parts away and brings others out.
 func phase(n: int) -> void:

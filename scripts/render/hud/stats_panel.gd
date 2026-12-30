@@ -35,9 +35,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	add_child(col)
-	var title := Art.label("STATS", 32, Art.CYAN, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	col.add_child(Art.title("STATS"))
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(tabs)
@@ -45,7 +43,7 @@ func _ready() -> void:
 	_all_tab = _tab("ALL TIME", false)
 	tabs.add_child(_run_tab)
 	tabs.add_child(_all_tab)
-	_heading = Art.label("", 16, Art.GOLD, true)
+	_heading = Art.slant("", 18, Art.GOLD)
 	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_heading)
 	var body := HBoxContainer.new()
@@ -72,7 +70,7 @@ func _tab(text: String, run: bool) -> Button:
 	button.custom_minimum_size.x = 220
 	button.draw.connect(func() -> void:
 		if _show_run == run:
-			button.draw_rect(Rect2(40, button.size.y - 4, button.size.x - 80, 3), Art.CYAN))
+			Art.slab(button, Rect2(50, button.size.y - 2, button.size.x - 100, 4), Art.CYAN))
 	return button
 
 func open(in_run: bool) -> void:
@@ -127,8 +125,8 @@ func _rows(side: Control, rows: Array, from: Dictionary) -> void:
 		_row(side, row[1], ("%.1f" % (value * 0.5)).trim_suffix(".0") if row[0] == "damage" else str(int(value)))
 
 func _section(side: Control, text: String) -> void:
-	var label := Art.label(text, 17, Art.CYAN, true)
-	label.custom_minimum_size.y = 26 if side.get_child_count() == 0 else 36
+	var label := Art.section(text, 19)
+	label.custom_minimum_size.y = 30 if side.get_child_count() == 0 else 44
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	side.add_child(label)
 
@@ -137,5 +135,5 @@ func _row(side: Control, text: String, value: String) -> void:
 	var name_label := Art.label(text, 16, Art.DIM)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
-	row.add_child(Art.label(value, 16, Art.PALE, true))
-	side.add_child(row)
+	row.add_child(Art.slant(value, 18))
+	side.add_child(Art.ruled(row))

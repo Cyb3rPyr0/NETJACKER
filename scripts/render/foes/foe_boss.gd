@@ -23,7 +23,7 @@ const BOSSES: Dictionary = {
 	"dojo-shogun": {"title": "SHOGUN", "hp": 60, "speed": 3.4, "r": 1.4, "move": "chase", "near": 3.5, "cool": 0.9,
 		"p1": ["combo", "iaido", "stance"], "p2": ["crescent", "leap", "echo", "combo", "iaido"], "rage": "THE SECOND BLADE"},
 }
-const WATER := Color(0.25, 0.6, 0.75)
+const WATER := Color(0.2, 0.55, 0.6)
 
 var phase := 1
 var title := ""
@@ -41,6 +41,7 @@ var _outside := false
 var _edge := -7.0
 var _span := 20.0
 var _orbit := 0.0
+var _smoulder := 0.0
 
 func setup(what: String) -> void:
 	id = what
@@ -62,6 +63,7 @@ func _ready() -> void:
 		cool = 0.8
 		return
 	add_to_group("boss")
+	grand = true
 	if id == "transit-juggernaut":
 		var b := Fx.bounds(host)
 		_edge = b.position.y
@@ -87,6 +89,14 @@ func _physics_process(delta: float) -> void:
 
 func _think(delta: float) -> void:
 	_tend()
+	if phase == 2 and not hidden:
+		_smoulder -= delta
+		if _smoulder <= 0.0:
+			_smoulder = 0.12 if Graphics.full_effects else 0.25
+			var at: Vector3 = _rig.global_position + Fx.way(randf() * TAU) * radius * 0.8 + Vector3.UP * randf_range(1.0, 3.0)
+			Fx.mote(host, at, Vector3.UP * 3.0, colour, 0.7, 0.35)
+			if randf() < 0.15:
+				Fx.spray(host, at, colour, 4, 7.0)
 	if id == "undercity-leviathan" and not hidden:
 		for s in _segs:
 			if s.visible and Fx.flat(s.global_position - player.global_position).length() < 1.1 and s.global_position.y > 0.5:
@@ -129,15 +139,29 @@ func _turn() -> void:
 	phase = 2
 	_bag.clear()
 	say(d.rage)
+	Fx.Sfx.cue(host, "boss-rage", -3.0, 1.0, 0.0)
 	_clear_nodes()
 	_rig.charge = 1.0
+	var heart: Vector3 = _rig.global_position + Vector3.UP * 2.5
 	for i in 6:
-		Fx.sparks(host, global_position + Fx.way(i) * radius + Vector3.UP * 2.0, colour, Fx.way(i))
+		var w := Fx.way(i * 2.4)
+		Fx.blast(host, heart + w * radius + Vector3.UP * randf_range(-1.0, 1.0), colour, 3.0, 0.3)
+		Fx.spray(host, heart + w * radius, colour, 8, 10.0, w)
+		Fx.gather(host, heart, colour, 6.0, 6)
 		Fx.jolt(self, 0.1)
+		Fx.sound(host, "boss-pop", false, -11.0)
 		await wait(0.15)
 	_rig.charge = 0.0
 	_rig.phase(2)
 	thump(0.3)
+	Fx.flash(host, heart, colour, 14.0, 0.35)
+	Fx.blast(host, heart, colour, 9.0, 0.5)
+	Fx.column(host, heart, colour, 7.0, 14.0, 0.7)
+	Fx.shock(host, heart, colour, 9.0, 0.6)
+	Fx.shock(host, heart, colour, 6.0, 0.5, {"delay": 0.15})
+	Fx.spray(host, heart, colour, 40, 18.0)
+	Fx.chunks(host, heart, Color(0.4, 0.4, 0.44), 16, 9.0, 0.5)
+	Fx.dust(host, heart, 4.0, 12, Fx.DUST, 2.0)
 	wave(global_position, 8.0, 12.0, {"harmless": true})
 	if dist() < 7.0:
 		throw(toward(), 900.0)
@@ -192,11 +216,44 @@ func die() -> void:
 			if a.get("minion") == true:
 				a.die()
 		Fx.clear(get_tree())
+		_finale()
+	else:
+		Fx.chunks(host, global_position + Vector3.UP * 1.5, colour, 12, 6.0)
+		Fx.sound(host, "warp", false, -10.0)
+		Fx.flash(host, global_position + Vector3.UP * 1.5, colour, 5.0, 0.25)
 	super.die()
 
-func _on_block(_dir: Vector2) -> void:
+## A chain of blasts as the boss goes down.
+func _finale() -> void:
+	var heart: Vector3 = _rig.global_position + Vector3.UP * 2.0
+	for i in 8:
+		var at := heart + Fx.way(i * 2.4) * radius * randf_range(0.5, 1.2) + Vector3.UP * randf_range(-1.2, 1.5)
+		Fx.blast(host, at, colour if i % 2 else Color(1.0, 0.6, 0.2), randf_range(3.0, 4.5), 0.35, {"delay": i * 0.07})
+	var last := {"delay": 0.55}
+	Fx.blast(host, heart, colour, 9.0, 0.6, last)
+	Fx.flash(host, heart, colour, 16.0, 0.4, last)
+	Fx.column(host, heart, colour, 5.0, 14.0, 0.8, last)
+	Fx.shock(host, heart, colour, 12.0, 0.7, last)
+	Fx.shock(host, heart, colour, 8.0, 0.6, {"delay": 0.7})
+	Fx.scorch(host, heart, colour, 5.0, 6.0, last)
+	Fx.spray(host, heart, colour, 40, 16.0)
+	Fx.chunks(host, heart, Color(0.4, 0.4, 0.44), 20, 10.0, 0.55)
+	Fx.dust(host, heart, 4.0, 14, Fx.SMOKE, 2.4)
+	Fx.jolt(self, 0.4)
+
+func _on_block(dir: Vector2) -> void:
+	var from := -Vector3(dir.x, 0, dir.y).normalized()
+	var at := global_position + from * (radius + 0.5) + Vector3.UP * 1.2
 	if _stance:
 		_parried = true
+		Fx.Sfx.cue(host, "block", -4.0, 0.8)
+		Fx.flash(host, at, Color(0.6, 0.85, 1.0), 7.0, 0.3)
+		Fx.cut(host, at - from.cross(Vector3.UP) * 3.0 + Vector3.UP, at + from.cross(Vector3.UP) * 3.0 - Vector3.UP, Color(0.6, 0.85, 1.0), 2.0)
+		Fx.spray(host, at, colour, 20, 14.0, from)
+	elif _age - _puffed > 0.12:
+		_puffed = _age
+		Fx.flash(host, at, colour, 2.5, 0.15)
+		Fx.spray(host, at, colour, 5, 9.0, from)
 
 func _blocks(dir: Vector2) -> bool:
 	return _stance and Vector3(dir.x, 0, dir.y).normalized().dot(aim) < -0.3
@@ -207,20 +264,28 @@ func glide(to: Vector3, t: float, hop := 0.0) -> void:
 	var from := global_position
 	var base: float = _rig.position.y
 	var k := 0.0
+	if hop > 0.0:
+		Fx.sound(host, "leap", false, -7.0)
+	elif hidden:
+		Fx.sound(host, "dig-long", false, -10.0, 0.3, 0.8)
 	while k < 1.0:
 		k = minf(k + (await tick) / t, 1.0)
 		global_position = from.lerp(to, k)
 		_rig.position.y = base + sin(k * PI) * hop
 		_rig.speed = 6.0
+		var way := Fx.flat(to - from)
+		if way.length() / t > 8.0 or hidden:
+			wake(way.normalized())
 
 func charge_at(way: Vector3, length: float, spd: float, t := 0.8, o: Dictionary = {}) -> void:
 	face(way)
 	length = maxf(Fx.reach(self, global_position, way, length, true) - radius * 0.5, 2.0)
 	tell(way, length + radius, radius * 2.0, t)
 	await wind(t, false)
-	sfx(0.5, -6.0)
 	var opts := {"bore": true}
 	opts.merge(o, true)
+	Fx.shock(host, global_position, colour, radius + 2.0, 0.3)
+	Fx.dust(host, global_position, radius * 1.5, 8, Fx.DUST, 1.5)
 	await rush(way, length, spd, opts)
 
 func rain(n: int, r: float, o: Dictionary, gap := 0.15, spread := 6.0) -> void:
@@ -233,6 +298,8 @@ func rain(n: int, r: float, o: Dictionary, gap := 0.15, spread := 6.0) -> void:
 
 func lane(at: Vector3, way: Vector3, length: float, width: float, t: float, o: Dictionary = {}):
 	var z := {"shape": Zone.LANE, "length": length, "width": width, "warn": t, "live": 0.3, "owner_foe": self}
+	if Fx.flat(at - global_position).length() < 0.1:
+		z["start"] = radius
 	z.merge(o, true)
 	return zone(at, way, z)
 
@@ -258,7 +325,11 @@ func _clear_nodes() -> void:
 		b.queue_free()
 	_bars.clear()
 	if _bubble != null:
+		Fx.chunks(host, global_position + Vector3.UP * 2.5, colour, 20, 9.0, 0.4)
+		Fx.shock(host, global_position, colour, 6.0, 0.4)
+		Fx.flash(host, global_position + Vector3.UP * 2.5, colour, 9.0, 0.3)
 		_bubble.queue_free()
+		Fx.Sfx.cue(host, "shield-break", -4.0, 0.7)
 		_bubble = null
 		shielded = _turning
 
@@ -287,7 +358,7 @@ func a_hammer(_o: Dictionary) -> void:
 		zone(at, way, {"radius": 2.8, "warn": 0.8, "live": 0.2, "damage": 1, "owner_foe": self})
 		for i in 5:
 			var w := way.rotated(Vector3.UP, (i - 2) * 0.45)
-			lane(at, w, 13.0, 1.0, 1.05, {"live": 0.5, "churn": 1.0, "glow": 0.8})
+			lane(at, w, 13.0, 1.0, 1.05, {"live": 0.5, "churn": 1.0, "glow": 0.8, "look": "quake"})
 		await wind(0.8, false)
 		thump(0.25)
 		await wait(0.7)
@@ -297,14 +368,13 @@ func a_ladle(_o: Dictionary) -> void:
 	for i in 4:
 		var at: Vector3 = player.global_position + (Vector3.ZERO if i == 0 else Fx.way(i * 1.6) * 3.5)
 		zone(Fx.keep(host, player.global_position, at), aim, {"radius": 1.6, "warn": 1.0, "live": 3.5, "churn": 1.0, "once": false, "glow": 0.85, "drop": "blob", "lob_from": global_position + Vector3.UP * 3.0})
-		sfx(0.6)
 		await wait(0.2)
 	await wait(0.6)
 
 func a_sweep(_o: Dictionary) -> void:
 	zone(global_position, aim, {"radius": 5.0, "warn": 0.9, "live": 0.1, "harmless": true, "follow": self})
 	await wind(0.9)
-	zone(global_position, aim, {"radius": 4.8, "warn": 0.0, "live": 1.8, "follow": self, "glow": 0.5, "once": false})
+	zone(global_position, aim, {"radius": 4.8, "warn": 0.0, "live": 1.8, "follow": self, "glow": 0.5, "once": false, "style": 6})
 	var left := 1.8
 	while left > 0.0:
 		var dt: float = await tick
@@ -318,6 +388,12 @@ func a_sweep(_o: Dictionary) -> void:
 func a_eruption(_o: Dictionary) -> void:
 	await wind(0.8)
 	thump(0.2)
+	var vent := global_position + Vector3.UP * 4.0
+	Fx.blast(host, vent, colour, 7.0, 0.5)
+	Fx.column(host, global_position, colour, 5.0, 14.0, 0.8)
+	Fx.spray(host, vent, colour, 40, 16.0, Vector3.UP, 4.0)
+	Fx.chunks(host, vent, colour, 16, 8.0, 0.45)
+	Fx.dust(host, global_position, 3.0, 10, Fx.SMOKE, 2.0)
 	await rain(14, 1.5, {"live": 0.6, "churn": 1.0, "glow": 0.8}, 0.14)
 	await wait(0.8)
 
@@ -335,7 +411,6 @@ func a_signs(_o: Dictionary) -> void:
 	for i in 3:
 		var w := look().rotated(Vector3.UP, (i - 1) * 0.5)
 		shoot(w, {"look": "sign", "radius": 0.8, "speed": 12.0, "back_after": 0.9, "thrower": self, "life": 4.0})
-		sfx(0.9)
 		await wait(0.35)
 	await wait(1.4)
 
@@ -344,8 +419,17 @@ func a_crane(_o: Dictionary) -> void:
 	var l := minf(dist() + 3.0, 16.0)
 	lane(global_position, way, l, 1.8, 0.8, {"harmless": true})
 	await wind(0.8, false)
-	var claw := Fx.bit(self, "box", Vector3(1.2, 0.8, 1.2), colour)
-	var cable := bar(Color("c8c0a0"), 0.12)
+	var claw := Node3D.new()
+	add_child(claw)
+	claw.rotation.y = Fx.yaw(way)
+	Fx.bit(claw, "box", Vector3(1.3, 0.7, 0.8), Color("e0a030"), Vector3.ZERO, false)
+	Fx.bit(claw, "box", Vector3(1.36, 0.2, 0.86), colour)
+	for s in [-1.0, 1.0]:
+		Fx.bit(claw, "box", Vector3(0.25, 0.3, 1.1), Color("c8c0a0"), Vector3(s * 0.75, 0, 0.7), false).rotation.y = s * 0.4
+		Fx.bit(claw, "box", Vector3(0.22, 0.26, 0.7), colour, Vector3(s * 0.75, 0, 1.4)).rotation.y = -s * 0.7
+	Fx.glow(claw, Fx.HALO, colour, 4.0)
+	var cable := bar(colour, 0.14)
+	Fx.sound(host, "chain", false, -7.0)
 	var top := global_position + Vector3.UP * 4.0
 	var reach := 0.0
 	var caught := false
@@ -354,9 +438,12 @@ func a_crane(_o: Dictionary) -> void:
 		var p := global_position + way * reach
 		claw.global_position = p + Vector3.UP
 		stretch(cable, top, p + Vector3.UP)
+		Fx.mote(host, p + Vector3.UP, -way * 10.0, colour, 0.25, 0.14, Fx.Bits.SPARK)
 		if Fx.flat(player.global_position - p).length() < 1.3 and not player.invulnerable and not player.dead:
 			caught = true
 			break
+	Fx.flash(host, claw.global_position, colour, 4.0, 0.2)
+	Fx.sound(host, "grab", false, -7.0)
 	if caught:
 		var left := 0.7
 		while left > 0.0 and dist() > radius + 1.0:
@@ -367,6 +454,8 @@ func a_crane(_o: Dictionary) -> void:
 			claw.global_position = player.global_position + Vector3.UP * 1.5
 			stretch(cable, top, claw.global_position)
 		Fx.hurt(player, 1, toward())
+		Fx.blast(host, player.global_position + Vector3.UP, colour, 4.0, 0.3)
+		Fx.spray(host, player.global_position + Vector3.UP, colour, 14, 12.0, toward())
 		throw(toward(), 1000.0)
 		thump(0.15)
 	claw.queue_free()
@@ -388,8 +477,16 @@ func a_sign_dash(_o: Dictionary) -> void:
 		var s := Node3D.new()
 		Fx.add(host, s, p)
 		Fx.bit(s, "box", Vector3(0.2, 3, 0.2), Color("2a2838"), Vector3.UP * 1.5, false)
-		Fx.bit(s, "box", Vector3(2.0, 1.0, 0.2), colour if i % 2 == 0 else Color("30e0ff"), Vector3.UP * 3.0)
+		var neon: Color = colour if i % 2 == 0 else Color("30e0ff")
+		Fx.bit(s, "box", Vector3(2.0, 1.0, 0.2), neon, Vector3.UP * 3.0)
+		Fx.bit(s, "box", Vector3(1.7, 0.7, 0.24), Color("2a2838"), Vector3.UP * 3.0, false)
+		for k in 3:
+			Fx.bit(s, "box", Vector3(0.3, 0.4 - (k % 2) * 0.15, 0.28), neon.lerp(Color.WHITE, 0.5), Vector3((k - 1) * 0.5, 3.0, 0))
+		Fx.glow(s, Fx.HALO, neon, 5.0, Vector3.UP * 3.0)
+		Fx.wave(s, Fx.POOL, neon, 3.0, Vector3(0, 0.1, 0), true)
+		Fx.column(host, p, neon, 3.0, 8.0)
 		_props.append(s)
+		Fx.sound(host, "summon", true, -10.0, 0.3)
 	await wind(0.4)
 	for p in spots:
 		var way := Fx.flat(p - global_position)
@@ -401,11 +498,15 @@ func a_sign_dash(_o: Dictionary) -> void:
 		var from := global_position
 		var k := 0.0
 		var t := way.length() / 24.0
-		sfx(0.7)
+		Fx.sound(host, "boss-rush", false, -7.0)
 		while k < 1.0:
 			k = minf(k + (await tick) / t, 1.0)
 			global_position = from.lerp(p, k)
+			wake(aim)
 			hit_near(radius + 0.6)
+		Fx.cut(host, from + Vector3.UP * 1.5, p + Vector3.UP * 1.5, colour, 3.0, 0.4, Fx.STREAK)
+		Fx.blast(host, p + Vector3.UP * 2.0, colour, 5.0, 0.3)
+		Fx.spray(host, p + Vector3.UP * 2.0, Color("30e0ff"), 14, 12.0)
 		ring(8, {"speed": 6.0, "life": 2.0})
 	_clear_props()
 	await wait(0.5)
@@ -443,15 +544,14 @@ func a_firewall(_o: Dictionary) -> void:
 		for seg in [[-half, gap - 2.2], [gap + 2.2, half]]:
 			var l: float = seg[1] - seg[0]
 			if l > 0.5:
-				lane(start + across * seg[0], across, l, 0.9, 1.0, {"live": run / 7.0, "drift": way * 7.0, "beam": 0.8, "colour": fire})
+				lane(start + across * seg[0], across, l, 0.9, 1.0, {"live": run / 7.0, "drift": way * 7.0, "beam": 0.8, "colour": fire, "look": "wall", "style": 3})
 		await wait(2.2)
 	await wait(1.0)
 
 func a_data(_o: Dictionary) -> void:
 	await wind(0.4)
 	for i in 6:
-		zone(player.global_position, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.3, "warn": 0.8, "live": 0.25, "drop": "pillar"})
-		sfx(1.6)
+		zone(player.global_position, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.3, "warn": 0.8, "live": 0.25, "drop": "pillar", "style": 3})
 		await wait(0.35)
 	await wait(0.6)
 
@@ -462,8 +562,10 @@ func a_shield(_o: Dictionary) -> void:
 		var p := Fx.spot(host, global_position, 6.0, 9.0)
 		_nodes.append(summon("vault-node", p))
 		_bars.append(bar(colour, 0.12))
-	_bubble = Fx.bit(self, "ball", Vector3.ONE * 6.5, Color(colour, 0.22), Vector3.UP * 1.5)
+	_bubble = Fx.drawn(self, "orb", Fx.paint(Fx.WAVE, Fx.SHIELD, colour), Vector3.ONE * 7.0, Vector3.UP * 1.5)
+	Fx.shock(host, global_position, colour, 5.0, 0.5)
 	shielded = true
+	Fx.Sfx.cue(host, "shield-up", -5.0, 0.7)
 	await wait(1.0)
 
 func a_hunt(_o: Dictionary) -> void:
@@ -479,8 +581,14 @@ func a_decoys(_o: Dictionary) -> void:
 	for i in 3:
 		spots.append(Fx.keep(host, player.global_position, player.global_position + Fx.way(turn + i * TAU / 3) * 7.0, 2.5))
 	spots.shuffle()
-	Fx.sparks(host, global_position + Vector3.UP * 2, colour)
+	Fx.flash(host, global_position + Vector3.UP * 2, colour, 8.0, 0.3)
+	Fx.chunks(host, global_position + Vector3.UP * 2, colour, 14, 7.0)
+	for p in spots:
+		Fx.cut(host, global_position + Vector3.UP * 2, p + Vector3.UP * 2, colour, 2.0, 0.3, Fx.BOLT)
 	global_position = spots[0]
+	Fx.sound(host, "warp", false, -7.0)
+	Fx.column(host, global_position, colour, 4.0, 8.0, 0.5)
+	Fx.shock(host, global_position, colour, 3.0, 0.4)
 	for i in [1, 2]:
 		summon("vault-decoy", spots[i])
 	await wait(1.0)
@@ -499,9 +607,8 @@ func a_overload(_o: Dictionary) -> void:
 			for z in range(-4, 5):
 				var p := c + Vector3(x * 3.0, 0, z * 3.0)
 				if (x + z + n) % 2 == 0 and Fx.inside(host, p, 0.5):
-					zone(p, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.4, "warn": 1.1, "live": 0.4, "churn": 2.0, "owner_foe": self})
+					zone(p, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.4, "warn": 1.1, "live": 0.4, "churn": 2.0, "owner_foe": self, "style": 3})
 		await wait(1.5)
-		sfx(0.6)
 
 # --- Chief Surgeon ---
 
@@ -512,9 +619,9 @@ func a_cross(_o: Dictionary) -> void:
 		var base := Fx.yaw(aim) + PI / 4 * (n % 2)
 		for i in 2:
 			var w := Fx.way(base + i * PI / 2)
-			lane(c - w * 9.0, w, 18.0, 1.3, 0.75, {"live": 0.2, "beam": 0.8})
+			lane(c - w * 9.0, w, 18.0, 1.3, 0.75, {"live": 0.2, "beam": 0.8, "look": "cut"})
 		await wind(0.75, false)
-		sfx(1.8, -6.0)
+		Fx.flash(host, c + Vector3.UP, colour, 6.0, 0.25)
 		await wait(0.3)
 	await wait(0.4)
 
@@ -527,24 +634,30 @@ func a_syringes(_o: Dictionary) -> void:
 	await wait(0.4)
 
 func a_scan(_o: Dictionary) -> void:
-	var b := bar(Color(1, 0.2, 0.2), 0.12)
+	var b := bar(Color(1, 0.2, 0.2), 0.12, Fx.SIGHT)
+	var dot := Fx.glow(self, Fx.FLARE, Color(1, 0.2, 0.2), 2.0)
 	var left := 1.2
 	var marks: Array[Vector3] = []
 	while left > 0.0:
 		left -= await tick
 		look()
 		stretch(b, global_position + Vector3.UP * 4.0, player.global_position + Vector3.UP * 0.2)
+		dot.global_position = player.global_position + Vector3.UP * 0.4
 		if marks.size() < int((1.2 - left) / 0.4) + 1 and marks.size() < 3:
 			marks.append(player.global_position)
+			Fx.sound(host, "lock-on", false, -10.0, 0.3)
 			zone(player.global_position, aim, {"radius": 1.8, "warn": 1.2, "live": 0.3, "drop": "saw"})
 	b.queue_free()
+	dot.queue_free()
 	await wait(1.3)
 
 func a_defib(_o: Dictionary) -> void:
-	zone(global_position, aim, {"radius": 3.0, "warn": 0.8, "live": 0.2, "owner_foe": self})
+	zone(global_position, aim, {"radius": 3.0, "warn": 0.8, "live": 0.2, "owner_foe": self, "look": "bolt"})
 	await wind(0.8)
 	for i in 3:
-		wave(global_position, 16.0, 8.0, {"thick": 0.7, "gaps": 4.0})
+		wave(global_position, 16.0, 8.0, {"thick": 0.7, "gaps": 4.0, "look": "bolt"})
+		Fx.arcs(host, global_position + Vector3.UP * 3.5, colour, 5.0, 6)
+		Fx.flash(host, global_position + Vector3.UP * 3.5, colour, 7.0, 0.25)
 		thump(0.1)
 		await wait(0.8)
 	await wait(0.4)
@@ -556,29 +669,53 @@ func a_mend(_o: Dictionary) -> void:
 	var green := Color(0.4, 1.0, 0.6)
 	_rig.tint = Color(green, 0.3)
 	var z = zone(global_position, aim, {"radius": 3.5, "warn": 4.0, "live": 0.1, "harmless": true, "colour": green, "owner_foe": self})
+	var aura := Fx.drawn(z, "tube", Fx.paint(Fx.WAVE, Fx.WALL, green, false, 0.8), Vector3(3.0, 2.2, 3.0))
+	aura.material_override.set_shader_parameter("span", 20.0)
 	var left := 4.0
+	var beat := 0.0
+	var hum := Fx.sound(self, "channel", false, -8.0)
+	if hum != null:
+		hum.process_mode = Node.PROCESS_MODE_INHERIT
 	while left > 0.0 and _channel < 6.0:
-		left -= await tick
+		var dt: float = await tick
+		left -= dt
+		beat -= dt
+		if beat <= 0.0:
+			beat = 0.15
+			Fx.rise(host, global_position, green, 3.0, 2, 3.0, Fx.Bits.PLUS)
+			Fx.gather(host, global_position + Vector3.UP * 2.5, green, 5.0, 2)
 		_rig.charge = 1.0 - left / 4.0
 	_rig.charge = 0.0
 	_rig.tint = _base_tint
 	if is_instance_valid(z):
 		z.queue_free()
 	var stopped := _channel >= 6.0
+	if is_instance_valid(hum):
+		hum.queue_free()
 	_channel = -1.0
 	if stopped:
 		say("INTERRUPTED")
+		Fx.Sfx.cue(host, "shield-break", -5.0, 0.8)
 		thump(0.15)
+		Fx.blast(host, global_position + Vector3.UP * 2.5, green, 6.0, 0.4)
+		Fx.chunks(host, global_position + Vector3.UP * 2.5, green, 14, 8.0)
+		Fx.spray(host, global_position + Vector3.UP * 2.5, green, 20, 12.0)
 		await wait(1.5)
 	else:
 		heal(max_health * 0.15)
 		label("+", green)
+		Fx.column(host, global_position, green, 6.0, 12.0, 0.7)
+		Fx.shock(host, global_position, green, 6.0, 0.5)
+		Fx.rise(host, global_position, green, 3.0, 16, 5.0, Fx.Bits.PLUS)
 
 # --- Sluice Leviathan ---
 
 func _dive() -> void:
 	if hidden:
 		return
+	Fx.shock(host, global_position, WATER, 4.0, 0.5)
+	Fx.spray(host, global_position + Vector3.UP * 0.3, WATER.lerp(Color.WHITE, 0.3), 20, 10.0, Vector3.ZERO, 3.0)
+	Fx.dust(host, global_position, 2.5, 8, Fx.DUST, 1.6)
 	await sink(true, 0.4, 4.0)
 	hide_body(true)
 
@@ -593,6 +730,7 @@ func _rise(at: Vector3, way: Vector3) -> void:
 		_trail.append(at - aim.rotated(Vector3.UP, a) * 5.0 + aim * 5.0 if i > 0 else at)
 	hide_body(false)
 	thump(0.25)
+	Fx.scorch(host, at, colour, 3.5, 3.0)
 	await sink(false, 0.3, 4.0)
 
 func a_erupt(_o: Dictionary) -> void:
@@ -602,7 +740,7 @@ func a_erupt(_o: Dictionary) -> void:
 		await glide(Fx.keep(host, mid(), player.global_position, 2.5), 0.8)
 		mound.queue_free()
 		var at: Vector3 = Fx.keep(host, mid(), player.global_position, 2.5)
-		zone(at, aim, {"radius": 3.0, "warn": 0.9, "live": 0.25, "damage": 1, "owner_foe": self})
+		zone(at, aim, {"radius": 3.0, "warn": 0.9, "live": 0.25, "damage": 1, "owner_foe": self, "look": "splash", "colour": WATER})
 		await wait(0.9)
 		await _rise(at, toward() if dist() > 0.5 else aim)
 		ring(8, {"speed": 5.5, "life": 2.5}, randf())
@@ -618,7 +756,7 @@ func a_coil(_o: Dictionary) -> void:
 	var off := global_position - mid()
 	_orbit = atan2(off.z, off.x)
 	var start := _orbit_at(_orbit)
-	zone(start, aim, {"radius": 2.5, "warn": 0.8, "live": 0.2, "owner_foe": self})
+	zone(start, aim, {"radius": 2.5, "warn": 0.8, "live": 0.2, "owner_foe": self, "look": "splash", "colour": WATER})
 	await wait(0.8)
 	await _rise(start, _orbit_at(_orbit + 0.1) - start)
 	var left := 5.0
@@ -631,6 +769,7 @@ func a_coil(_o: Dictionary) -> void:
 		var p := _orbit_at(_orbit)
 		face(p - global_position)
 		global_position = p
+		wake(aim)
 		if spit <= 0.0:
 			spit = 0.6 if phase == 2 else 0.8
 			_rig.kick()
@@ -657,11 +796,12 @@ func a_flood(_o: Dictionary) -> void:
 
 func a_suction(_o: Dictionary) -> void:
 	look()
-	zone(global_position, aim, {"radius": 20.0, "warn": 0.6, "live": 3.0, "damage": 0, "push": -3.4, "glow": 0.15, "churn": -2.0, "owner_foe": self})
-	zone(global_position, aim, {"radius": 3.5, "warn": 0.6, "live": 3.0, "once": false, "glow": 0.6, "owner_foe": self})
+	zone(global_position, aim, {"radius": 20.0, "warn": 0.6, "live": 3.0, "damage": 0, "push": -3.4, "glow": 0.15, "churn": -2.0, "owner_foe": self, "colour": WATER})
+	zone(global_position, aim, {"radius": 3.5, "warn": 0.6, "live": 3.0, "once": false, "glow": 0.6, "owner_foe": self, "style": 6})
 	await wind(0.6, false)
 	_rig.charge = 1.0
 	for i in 6:
+		Fx.gather(host, muzzle(), WATER, 6.0, 8)
 		await wait(0.5)
 		shoot(toward().rotated(Vector3.UP, randf_range(-0.6, 0.6)), {"speed": 6.0, "radius": 0.28})
 	_rig.charge = 0.0
@@ -678,6 +818,7 @@ func a_brood(_o: Dictionary) -> void:
 # --- Juggernaut ---
 
 func a_ram(_o: Dictionary) -> void:
+	Fx.sound(host, "train-horn", false, -10.0)
 	for i in 2:
 		var x := clampf(player.global_position.x, -_span, _span)
 		await glide(Vector3(x, 0, _edge + 0.6), 0.5)
@@ -689,6 +830,7 @@ func a_ram(_o: Dictionary) -> void:
 		tw.tween_property(_rig, "position:z", -2.6, 0.6)
 		await wind(0.9, false)
 		thump(0.35)
+		Fx.impact(host, Vector3(x, 0, _edge + 2.5), colour, 3.5)
 		fan(Vector3.BACK, 7, 2.2, {"speed": 7.0})
 		await wait(0.7)
 
@@ -711,7 +853,7 @@ func a_missiles(_o: Dictionary) -> void:
 func _later_missile(at: Vector3, way: Vector3, t: float) -> void:
 	await wait(t)
 	shoot(way, {"look": "missile", "speed": 20.0, "radius": 0.9, "wide": 1.2, "life": 2.4}, at)
-	sfx(0.7)
+	Fx.blast(host, at + Vector3.UP, Color("ffb040"), 4.0, 0.3)
 
 func a_cargo(_o: Dictionary) -> void:
 	_clear_props()
@@ -743,6 +885,7 @@ func _land_cargo(p: Vector3) -> void:
 	_props.append(c)
 
 func a_deck(_o: Dictionary) -> void:
+	Fx.sound(host, "train-horn", false, -10.0)
 	for i in 2:
 		var z := clampf(player.global_position.z, -4.5, 4.5)
 		await glide(Vector3(global_position.x, 0, z), 0.4)
@@ -757,6 +900,7 @@ func a_stomp(_o: Dictionary) -> void:
 	for i in 3:
 		await wind(0.6)
 		thump(0.25)
+		Fx.impact(host, global_position, colour, 3.0)
 		wave(global_position, 14.0, 9.0, {"thick": 0.8, "gaps": 5.0})
 		await wait(0.3)
 	await wait(0.5)
@@ -764,12 +908,17 @@ func a_stomp(_o: Dictionary) -> void:
 func a_steam(_o: Dictionary) -> void:
 	await wind(0.6)
 	var steam := Color(0.85, 0.88, 0.9)
-	zone(global_position, aim, {"radius": 4.5, "warn": 0.7, "live": 1.5, "churn": 1.5, "colour": steam, "owner_foe": self})
+	zone(global_position, aim, {"radius": 4.5, "warn": 0.7, "live": 1.5, "churn": 1.5, "colour": steam, "owner_foe": self, "style": 0, "look": "steam"})
 	for i in 6:
 		var p := Fx.keep(host, player.global_position, player.global_position + Fx.way(i * TAU / 6) * 4.0, 1.0)
 		var z = zone(p, aim, {"radius": 3.0, "warn": 0.5, "live": 5.0, "harmless": true, "colour": steam})
 		for k in 5:
-			Fx.bit(z, "ball", Vector3(4.0, 2.2, 4.0), Color(steam, 0.45), Fx.way(k * 1.3) * 1.3 + Vector3.UP * (1.0 + k * 0.2))
+			var cloud := Fx.glow(z, Fx.CLOUD, steam, 5.5, Fx.way(k * 1.3) * 1.4 + Vector3.UP * (1.0 + k * 0.25), false, 0.0)
+			var tw := cloud.create_tween()
+			tw.tween_property(cloud.material_override, "shader_parameter/power", 0.95, 0.6)
+			tw.tween_interval(4.0)
+			tw.tween_property(cloud.material_override, "shader_parameter/power", 0.0, 0.8)
+		Fx.rise(host, p, steam, 2.0, 6, 6.0, Fx.Bits.SPARK)
 	await wait(1.2)
 	for i in 3:
 		fan(look(), 5, 1.0, {"speed": 7.0})
@@ -788,12 +937,17 @@ func _spin(n: int) -> Array:
 	_rig.charge = 1.0
 	for i in 8:
 		_rig.tint = Color(GAMES.values()[i % 3], 0.4)
-		Fx.sound(host, Fx.Sfx.MENU, 1.0 + i * 0.05)
+		Fx.spray(host, global_position + Vector3.UP * 2.5, GAMES.values()[i % 3], 4, 9.0)
+		Fx.Sfx.cue(host, "tick", -6.0, 1.0 + i * 0.05, 0.0, 0.03)
 		await wait(0.08 + i * 0.02)
 	_rig.whirl = before
 	_rig.charge = 0.0
 	_rig.tint = Color(GAMES[picks[0]], 0.25)
 	label(" + ".join(picks).to_upper(), GAMES[picks[0]])
+	Fx.sound(host, "ding", false, -8.0)
+	Fx.flash(host, global_position + Vector3.UP * 3.0, GAMES[picks[0]], 8.0, 0.3)
+	Fx.shock(host, global_position, GAMES[picks[0]], 5.0, 0.4)
+	Fx.spray(host, global_position + Vector3.UP * 3.0, GAMES[picks[0]], 20, 12.0)
 	await wait(0.4)
 	_rig.tint = _base_tint
 	return picks
@@ -817,7 +971,6 @@ func g_cards() -> void:
 func g_dice() -> void:
 	for i in 4:
 		shoot(toward().rotated(Vector3.UP, (i - 1.5) * 0.5), {"look": "dice", "radius": 0.8, "speed": 8.0, "bounce": 4, "life": 5.0, "pierce": true, "colour": GAMES.dice})
-		sfx(0.7)
 		await wait(0.45)
 
 func g_chips() -> void:
@@ -830,7 +983,11 @@ func g_chips() -> void:
 
 func a_jackpot(_o: Dictionary) -> void:
 	label("JACKPOT", Color("ffc840"))
+	Fx.sound(host, "jackpot", false, -6.0)
 	await wind(0.6)
+	Fx.column(host, global_position, Color("ffc840"), 6.0, 14.0, 0.8)
+	Fx.chunks(host, global_position + Vector3.UP * 3.0, Color("ffc840"), 30, 10.0, 0.4)
+	Fx.spray(host, global_position + Vector3.UP * 3.0, Color("ffc840"), 30, 14.0)
 	await rain(24, 1.2, {"drop": "coin", "colour": Color("ffc840"), "warn": 0.9}, 0.1, 8.0)
 	await wait(0.6)
 
@@ -867,6 +1024,7 @@ func a_legs(_o: Dictionary) -> void:
 		tw.tween_property(_rig, "twirl", 1.0, 0.25)
 		tw.tween_property(_rig, "twirl", 0.0, 0.2)
 		await wait(0.5)
+	Fx.impact(host, global_position, colour, 3.0)
 	wave(global_position, 10.0, 8.0, {"gaps": 4.0})
 	await wait(0.4)
 
@@ -875,7 +1033,6 @@ func a_homing(_o: Dictionary) -> void:
 	for i in 6:
 		var w := look().rotated(Vector3.UP, (1.4 if i % 2 else -1.4) + randf_range(-0.3, 0.3))
 		shoot(w, {"look": "missile", "speed": 6.5, "home": 2.0, "home_for": 2.5, "life": 4.5, "radius": 0.25})
-		sfx(0.9)
 		await wait(0.25)
 	await wait(0.8)
 
@@ -887,6 +1044,8 @@ func a_flip(_o: Dictionary) -> void:
 		label("PULL" if pull else "PUSH", violet)
 		zone(global_position, aim, {"radius": 22.0, "warn": 0.5, "live": 2.0, "damage": 0, "push": -3.5 if pull else 3.5, "glow": 0.15, "churn": -2.0 if pull else 2.0, "colour": violet, "owner_foe": self})
 		await wait(0.5)
+		Fx.flash(host, _rig.global_position + Vector3.UP * 2.5, violet, 10.0, 0.3)
+		Fx.shock(host, global_position, violet, 7.0, 0.5)
 		for k in 3:
 			ring(14, {"speed": 5.0, "colour": violet, "life": 3.5}, k * 0.22)
 			await wait(0.65)
@@ -899,7 +1058,8 @@ func a_cross_laser(_o: Dictionary) -> void:
 		lane(global_position, Fx.way(base + i * PI / 2), 22.0, 1.0, 1.1, {"live": 4.0, "spin": turn, "beam": 1.0, "once": false})
 	await wind(1.1, false)
 	_rig.whirl = 6.0
-	sfx(0.4, -4.0)
+	thump(0.2)
+	Fx.shock(host, global_position, colour, 8.0, 0.5)
 	await wait(4.0)
 	_rig.whirl = 1.0
 	await wait(0.4)
@@ -923,9 +1083,9 @@ func a_combo(_o: Dictionary) -> void:
 		var last := i == 2
 		zone(global_position, aim, {"shape": Zone.CONE, "radius": 6.0 if last else 5.0, "arc": 1.5 if last else 1.0, "warn": 0.7 if last else 0.55, "live": 0.15, "damage": 1 if last else 1, "owner_foe": self})
 		await wind(0.6 if last else 0.45, false)
-		sfx(1.5, -6.0)
 		if last:
 			thump(0.2)
+			Fx.dust(host, global_position + aim * 3.0, 2.5, 8, Fx.DUST, 1.4)
 		await wait(0.2)
 	await wait(0.7)
 
@@ -936,11 +1096,10 @@ func _iaido_line() -> Array:
 
 func a_iaido(_o: Dictionary) -> void:
 	var s := _iaido_line()
-	lane(s[0], s[1], s[2] + 1.5, 2.4, 1.0, {"live": 0.25, "damage": 1, "beam": 1.0})
+	lane(s[0], s[1], s[2] + 1.5, 2.4, 1.0, {"live": 0.25, "damage": 1, "beam": 1.0, "look": "cut"})
 	_rig.tint = Color(colour, 0.3)
 	await wind(1.0, false)
 	_rig.tint = _base_tint
-	sfx(2.0, -4.0)
 	await glide(s[0] + s[1] * s[2], 0.12)
 	thump(0.15)
 	await wait(0.8)
@@ -950,18 +1109,19 @@ func a_echo(_o: Dictionary) -> void:
 	for i in 3:
 		var s := _iaido_line()
 		lines.append(s)
-		lane(s[0], s[1], s[2] + 1.5, 2.2, 0.7, {"live": 0.2, "beam": 1.0})
+		lane(s[0], s[1], s[2] + 1.5, 2.2, 0.7, {"live": 0.2, "beam": 1.0, "look": "cut"})
 		await wind(0.7, false)
-		sfx(2.0, -6.0)
 		await glide(s[0] + s[1] * s[2], 0.12)
 		var ghost = Rig.build(id)
 		ghost.phase(2)
 		ghost.tint = Color(colour, 0.75)
 		ghost.face = Vector2(s[1].x, s[1].z)
 		Fx.add(host, ghost, s[0])
+		Fx.flash(host, s[0] + Vector3.UP * 2.0, colour, 5.0, 0.25)
+		Fx.rise(host, s[0], colour, 1.5, 8)
 		s.append(ghost)
 	for s in lines:
-		lane(s[0], s[1], s[2] + 1.5, 2.2, 0.6, {"live": 0.2, "beam": 1.0, "colour": Color("40d0ff")})
+		lane(s[0], s[1], s[2] + 1.5, 2.2, 0.6, {"live": 0.2, "beam": 1.0, "colour": Color("40d0ff"), "look": "cut"})
 		await wait(0.6)
 		var g: Node3D = s[3]
 		if is_instance_valid(g):
@@ -969,8 +1129,8 @@ func a_echo(_o: Dictionary) -> void:
 			var tw := g.create_tween()
 			tw.tween_property(g, "global_position", s[0] + s[1] * s[2], 0.12)
 			tw.tween_interval(0.2)
+			tw.tween_callback(func(): Fx.rise(host, g.global_position, Color("40d0ff"), 1.5, 10, 5.0))
 			tw.tween_callback(g.queue_free)
-		sfx(2.2, -8.0)
 	await wait(0.5)
 
 func a_stance(_o: Dictionary) -> void:
@@ -980,19 +1140,24 @@ func a_stance(_o: Dictionary) -> void:
 	_rig.tint = Color(0.6, 0.85, 1.0, 0.35)
 	_rig.charge = 0.6
 	label("PARRY", Color(0.6, 0.85, 1.0))
+	Fx.sound(host, "stance", false, -7.0)
+	var guard := Fx.drawn(self, "orb", Fx.paint(Fx.WAVE, Fx.SHIELD, Color(0.6, 0.85, 1.0), true, 0.6), Vector3(5.5, 6.0, 5.5), Vector3.UP * 1.5)
+	Fx.flash(host, muzzle(), Color(0.6, 0.85, 1.0), 4.0, 0.3)
 	var left := 2.0
 	while left > 0.0 and not _parried:
 		left -= await tick
+		if randf() < 0.15:
+			Fx.rise(host, global_position, Color(0.6, 0.85, 1.0), 2.2, 1)
+	guard.queue_free()
 	_stance = false
 	_rig.tint = _base_tint
 	_rig.charge = 0.0
 	if _parried:
 		var way := look()
 		var l := maxf(Fx.reach(self, global_position, way, dist() + 3.0, true) - radius, 2.0)
-		lane(global_position, way, l + 1.5, 2.4, 0.5, {"live": 0.2, "damage": 1, "beam": 1.0})
+		lane(global_position, way, l + 1.5, 2.4, 0.5, {"live": 0.2, "damage": 1, "beam": 1.0, "look": "cut"})
 		await wait(0.5)
 		_rig.kick()
-		sfx(2.0, -4.0)
 		await glide(global_position + way * l, 0.1)
 	await wait(0.7)
 
@@ -1000,6 +1165,7 @@ func a_crescent(_o: Dictionary) -> void:
 	for i in 3:
 		await wind(0.45)
 		var n := 3 if i == 2 else 1
+		Fx.slash(host, global_position, look(), colour, 4.0, 1.1)
 		fan(look(), n, 0.9, {"look": "wave", "wide": 1.8, "speed": 11.0, "pierce": true, "life": 2.5})
 		await wait(0.2)
 	await wait(0.4)
@@ -1009,6 +1175,8 @@ func a_leap(_o: Dictionary) -> void:
 	var to: Vector3 = Fx.keep(host, mid(), player.global_position, 2.5)
 	zone(to, aim, {"radius": 4.0, "warn": 0.9, "live": 0.2, "damage": 1, "owner_foe": self})
 	collision_layer = 0
+	Fx.dust(host, global_position, 2.5, 10, Fx.DUST, 1.5)
+	Fx.shock(host, global_position, colour, 4.0, 0.3)
 	await glide(to, 0.9, 7.0)
 	collision_layer = 1
 	_rig.kick()

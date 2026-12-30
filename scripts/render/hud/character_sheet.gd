@@ -1,15 +1,16 @@
 extends ColorRect
-## Left side of the pause menu: the character, their numbers, weapon and cybernetics.
+## Left side of the pause menu: the character, their numbers, weapon, parts and cybernetics.
 
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const ItemView := preload("res://scripts/render/hud/item_view.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
+const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const Toon := preload("res://scripts/render/test_toon.gd")
+const SLOT_NAMES := {"hat": "HAT", "head": "HEAD", "chest": "CHEST", "arms": "ARMS", "hands": "HANDS", "legs": "LEGS", "feet": "FEET"}
 const WIDTH := 420.0
-const PORTRAIT := Vector2(150, 250)
+const PORTRAIT := Vector2(150, 230)
 const UP := Color(0.45, 0.9, 0.55)
-## More cybernetics than this are shown as icons, with one description at a time.
-const LISTED := 3
 
 var _col := VBoxContainer.new()
 var _view := SubViewport.new()
@@ -18,16 +19,17 @@ var _held := ""
 var _icons: Dictionary = {}
 var _detail_name: Label
 var _detail_text: Label
-var _grid: GridContainer
+var _cells: Array[Control] = []
+var _worn: Dictionary = {}
 
 func _init() -> void:
-	color = Color(0.02, 0.025, 0.04, 0.86)
+	color = Color(Art.SHADE, 0.9)
 	anchor_bottom = 1.0
 	offset_right = WIDTH
-	var pad := Art.group(24, 18, 14)
+	var pad := Art.group(24, 12, 10)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pad)
-	_col.add_theme_constant_override("separation", 6)
+	_col.add_theme_constant_override("separation", 4)
 	pad.add_child(_col)
 	_view.size = Vector2i(PORTRAIT * 1.5)
 	_view.own_world_3d = true
@@ -37,8 +39,8 @@ func _init() -> void:
 	add_child(_view)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.3
-	camera.position = Vector3(0, 1.08, 8)
+	camera.size = 2.4
+	camera.position = Vector3(0, 1.12, 8)
 	_view.add_child(camera)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.7, -0.5, 0)
@@ -63,7 +65,10 @@ func show_sheet(player: Node) -> void:
 			icon.get_parent().remove_child(icon)
 	var gun: Node = player.get_node("Weapon")
 	var data := gun.get("weapon") as WeaponData
-	_col.add_child(Art.label("CHARACTER", 26, Art.CYAN, true))
+	var head := Art.slant("CHARACTER", 26)
+	Art.shadow(head, 2.0)
+	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 10), 14, 5, Art.PINK))
+	_col.add_child(head)
 	_pose(data.resource_path.get_file().get_basename())
 
 	var top := HBoxContainer.new()
@@ -73,9 +78,11 @@ func show_sheet(player: Node) -> void:
 	frame.custom_minimum_size = PORTRAIT
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.draw.connect(func() -> void:
+		Art.brackets(frame, Rect2(Vector2.ZERO, PORTRAIT), 18, Color(Art.CYAN, 0.7), 2.0)
+		Art.slab(frame, Rect2(14, 20, 122, 190), Color(Art.PINK, 0.1), 0.0, 50)
 		frame.draw_set_transform(Vector2(PORTRAIT.x * 0.5, PORTRAIT.y * 0.96), 0.0, Vector2(1, 0.2))
-		frame.draw_circle(Vector2.ZERO, 62, Color(Art.CYAN, 0.16))
-		frame.draw_arc(Vector2.ZERO, 62, 0, TAU, 48, Color(Art.CYAN, 0.7), 4.0))
+		frame.draw_circle(Vector2.ZERO, 62, Color(Art.CYAN, 0.2))
+		frame.draw_arc(Vector2.ZERO, 62, 0, TAU, 48, Color(Art.CYAN, 0.8), 5.0))
 	top.add_child(frame)
 	var portrait := Art.icon(_view.get_texture(), 0)
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -83,7 +90,7 @@ func show_sheet(player: Node) -> void:
 	var numbers := VBoxContainer.new()
 	numbers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	numbers.alignment = BoxContainer.ALIGNMENT_CENTER
-	numbers.add_theme_constant_override("separation", 3)
+	numbers.add_theme_constant_override("separation", 0)
 	top.add_child(numbers)
 	_numbers(numbers, player)
 
@@ -91,75 +98,121 @@ func show_sheet(player: Node) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_col.add_child(row)
-	row.add_child(_icon(data, Vector2(170, 110)))
+	row.add_child(_icon(data, Vector2(150, 96)))
 	var facts := VBoxContainer.new()
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	facts.alignment = BoxContainer.ALIGNMENT_CENTER
 	facts.add_theme_constant_override("separation", 0)
 	row.add_child(facts)
-	facts.add_child(Art.label(data.display_name.to_upper(), 17, Art.GOLD, true))
-	var hit := data.damage * _damage_mult(player)
+	facts.add_child(Art.slant(data.display_name.to_upper(), 19, Art.GOLD))
+	var hit := data.damage * _damage_mult(player) * (float(player.get("melee_mult")) if data.melee else 1.0)
 	_fact(facts, "DAMAGE", _num(hit) + (" x %d" % data.pellets if data.pellets > 1 and not data.melee else ""))
 	_fact(facts, "SWINGS" if data.melee else "FIRE RATE", "%.1f/S" % (1.0 / maxf(data.fire_interval * float(player.get("fire_interval_mult")), 0.01)))
 	if not data.melee:
 		_fact(facts, "AMMO", "%d / %d" % [int(gun.get("ammo")), int(gun.call("_magazine"))])
 		_fact(facts, "RELOAD", "%.1fS" % data.reload_time)
 
+	var parts: Array[Resource] = []
 	var owned: Array[Resource] = []
 	owned.append_array(Run.cybernetics)
-	owned.append_array(Run.chips)
-	_section("CYBERNETICS  %d" % owned.size() if not owned.is_empty() else "CYBERNETICS")
-	if owned.is_empty():
-		_col.add_child(Art.label("None installed yet.", 15, Art.DIM))
-	elif owned.size() <= LISTED:
-		for item in owned:
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 10)
-			_col.add_child(line)
-			line.add_child(_icon(item, Vector2(50, 50)))
-			var words := VBoxContainer.new()
-			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			words.add_theme_constant_override("separation", 0)
-			line.add_child(words)
-			words.add_child(Art.label(str(item.get("display_name")).to_upper(), 15, Art.PALE, true))
-			words.add_child(_wrapped(str(item.get("description"))))
-	else:
+	for chip in Run.chips:
+		if str(chip.get("part_slot")) != "":
+			parts.append(chip)
+		else:
+			owned.append(chip)
+	_cells.clear()
+	_worn = Parts.worn(parts)
+	_section("PARTS  %d" % parts.size() if not parts.is_empty() else "PARTS")
+	var slots := HBoxContainer.new()
+	slots.add_theme_constant_override("separation", 3)
+	_col.add_child(slots)
+	var under: Array[Resource] = []
+	for slot in SLOT_NAMES:
+		var shown: Resource = null
+		for part in parts:
+			if part.get("id") == _worn.get(slot, ""):
+				shown = part
+			elif part.get("part_slot") == slot:
+				under.append(part)
+		if shown != null:
+			slots.add_child(_cell(shown, SLOT_NAMES[slot]))
+		else:
+			slots.add_child(_empty_slot(SLOT_NAMES[slot]))
+	# Earlier parts in a taken slot are hidden on the body but still work.
+	var rest: Array[Resource] = under
+	rest.append_array(owned)
+	if not rest.is_empty():
+		_section("MORE PARTS AND CYBERNETICS  %d" % rest.size() if not under.is_empty() else "CYBERNETICS  %d" % rest.size())
+		var side := 50.0 if rest.size() <= 14 else 38.0
 		var grid := GridContainer.new()
-		grid.columns = 7
+		grid.columns = 7 if rest.size() <= 14 else 9
 		grid.add_theme_constant_override("h_separation", 3)
 		grid.add_theme_constant_override("v_separation", 3)
 		_col.add_child(grid)
-		_grid = grid
-		for item in owned:
-			var cell := Button.new()
-			cell.flat = true
-			cell.custom_minimum_size = Vector2(50, 50)
-			for state in ["normal", "hover", "pressed", "focus"]:
-				cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-			var icon := _icon(item, Vector2(50, 50))
-			icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			cell.add_child(icon)
-			cell.mouse_entered.connect(cell.grab_focus)
-			cell.focus_entered.connect(_detail.bind(item))
-			cell.draw.connect(func() -> void:
-				if cell.get_meta("lit", false):
-					cell.draw_rect(Rect2(Vector2.ZERO, cell.size), Color(Art.CYAN, 0.18))
-					cell.draw_rect(Rect2(Vector2.ONE, cell.size - Vector2.ONE * 2), Art.CYAN, false, 2.0))
-			cell.set_meta("item", item)
-			cell.pressed.connect(_detail.bind(item))
-			grid.add_child(cell)
-		_detail_name = Art.label("", 16, Art.PALE, true)
+		for item in rest:
+			grid.add_child(_cell(item, "", side))
+	if _cells.is_empty():
+		_col.add_child(Art.label("None installed yet.", 15, Art.DIM))
+	else:
+		_detail_name = Art.slant("", 17, Art.GOLD)
 		_detail_text = _wrapped("")
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
-		_detail(owned[0])
+		_detail(Run.chips[-1] if not Run.chips.is_empty() else owned[0])
+
+func _empty_slot(text: String) -> Control:
+	var cell := Control.new()
+	cell.custom_minimum_size = Vector2(50, 66)
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.draw.connect(func() -> void: Art.ring(cell, Art.cut(Rect2(1, 1, 48, 48), 9), Color(Art.DIM, 0.3), 1.5))
+	_caption(cell, text, Color(Art.DIM, 0.7))
+	return cell
+
+func _caption(cell: Control, text: String, tint: Color) -> void:
+	var label := Art.label(text, 11, tint, true)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.position = Vector2(0, 51)
+	label.size = Vector2(50, 14)
+	cell.add_child(label)
+
+func _cell(item: Resource, caption: String = "", side: float = 50.0) -> Button:
+	var cell := Button.new()
+	cell.flat = true
+	cell.custom_minimum_size = Vector2(side, side + (16.0 if caption != "" else 0.0))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var icon := _icon(item, Vector2(50, 50))
+	icon.custom_minimum_size = Vector2.ZERO
+	icon.position = Vector2.ZERO
+	icon.size = Vector2(side, side)
+	cell.add_child(icon)
+	if caption != "":
+		_caption(cell, caption, Art.CYAN)
+	cell.mouse_entered.connect(cell.grab_focus)
+	cell.focus_entered.connect(_detail.bind(item))
+	cell.draw.connect(func() -> void:
+		var box := Art.cut(Rect2(1, 1, side - 2, side - 2), 9)
+		if cell.get_meta("lit", false):
+			cell.draw_colored_polygon(box, Color(Art.PINK, 0.22))
+			Art.ring(cell, box, Art.PINK, 2.5)
+		elif caption != "":
+			Art.ring(cell, box, Color(Art.CYAN, 0.45), 1.5))
+	cell.set_meta("item", item)
+	cell.pressed.connect(_detail.bind(item))
+	_cells.append(cell)
+	return cell
 
 func _detail(item: Resource) -> void:
-	for cell: Control in _grid.get_children():
+	for cell in _cells:
 		cell.set_meta("lit", cell.get_meta("item") == item)
 		cell.queue_redraw()
 	_detail_name.text = str(item.get("display_name")).to_upper()
 	_detail_text.text = str(item.get("description"))
+	if item is ChipData and (item as ChipData).part_slot != "":
+		var part := item as ChipData
+		_detail_name.text += "  (%s)" % SLOT_NAMES.get(part.part_slot, "")
+		if _worn.get(part.part_slot, "") != part.id:
+			_detail_text.text += " Hidden under a newer part, still active."
 
 func _damage_mult(player: Node) -> float:
 	# Matches the low-health bonus in test_weapon.gd.
@@ -205,15 +258,12 @@ func _fact(box: Control, text: String, value: String, change: float = 0.0) -> vo
 	elif change < -0.005:
 		tint = Art.PINK
 	row.add_child(Art.label(value, 14, tint, true))
-	box.add_child(row)
+	box.add_child(Art.ruled(row))
 
 func _section(text: String) -> void:
-	var line := ColorRect.new()
-	line.color = Color(Art.CYAN, 0.35)
-	line.custom_minimum_size.y = 2
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_col.add_child(line)
-	_col.add_child(Art.label(text, 16, Art.CYAN, true))
+	var head := Art.section(text, 17)
+	head.custom_minimum_size.y = 26
+	_col.add_child(head)
 
 func _wrapped(text: String) -> Label:
 	var label := Art.label(text, 13, Art.DIM)
@@ -239,10 +289,14 @@ func _pose(weapon_id: String) -> void:
 		_body.set_tint(Color(1.15, 1.15, 1.2) if Body.ROBOT else Color(1.7, 1.7, 1.8))
 		_body.face(Vector2(0.45, 1.0))
 		_body.set("_yaw", _body.get("_target_yaw"))
+	var worn := Parts.worn(Run.chips)
+	for slot in Parts.SLOTS:
+		_body.fit_part(slot, str(worn.get(slot, "")))
+	Toon.unlit(_body)
 	if _held != weapon_id:
 		_held = weapon_id
 		_body.equip(weapon_id)
-		preload("res://scripts/render/test_toon.gd").unlit(_body)
+		Toon.unlit(_body)
 		for i in 20:
 			_body.animate(0.05, Vector2.ZERO, false)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -252,3 +306,7 @@ func _exit_tree() -> void:
 	for icon in _icons.values():
 		if is_instance_valid(icon) and icon.get_parent() == null:
 			icon.free()
+
+func _draw() -> void:
+	draw_rect(Rect2(size.x - 2, 0, 2, size.y), Color(Art.CYAN, 0.35))
+	draw_rect(Rect2(size.x - 5, 0, 5, 120), Art.PINK)

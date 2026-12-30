@@ -6,6 +6,7 @@ const FLOORS: Dictionary = {
 	"transit": preload("res://scripts/render/env/themes/transit.gd"),
 	"station": preload("res://scripts/render/env/themes/station.gd"),
 	"dojo": preload("res://scripts/render/env/themes/dojo.gd"),
+	"market": preload("res://scripts/render/env/themes/market.gd"),
 }
 const FITTINGS: Dictionary = {
 	"casino-slots": Vector3(2.3, 2.2, 1.5),
@@ -72,6 +73,23 @@ const FITTINGS: Dictionary = {
 	"dojo-forge": Vector3(2.7, 1.2, 1.2),
 	"dojo-toro": Vector3(0.9, 2.0, 0.9),
 	"dojo-fence": Vector3(2.4, 1.0, 0.5),
+	"market-noodle": Vector3(3.0, 2.4, 1.5),
+	"market-produce": Vector3(2.6, 2.4, 1.1),
+	"market-tech": Vector3(2.6, 2.4, 1.1),
+	"market-vend": Vector3(2.0, 2.1, 0.85),
+	"market-vend1": Vector3(1.0, 2.1, 0.85),
+	"market-arcade": Vector3(1.8, 2.1, 0.9),
+	"market-capsules": Vector3(1.8, 2.2, 0.6),
+	"market-clothes": Vector3(2.2, 2.2, 0.8),
+	"market-parts": Vector3(2.4, 2.3, 0.8),
+	"market-billboard": Vector3(2.8, 2.5, 0.8),
+	"market-holo": Vector3(1.9, 2.4, 1.9),
+	"market-cart": Vector3(2.3, 2.2, 1.1),
+	"market-table": Vector3(1.9, 0.9, 1.9),
+	"market-scooter": Vector3(2.4, 1.2, 0.8),
+	"market-junk": Vector3(2.3, 1.2, 1.2),
+	"market-lamp": Vector3(1.4, 2.4, 1.4),
+	"market-barrier": Vector3(2.4, 1.0, 0.5),
 }
 const PROPS: Dictionary = {
 	"casino-case": {"solid": Vector3(0.8, 0.58, 0.56), "health": 2.0, "bits": ["dark", "yellow", "chrome"]},
@@ -115,6 +133,17 @@ const PROPS: Dictionary = {
 	"dojo-sticks": {"solid": Vector3(0.65, 1.3, 0.65), "health": 2.0, "bits": ["rust", "cardboard"]},
 	"dojo-scrolls": {"solid": Vector3(1.0, 0.9, 0.65), "health": 3.0, "bits": ["rust", "stone", "blue"]},
 	"dojo-keg": {"solid": Vector3(0.7, 1.2, 0.7), "health": 2.0, "bits": ["red", "black", "yellow"], "blast": true, "fire": true},
+	"market-box": {"solid": Vector3(0.8, 0.6, 0.6), "health": 2.0, "bits": ["cardboard", "cloth", "white"]},
+	"market-boxes": {"solid": Vector3(1.4, 1.1, 0.7), "health": 3.0, "bits": ["cardboard", "cloth", "dark"]},
+	"market-totes": {"solid": Vector3(1.25, 1.25, 0.6), "health": 3.0, "bits": ["blue", "red", "yellow"]},
+	"market-fruit": {"solid": Vector3(0.9, 0.85, 0.6), "health": 2.0, "bits": ["rust", "orange", "green"]},
+	"market-tvs": {"solid": Vector3(1.3, 0.9, 0.6), "health": 3.0, "bits": ["dark", "grey", "glass"]},
+	"market-board": {"solid": Vector3(0.7, 1.1, 0.6), "health": 2.0, "bits": ["dark", "black", "purple"]},
+	"market-bin": {"solid": Vector3(0.65, 1.0, 0.65), "health": 2.0, "bits": ["teal", "dark", "grey"]},
+	"market-parcels": {"solid": Vector3(1.1, 0.9, 0.55), "health": 3.0, "bits": ["orange", "teal", "white"]},
+	"market-steamer": {"solid": Vector3(0.7, 1.2, 0.6), "health": 2.0, "bits": ["cardboard", "rust", "steel"]},
+	"market-stools": {"solid": Vector3(0.9, 0.8, 0.5), "health": 2.0, "bits": ["red", "blue", "yellow"]},
+	"market-gas": {"solid": Vector3(0.65, 1.2, 0.65), "health": 2.0, "bits": ["red", "black", "yellow"], "blast": true, "fire": true},
 }
 
 ## The later floor a model belongs to, or nothing.

@@ -278,7 +278,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if _state == State.DEAD or amount <= 0.0:
 		return
 	health -= amount
-	Sfx.play(self, Sfx.HIT, "HitSfx")
+	Sfx.cue(get_parent(), "foe-hit", -7.0, 1.0, 0.07, 0.05)
 	_flash_left = 0.12
 	_paint(HIT, FLASH)
 	if _rig != null:
@@ -344,6 +344,7 @@ func _begin_charge() -> void:
 	_state = State.CHARGE
 	_pace = 0.0
 	_timer = CHARGE_TIME
+	Sfx.cue(get_parent(), "spider-wind", -11.0, 1.0, 0.07, 0.3)
 	_face_player()
 	_set_warning(true)
 
@@ -391,6 +392,7 @@ func _set_warning(on: bool) -> void:
 func _start_jump() -> void:
 	_state = State.JUMP
 	_timer = JUMP_TIME
+	Sfx.cue(get_parent(), "spider-jump", -9.0, 1.0, 0.07, 0.15)
 	_hit_player = false
 	_set_warning(false)
 	_aim(_jump_dir)
@@ -405,6 +407,7 @@ func _update_jump_pose() -> void:
 
 func _begin_recover() -> void:
 	_state = State.RECOVER
+	Sfx.cue(get_parent(), "slam-light", -13.0, 1.3, 0.07, 0.15)
 	_timer = RECOVER_TIME
 	_heading = _jump_dir
 	_resting = false

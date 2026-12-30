@@ -66,8 +66,14 @@ func _ready() -> void:
 	_stage.add_child(_view)
 	_front.draw.connect(_draw_front)
 	_stage.add_child(_front)
-	_tag = _line(18, 62, Art.CYAN, true)
-	_title = _line(52, 440, Art.PALE, true)
+	_tag = _line(22, 60, Art.CYAN, true)
+	_tag.add_theme_font_override("font", Art.FONT_SLANT)
+	_tag.draw.connect(func() -> void:
+		var half := Art.FONT_SLANT.get_string_size(_tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * 0.5
+		Art.slashes(_tag, Vector2(640 - half - 56, 7), 14, 3, _accent, 2.0)
+		Art.slashes(_tag, Vector2(640 + half + 16, 7), 14, 3, _accent, 2.0))
+	_title = _line(60, 438, Art.PALE, true)
+	_title.add_theme_font_override("font", Art.FONT_SLANT)
 	_title.add_theme_constant_override("outline_size", 12)
 	_text = _line(22, 522, Art.PALE, false)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -107,9 +113,13 @@ func open(item: Dictionary) -> void:
 		_stats.text = stats_line(gun)
 	else:
 		_tag.text = "CYBERNETIC INSTALLED"
+		if data is ChipData and (data as ChipData).part_slot != "":
+			_tag.text = "%s PART INSTALLED" % (data as ChipData).part_slot.to_upper()
 		if _text.text == "":
 			_text.text = str(data.get("description"))
 	_tag.add_theme_color_override("font_color", _accent)
+	_tag.queue_redraw()
+	Art.shadow(_title, 5.0, Art.PINK)
 	_stats.add_theme_color_override("font_color", _accent)
 	_hint.text = "TAP TO CONTINUE" if touch else "PRESS ANY BUTTON TO CONTINUE"
 	_sparks.clear()
@@ -120,6 +130,7 @@ func open(item: Dictionary) -> void:
 	_landed = false
 	visible = true
 	get_tree().paused = true
+	Sfx.cue(self, "reveal-in", -6.0, 1.0, 0.0)
 	_animate()
 
 static func stats_line(gun: WeaponData) -> String:
@@ -145,7 +156,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	if pressed and _time >= GUARD and _leaving < 0.0:
 		_leaving = 0.0
-		Sfx.play(self, Sfx.MENU, "MenuSfx")
+		Sfx.cue(self, "ui-close", -6.0, 1.0, 0.0)
 
 ## Shuts at once and hands the game back.
 func close() -> void:
@@ -164,10 +175,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not _landed and _time >= LAND:
 		_landed = true
-		var boom := Sfx.play(self, Sfx.DOOR_BANG, "BoomSfx")
-		if boom != null:
-			boom.volume_db = -9.0
-			boom.pitch_scale = 1.3
+		Sfx.cue(self, "reveal", -5.0, 1.0 if _weapon else 1.12, 0.0)
 	if _leaving >= 0.0:
 		_leaving += delta
 		if _leaving >= LEAVE:
@@ -253,6 +261,8 @@ func _draw_back() -> void:
 		_back.draw_polygon(PackedVector2Array([knee, edge, edge + down, knee + down]), PackedColorArray([dark, Color(dark, 0), Color(dark, 0), dark]))
 		for y in [0.0, down.y]:
 			_back.draw_polyline_colors(PackedVector2Array([mid + Vector2(0, y), edge + Vector2(0, y)]), PackedColorArray([_accent, Color(_accent, 0)]), 3.0)
+		Art.slab(_back, Rect2(640 + s * 200 * band - 60, top - 4, 120, 8), Color(Art.PINK, band))
+		Art.slab(_back, Rect2(640 + s * 120 * band - 40, bottom - 3, 80, 6), Color(Art.PINK, band))
 
 func _draw_front() -> void:
 	var t := _time - LAND

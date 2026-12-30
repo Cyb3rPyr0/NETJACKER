@@ -4,6 +4,7 @@ extends TextureRect
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Models := preload("res://scripts/render/test_weapon_models.gd")
 const Pickups := preload("res://scripts/render/test_pickup_models.gd")
+const PartLook := preload("res://scripts/render/robot/part_look.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 
 var turn := Node3D.new()
@@ -55,6 +56,9 @@ func show_item(data: Resource) -> void:
 			other.position = Vector3(first.size.x * 0.5, first.size.y * 0.4, -first.size.z * 1.6)
 			holder.add_child(other)
 		room = 0.8
+	elif PartLook.has(id):
+		holder.add_child(PartLook.build(id))
+		room = 0.95
 	elif Pickups.CHIPS.has(id):
 		var chip: Node3D = Pickups.chip(id)
 		chip.rotation.x = PI * 0.5 - Pickups.CHIP_TILT - 0.25
@@ -73,7 +77,7 @@ func show_item(data: Resource) -> void:
 			if paint != null:
 				paint.set_shader_parameter("room_lit", false)
 			if paint != null and paint.next_pass != null:
-				paint.set_shader_parameter("tint", Vector3.ONE * 1.5)
+				paint.set_shader_parameter("tint", Vector3.ONE * (1.15 if PartLook.has(id) else 1.5))
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if _still else SubViewport.UPDATE_ALWAYS
 
 func clear() -> void:

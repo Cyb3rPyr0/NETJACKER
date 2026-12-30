@@ -1,7 +1,7 @@
 extends RefCounted
 ## Futuristic dojo: dark timber, vermilion lacquer and paper screens, lit by neon.
 
-const NAME := "FUTURISTIC DOJO"
+const NAME := "DOJO"
 const TONES: Dictionary = {
 	"white": "b8b0a4", "grey": "6a6a6c", "steel": "80848a", "dark": "30323a", "black": "1a1a1e",
 	"teal": "3a6e6a", "red": "a82e2a", "green": "4e7a40", "yellow": "b8902e", "blue": "2e3e6a", "orange": "b0602a",

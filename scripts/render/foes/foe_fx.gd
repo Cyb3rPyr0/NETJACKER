@@ -99,16 +99,9 @@ static func sparks(host: Node, at: Vector3, c: Color, d: Vector3 = Vector3.FORWA
 	var cols: Array[Color] = [c.lerp(Color.WHITE, 0.7), c]
 	ShotFx.sparks(host, at, d, cols)
 
-static var _heard := {}
-static func sound(host: Node, stream: AudioStream, pitch: float = 1.0, db: float = -8.0) -> void:
-	var now := Time.get_ticks_msec()
-	if now - int(_heard.get(stream, -1000)) < 70:
-		return
-	_heard[stream] = now
-	var s: AudioStreamPlayer = Sfx.play(host, stream, "FoeSfx")
-	if s != null:
-		s.pitch_scale = pitch
-		s.volume_db = db
+## Bosses sound louder and lower.
+static func sound(host: Node, id: String, grand := false, db := -10.0, gap := 0.1, pitch := 1.0) -> AudioStreamPlayer:
+	return Sfx.cue(host, id, db + (3.0 if grand else 0.0), pitch * (0.85 if grand else 1.0), 0.07, gap)
 
 static func jolt(host: Node, size: float) -> void:
 	var cam := host.get_viewport().get_camera_3d()
@@ -195,3 +188,242 @@ static func smash(host: Node, at: Vector3, r: float) -> void:
 		var off: Vector3 = flat(n.global_position - at)
 		if off.length() < r and n.has_method("take_damage") and not (n.get("kind") in ["mimic", "secret", "explosive-barrel", "toxic-barrel"]) and not str(n.get("kind")).ends_with("-wall") and not n.Models.info(n.kind).get("blast", false) and not n.is_queued_for_deletion():
 			n.take_damage(50.0, Vector2(off.x, off.z).normalized())
+
+# --- drawn effects ---
+
+const BEAM: Shader = preload("res://scripts/render/foes/foe_beam.gdshader")
+const GLOW: Shader = preload("res://scripts/render/foes/foe_glow.gdshader")
+const WAVE: Shader = preload("res://scripts/render/foes/foe_wave.gdshader")
+const Bits := preload("res://scripts/render/foes/foe_bits.gd")
+const Burst := preload("res://scripts/render/foes/foe_burst.gd")
+enum { LASER, CUT, TETHER, STREAK, PILLAR, SIGHT, BOLT }
+enum { ORB, FLARE, BLAST, CLOUD, HALO }
+enum { WALL, SLASH, CRESCENT, SHIELD, CURTAIN, SCORCH, SHOCK, WHIRL, POOL, SCORCH_LANE }
+const DUST := Color(0.42, 0.4, 0.4)
+const SMOKE := Color(0.22, 0.21, 0.23)
+const LEFTOVER := "foe_leftover"
+
+static var _paints: Dictionary = {}
+
+static func paint(shader: Shader, kind: int, c: Color, shared := false, power := 1.0) -> ShaderMaterial:
+	var key := "%d%d%s%.2f" % [shader.get_instance_id(), kind, c.to_html(), power]
+	if shared and _paints.has(key):
+		return _paints[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("colour", c)
+	m.set_shader_parameter("power", power)
+	m.set_shader_parameter("seed", randf())
+	if shared:
+		_paints[key] = m
+	return m
+
+static func shape_mesh(kind: String) -> Mesh:
+	if _meshes.has(kind):
+		return _meshes[kind]
+	var m: Mesh
+	match kind:
+		"quad":
+			m = QuadMesh.new()
+		"orb":
+			var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 32; s.rings = 16; m = s
+		"tube":
+			# Open ring of radius 1 and height 1. u runs round from +z like the gap test in foe_zone.
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for i in 96:
+				var q := [Vector2(i / 96.0, 0), Vector2((i + 1) / 96.0, 0), Vector2((i + 1) / 96.0, 1), Vector2(i / 96.0, 1)]
+				for j in [0, 1, 2, 0, 2, 3]:
+					var uv: Vector2 = q[j]
+					st.set_uv(uv); st.set_normal(way(uv.x * TAU)); st.add_vertex(way(uv.x * TAU) + Vector3.UP * uv.y)
+			m = st.commit()
+		"sheet":
+			# Upright sheet along z from 0 to 1.
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var q := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+			for j in [0, 1, 2, 0, 2, 3]:
+				var uv: Vector2 = q[j]
+				st.set_uv(uv); st.set_normal(Vector3.RIGHT); st.add_vertex(Vector3(0, uv.y, uv.x))
+			m = st.commit()
+		_:
+			return mesh(kind)
+	_meshes[kind] = m
+	return m
+
+static func drawn(parent: Node, kind: String, m: Material, size: Vector3, at := Vector3.ZERO) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = shape_mesh(kind)
+	n.material_override = m
+	n.scale = size
+	n.position = at
+	n.layers = 2
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.extra_cull_margin = 4.0
+	parent.add_child(n)
+	return n
+
+static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.ZERO, shared := true, power := 1.0) -> MeshInstance3D:
+	return drawn(parent, "quad", paint(GLOW, kind, c, shared, power), Vector3.ONE * size, at)
+
+## A beam from `at` running `length` along local +z.
+static func beam(parent: Node, kind: int, c: Color, width: float, length: float, at := Vector3.ZERO, shared := false, power := 1.0) -> MeshInstance3D:
+	return drawn(parent, "quad", paint(BEAM, kind, c, shared, power), Vector3(width, width, length), at + Vector3(0, 0, length * 0.5))
+
+## An upright beam standing on `at`.
+static func pillar(parent: Node, kind: int, c: Color, width: float, height: float, at := Vector3.ZERO, shared := false, power := 1.0) -> MeshInstance3D:
+	var b := drawn(parent, "quad", paint(BEAM, kind, c, shared, power), Vector3(width, width, height), at + Vector3.UP * height * 0.5)
+	b.rotation.x = -PI / 2
+	return b
+
+static func wave(parent: Node, kind: int, c: Color, radius: float, at := Vector3(0, 0.1, 0), shared := false, power := 1.0, mesh_kind := "plane") -> MeshInstance3D:
+	return drawn(parent, mesh_kind, paint(WAVE, kind, c, shared, power), Vector3(radius * 2.0, 1, radius * 2.0), at)
+
+## Clears the leftovers of attacks when the room changes.
+static func sweep(tree: SceneTree) -> void:
+	for n in tree.get_nodes_in_group(LEFTOVER):
+		n.queue_free()
+
+## One-shot effect. It outlives the fight that made it.
+static func burst(host: Node, at: Vector3, t: float) -> Node3D:
+	var b = Burst.new()
+	b.life = t
+	b.add_to_group(LEFTOVER)
+	host.add_child(b)
+	b.global_position = at
+	return b
+
+static func _play(host: Node, at: Vector3, t: float, o: Dictionary, make_mesh: Callable) -> Node3D:
+	if host == null or not host.is_inside_tree():
+		return null
+	var b = burst(host, at, t)
+	var m: MeshInstance3D = make_mesh.call(b)
+	b.delay = o.get("delay", 0.0)
+	b.grow = o.get("grow", Vector2.ONE)
+	b.fade = o.get("fade", false)
+	b.rotation.y = o.get("yaw", 0.0)
+	b.setup(m, t)
+	return b
+
+static func flash(host: Node, at: Vector3, c: Color, size := 2.0, t := 0.18, o := {}) -> void:
+	var opts := {"fade": true, "grow": Vector2(1.0, 0.7)}
+	opts.merge(o, true)
+	_play(host, at, t, opts, func(b): return glow(b, FLARE, c, size, Vector3.ZERO, false))
+
+static func blast(host: Node, at: Vector3, c: Color, size := 2.0, t := 0.35, o := {}) -> void:
+	_play(host, at, t, o, func(b): return glow(b, BLAST, c, size, Vector3.ZERO, false))
+
+static func shock(host: Node, at: Vector3, c: Color, radius := 2.0, t := 0.35, o := {}) -> void:
+	_play(host, flat(at), t, o, func(b): return wave(b, SHOCK, c, radius))
+
+static func scorch(host: Node, at: Vector3, c: Color, radius := 2.0, t := 2.5, o := {}) -> void:
+	if not Bits.Graphics.full_effects and radius < 2.0:
+		return
+	_play(host, flat(at), t, o, func(b): return wave(b, SCORCH, c, radius, Vector3(0, 0.05, 0)))
+
+static func scorch_lane(host: Node, at: Vector3, d: Vector3, length: float, width: float, c: Color, t := 2.0) -> void:
+	_play(host, flat(at) + d * length * 0.5, t, {"yaw": yaw(d)}, func(b):
+		var m := drawn(b, "plane", paint(WAVE, SCORCH_LANE, c), Vector3(width, 1, length), Vector3(0, 0.05, 0))
+		m.material_override.set_shader_parameter("span", length)
+		return m)
+
+static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, arc: float, t := 0.3) -> void:
+	sound(host, "boss-slash" if radius > 3.5 else "foe-slash", false, -7.0 if radius > 3.5 else -9.0)
+	_play(host, flat(at), t, {"yaw": yaw(d)}, func(b):
+		var m := wave(b, SLASH, c, radius, Vector3(0, 0.9, 0))
+		m.material_override.set_shader_parameter("arc", arc)
+		m.material_override.set_shader_parameter("flip", 1.0 if randf() < 0.5 else -1.0)
+		return m)
+
+static func cut(host: Node, from: Vector3, to: Vector3, c: Color, width := 1.5, t := 0.35, kind: int = CUT) -> void:
+	var l := from.distance_to(to)
+	if l < 0.1:
+		return
+	if kind == CUT:
+		sound(host, "cut", false, -7.0, 0.12)
+	elif kind == BOLT:
+		sound(host, "zap", false, -9.0, 0.15)
+	_play(host, from, t, {"fade": kind != CUT}, func(b):
+		var m := beam(b, kind, c, width, l)
+		lay(m, from, to, width)
+		return m)
+
+static func lay(m: Node3D, from: Vector3, to: Vector3, width: float) -> void:
+	var d := to - from
+	var l := d.length()
+	if l < 0.05:
+		m.visible = false
+		return
+	m.visible = true
+	m.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP if absf(d.y / l) < 0.99 else Vector3.RIGHT).scaled_local(Vector3(width, width, l)), (from + to) * 0.5)
+
+static func column(host: Node, at: Vector3, c: Color, width := 2.0, height := 8.0, t := 0.5, o := {}) -> void:
+	var opts := {"fade": true}
+	opts.merge(o, true)
+	_play(host, flat(at), t, opts, func(b): return pillar(b, PILLAR, c, width, height))
+
+# --- particles ---
+
+static func _bits(host: Node):
+	return Bits.pool(host) if host != null and host.is_inside_tree() else null
+
+static func spray(host: Node, at: Vector3, c: Color, n := 10, speed := 8.0, d := Vector3.ZERO, up := 0.6) -> void:
+	var p = _bits(host)
+	if p == null: return
+	for i in Bits.count(n):
+		var v := (way(randf() * TAU) + d * 1.6 + Vector3.UP * randf_range(0.1, 1.0) * up).normalized()
+		p.emit(Bits.SPARK, at, v * speed * randf_range(0.5, 1.3), randf_range(0.25, 0.55), randf_range(0.08, 0.14), c, 14.0, 2.5)
+
+static func dust(host: Node, at: Vector3, radius := 1.5, n := 8, c := DUST, size := 1.0) -> void:
+	var p = _bits(host)
+	if p == null: return
+	for i in Bits.count(n):
+		var d := way(i * TAU / n + randf())
+		p.emit(Bits.PUFF, flat(at) + d * radius * 0.5 + Vector3.UP * 0.4, d * radius * 2.5 + Vector3.UP * 0.8, randf_range(0.5, 0.9), size * randf_range(0.8, 1.4), Color(c, 0.8), 0.0, 4.0)
+
+static func puff(host: Node, at: Vector3, v: Vector3, c := SMOKE, size := 0.8, t := 0.6, a := 0.8) -> void:
+	var p = _bits(host)
+	if p != null:
+		p.emit(Bits.PUFF, at, v, t, size, Color(c, a), 0.0, 2.0)
+
+static func chunks(host: Node, at: Vector3, c: Color, n := 8, speed := 6.0, size := 0.3) -> void:
+	var p = _bits(host)
+	if p == null: return
+	for i in Bits.count(n):
+		var v := way(randf() * TAU) * speed * randf_range(0.4, 1.0) + Vector3.UP * randf_range(4.0, 9.0)
+		p.emit(Bits.CHUNK, at, v, randf_range(0.6, 1.0), size * randf_range(0.6, 1.4), c, 22.0, 0.5)
+
+static func mote(host: Node, at: Vector3, v: Vector3, c: Color, t := 0.6, size := 0.3, kind: int = Bits.MOTE) -> void:
+	var p = _bits(host)
+	if p != null:
+		p.emit(kind, at, v, t, size, c, 0.0, 0.0 if kind == Bits.SPARK else 1.0)
+
+static func rise(host: Node, at: Vector3, c: Color, radius := 1.5, n := 6, speed := 3.0, kind: int = Bits.MOTE) -> void:
+	var p = _bits(host)
+	if p == null: return
+	for i in Bits.count(n):
+		p.emit(kind, flat(at) + way(randf() * TAU) * radius * sqrt(randf()) + Vector3.UP * 0.2, Vector3.UP * speed * randf_range(0.6, 1.4), randf_range(0.5, 1.0), randf_range(0.25, 0.45) if kind != Bits.SPARK else 0.1, c, 0.0, 0.5)
+
+## Motes drawn in toward a point.
+static func gather(host: Node, at: Vector3, c: Color, radius := 3.0, n := 2) -> void:
+	var p = _bits(host)
+	if p == null: return
+	for i in n:
+		var d := (way(randf() * TAU) + Vector3.UP * randf_range(-0.3, 0.8)).normalized()
+		p.emit(Bits.SPARK, at + d * radius, -d * radius / 0.3, 0.3, 0.1, c, 0.0, 0.0)
+
+## Something heavy hitting the floor.
+static func impact(host: Node, at: Vector3, c: Color, radius := 2.0, rubble := Color(0.35, 0.33, 0.33)) -> void:
+	var k := clampf(radius / 2.0, 0.5, 2.0)
+	sound(host, "slam", false, -8.0 + k * 2.0, 0.12, 1.15 - k * 0.15)
+	blast(host, flat(at) + Vector3.UP * 0.8, c, radius * 2.6, 0.4)
+	shock(host, at, c, radius * 1.25, 0.4)
+	scorch(host, at, c, radius * 1.1)
+	spray(host, flat(at) + Vector3.UP * 0.3, c, int(12 * k), 9.0 * k)
+	dust(host, at, radius, int(7 * k), DUST, 1.1 * k)
+	chunks(host, flat(at) + Vector3.UP * 0.3, rubble, int(7 * k), 5.0 * k, 0.3 * k)
+
+## Lightning jumping out from a point.
+static func arcs(host: Node, at: Vector3, c: Color, reach := 4.0, n := 6) -> void:
+	for i in n:
+		var to := flat(at) + way(i * TAU / n + randf()) * reach * randf_range(0.6, 1.0) + Vector3.UP * 0.2
+		cut(host, at, to, c, 1.8, 0.3, BOLT)

@@ -6,7 +6,7 @@ const SHADER: Shader = preload("res://scripts/render/env/env_door_mark.gdshader"
 ## Colour per floor, chosen to stand apart from its walls. New floors fall back to FALLBACK.
 const COLOURS: Dictionary = {
 	"forge": "e8f4ff", "undercity": "ffe2a0", "clinic": "1f7bff", "vault": "e8f4ff",
-	"casino": "fff0d0", "transit": "ff8a3c", "station": "4fa8ff", "dojo": "ffe9c4",
+	"casino": "fff0d0", "transit": "ff8a3c", "station": "4fa8ff", "dojo": "ffe9c4", "market": "7dff9a",
 }
 const FALLBACK := "eef6ff"
 const HALF := EnvPanels.DOOR_OPENING * 0.5

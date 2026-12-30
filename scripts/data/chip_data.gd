@@ -16,3 +16,5 @@ extends Resource
 @export var shop_discount: float = 0.0
 @export var dodge_bonus: int = 0
 @export var kill_heal_every: int = 0
+## Robot slot this part fits. Empty for a plain chip. Special effects live in robot_parts.gd.
+@export var part_slot: String = ""

@@ -33,6 +33,8 @@ const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
+const RobotParts := preload("res://scripts/render/robot/robot_parts.gd")
+const PART_PRICE: int = 10
 const REROLL_PRICE := 3
 ## What the touch button says at each kind of stand. The rest are for sale.
 const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
@@ -164,11 +166,13 @@ func _ready() -> void:
 	_popup.closed.connect(_on_popup_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
+	_music.set("volume_db", -11.0)
 	add_child(_music)
 	_loader = FloorLoader.new()
 	_loader.name = "Loader"
 	add_child(_loader)
 	Graphics.live.attach(self)
+	get_viewport().gui_focus_changed.connect(Sfx.hover)
 	_show_main_menu()
 
 func _show_main_menu() -> void:
@@ -203,6 +207,7 @@ func _show_main_menu() -> void:
 	_menu.call("show_menu")
 
 func _on_menu_start() -> void:
+	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
 	_menu.call("hide_menu")
 	_on_main_menu = false
 	_player.visible = true
@@ -352,7 +357,9 @@ func _start_floor(load_first: bool = false) -> void:
 	Run.stats.begin(EnvBiome.title(_biome))
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
-	_begin_floor(load_first, func() -> void: _enter_room(Vector2i(0, 1)))
+	_begin_floor(load_first, func() -> void:
+		_enter_room(Vector2i(0, 1))
+		Sfx.cue(self, "floor-start", -6.0, 1.0, 0.0))
 
 ## Enters the first room of a floor, behind the loading screen when `load_first` is set.
 func _begin_floor(load_first: bool, enter: Callable) -> void:
@@ -432,6 +439,8 @@ func _next_floor(load_first: bool = false) -> void:
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
 	_begin_floor(load_first, func() -> void:
+		_player.call("next_floor")
+		Sfx.cue(self, "floor-start", -6.0, 1.0, 0.0)
 		_enter_room(Vector2i(0, 1))
 		_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
 		_prompt_left = 3.0)
@@ -589,6 +598,7 @@ func _clear_enemies() -> void:
 			enemy.free()
 	_enemies.clear()
 	FoeFx.clear(get_tree())
+	FoeFx.sweep(get_tree())
 
 func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -605,6 +615,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		chief.global_position = _enemy_spot(outline, rng, spots)
 		chief.call("make_miniboss")
 		adopt_enemy(chief)
+		Sfx.later(self, 0.3, "miniboss-intro", -5.0)
 		return
 	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
 	var pack := Vector3.INF
@@ -622,6 +633,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		else:
 			enemy.global_position = _enemy_spot(outline, rng, spots)
 		adopt_enemy(enemy)
+	Sfx.later(self, 0.35, "fight-start", -9.0)
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
@@ -639,8 +651,6 @@ func _make_one_elite() -> void:
 ## The boss waits on the far side of the arena from the door the player came through.
 func _spawn_boss() -> void:
 	var id: String = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).boss
-	if _biome != "transit" and Run.rng.randf() < FoeData.VISIT:
-		id = FoeData.FLOORS.market.boss
 	var enemy: Node3D = Foe.make(id)
 	enemy.name = "Boss"
 	add_child(enemy)
@@ -648,6 +658,7 @@ func _spawn_boss() -> void:
 	adopt_enemy(enemy)
 	enemy.connect("health_changed", _on_boss_health)
 	$Hud.call("name_boss", enemy.get("title"))
+	Sfx.later(self, 0.3, "boss-intro", -3.0)
 	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
@@ -781,6 +792,7 @@ func _physics_process(delta: float) -> void:
 			if _has_room(_cell + door.dir):
 				_cell += door.dir
 				_enter_room(-door.dir)
+				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
 				return
 
 ## Doors stand open unless a fight locks the room. The lounge door opens when approached. A locked room
@@ -881,6 +893,7 @@ func _on_room_cleared() -> void:
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
 	Run.stats.add("rooms")
+	Sfx.later(self, 1.1 if kind == "boss" else 0.3, "victory" if kind == "boss" else "room-clear", -4.0 if kind == "boss" else -7.0)
 	if kind == "boss":
 		Run.stats.add("bosses")
 		if not bool(saved.get("boss_drop", false)):
@@ -924,9 +937,11 @@ func _on_room_cleared() -> void:
 	if _fight_started_msec > 0 and Time.get_ticks_msec() - _fight_started_msec <= 20000:
 		_spawn_pickup(_middle + Vector3(0.6, 0, 0.6), "scrap", 2)
 		_flash("FAST CLEAR")
+		Sfx.later(self, 0.7, "bonus", -8.0)
 	if _fight_started_msec > 0 and not _fight_hurt:
 		_spawn_pickup(_middle + Vector3(-0.6, 0, 0.6), "scrap", 2)
 		_flash("CLEAN CLEAR")
+		Sfx.later(self, 0.7, "bonus", -8.0)
 		Run.stats.add("clean")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
 	var drop_kind: String = str(roll.get("kind", "nothing"))
@@ -1151,6 +1166,7 @@ func _spawn_curse(saved: Dictionary) -> void:
 	_player.call("take_damage", 1, Vector2.ZERO)
 	_spawn_pickup(_middle, "scrap", 4)
 	_flash("CURSED")
+	Sfx.cue(self, "curse", -5.0, 1.0, 0.0)
 	_state[_cell] = saved
 
 
@@ -1160,6 +1176,7 @@ func _spawn_cache(saved: Dictionary) -> void:
 	saved["rewarded"] = true
 	var drop: Array = LOCKED_DROPS[Run.rng.randi_range(0, LOCKED_DROPS.size() - 1)]
 	_spawn_pickup(_middle, drop[0], drop[1])
+	Sfx.cue(self, "cache", -6.0, 1.0, 0.0)
 	_state[_cell] = saved
 
 
@@ -1230,9 +1247,11 @@ func reveal_mimic(at: Vector3) -> void:
 	_locked = true
 	_cleared.erase(_cell)
 	_flash("MIMIC")
+	Sfx.cue(self, "mimic", -4.0)
 
 
 func spawn_secret_loot(at: Vector3) -> void:
+	Sfx.cue(self, "secret", -6.0, 1.0, 0.0)
 	_spawn_pickup(at, "scrap", 4)
 	if Run.rng.randf() < 0.5:
 		_spawn_pickup(at + Vector3(0.5, 0, 0), "health", 1)
@@ -1282,6 +1301,7 @@ func _sync_reroll() -> void:
 
 func _dismiss_reroll() -> void:
 	_reroll_dismissed = true
+	Sfx.cue(self, "ui-back", -6.0)
 	$Hud.hide_reroll()
 
 ## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
@@ -1293,14 +1313,20 @@ func _reroll_shop() -> void:
 	var weapon_left: bool = int(saved.get("weapon_offer", -1)) >= 0 and not sold.has(STOCK.items.size())
 	var market: Dictionary = saved.get("market", {})
 	var market_left: bool = not market.is_empty() and not bool(saved.get("market_sold", false))
-	if not weapon_left and not market_left:
+	var part_slot: int = _part_slot()
+	var part_left: bool = saved.get("part_offer") != null and not sold.has(part_slot)
+	if not weapon_left and not market_left and not part_left:
 		_flash("NOTHING TO REROLL")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	if not Run.spend_scrap(REROLL_PRICE):
 		_flash("NEED %d SCRAP" % REROLL_PRICE)
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	saved["rerolled"] = true
 	saved["stocked"] = _roll_stock()
+	if part_left:
+		saved["part_offer"] = _part_offer((saved["part_offer"] as Resource).get("cybernetic"))
 	if weapon_left:
 		saved["weapon_offer"] = _pick_shop_weapon(int(saved["weapon_offer"]))
 	if market_left:
@@ -1315,7 +1341,7 @@ func _reroll_shop() -> void:
 			node.queue_free()
 	_stands.clear()
 	_spawn_shop(saved)
-	Sfx.play(self, Sfx.MENU, "MenuSfx")
+	Sfx.cue(self, "reroll", -5.0, 1.0, 0.0)
 	_reroll_dismissed = true
 	$Hud.hide_reroll()
 	_flash("REROLLED")
@@ -1350,6 +1376,7 @@ func _spawn_market(saved: Dictionary) -> void:
 func _buy_market(stand: Dictionary) -> void:
 	if int(_player.get("health")) <= 2:
 		_flash("NEED MORE HEALTH")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	var choice: Dictionary = stand.get("choice", {})
 	var pickup: Area3D = PickupScript.new() as Area3D
@@ -1357,9 +1384,16 @@ func _buy_market(stand: Dictionary) -> void:
 	if not pickup.call("_grant", _player):
 		pickup.free()
 		_flash("CAN'T TAKE")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	pickup.free()
+	var bought: Resource = choice.get("data")
+	var shields: bool = bought is ChipData and (bought as ChipData).part_slot != "" and RobotParts.info(bought.part_slot, bought.id).effects.has("floor_shield")
+	if shields:
+		_player.set("shielded", false)
 	_player.call("take_damage", 2, Vector2.ZERO)
+	if shields:
+		_player.call("grant_shield")
 	var saved: Dictionary = _room_state()
 	saved["market_sold"] = true
 	_state[_cell] = saved
@@ -1428,8 +1462,28 @@ func _pick_shop_weapon(skip: int = -1) -> int:
 		return -1
 	return options[Run.rng.randi_range(0, options.size() - 1)]
 
+## The shop's cybernetic stand sells a random robot part.
+func _part_slot() -> int:
+	for i in STOCK.items.size():
+		if STOCK.items[i] != null and int(STOCK.items[i].get("kind")) == 2:
+			return i
+	return -1
+
+func _part_offer(skip: Resource = null) -> Resource:
+	var part: Resource = POOL.pick_part(Run.rng, skip)
+	if part == null:
+		return null
+	var offer := ShopItemData.new()
+	offer.kind = ShopItemData.Kind.CYBERNETIC
+	offer.display_name = str(part.get("display_name"))
+	offer.price = PART_PRICE
+	offer.cybernetic = part
+	return offer
+
 func _spawn_shop(saved: Dictionary) -> void:
 	var sold: Array = saved.get("sold", [])
+	if not saved.has("part_offer"):
+		saved["part_offer"] = _part_offer()
 	if not saved.has("stocked"):
 		saved["stocked"] = _roll_stock()
 	if not saved.has("weapon_offer"):
@@ -1442,6 +1496,8 @@ func _spawn_shop(saved: Dictionary) -> void:
 		if sold.has(i):
 			continue
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
+		if i == _part_slot() and saved["part_offer"] != null:
+			data = saved["part_offer"]
 		var stand: Node3D = StandScript.new() as Node3D
 		stand.set("biome", _biome)
 		stand.set("biome", _biome)
@@ -1507,6 +1563,8 @@ func _update_stands() -> void:
 	if not door.is_empty():
 		if Run.keys <= 0:
 			_flash("NEED A KEY")
+			if pressed:
+				Sfx.cue(self, "locked", -6.0, 1.0, 0.05, 0.3)
 		else:
 			_touch.offer(door.at, "UNLOCK")
 			if _prompt_left <= 0.0:
@@ -1565,6 +1623,7 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 		"data": data,
 	}
 	_spawn_item(at + Vector3(0.8, 0, 0.4), choice)
+	Sfx.later(self, 0.15, "prop-hit-metal", -10.0, 1.3)
 
 
 func _use_stand(stand: Dictionary) -> void:
@@ -1597,16 +1656,20 @@ func _buy(stand: Dictionary) -> void:
 	var price: int = _shop_price(int(data.get("price")))
 	if health_item and not _player.can_heal():
 		_flash("HEALTH FULL")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	if kind_id == 3 and not _player.can_add_heart():
 		_flash("MAX HEARTS")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	var cyber: Resource = data.get("cybernetic") as Resource
 	if kind_id == 2 and _owns_cyber(cyber):
 		_flash("ALREADY OWNED")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	if not Run.spend_scrap(price):
 		_flash("NEED %d SCRAP" % price)
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	var granted: bool = false
 	if health_item:
@@ -1614,6 +1677,9 @@ func _buy(stand: Dictionary) -> void:
 		granted = true
 	elif kind_id == 1 and data.get("weapon") != null:
 		$Player/Weapon.call("set_weapon", data.get("weapon"), true)
+		granted = true
+	elif kind_id == 2 and cyber is ChipData:
+		_player.call("equip_chip", cyber)
 		granted = true
 	elif kind_id == 2 and cyber != null and _player.has_method("equip_cybernetic"):
 		_player.call("equip_cybernetic", cyber)
@@ -1627,8 +1693,9 @@ func _buy(stand: Dictionary) -> void:
 		Run.stats.add("scrap", -price)
 		Run.stats.add("spent", -price)
 		_flash("CAN'T BUY")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
-	Sfx.play(self, Sfx.PICKUP, "PickupSfx")
+	Sfx.cue(self, "buy", -5.0)
 	var saved: Dictionary = _room_state()
 	var sold: Array = saved.get("sold", [])
 	sold.append(index)
@@ -1641,7 +1708,7 @@ func _buy(stand: Dictionary) -> void:
 	if kind_id == 1:
 		_reveal({"kind": "weapon", "display_name": str(data.get("display_name")), "data": data.get("weapon")})
 	elif kind_id == 2:
-		_reveal({"kind": "cybernetic", "display_name": str(data.get("display_name")), "description": str(cyber.get("description")), "data": cyber})
+		_reveal({"kind": "chip" if cyber is ChipData else "cybernetic", "display_name": str(data.get("display_name")), "description": str(cyber.get("description")), "data": cyber})
 	else:
 		_flash("BOUGHT %s" % str(data.get("display_name")).to_upper())
 
@@ -1653,9 +1720,10 @@ func _take_choice(stand: Dictionary) -> void:
 	if not pickup.call("_grant", _player):
 		pickup.free()
 		_flash("CAN'T TAKE")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	pickup.free()
-	Sfx.play(self, Sfx.PICKUP, "PickupSfx")
+	Sfx.cue(self, "get-item", -6.0)
 	var saved: Dictionary = _room_state()
 	saved["taken"] = index
 	_state[_cell] = saved
@@ -1677,6 +1745,8 @@ func _reveal(item: Dictionary) -> void:
 	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
 		return
 	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
+	if _layout != null:
+		_refresh_map()
 	_prompt_left = 0.0
 	$Hud.show_prompt("")
 	$Hud.set_messages_shown(false)
@@ -1725,16 +1795,20 @@ func _check_portal() -> void:
 	if _portal == null or not is_instance_valid(_portal) or _floor_clear_left >= 0.0:
 		return
 	if bool(_portal.call("contains", _player.global_position)):
+		Sfx.cue(self, "portal-enter", -4.0, 1.0, 0.0)
 		if not _floors_left().is_empty():
 			_next_floor(true)
 			return
 		_show_run_summary("RUN COMPLETE")
+		Sfx.cue(self, "run-complete", -3.0, 1.0, 0.0)
 		Run.stats.finish("wins")
 		_floor_clear_left = 2.8
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
 		return false
+	if cyber is ChipData:
+		return Run.has_chip((cyber as ChipData).id)
 	for owned in Run.cybernetics:
 		if owned == cyber or (owned != null and not str(owned.resource_path).is_empty() and owned.resource_path == cyber.resource_path):
 			return true
@@ -1763,6 +1837,9 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	add_child(pickup)
 	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
+	if not _restoring:
+		var rare: bool = kind in ["key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
+		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
 	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
@@ -1793,9 +1870,13 @@ func _spawn_slick(at: Vector3, fresh: bool = false) -> void:
 	slick.call("place", at)
 	_content.append(slick)
 
+var _restoring := false
+
 func _restore_pickups(saved: Dictionary) -> void:
+	_restoring = true
 	for drop in saved.get("pickups", []):
 		_spawn_pickup(drop.at, str(drop.kind), int(drop.amount), drop.get("item", {}), bool(drop.get("interact", false)))
+	_restoring = false
 	if bool(saved.get("boss_drop", false)) and _kind_for(_cell) == "boss":
 		pass
 
@@ -1847,4 +1928,4 @@ func _refresh_map() -> void:
 		cells.append(cell)
 	var visited: Array = _visited.keys()
 	var shown: bool = not _in_lounge and not _locked
-	$Hud.set_minimap(visited, _kinds, _cell, cells, shown)
+	$Hud.set_minimap(visited, _kinds, _cell, cells, shown, (_player.get("parts") as Dictionary).has("map"))

@@ -163,6 +163,7 @@ func _update_fire(delta: float) -> void:
 	if _fire_timer <= 0.0 and _player != null:
 		_charging = true
 		_charge_left = TELEGRAPH
+		Sfx.cue(get_parent(), "foe-wind", -14.0, 1.25, 0.05, 0.4)
 
 func _shoot() -> void:
 	if _player == null:
@@ -173,6 +174,7 @@ func _shoot() -> void:
 	aim = aim.normalized()
 	var shot: Area3D = SHOT.instantiate() as Area3D
 	get_parent().add_child(shot)
+	Sfx.cue(get_parent(), "drone-shot", -12.0, 1.0, 0.07, 0.1)
 	shot.global_position = global_position + Vector3(0.0, HOVER, 0.0) + aim * 0.7
 	shot.set("direction", aim)
 	shot.set("speed", BULLET_SPEED)
@@ -194,7 +196,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if _dead or amount <= 0.0:
 		return
 	health -= amount
-	Sfx.play(self, Sfx.HIT, "HitSfx")
+	Sfx.cue(get_parent(), "foe-hit", -7.0, 1.0, 0.07, 0.05)
 	_flash_left = 0.12
 	_paint(Color(2.2, 2.2, 2.2))
 	if _rig != null:

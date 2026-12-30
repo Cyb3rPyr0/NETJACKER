@@ -155,7 +155,7 @@ func _physics_process(delta: float) -> void:
 			_beam_left = BEAM_TIME
 			_hit_player = false
 			_stop_pull()
-			Sfx.play(self, Sfx.SHOT, "LaserSfx")
+			Sfx.cue(get_parent(), "beam", -9.0, 1.1, 0.05, 0.1)
 			if _rig != null:
 				_rig.kick()
 		velocity = Vector3.ZERO
@@ -179,6 +179,7 @@ func _physics_process(delta: float) -> void:
 	_fire_timer -= delta
 	if _fire_timer <= 0.0 and _player != null:
 		_charge_left = TELEGRAPH
+		Sfx.cue(get_parent(), "foe-wind", -11.0, 0.9, 0.05, 0.3)
 		_lock_aim()
 		if _rig != null:
 			_rig.face = Vector2(_aim.x, _aim.z)
@@ -519,7 +520,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if _dead or amount <= 0.0:
 		return
 	health -= amount
-	Sfx.play(self, Sfx.HIT, "HitSfx")
+	Sfx.cue(get_parent(), "foe-hit", -7.0, 1.0, 0.07, 0.05)
 	if _rig != null:
 		_rig.hit()
 	if dir != Vector2.ZERO and knockback > 0.0:

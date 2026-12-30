@@ -1,23 +1,22 @@
 extends CanvasLayer
-## 3D test title screen. START RUN opens the lounge.
+## Title screen. START RUN opens the lounge.
 
 signal start_requested
 signal quit_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
+const HudButton := preload("res://scripts/render/hud/hud_button.gd")
+const Backdrop := preload("res://scripts/render/hud/menu_backdrop.gd")
 const Keybinds := preload("res://scripts/render/test_keybinds.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-const FONT: FontFile = preload("res://assets/fonts/menu.ttf")
-const FONT_BOLD: FontFile = preload("res://assets/fonts/menu_bold.ttf")
-const CYAN: Color = Color(0.15, 0.95, 0.9, 1)
-const AMBER: Color = Color(1.0, 0.72, 0.22, 1)
-const DIM: Color = Color(0.42, 0.62, 0.60, 1)
 
+var _backdrop: Backdrop
+var _logo: TextureRect
 var _start: Button
-var _note: Label
 var _menu_wrap: Control
+var _items: VBoxContainer
 var _options_wrap: Control
 var _volume: HSlider
 var _volume_value: Label
@@ -34,34 +33,37 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 40
 	visible = false
-	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.02, 0.025, 0.03, 1)
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(backdrop)
-	_menu_wrap = _centered_panel()
+	_backdrop = Backdrop.new()
+	add_child(_backdrop)
+	_menu_wrap = Control.new()
+	_menu_wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu_wrap)
-	var col := _menu_wrap.get_meta("col") as VBoxContainer
-	var caption := _label("NETJACKER // TERMINAL", FONT, 14, DIM)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(caption)
-	var title := _label("NETJACKER", FONT_BOLD, 36, CYAN)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
-	var sub := _label("FLOOR TEST", FONT, 14, AMBER)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(sub)
-	_start = _button("START RUN", func() -> void: start_requested.emit())
-	col.add_child(_start)
+	_menu_wrap.visibility_changed.connect(func() -> void: _backdrop.dim = not _menu_wrap.visible)
+	var col := VBoxContainer.new()
+	col.anchor_bottom = 1.0
+	col.offset_left = 70
+	col.offset_right = 600
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 18)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_wrap.add_child(col)
+	_logo = Art.icon(Art.LOGO, 0)
+	_logo.custom_minimum_size = Vector2(530, 217)
+	_logo.pivot_offset = _logo.custom_minimum_size * 0.5
+	col.add_child(_logo)
+	_items = VBoxContainer.new()
+	_items.add_theme_constant_override("separation", 6)
+	_items.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(_items)
+	_start = _button("START RUN", func() -> void: start_requested.emit(), "left")
+	_items.add_child(_start)
 	_stats_button = _button("STATS", func() -> void:
 		_menu_wrap.visible = false
-		_stats.open(false))
-	col.add_child(_stats_button)
-	col.add_child(_button("OPTIONS", _show_options))
-	col.add_child(_button("QUIT", func() -> void: quit_requested.emit()))
-	_note = _label("", FONT, 14, DIM)
-	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_note)
+		_stats.open(false), "left")
+	_items.add_child(_stats_button)
+	_items.add_child(_button("OPTIONS", _show_options, "left"))
+	_items.add_child(_button("QUIT", func() -> void: quit_requested.emit(), "left"))
 	_options_wrap = _build_options()
 	add_child(_options_wrap)
 	_options_wrap.visible = false
@@ -86,12 +88,23 @@ func _ready() -> void:
 
 func show_menu() -> void:
 	visible = true
-	_note.text = ""
+	_backdrop.wake(true)
 	_close_options()
 	_start.grab_focus()
+	_logo.scale = Vector2.ONE * 1.25
+	_logo.modulate.a = 0.0
+	var intro := create_tween().set_parallel()
+	intro.tween_property(_logo, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	intro.tween_property(_logo, "modulate:a", 1.0, 0.25)
+	var i := 0
+	for item: Control in _items.get_children():
+		item.modulate.a = 0.0
+		intro.tween_property(item, "modulate:a", 1.0, 0.25).set_delay(0.2 + i * 0.07)
+		i += 1
 
 func hide_menu() -> void:
 	_close_options()
+	_backdrop.wake(false)
 	visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -111,18 +124,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start.grab_focus()
 		get_viewport().set_input_as_handled()
 
-func _button(text: String, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(280, 42)
-	Art.bare_button(button, FONT, 20, CYAN, AMBER)
+func _button(text: String, callback: Callable, mark: String = "sides") -> Button:
+	var button := HudButton.new(text, mark, 32 if mark == "left" else 24)
+	if mark == "left":
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2(340, 52)
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
 
 func _show_options() -> void:
 	_options_open = true
-	_note.text = ""
 	_menu_wrap.visible = false
 	_options_wrap.visible = true
 	_sync_options()
@@ -140,24 +152,29 @@ func _close_options() -> void:
 		_menu_wrap.visible = true
 
 func _build_options() -> Control:
-	var wrap := _centered_panel()
-	var col := wrap.get_meta("col") as VBoxContainer
-	var title := _label("NETJACKER // OPTIONS", FONT_BOLD, 20, CYAN)
-	col.add_child(title)
+	var wrap := CenterContainer.new()
+	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(420, 0)
+	col.add_theme_constant_override("separation", 12)
+	wrap.add_child(col)
+	col.add_child(Art.title("OPTIONS"))
 	var volume_row := HBoxContainer.new()
-	volume_row.add_theme_constant_override("separation", 10)
 	col.add_child(volume_row)
-	volume_row.add_child(_label("VOLUME", FONT, 14, CYAN))
-	_volume_value = _label("100%", FONT, 14, AMBER)
-	_volume_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_label := Art.section("VOLUME", 20)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume_row.add_child(name_label)
+	_volume_value = Art.slant("100%", 22)
+	_volume_value.custom_minimum_size.x = 80
 	_volume_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	volume_row.add_child(_volume_value)
 	_volume = HSlider.new()
 	_volume.min_value = 0.0
 	_volume.max_value = 100.0
 	_volume.step = 1.0
-	_volume.custom_minimum_size = Vector2(280, 22)
-	_style_slider(_volume)
+	_volume.custom_minimum_size = Vector2(400, 34)
+	Art.slider(_volume)
 	_volume.value_changed.connect(_on_volume_changed)
 	col.add_child(_volume)
 	_graphics_button = _button("GRAPHICS", func() -> void:
@@ -177,44 +194,6 @@ func _build_options() -> Control:
 	col.add_child(_back)
 	return wrap
 
-func _centered_panel() -> Control:
-	var wrap := CenterContainer.new()
-	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
-	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel: PanelContainer = Art.group()
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.custom_minimum_size = Vector2(380, 0)
-	wrap.add_child(panel)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	panel.add_child(col)
-	wrap.set_meta("col", col)
-	return wrap
-
-func _label(text: String, font: FontFile, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", font)
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	return label
-
-func _style_slider(slider: HSlider) -> void:
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.07, 0.075, 0.09, 1)
-	track.border_color = Color(0.20, 0.22, 0.25, 1)
-	track.set_border_width_all(2)
-	track.set_corner_radius_all(0)
-	track.content_margin_top = 6
-	track.content_margin_bottom = 6
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.15, 0.95, 0.9, 0.45)
-	fill.set_corner_radius_all(0)
-	slider.add_theme_stylebox_override("slider", track)
-	slider.add_theme_stylebox_override("grabber_area", fill)
-	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-
 func _sync_options() -> void:
 	var settings: Node = get_node_or_null("/root/GameSettings")
 	var volume: float = 1.0
@@ -226,6 +205,7 @@ func _sync_options() -> void:
 func _on_volume_changed(value: float) -> void:
 	var volume: float = clampf(value / 100.0, 0.0, 1.0)
 	_refresh_volume_label(volume)
+	Sfx.cue(self, "ui-hover", -6.0, 0.8 + volume * 0.5, 0.0, 0.08)
 	var settings: Node = get_node_or_null("/root/GameSettings")
 	if settings != null:
 		settings.call("set_volume", volume)

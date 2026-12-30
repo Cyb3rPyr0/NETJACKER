@@ -28,12 +28,14 @@ const GUNS: Dictionary = {
 	"energy_blade": preload("res://assets/ui/hud/gun_energy_blade.png"),
 }
 
-const MARGIN: int = 14
+const MARGIN: int = 20
 const HEART_SIZE: float = 40.0
+## Hearts wrap onto another row after this many, and shrink past two rows.
+const HEARTS_PER_ROW: int = 8
 ## Messages sit above the weapon panel, which reaches the middle of the screen.
-const PROMPT_LIFT: int = 116
+const PROMPT_LIFT: int = 128
 ## On a touch screen the item list hangs this far down the left side, below the scrap and keys.
-const TOUCH_LIST_DROP: float = 190.0
+const TOUCH_LIST_DROP: float = 160.0
 
 var _health: int = 6
 var _max_health: int = 6
@@ -53,7 +55,7 @@ var _player: Node3D
 var _built: bool = false
 
 var _hearts: Array[TextureRect] = []
-var _heart_box: HBoxContainer
+var _heart_box: GridContainer
 var _shield_label: Label
 var _scrap_label: Label
 var _ability_label: Label
@@ -81,6 +83,9 @@ var _head_label: Label
 var _key_label: Label
 var _summary_panel: PanelContainer
 var _summary: Label
+var _summary_rows: GridContainer
+var _summary_shade: Control
+var _asked: HBoxContainer
 var _boss_panel: PanelContainer
 var _boss_name: Label
 var _boss_bar: HudBar
@@ -134,8 +139,9 @@ func bind(player: Node, weapon: Node) -> void:
 func set_room(_text: String) -> void:
 	_build()
 
-func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Array, shown: bool) -> void:
+func set_minimap(visited: Array, kinds: Dictionary, current: Vector2i, cells: Array, shown: bool, whole: bool = false) -> void:
 	_build()
+	_minimap.set("whole", whole)
 	_map_panel.visible = shown
 	if shown:
 		_minimap.show_rooms(visited, kinds, current, cells)
@@ -148,6 +154,8 @@ func set_touch(on: bool) -> void:
 	_docks[_weapon_panel][0] = Control.PRESET_CENTER_BOTTOM if on else Control.PRESET_BOTTOM_LEFT
 	_docks[_status_panel] = [Control.PRESET_TOP_LEFT, MARGIN, TOUCH_LIST_DROP] if on else [Control.PRESET_BOTTOM_RIGHT, MARGIN, 0.0]
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on else HORIZONTAL_ALIGNMENT_RIGHT
+	_status_panel.queue_redraw()
+	_gun.custom_minimum_size.x = 84.0 if on else 124.0
 	for panel in [_weapon_panel, _status_panel]:
 		_place(panel)
 	_refresh()
@@ -202,7 +210,10 @@ func show_prompt(text: String, action: String = "") -> void:
 	var asked: String = action + "|" + text
 	if asked == _prompt_shown:
 		return
+	var fresh := not _prompt_box.visible or action.is_empty() or _prompt.text != text.get_slice("\n", 0)
 	_prompt_shown = asked
+	if action != "" and text != "":
+		preload("res://scripts/render/test_sfx.gd").cue(self, "prompt", -6.0, 1.0, 0.0, 0.15)
 	_prompt.text = text.get_slice("\n", 0)
 	_prompt_detail.text = text.substr(_prompt.text.length() + 1)
 	_prompt_detail.visible = not _prompt_detail.text.is_empty()
@@ -210,7 +221,11 @@ func show_prompt(text: String, action: String = "") -> void:
 	if _prompt_key.visible:
 		_prompt_key.show_action(action)
 	_prompt_box.visible = not text.is_empty()
+	_prompt.add_theme_color_override("font_color", Art.GOLD if _prompt_key.visible else Art.PALE)
 	_prompt_box.reset_size()
+	_prompt_box.queue_redraw()
+	if fresh and _prompt_box.visible and _prompt_box.is_inside_tree():
+		_pop(_asked, 1.12)
 
 ## A short prompt over the player's head, without a panel.
 func show_head_prompt(text: String, action: String) -> void:
@@ -223,29 +238,65 @@ func show_head_prompt(text: String, action: String) -> void:
 
 func show_summary(text: String) -> void:
 	_build()
-	_summary.text = text
+	_summary.text = text.get_slice("\n", 0)
+	var won := _summary.text.contains("COMPLETE")
+	Art.shadow(_summary, 5.0, Art.CYAN if won else Art.PINK)
+	for row in _summary_rows.get_children():
+		_summary_rows.remove_child(row)
+		row.queue_free()
+	for line in text.split("\n").slice(1):
+		var gap := line.rfind(" ")
+		var what := Art.label(line.left(gap) if gap > 0 else line, 20, Art.DIM, true)
+		what.custom_minimum_size.x = 200
+		_summary_rows.add_child(what)
+		var figure := Art.slant(line.substr(gap + 1) if gap > 0 else "", 24)
+		figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		figure.custom_minimum_size.x = 90
+		_summary_rows.add_child(figure)
 	_summary_panel.visible = not text.is_empty()
+	_summary_shade.visible = _summary_panel.visible
+	_summary_panel.reset_size()
+	if _summary_panel.visible and _summary_panel.is_inside_tree():
+		_pop(_summary, 1.5)
 
 func hide_summary() -> void:
 	_build()
 	_summary_panel.visible = false
+	_summary_shade.visible = false
 
 func name_boss(title: String) -> void:
 	_build()
-	_boss_name.text = title
+	_boss_name.text = title.to_upper()
 
 func set_boss(health: float, max_health: float) -> void:
 	_build()
+	var was := _boss_panel.visible
 	_boss_panel.visible = max_health > 0.0 and health > 0.0
+	if _boss_panel.visible and not was and _boss_panel.is_inside_tree():
+		_boss_bar.fill = "cyan"
+		_boss_bar.fill = "boss"
+		_pop(_boss_name, 1.6)
 	if _boss_panel.visible:
 		_boss_bar.share = health / max_health
 
+## A quick swell back to size. Leaves modulate alone, which menus use to hide messages.
+func _pop(part: Control, from: float = 1.25) -> void:
+	if not part.is_inside_tree():
+		return
+	part.pivot_offset = part.get_combined_minimum_size() * 0.5
+	part.scale = Vector2.ONE * from
+	part.create_tween().tween_property(part, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _on_scrap(scrap: int) -> void:
+	if scrap != _scrap:
+		_pop(_scrap_label)
 	_scrap = scrap
 	_refresh()
 
 func _on_keys(keys: int) -> void:
 	_build()
+	if _key_label.text != "" and _key_label.text != str(keys):
+		_pop(_key_label)
 	_key_label.text = str(keys)
 
 func _on_cybernetics() -> void:
@@ -258,6 +309,8 @@ func _on_cybernetics() -> void:
 	_status_panel.visible = not names.is_empty()
 
 func _on_ability(progress: float, ready: bool) -> void:
+	if ready and not _ability_ready:
+		_pop(_ability_label, 1.2)
 	_ability_progress = progress
 	_ability_ready = ready
 	_refresh()
@@ -268,9 +321,12 @@ func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_gun.texture = GUNS[Models.model_id(weapon_id)]
 
 func _on_health(health: int, max_health: int) -> void:
+	var before := _health
 	_health = health
 	_max_health = max_health
 	_refresh()
+	if before != health and not _hearts.is_empty():
+		_pop(_hearts[clampi(int(mini(before, health) * 0.5), 0, _hearts.size() - 1)], 1.4)
 
 func _on_shield(active: bool) -> void:
 	_shield = active
@@ -356,23 +412,32 @@ func _build() -> void:
 	_dock(root, _map_panel, Control.PRESET_TOP_RIGHT)
 	_map_panel.visible = false
 
-	_status_panel = Art.group()
-	_status_label = Art.label("", 14, Art.CYAN)
+	_status_panel = Art.group(14.0)
+	_status_label = Art.label("", 14, Art.CYAN, true)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_panel.add_child(_status_label)
+	_status_panel.draw.connect(func() -> void:
+		var x: float = 4.0 if HudKey.touch else _status_panel.size.x - 6.0
+		var edge := Rect2(x, 2, 3, _status_panel.size.y - 4)
+		_status_panel.draw_rect(edge.grow(2.0), Art.INK)
+		_status_panel.draw_rect(edge, Art.PINK))
 	_dock(root, _status_panel, Control.PRESET_BOTTOM_RIGHT)
 	_status_panel.visible = false
 
 	_prompt_box = VBoxContainer.new()
 	_prompt_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_box.add_theme_constant_override("separation", 4)
-	var asked := _row(_prompt_box, 10)
+	_prompt_box.draw.connect(_draw_prompt)
+	var asked := _row(_prompt_box, 12)
+	_asked = asked
 	asked.alignment = BoxContainer.ALIGNMENT_CENTER
-	_prompt_key = HudKey.new()
+	_prompt_key = HudKey.new(18)
 	asked.add_child(_prompt_key)
-	_prompt = _message(17, Art.PALE)
+	_prompt = _message(22, Art.PALE)
+	_prompt.add_theme_font_override("font", Art.FONT_SLANT)
 	asked.add_child(_prompt)
-	_prompt_detail = _message(15, Art.PALE)
+	_prompt_detail = _message(17, Art.PALE)
+	_prompt_detail.add_theme_font_override("font", Art.FONT)
 	_prompt_box.add_child(_prompt_detail)
 	_dock(root, _prompt_box, Control.PRESET_CENTER_BOTTOM, PROMPT_LIFT)
 	_prompt_box.visible = false
@@ -380,7 +445,8 @@ func _build() -> void:
 	_head_prompt = _row(root, 8)
 	_head_key = HudKey.new()
 	_head_prompt.add_child(_head_key)
-	_head_label = _message(17, Art.PALE)
+	_head_label = _message(19, Art.GOLD)
+	_head_label.add_theme_font_override("font", Art.FONT_SLANT)
 	_head_prompt.add_child(_head_label)
 	_head_prompt.visible = false
 
@@ -392,20 +458,35 @@ func _build() -> void:
 	_reroll.dismissed.connect(func() -> void: reroll_dismissed.emit())
 	root.add_child(_reroll)
 
+	_summary_shade = Control.new()
+	_summary_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_summary_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_summary_shade.draw.connect(_draw_summary)
+	_summary_shade.visible = false
+	root.add_child(_summary_shade)
 	_summary_panel = Art.group()
-	_summary = _message(20, Art.PALE)
-	_summary_panel.custom_minimum_size = Vector2(360, 0)
-	_summary_panel.add_child(_summary)
+	var ending := _column(_summary_panel, 22)
+	_summary = Art.slant("", 76)
+	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ending.add_child(_summary)
+	_summary_rows = GridContainer.new()
+	_summary_rows.columns = 2
+	_summary_rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_summary_rows.add_theme_constant_override("v_separation", 6)
+	_summary_rows.draw.connect(func() -> void: Art.brackets(_summary_rows, Rect2(Vector2.ZERO, _summary_rows.size).grow(16.0), 16.0, Art.CYAN, 3.0))
+	ending.add_child(_summary_rows)
 	_dock(root, _summary_panel, Control.PRESET_CENTER)
 	_summary_panel.visible = false
 
 	_boss_panel = Art.group()
 	var boss := _column(_boss_panel, 5)
-	var boss_name := _message(16, Art.PALE)
+	var boss_name := _message(24, Art.PALE)
+	boss_name.add_theme_font_override("font", Art.FONT_SLANT)
+	Art.shadow(boss_name, 3.0)
 	boss_name.text = "BOSS"
 	_boss_name = boss_name
 	boss.add_child(boss_name)
-	_boss_bar = HudBar.new(380.0)
+	_boss_bar = HudBar.new(480.0, 20.0)
 	_boss_bar.fill = "boss"
 	boss.add_child(_boss_bar)
 	_dock(root, _boss_panel, Control.PRESET_CENTER_TOP)
@@ -420,18 +501,29 @@ func _build_vitals(root: Control) -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 6)
-	_heart_box = _row(column, 2)
-	_shield_label = Art.label("SHIELD", 15, Art.CYAN, true)
+	_heart_box = GridContainer.new()
+	_heart_box.columns = HEARTS_PER_ROW
+	_heart_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_heart_box.add_theme_constant_override("h_separation", 2)
+	_heart_box.add_theme_constant_override("v_separation", 2)
+	column.add_child(_heart_box)
+	_shield_label = Art.slant("SHIELD", 16, Art.CYAN)
+	_shield_label.add_theme_stylebox_override("normal", Art.padding(22.0, 0, 0))
+	_shield_label.draw.connect(func() -> void:
+		var shape := PackedVector2Array([Vector2(3, 3), Vector2(17, 3), Vector2(17, 11), Vector2(10, 18), Vector2(3, 11)])
+		Art.ring(_shield_label, shape, Art.INK, 5.0)
+		_shield_label.draw_colored_polygon(shape, Art.CYAN))
 	_shield_label.visible = false
 	column.add_child(_shield_label)
 
 	var pulse := Art.group()
 	pulse.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(pulse)
-	var pulse_column := _column(pulse, 4)
-	_ability_label = Art.label("PULSE READY", 14, Art.CYAN)
+	var pulse_column := _column(pulse, 2)
+	_ability_label = Art.slant("PULSE READY", 15, Art.CYAN)
+	_ability_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pulse_column.add_child(_ability_label)
-	_ability_bar = HudBar.new(170.0)
+	_ability_bar = HudBar.new(190.0)
 	pulse_column.add_child(_ability_bar)
 
 	var plate := Art.group()
@@ -442,31 +534,38 @@ func _build_vitals(root: Control) -> void:
 	scrap.add_theme_constant_override("separation", 8)
 	plate.add_child(scrap)
 	scrap.add_child(Art.icon(Art.SCRAP, 34.0))
-	_scrap_label = Art.label("0", 22, Art.GOLD, true)
+	_scrap_label = Art.slant("0", 26, Art.GOLD)
 	_scrap_label.custom_minimum_size = Vector2(44, 0)
+	_scrap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	scrap.add_child(_scrap_label)
-	var keys := _row(column, 8)
-	keys.add_child(Art.icon(Art.KEY, 38.0))
-	_key_label = _message(22, Art.GOLD)
-	keys.add_child(_key_label)
+	scrap.add_child(Art.icon(Art.KEY, 34.0))
+	_key_label = Art.slant("", 26, Art.GOLD)
+	_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	scrap.add_child(_key_label)
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:
-	var panel := Art.group()
+	var panel := Art.group(6.0, 4.0, 14.0)
+	panel.draw.connect(func() -> void:
+		var y := panel.size.y - 4.0
+		Art.fade(panel, Vector2(0, y - 2), Vector2(panel.size.x, 6), Art.INK)
+		Art.fade(panel, Vector2(0, y), Vector2(panel.size.x, 2), Art.CYAN)
+		Art.slab(panel, Rect2(0, y - 3, 90, 6), Art.PINK, 2.0))
 	var row := _row(panel, 16)
-	_gun = Art.icon(GUNS["pistol"], 112.0)
-	_gun.custom_minimum_size.y = 62.0
+	_gun = Art.icon(GUNS["pistol"], 124.0)
+	_gun.custom_minimum_size.y = 66.0
 	row.add_child(_gun)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 2)
 	row.add_child(column)
 	var titles := _row(column, 12)
-	_weapon_label = Art.label("PISTOL", 16, Art.PALE, true)
+	_weapon_label = Art.slant("PISTOL", 18)
 	_weapon_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_weapon_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	titles.add_child(_weapon_label)
-	_ammo_label = Art.label("", 16, Art.PALE, true)
+	_ammo_label = Art.slant("", 24, Art.CYAN)
 	titles.add_child(_ammo_label)
 	_ammo_row = HudAmmo.new()
 	column.add_child(_ammo_row)
@@ -477,7 +576,7 @@ func _build_weapon(root: Control) -> void:
 	row.add_child(dodge)
 	_dial_box = _row(dodge, 2)
 	_dial_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var caption := Art.label("DODGE", 13, Art.DIM)
+	var caption := Art.slant("DODGE", 13, Art.DIM)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dodge.add_child(caption)
 	_weapon_panel = panel
@@ -530,7 +629,10 @@ func _refresh() -> void:
 		_heart_box.add_child(_hearts[-1])
 	while _hearts.size() > count:
 		_hearts.pop_back().queue_free()
+	var side: float = HEART_SIZE if count <= HEARTS_PER_ROW * 2 else HEART_SIZE * 0.7
+	_heart_box.columns = HEARTS_PER_ROW if count <= HEARTS_PER_ROW * 2 else 11
 	for i in count:
+		_hearts[i].custom_minimum_size = Vector2(side, side)
 		_hearts[i].texture = Art.HEARTS[clampi(_health - i * 2, 0, 2)]
 	_shield_label.visible = _shield
 	while _dials.size() < _dodge_max:
@@ -547,9 +649,33 @@ func _refresh() -> void:
 	if _mag <= 0:
 		_ammo_label.text = "MELEE"
 	else:
-		_ammo_label.text = "RELOAD" if _reloading else "%d / %d" % [_ammo, _mag]
+		_ammo_label.text = "RELOAD" if _reloading else "%d/%d" % [_ammo, _mag]
+	_ammo_label.add_theme_font_size_override("font_size", 18 if _mag <= 0 or _reloading else 26)
+	_ammo_label.add_theme_color_override("font_color", Art.GOLD if _reloading else (Art.PINK if _mag > 1 and _ammo <= maxi(int(_mag * 0.25), 1) else Art.CYAN))
 	_scrap_label.text = str(_scrap)
 	_ability_label.text = "PULSE READY" if _ability_ready else "PULSE %d%%" % int(_ability_progress * 100.0)
 	_ability_label.add_theme_color_override("font_color", Art.CYAN if _ability_ready else Art.DIM)
 	_ability_bar.fill = "cyan" if _ability_ready else "dim"
 	_ability_bar.share = 1.0 if _ability_ready else _ability_progress
+
+## Open marks either side of a message and a line under it.
+func _draw_prompt() -> void:
+	var color := Art.GOLD if _prompt_key.visible else Art.PINK
+	var w := _asked.get_combined_minimum_size().x
+	var mid := _prompt_box.size.x * 0.5
+	var y := _asked.size.y * 0.5 - 7.0
+	Art.slashes(_prompt_box, Vector2(mid - w * 0.5 - 40.0, y), 14.0, 2, color, 2.0)
+	Art.slashes(_prompt_box, Vector2(mid + w * 0.5 + 18.0, y), 14.0, 2, color, 2.0)
+	var under := Vector2(mid, _prompt_box.size.y + 6.0)
+	for way in [-1.0, 1.0]:
+		var reach: float = (maxf(w, _prompt_box.size.x) * 0.5 + 60.0) * way
+		Art.fade(_prompt_box, under - Vector2(0, 2), Vector2(reach, 6), Art.INK)
+		Art.fade(_prompt_box, under, Vector2(reach, 2), color)
+
+func _draw_summary() -> void:
+	var s := _summary_shade.size
+	_summary_shade.draw_rect(Rect2(Vector2.ZERO, s), Color(Art.SHADE, 0.78))
+	var color := Art.CYAN if _summary.text.contains("COMPLETE") else Art.PINK
+	for y in [s.y * 0.5 - 190.0, s.y * 0.5 + 190.0]:
+		for way in [-1.0, 1.0]:
+			Art.fade(_summary_shade, Vector2(s.x * 0.5, y), Vector2(s.x * 0.5 * way, 3), color)

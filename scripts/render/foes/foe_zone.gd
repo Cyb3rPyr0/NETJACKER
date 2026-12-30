@@ -35,6 +35,20 @@ var once := true
 var glow := 1.0
 var gaps := 0.0
 var shove_to := Vector3.ZERO
+## Boss attacks get the full set of effects.
+var grand := false
+## Floor look, see foe_mark.gdshader. -1 picks one.
+var style := -1
+## Effect look: "cut", "wall", "bolt", "quake", "splash" or "steam".
+var look := ""
+## How far along a beam its muzzle sits.
+var start := 0.0
+var _beam: MeshInstance3D
+var _sight: MeshInstance3D
+var _tip: MeshInstance3D
+var _root: MeshInstance3D
+var _wall: MeshInstance3D
+var _tick := 0.0
 
 var _follows := false
 var _age := 0.0
@@ -52,7 +66,8 @@ var _player: Node3D
 var _fired := false
 var _done := false
 var _puff := 0.0
-var _bits: Array = []
+var _hum: AudioStreamPlayer
+var _fell := false
 
 static func make(host: Node, at: Vector3, dir: Vector3, opts: Dictionary) -> Node3D:
 	var z = load("res://scripts/render/foes/foe_zone.gd").new()
@@ -77,16 +92,46 @@ func _build() -> void:
 	_paint.set_shader_parameter("churn", churn)
 	_paint.set_shader_parameter("rails", 1.0 if rails else 0.0)
 	_paint.set_shader_parameter("inner", maxf(0.0, 1.0 - thick / radius))
+	_paint.set_shader_parameter("age", 0.0)
+	if style < 0:
+		style = 0
+		if push != 0.0 and shape == DISC: style = 4
+		elif beam > 0.0 and look in ["", "laser", "bolt", "cut"]: style = 5
+		elif churn != 0.0 and damage > 0: style = 1 if colour.r > colour.b else 2
+	_paint.set_shader_parameter("style", style)
+	if lob_from != Vector3.INF:
+		Fx.sound(get_parent(), "lob", grand, -11.0, 0.15)
+	elif not harmless and warn >= 0.6 and (beam > 0.0 or drop == "pillar"):
+		Fx.sound(get_parent(), "lock-on", grand, -13.0, 0.8)
 	if drop != "":
 		_thing = _make_thing()
 		_thing.visible = false
+		if drop == "pillar":
+			_sight = Fx.pillar(self, Fx.SIGHT, colour, 0.5, 12.0, Vector3.ZERO, true)
 	if beam > 0.0:
-		_bar = Node3D.new()
-		add_child(_bar)
-		_bar.position = Vector3(0, beam, length * 0.5)
-		Fx.bit(_bar, "box", Vector3(width * 0.7, width * 0.5, length), Color(colour, 0.6))
-		Fx.bit(_bar, "box", Vector3(width * 0.3, width * 0.56, length), colour.lerp(Color.WHITE, 0.75))
-		_bar.visible = false
+		_build_beam()
+
+func _build_beam() -> void:
+	_bar = Node3D.new()
+	add_child(_bar)
+	_bar.visible = false
+	match look:
+		"wall":
+			_beam = Fx.drawn(_bar, "sheet", Fx.paint(Fx.WAVE, Fx.CURTAIN, colour), Vector3(1, 2.2, length))
+			_beam.material_override.set_shader_parameter("span", length)
+			Fx.beam(_bar, Fx.LASER, colour, width * 1.6, length, Vector3(0, 0.3, 0), true)
+			for z in [0.0, length]:
+				Fx.glow(_bar, Fx.FLARE, colour, 2.2, Vector3(0, 1.0, z))
+		"cut":
+			_beam = Fx.beam(_bar, Fx.CUT, colour, width * 1.3, length, Vector3(0, beam, 0))
+		"bolt":
+			_beam = Fx.beam(_bar, Fx.BOLT, colour, width * 2.2, length, Vector3(0, beam, 0))
+			Fx.beam(_bar, Fx.STREAK, colour, width * 1.2, length, Vector3(0, beam, 0), true)
+		_:
+			_beam = Fx.beam(_bar, Fx.LASER, colour, width * 2.4, length, Vector3(0, beam, 0))
+			_sight = Fx.beam(self, Fx.SIGHT, colour, 0.45, length, Vector3(0, beam, 0), true)
+			_tip = Fx.glow(_bar, Fx.FLARE, colour, width * 2.6, Vector3(0, beam, length))
+			_root = Fx.glow(_bar, Fx.FLARE, colour, width * 3.0, Vector3(0, beam, minf(start, length * 0.5)))
 
 func _make_thing() -> Node3D:
 	var t := Node3D.new()
@@ -94,34 +139,220 @@ func _make_thing() -> Node3D:
 	var s := radius
 	match drop:
 		"crate":
-			Fx.bit(t, "box", Vector3.ONE * s * 1.1, Color("8a6a40"), Vector3.ZERO, false)
-			Fx.bit(t, "box", Vector3(s * 1.15, s * 0.2, s * 1.15), colour)
+			var k := s * 1.1
+			Fx.bit(t, "box", Vector3.ONE * k, Color("8a6a40"), Vector3.ZERO, false)
+			for y in [-0.45, 0.45]:
+				Fx.bit(t, "box", Vector3(k * 1.06, k * 0.14, k * 1.06), Color("4a3a28"), Vector3(0, y * k, 0), false)
+			for x in [-0.45, 0.45]:
+				for z in [-0.45, 0.45]:
+					Fx.bit(t, "box", Vector3(k * 0.14, k * 1.04, k * 0.14), Color("4a3a28"), Vector3(x * k, 0, z * k), false)
+			Fx.bit(t, "box", Vector3(k * 1.04, k * 0.16, k * 1.04), colour)
+			Fx.pillar(t, Fx.STREAK, colour, k, 4.0, Vector3.ZERO, true, 0.6).rotation.x = PI / 2
 		"saw":
-			Fx.bit(t, "cyl", Vector3(s * 1.8, 0.08, s * 1.8), Color("b0b8c0"), Vector3.ZERO, false)
+			Fx.bit(t, "cyl", Vector3(s * 1.6, 0.08, s * 1.6), Color("b0b8c0"), Vector3.ZERO, false)
 			Fx.bit(t, "cyl", Vector3(s * 0.6, 0.14, s * 0.6), colour)
-			for i in 10:
-				var b := Fx.bit(t, "box", Vector3(0.2, 0.07, 0.3), colour, Fx.way(i * TAU / 10) * s * 0.9)
-				b.rotation.y = i * TAU / 10
+			for i in 12:
+				var b := Fx.bit(t, "box", Vector3(0.25, 0.07, 0.4), colour.lerp(Color.WHITE, 0.6), Fx.way(i * TAU / 12) * s * 0.82)
+				b.rotation.y = i * TAU / 12 + 0.6
+			Fx.wave(t, Fx.WHIRL, colour, s * 1.1, Vector3(0, 0.1, 0), true)
 		"pillar":
-			Fx.bit(t, "cyl", Vector3(s * 1.4, 14.0, s * 1.4), Color(colour, 0.5), Vector3(0, 7, 0))
-			Fx.bit(t, "cyl", Vector3(s * 0.6, 14.0, s * 0.6), colour.lerp(Color.WHITE, 0.7), Vector3(0, 7, 0))
+			_beam = Fx.pillar(t, Fx.PILLAR, colour, s * 2.6, 16.0)
+			Fx.glow(t, Fx.FLARE, colour, s * 2.4, Vector3(0, 0.6, 0))
+			Fx.wave(t, Fx.POOL, colour, s * 2.2, Vector3(0, 0.1, 0), true, 0.8)
 		"missile":
 			Fx.bit(t, "cyl", Vector3(0.3, 1.0, 0.3), Color("9098a0"), Vector3.ZERO, false)
-			Fx.bit(t, "cone", Vector3(0.4, 0.9, 0.4), colour, Vector3(0, 0.9, 0))
+			Fx.bit(t, "cone", Vector3(0.32, 0.4, 0.32), colour, Vector3(0, -0.7, 0)).rotation.x = PI
+			for i in 2:
+				Fx.bit(t, "box", Vector3(0.7, 0.25, 0.05), colour, Vector3(0, 0.4, 0)).rotation.y = i * PI / 2
+			Fx.glow(t, Fx.ORB, Color("ffb040"), 1.0, Vector3(0, 0.7, 0))
+			Fx.pillar(t, Fx.STREAK, Color("ffb040"), 0.6, 5.0, Vector3(0, 0.6, 0), true).rotation.x = PI / 2
 		"coin":
 			var c := Fx.bit(t, "cyl", Vector3(0.8, 0.12, 0.8), Color("ffc840"))
 			c.rotation.x = PI / 2
+			Fx.bit(t, "cyl", Vector3(0.5, 0.16, 0.5), Color("c88a20")).rotation.x = PI / 2
+			Fx.glow(t, Fx.HALO, Color("ffc840"), 2.0)
 		"container":
 			Fx.bit(t, "box", Vector3(width, 2.2, length), Color("b8602c"), Vector3(0, 1.1, length * 0.5), false)
+			for i in 6:
+				Fx.bit(t, "box", Vector3(width + 0.1, 2.0, 0.12), Color("8a4420"), Vector3(0, 1.1, 0.25 + i * (length - 0.5) / 5), false)
 		"case":
 			Fx.bit(t, "box", Vector3(0.8, 0.5, 0.6), Color("c8642a"), Vector3.ZERO, false)
 			Fx.bit(t, "box", Vector3(0.84, 0.54, 0.1), Color("202020"), Vector3.ZERO, false)
+		"mine":
+			Fx.bit(t, "cyl", Vector3(0.8, 0.2, 0.8), Color("3a3e48"), Vector3(0, -0.15, 0), false)
+			Fx.bit(t, "cyl", Vector3(0.86, 0.06, 0.86), colour, Vector3(0, -0.15, 0))
+			_tip = Fx.glow(t, Fx.ORB, colour, 0.9, Vector3(0, 0.1, 0))
 		_:
-			Fx.bit(t, "ball", Vector3.ONE * clampf(s * 0.5, 0.3, 0.9), colour)
-			Fx.bit(t, "ball", Vector3.ONE * clampf(s * 0.75, 0.45, 1.3), Color(colour, 0.35))
+			var k := clampf(s * 1.1, 0.8, 1.8)
+			Fx.glow(t, Fx.ORB, colour, k)
+			if lob_from == Vector3.INF:
+				Fx.pillar(t, Fx.STREAK, colour, k * 0.6, 5.0, Vector3.ZERO, true).rotation.x = PI / 2
 	return t
 
+## What shows the moment the zone goes live.
+func _ignite() -> void:
+	var host := get_parent()
+	var at := global_position
+	var d := Fx.way(rotation.y)
+	if _sight != null:
+		_sight.queue_free()
+		_sight = null
+	if harmless or damage <= 0:
+		return
+	match shape:
+		LANE:
+			match look:
+				"cut":
+					Fx.cut(host, at + Vector3.UP * beam, at + d * length + Vector3.UP * beam, colour, width * 2.0, 0.5)
+					_bar.visible = false
+					for i in 6:
+						Fx.spray(host, at + d * length * randf() + Vector3.UP * beam, colour, 2, 7.0)
+				"wall":
+					pass
+				"bolt":
+					Fx.flash(host, at + d * length * 0.5 + Vector3.UP * beam, colour, 4.0, 0.25)
+					for i in 8:
+						Fx.spray(host, at + d * length * randf() + Vector3.UP * beam, colour, 2, 8.0)
+				"quake":
+					for i in int(clampf(length / 1.6, 3, 8)):
+						var p := at + d * (i + 0.5) * 1.6
+						Fx.chunks(host, p + Vector3.UP * 0.2, Color(0.35, 0.3, 0.28), 2, 3.0, 0.35)
+						Fx.puff(host, p + Vector3.UP * 0.4, Vector3.UP * 2.0, Fx.DUST, width * 0.8)
+						Fx.spray(host, p + Vector3.UP * 0.2, colour, 3, 9.0, Vector3.ZERO, 3.0)
+					Fx.scorch_lane(host, at, d, length, width * 1.2, colour)
+				_ when beam > 0.0:
+					Fx.flash(host, at + d * start + Vector3.UP * beam, colour, width * (5.0 if grand else 3.0), 0.25)
+					Fx.spray(host, at + d * start + Vector3.UP * beam, colour, 10, 10.0, d)
+				_ when not grand:
+					pass
+				_:
+					if drop == "container":
+						Fx.impact(host, at + d * length * 0.5, colour, 2.2)
+					elif style == 2:
+						for i in 10:
+							Fx.spray(host, at + d * length * randf() + Vector3.UP * 0.2, colour.lerp(Color.WHITE, 0.4), 2, 6.0, d, 2.0)
+					elif style == 0:
+						for i in 5:
+							var p := at + d * length * (i + 0.5) / 5.0
+							Fx.blast(host, p + Vector3.UP * 0.6, colour, width * 1.3, 0.3, {"delay": i * 0.03})
+							Fx.chunks(host, p + Vector3.UP * 0.2, Color(0.35, 0.33, 0.33), 2, 5.0)
+		CONE:
+			if not puffs:
+				Fx.slash(host, at, d, colour, radius, arc, 0.4 if grand else 0.25)
+				if grand:
+					for i in 5:
+						Fx.spray(host, at + d.rotated(Vector3.UP, (i - 2) * arc * 0.4) * radius * 0.8 + Vector3.UP * 0.8, colour, 2, 8.0)
+		SQUARE:
+			if grand and (drop != "" or randf() < 0.3):
+				Fx.rise(host, at, colour, radius, 5, 8.0, Fx.Bits.SPARK)
+				if drop == "pillar":
+					Fx.shock(host, at, colour, radius * 1.5)
+					Fx.chunks(host, at + Vector3.UP * 0.3, colour, 6, 5.0, 0.25)
+		DISC:
+			if drop == "coin":
+				Fx.flash(host, at + Vector3.UP * 0.4, colour, 1.8, 0.2)
+				Fx.spray(host, at + Vector3.UP * 0.3, colour, 4, 6.0)
+			elif look == "bolt":
+				Fx.arcs(host, at + Vector3.UP * (2.0 if grand else 1.0), colour, radius * 1.1, 8 if grand else 5)
+				Fx.shock(host, at, colour, radius * 1.2, 0.35)
+				Fx.flash(host, at + Vector3.UP * 1.5, colour, radius * 1.6, 0.25)
+				Fx.spray(host, at + Vector3.UP, colour, 14 if grand else 6, 10.0)
+			elif not grand:
+				if drop != "" or look == "quake":
+					Fx.shock(host, at, colour, radius * 1.1, 0.3)
+					Fx.blast(host, at + Vector3.UP * 0.4, colour, radius * 1.6, 0.25)
+			elif look == "splash":
+				Fx.shock(host, at, colour, radius * 1.4, 0.5)
+				Fx.spray(host, at + Vector3.UP * 0.3, colour.lerp(Color.WHITE, 0.3), 30, 12.0, Vector3.ZERO, 3.0)
+				Fx.dust(host, at, radius, 10, colour.lerp(Color.WHITE, 0.3), 1.6)
+				Fx.chunks(host, at + Vector3.UP * 0.3, Color(0.3, 0.32, 0.3), 10, 6.0, 0.4)
+			elif style == 1:
+				Fx.blast(host, at + Vector3.UP * 0.6, colour, radius * 2.4, 0.35)
+				Fx.shock(host, at, colour, radius * 1.3)
+				Fx.spray(host, at + Vector3.UP * 0.3, colour, 12, 10.0, Vector3.ZERO, 2.5)
+				Fx.chunks(host, at + Vector3.UP * 0.3, colour, 5, 4.0, 0.25)
+			elif drop == "crate":
+				Fx.impact(host, at, colour, radius, Color("8a6a40"))
+				Fx.chunks(host, at + Vector3.UP * 0.6, Color("a07a48"), 8, 6.0, 0.4)
+			elif style == 6:
+				_wall = Fx.wave(self, Fx.WHIRL, colour, radius, Vector3(0, 1.0, 0))
+				Fx.wave(self, Fx.WHIRL, colour, radius * 0.7, Vector3(0, 1.8, 0), true, 0.6)
+				Fx.shock(host, at, colour, radius * 1.2)
+			elif look == "steam":
+				Fx.dust(host, at, radius, 14, colour, 2.0)
+			elif live < 1.0:
+				Fx.impact(host, at, colour, radius)
+		RING:
+			if grand:
+				_wall = Fx.drawn(self, "tube", Fx.paint(Fx.WAVE, Fx.WALL, colour), Vector3(radius, 1.3, radius))
+				_wall.material_override.set_shader_parameter("gaps", gaps)
+				_wall.material_override.set_shader_parameter("span", 40.0)
+
+## What keeps showing while the zone is live.
+func _burn(delta: float, left: float) -> void:
+	var host := get_parent()
+	var age := _age - warn
+	_paint.set_shader_parameter("age", age)
+	var out := clampf(left / clampf(live * 0.5, 0.05, 0.2), 0.0, 1.0)
+	if _beam != null and look != "cut":
+		# Fires wide, then settles.
+		_beam.material_override.set_shader_parameter("power", out * (1.0 + 0.6 * maxf(0.0, 1.0 - age / 0.15)))
+	if _wall != null and shape == DISC:
+		_wall.scale = Vector3(radius * 2.0, 1, radius * 2.0) * (0.6 + 0.4 * out)
+	elif _wall != null:
+		_wall.scale = Vector3(radius, 1.8 * out + 0.01, radius)
+	_tick -= delta
+	if _tick > 0.0 or harmless:
+		return
+	_tick = 0.06 if Fx.Bits.Graphics.full_effects else 0.12
+	var at := global_position
+	var d := Fx.way(rotation.y)
+	if beam > 0.0:
+		match look:
+			"wall":
+				Fx.mote(host, at + d * length * randf() + Vector3.UP * randf() * 2.0, Vector3.UP * 2.0 - drift * 0.3, colour, 0.5, 0.25, Fx.Bits.CHUNK)
+			"cut", "bolt":
+				pass
+			_:
+				if _tip != null:
+					var reach := Fx.reach(self, at + d * start, d, length - start, true) + start if grand else length
+					_tip.position.z = reach
+					Fx.spray(host, at + d * reach + Vector3.UP * beam, colour, 3, 9.0, -d)
+					if randf() < 0.4:
+						Fx.spray(host, at + d * randf() * reach + Vector3.UP * beam, colour, 1, 5.0)
+	elif not grand:
+		pass
+	elif shape == RING:
+		for i in 3:
+			var a := randf() * TAU
+			if gaps > 0.0 and fposmod(a / TAU * gaps, 1.0) < 0.35:
+				continue
+			var w := Fx.way(rotation.y + a)
+			if look == "bolt":
+				Fx.spray(host, at + w * radius + Vector3.UP * 0.5, colour, 2, 8.0, w)
+			else:
+				Fx.puff(host, at + w * radius + Vector3.UP * 0.3, w * 2.0 + Vector3.UP, Fx.DUST.lerp(colour, 0.3), 0.9, 0.5, 0.6)
+	elif look == "steam":
+		Fx.puff(host, at + Fx.way(randf() * TAU) * radius * randf() + Vector3.UP * 0.4, Vector3.UP * 3.0, colour, 1.6, 0.7, 0.7)
+	elif shape == DISC and style == 1 and randf() < 0.35:
+		Fx.rise(host, at, colour, radius * 0.8, 1, 3.0)
+	elif shape == LANE and style == 2:
+		Fx.spray(host, at + d * length * randf() + Vector3.UP * 0.2, colour.lerp(Color.WHITE, 0.5), 2, 5.0, d, 1.5)
+	elif shape == LANE and style == 1 and randf() < 0.5:
+		Fx.rise(host, at + d * length * randf(), colour, 0.3, 1, 4.0)
+	elif style == 4:
+		for i in 3:
+			var w := Fx.way(randf() * TAU)
+			var far := randf_range(4.0, maxf(minf(radius, 14.0), 4.5))
+			Fx.mote(host, at + w * far + Vector3.UP * randf_range(0.3, 1.5), w * signf(push) * 10.0, colour, 0.35, 0.08, Fx.Bits.SPARK)
+	elif style == 6:
+		var w := Fx.way(randf() * TAU)
+		Fx.spray(host, at + w * radius * 0.9 + Vector3.UP * 0.6, colour, 2, 10.0, w.cross(Vector3.UP))
+
 func _physics_process(delta: float) -> void:
+	if not _fell and drop != "" and drop != "pillar" and lob_from == Vector3.INF and warn - _age < 0.6:
+		_fell = true
+		Fx.sound(get_parent(), "fall", grand, -12.0, 0.4)
 	_age += delta
 	if _owned and (not is_instance_valid(owner_foe) or owner_foe.health <= 0.0):
 		queue_free()
@@ -143,6 +374,8 @@ func _physics_process(delta: float) -> void:
 	if _age < warn:
 		var t := _age / warn
 		_paint.set_shader_parameter("fill", t)
+		if grand and _bar != null and _sight != null and randf() < 0.5:
+			Fx.gather(get_parent(), global_position + Fx.way(rotation.y) * start + Vector3.UP * beam, colour, 2.5, 1)
 		if _thing != null:
 			if lob_from != Vector3.INF:
 				_thing.visible = true
@@ -152,6 +385,8 @@ func _physics_process(delta: float) -> void:
 				_thing.position.y = (1.0 - t) * 2.0 * 10.0 + 0.3
 			if drop != "container":
 				_thing.rotation.y += delta * 12.0
+			if _thing.visible and drop in ["blob", "mine"] and lob_from != Vector3.INF and (grand or randf() < 0.5):
+				Fx.mote(get_parent(), _thing.global_position, Vector3.ZERO, colour, 0.25, 0.7)
 		return
 	if not _fired:
 		_fired = true
@@ -164,10 +399,14 @@ func _physics_process(delta: float) -> void:
 			_thing.position = Vector3(0, 0.3 if drop == "mine" else 0.0, 0)
 			if not _thing.visible:
 				Fx.sparks(get_parent(), global_position + Vector3.UP * 0.4, colour)
+		_ignite()
+		_voice()
 		if on_fire.is_valid():
 			on_fire.call()
 	var left := warn + live - _age
 	if left <= 0.0:
+		if is_instance_valid(_hum):
+			_hum.queue_free()
 		queue_free()
 		return
 	if shape == RING and grow > 0.0:
@@ -175,13 +414,13 @@ func _physics_process(delta: float) -> void:
 		_mark.scale = Vector3(radius * 2.0, 1, radius * 2.0)
 		_paint.set_shader_parameter("extent", Vector2(radius, radius))
 		_paint.set_shader_parameter("inner", maxf(0.0, 1.0 - thick / radius))
-	_paint.set_shader_parameter("fade", clampf(left / 0.25, 0.0, 1.0))
+	_paint.set_shader_parameter("fade", clampf(left / clampf(live * 0.6, 0.08, 0.25), 0.0, 1.0))
 	if _thing != null and drop == "pillar":
-		var k := clampf(left / maxf(live, 0.01), 0.05, 1.0)
+		var k := clampf(left / minf(maxf(live, 0.01), 0.3), 0.05, 1.0)
 		_thing.scale = Vector3(k, 1, k)
-	if _bar != null:
-		var w := clampf(left / 0.15, 0.1, 1.0) * (0.9 + 0.1 * sin(_age * 60.0))
-		_bar.scale = Vector3(w, w, 1)
+	elif _thing != null and drop == "mine":
+		_tip.scale = Vector3.ONE * (0.6 + 0.6 * absf(sin(_age * (6.0 + 10.0 / maxf(left, 0.3)))))
+	_burn(delta, left)
 	if puffs:
 		_blow(delta)
 	if harmless or _done or _player == null:
@@ -200,6 +439,8 @@ func _physics_process(delta: float) -> void:
 		_done = once
 
 func end() -> void:
+	if is_instance_valid(_hum):
+		_hum.queue_free()
 	live = minf(live, maxf(_age - warn, 0.0) + 0.2)
 
 func _holds(off: Vector3) -> bool:
@@ -221,17 +462,74 @@ func _holds(off: Vector3) -> bool:
 
 func _blow(delta: float) -> void:
 	_puff -= delta
-	if _puff <= 0.0:
-		_puff = 0.04
-		var d := Fx.way(randf_range(-arc, arc) * 0.9)
-		var b := Fx.bit(self, "ball", Vector3.ONE * 0.2, Color(colour.lerp(Color.WHITE, randf() * 0.5), 0.7), Vector3(0, 0.9, 0.5))
-		_bits.append([b, d, 0.0])
-	for i in range(_bits.size() - 1, -1, -1):
-		var e: Array = _bits[i]
-		e[2] += delta * 2.6
-		if e[2] >= 1.0:
-			e[0].queue_free()
-			_bits.remove_at(i)
-			continue
-		e[0].position = e[1] * (0.5 + e[2] * (radius - 0.5)) + Vector3.UP * (0.9 - e[2] * 0.4)
-		e[0].scale = Vector3.ONE * (0.15 + sin(e[2] * PI) * 0.55)
+	if _puff > 0.0:
+		return
+	_puff = 0.03
+	var d := Fx.way(rotation.y + randf_range(-arc, arc) * 0.9)
+	Fx.puff(get_parent(), global_position + d * 0.6 + Vector3.UP * 0.9, d * radius * 3.2, colour.lerp(Color.WHITE, randf() * 0.5), 0.9, 0.45, 0.85)
+	Fx.spray(get_parent(), global_position + d + Vector3.UP * 0.9, colour, 1, radius * 2.0, d * 3.0, 0.2)
+
+## What the zone sounds like as it goes live.
+func _voice() -> void:
+	var host := get_parent()
+	if drop == "mine":
+		Fx.sound(host, "mine-set", false, -12.0, 0.3)
+		return
+	if harmless:
+		return
+	var id := ""
+	var held := false
+	if push != 0.0 and damage <= 0:
+		id = "pull" if push < 0.0 else "push"
+		held = true
+	elif puffs:
+		id = "spray"
+		held = true
+	elif look == "steam":
+		id = "steam"
+	elif look == "splash" or (churn != 0.0 and damage <= 0):
+		id = "splash-big" if grand else "splash"
+	elif damage <= 0:
+		return
+	elif look == "cut" or (shape == CONE):
+		return
+	elif look == "bolt":
+		id = "zap"
+	elif look == "quake":
+		id = "quake-line" if shape == LANE else "slam"
+	elif look == "wall":
+		id = "firewall"
+	elif beam > 0.0:
+		id = "beam" if live < 0.8 else ("beam-long" if live < 2.5 else "beam-huge")
+		held = live >= 0.8
+	elif shape == RING:
+		id = "shockwave"
+	elif style == 6:
+		id = "whirl"
+		held = true
+	elif drop == "coin":
+		id = "foe-coin"
+	elif drop == "crate":
+		id = "break-wood"
+	elif drop == "saw":
+		id = "saw"
+	elif drop == "pillar":
+		id = "pillar"
+	elif drop in ["container", "case"]:
+		id = "slam" if drop == "container" else "break-plastic"
+	elif shape == SQUARE:
+		id = "grid"
+	elif churn != 0.0:
+		id = ("flood" if shape == LANE else "splash") if style == 2 else "sizzle"
+	elif drop != "":
+		id = "blast-small"
+	elif grand and live < 1.0:
+		return
+	else:
+		id = "blast-small"
+	if held:
+		_hum = Fx.sound(self, id, false, -9.0 if grand else -12.0, 0.3)
+		if _hum != null:
+			_hum.process_mode = Node.PROCESS_MODE_INHERIT
+	else:
+		Fx.sound(host, id, grand, -13.0 if id in ["sizzle", "foe-coin"] else -11.0, 0.3 if id == "sizzle" else 0.14)

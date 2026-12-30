@@ -10,7 +10,7 @@ const FOES: Dictionary = {
 	"market-vendor": {"hp": 6, "speed": 1.8, "r": 0.7, "move": "keep", "near": 6.0, "cost": 1.5, "cool": 2.2, "moves": [["burst", 11, {"n": 4, "look": "can", "speed": 8.0}]]},
 	"market-courier": {"hp": 4, "speed": 3.2, "r": 0.5, "move": "keep", "near": 5.0, "cost": 1.2, "cool": 1.6, "moves": [["dash", 11, {"speed": 15.0, "len": 12.0}]]},
 	"market-signboard": {"hp": 4, "speed": 2.2, "r": 0.55, "move": "keep", "near": 5.5, "cost": 1.2, "cool": 2.2, "moves": [["fan", 10, {"n": 5, "spread": 0.9, "flash": true}]]},
-	"market-pickpocket": {"hp": 3, "speed": 5.0, "r": 0.4, "move": "chase", "cost": 1.0, "cool": 0.0, "touch": 0, "moves": [["steal", 1.2, {}]]},
+	"market-pickpocket": {"hp": 3, "speed": 5.0, "r": 0.4, "move": "chase", "cost": 1.0, "cool": 0.0, "touch": 0, "moves": [["steal", 1.2, {"take": 5, "flee": 8.0}]]},
 
 	"vault-firewall": {"hp": 6, "speed": 2.4, "r": 0.6, "move": "guard", "cost": 1.5, "cool": 3.0, "one": true, "moves": [["fan", 9, {"n": 3, "spread": 0.5, "look": "bit", "wind": 0.7}]]},
 	"vault-coolant": {"hp": 5, "speed": 2.8, "r": 0.55, "move": "chase", "near": 2.4, "cost": 1.2, "cool": 2.0, "moves": [["spray", 3.8, {"reach": 4.2, "time": 1.6, "slow": 0.55, "dmg": 0}]]},
@@ -63,8 +63,6 @@ const FLOORS: Dictionary = {
 }
 const OLD_COST: Dictionary = {"spider": 0.8, "drone": 1.0, "laser": 1.6}
 const BUDGET := 5.0
-## The Neon market has no floor yet, so its crew turns up on other floors now and then.
-const VISIT := 0.2
 
 static func cost(id: String) -> float:
 	return OLD_COST.get(id, FOES.get(id, {}).get("cost", 1.0))
@@ -72,8 +70,6 @@ static func cost(id: String) -> float:
 ## Picks one room's fight.
 static func pick(biome: String, rng: RandomNumberGenerator, extra: float = 0.0) -> Array[String]:
 	var pool: Array = FLOORS.get(biome, FLOORS.forge).foes.duplicate()
-	if rng.randf() < VISIT:
-		pool = FLOORS.market.foes.duplicate()
 	# Each room draws from part of the roster, so fights differ.
 	var kinds := rng.randi_range(2, 3) + (1 if extra > 0.0 else 0)
 	while pool.size() > kinds:

@@ -4,6 +4,8 @@ extends Area3D
 
 const Look := preload("res://scripts/render/test_item_look.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+## Healing, hearts, shields and robot parts make their own sound on the player.
+const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "battery": "get-battery", "ammo": "get-ammo", "item": "get-item"}
 
 var kind: String = "scrap"
 var amount: int = 1
@@ -58,7 +60,7 @@ func _ready() -> void:
 	add_child(look)
 
 func _physics_process(delta: float) -> void:
-	if kind == "scrap" and not taken:
+	if (kind == "scrap" or kind == "health") and not taken:
 		_magnet(delta)
 	if taken or not player_inside:
 		return
@@ -115,7 +117,11 @@ func _try_take(body: Node) -> void:
 	taken = true
 	var host: Node = get_parent()
 	if host != null:
-		Sfx.play(host, Sfx.PICKUP, "PickupSfx")
+		var heard: String = SOUNDS.get(kind, "" if kind in ["health", "container", "module", "shield"] else "get-scrap")
+		if kind == "item" and bool(item.get("dropped", false)):
+			heard = ""
+		if heard != "":
+			Sfx.cue(host, heard, -6.0, 1.0, 0.04, 0.05)
 		if kind == "item" and host.has_method("on_item_taken"):
 			host.call("on_item_taken", item)
 	queue_free()
@@ -149,9 +155,12 @@ func _magnet(delta: float) -> void:
 		return
 	var offset := Vector3(player.global_position.x - global_position.x, 0.0, player.global_position.z - global_position.z)
 	var dist: float = offset.length()
-	if dist > 2.4 or dist < 0.05:
+	var grips: float = float(player.get("magnet_reach"))
+	if kind == "health" and (grips <= 0.0 or not player.can_heal()):
 		return
-	global_position += offset.normalized() * minf(dist, 4.5 * delta)
+	if dist > maxf(2.4, grips) or dist < 0.05:
+		return
+	global_position += offset.normalized() * minf(dist, (9.0 if grips > 0.0 else 4.5) * delta)
 	if dist < 0.7:
 		player_inside = true
 		_try_take(player)

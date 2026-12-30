@@ -2,6 +2,7 @@ extends Node3D
 ## Cyber pulse. Damages enemies and breakables inside the radius, then fades.
 
 const DURATION: float = 0.28
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 var radius: float = 2.2
 var damage: float = 2.0
@@ -28,6 +29,9 @@ func execute(params: Dictionary) -> void:
 	mat.emission_enabled = true
 	mat.emission = Color(0.2, 0.9, 1.0)
 	mat.emission_energy_multiplier = 2.0
+	if params.has("colour"):
+		mat.albedo_color = params.colour
+		mat.emission = params.colour
 	_ring.material_override = mat
 	_ring.position = Vector3(0, 0.15, 0)
 	add_child(_ring)
@@ -92,4 +96,5 @@ func _chain_from(struck: Array[Node], origin: Vector2) -> void:
 		var hit_dir: Vector2 = origin.direction_to(at)
 		if hit_dir == Vector2.ZERO:
 			hit_dir = Vector2.RIGHT
+		Sfx.cue(get_parent(), "pulse-chain", -6.0)
 		best.call("take_damage", damage * 0.5, hit_dir, knockback)
