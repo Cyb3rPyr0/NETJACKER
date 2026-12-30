@@ -56,7 +56,7 @@ const HOLE_STASH_GAP := 1.2
 ## One floor lamp for about this many cells, at least this far apart.
 const CELLS_PER_LAMP := 26.0
 ## Share of Undercity rooms that try a bending channel first.
-const BEND_CHANCE := 0.65
+const BEND_CHANCE := 0.75
 const LAMP_GAP := 6.0
 ## Centres of sewage cells in the room just built.
 static var wet_cells: Array[Vector2] = []
@@ -327,12 +327,12 @@ static func _lakes(root: Node3D, places: Dictionary, lit: Dictionary, open: Dict
 	var picked: Array = []
 	var want: int = 2 if lines.size() > 2 and rng.randf() < 0.7 else 1
 	var order: Array = _channel_order(lines, rng)
-	# About half the rooms get a channel that bends and the rest a straight one. Each falls back on the other.
+	# Most rooms get a channel that bends. Straight ones stay as the fallback.
 	var bends: Array = _channel_bends(floor_cells, doors, outline, rng)
 	if rng.randf() < BEND_CHANCE:
 		order = bends + order
 	else:
-		order = order.slice(0, 4) + bends + order.slice(4)
+		order = order.slice(0, 1) + bends + order.slice(1)
 	for line in order:
 		if picked.size() >= want:
 			break
