@@ -29,7 +29,7 @@ const GUNS: Dictionary = {
 }
 
 const MARGIN: int = 20
-const HEART_SIZE: float = 40.0
+const HEART_SIZE: float = 44.0
 ## Hearts wrap onto another row after this many, and shrink past two rows.
 const HEARTS_PER_ROW: int = 8
 ## Messages sit above the weapon panel, which reaches the middle of the screen.
@@ -568,17 +568,17 @@ func _build_vitals(root: Control) -> void:
 	scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scrap.add_theme_constant_override("separation", 8)
 	plate.add_child(scrap)
-	scrap.add_child(Art.icon(Art.SCRAP, 34.0))
+	scrap.add_child(Art.icon(Art.SCRAP, 38.0))
 	_scrap_label = Art.slant("0", 26, Art.GOLD)
 	_scrap_label.custom_minimum_size = Vector2(44, 0)
 	_scrap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	scrap.add_child(_scrap_label)
-	scrap.add_child(Art.icon(Art.KEY, 34.0))
+	scrap.add_child(Art.icon(Art.KEY, 38.0))
 	_key_label = Art.slant("", 26, Art.GOLD)
 	_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_key_label.custom_minimum_size = Vector2(36, 0)
 	scrap.add_child(_key_label)
-	scrap.add_child(Art.icon(Art.DATA, 34.0))
+	scrap.add_child(Art.icon(Art.DATA, 38.0))
 	_data_label = Art.slant("", 26, Art.VIOLET)
 	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	scrap.add_child(_data_label)

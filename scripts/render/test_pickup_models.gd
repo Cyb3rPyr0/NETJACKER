@@ -20,7 +20,7 @@ const MODELS: Dictionary = {
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.2, "data": 0.2, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "data": 0.0, "key": 0.0, "ammo": 0.16, "shield": 0.2}
 ## The heart that beats inside the canister, and where it hangs.
 const CORE: PackedScene = preload("res://assets/models/pickups/container-heart.glb")
 const CORE_AT := Vector3(-0.0176, 0.1734, 0.0542)
@@ -93,8 +93,11 @@ const FINE_TONES: Dictionary = {
 	"gold": ["6a420e", "966418", "bc8624", "d0a040"],
 	"golddark": ["4a2c08", "6e4810", "8e6018", "a47428"],
 	"goldlight": ["7a5012", "a8741e", "cc9630", "e0b450"],
-	"keygold": ["a85a10", "d08018", "e89e20", "f8b840"],
-	"keydark": ["7a3c0a", "a85e10", "c87a16", "dc9020"],
+	"brassdeep": ["5a3008", "7e4a0e", "9c6014", "b4741c"],
+	"brassmid": ["7a440c", "a86614", "c8821c", "dc9a2c"],
+	"brassgold": ["94560e", "c47e18", "e09e24", "f0b840"],
+	"brasslit": ["b07418", "d89a28", "f0bc40", "fcd468"],
+	"brassglow": ["fff0c0", "fff0c0", "fff0c0", "fff0c0"],
 	"cyanlit": ["a8f0ff", "a8f0ff", "a8f0ff", "a8f0ff"],
 	"heart2": ["8e1618", "c02424", "e63a34", "f4706a"],
 	"copper": ["5a2a14", "8a4420", "b0602e", "c87c44"],
@@ -120,9 +123,11 @@ static func build(kind: String) -> Node3D:
 		tones["violet"] = FINE_TONES["databeam"]
 	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
-	if fine and kind != "key":
+	if kind == "key" or kind == "data":
+		return _tipped(model, SIZE * (0.85 if kind == "data" else 1.0), SOLID_TILT, _moving(kind, model))
+	if fine:
 		var idle := Idle.new()
-		idle.beats = kind != "scrap" and kind != "data"
+		idle.beats = kind != "scrap"
 		if kind == "container":
 			idle.core = CORE.instantiate() as Node3D
 			Toon.paint(idle.core, BRIGHTEN, 0.0035, tones)
@@ -130,6 +135,35 @@ static func build(kind: String) -> Node3D:
 			model.add_child(idle.core)
 		return _tipped(model, SIZE, SOLID_TILT, idle)
 	return _tipped(model, SIZE, TILT)
+
+## Sets the loose parts of a key or a data cube moving.
+static func _moving(kind: String, model: Node3D) -> Node3D:
+	var idle := Idle.new()
+	idle.style = kind
+	var body := model.find_child("body", true, false) as MeshInstance3D
+	var lean := Node3D.new()
+	var spinner := Node3D.new()
+	model.add_child(lean)
+	lean.add_child(spinner)
+	var loose := model.find_child("core" if kind == "key" else "bits", true, false) as MeshInstance3D
+	body.owner = null
+	loose.owner = null
+	body.reparent(spinner, false)
+	if kind == "key":
+		lean.rotation = Vector3(0, -0.25, -0.62)
+		loose.reparent(spinner, false)
+		idle.pulse(body.get_surface_override_material(0), ["amber", "orange"])
+	else:
+		lean.rotation = Vector3(0.22, 0, 0)
+		var face := Node3D.new()
+		spinner.add_child(face)
+		face.rotation.y = -PI / 4.0 + 0.12
+		body.reparent(face, false)
+		loose.reparent(lean, false)
+		idle.pulse(body.get_surface_override_material(0), ["violet"])
+	idle.spinner = spinner
+	idle.loose = loose
+	return idle
 
 static func chip(id: String) -> Node3D:
 	var model: Node3D = (CHIPS[id] as PackedScene).instantiate() as Node3D

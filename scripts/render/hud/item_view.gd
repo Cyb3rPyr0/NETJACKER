@@ -85,7 +85,7 @@ func show_pickup(kind: String) -> void:
 	var model := Pickups.build(kind)
 	model.rotation.x = -Pickups.SOLID_TILT * 0.3
 	holder.add_child(model)
-	_frame(holder, 0.7, 1.2)
+	_frame(holder, 0.62, 1.2)
 
 func _frame(holder: Node3D, room: float, tint: float) -> void:
 	var box := _bounds(holder)
