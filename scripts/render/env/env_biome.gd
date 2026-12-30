@@ -11,7 +11,7 @@ const MODELS: Dictionary = {
 	"bed": "clinic-bed", "cabinet": "clinic-cabinet", "surgery": "clinic-surgery", "pod": "clinic-pod",
 	"curtain": "clinic-curtain", "shelf": "clinic-shelf", "equip": "clinic-equip", "fridge": "clinic-fridge", "lockers": "clinic-lockers", "medcounter": "clinic-counter", "curtain-open": "clinic-curtain-open",
 	"row": "vault-row", "cooler": "vault-cooler", "console": "vault-console", "pipe": "sewer-pipe", "pipe-bend": "sewer-pipe-bend", "pipe-riser": "sewer-pipe-riser", "pipe-manifold": "sewer-pipe-manifold", "pipe-pump": "sewer-pipe-pump",
-	"bench": "forge-bench", "stock": "forge-stock", "lathe": "forge-lathe", "ladle": "forge-ladle", "control": "forge-control", "hatch": "sewer-hatch", "valve": "sewer-valve", "server": "vault-rack",
+	"bench": "forge-bench", "stock": "forge-stock", "lathe": "forge-lathe", "ladle": "forge-ladle", "control": "forge-control", "hatch": "sewer-hatch", "firebarrel": "sewer-firebarrel", "valve": "sewer-valve", "server": "vault-rack",
 	"counter-28": "shop-counter-28", "counter-32": "shop-counter-32", "counter-50": "shop-counter-50",
 	"rack-18": "shop-rack-18", "rack-22": "shop-rack-22", "rack-32": "shop-rack-32",
 	"pylon": "item-pylon", "locker": "item-locker", "pillar": "boss-pillar", "reactor": "boss-reactor",
@@ -60,6 +60,7 @@ const FITTINGS: Dictionary = {
 	"bench": Vector3(1.9, 1.0, 0.8), "stock": Vector3(2.0, 2.0, 0.75),
 	"lathe": Vector3(2.2, 1.3, 0.8), "ladle": Vector3(1.7, 1.6, 1.3), "control": Vector3(1.5, 2.0, 0.7),
 	"pipe": Vector3(2.5, 1.0, 0.7), "hatch": Vector3(1.6, 0.6, 1.6), "valve": Vector3(0.9, 1.5, 0.8),
+	"firebarrel": Vector3(1.1, 1.2, 1.1),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const PropLava := preload("res://scripts/render/env/env_prop_lava.gd")
@@ -484,6 +485,9 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 	else:
 		Props.paint_kit(model, false, true)
 	PropLava.add(model, MODELS[kind])
+	if kind == "firebarrel":
+		EnvLights.flame(model, Vector3(0.0, 1.2, 0.0), 1.5, at)
+		EnvLights.flame(model, Vector3(0.1, 1.2, 0.08), 1.0, at + Vector3(3.0, 0.0, 1.0))
 	model.scale = Vector3.ONE * 1.15
 	var grown: Vector3 = size * 1.15
 	fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(grown.x, grown.z)})

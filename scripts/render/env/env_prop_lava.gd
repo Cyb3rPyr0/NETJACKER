@@ -7,6 +7,9 @@ const LOOK := {"speed": 0.25, "scale": 2.2, "glow": 0.8, "crust": 0.64}
 ## ["pool", at, radius, bubbles, embers, rise], ["trough", at, half, flow, bubbles, embers, rise],
 ## ["fall", from, to, width, turn] or ["embers", at, count, rise, spread].
 const SPOTS: Dictionary = {
+	"sewer-firebarrel": [
+		["embers", Vector3(0.0, 1.37, 0.0), 14, 1.6, 0.25],
+	],
 	"forge-furnace": [
 		["embers", Vector3(-0.6, 3.21, -0.5), 8, 1.3, 0.12],
 		["embers", Vector3(0.6, 3.21, -0.5), 8, 1.3, 0.12],

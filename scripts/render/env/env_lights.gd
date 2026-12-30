@@ -45,6 +45,8 @@ const SHIFTS: Dictionary = {
 }
 const LAVA_GLOW := {"energy": 0.9, "reach": 3.6}
 const RACK_GLOW := {"energy": 1.0, "reach": 3.8}
+## Burn barrels out on the Undercity floor.
+const CAMP_GLOW := {"energy": 4.5, "reach": 10.0}
 ## Most extra glows from lava or machines in one room.
 const MOST_GLOWS := 6
 
@@ -56,7 +58,12 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 	var mood: Dictionary = MOODS.get("lounge" if theme == "lounge" else biome, MOODS.lounge)
 	var all: Array[Dictionary] = lamps.duplicate()
 	if theme != "lounge":
-		all.append_array(_glows(biome))
+		# First, so lower light settings keep them.
+		if biome == "undercity":
+			all = _glows(biome)
+			all.append_array(lamps)
+		else:
+			all.append_array(_glows(biome))
 	for lamp in all:
 		var kind: Dictionary = lamp.kind
 		var light := OmniLight3D.new()
@@ -129,6 +136,11 @@ static func _glows(biome: String) -> Array[Dictionary]:
 		for fit in EnvBiome.fittings:
 			if fit.kind in ["row", "server", "console", "cooler"]:
 				from.append((fit.at as Vector2) + Vector2(sin(fit.turn), cos(fit.turn)) * 1.1)
+	elif biome == "undercity":
+		for fit in EnvBiome.fittings:
+			if fit.kind == "firebarrel":
+				glows.append({"at": Vector3(fit.at.x, 2.4, fit.at.y), "kind": CAMP_GLOW, "colour": Color(1.0, 0.56, 0.22)})
+		return glows
 	var gap := 6.0 if biome == "forge" else 3.0
 	var stride := maxi(1, from.size() / (MOST_GLOWS * 2))
 	for i in range(stride / 2, from.size(), stride):

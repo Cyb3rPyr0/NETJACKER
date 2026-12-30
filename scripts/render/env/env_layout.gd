@@ -26,6 +26,8 @@ static var _rng := RandomNumberGenerator.new()
 static var _small := false
 static var _arena := false
 static var _loose := false
+## How close to the middle a group may stand. Below zero keeps the usual distance.
+static var _core := -1.0
 static var _avoid: Array = []
 static var _large := false
 static var _spare := 1.0
@@ -616,6 +618,7 @@ static func _fill_sewer(area: float) -> void:
 	var pipes: int = clampi(roundi(area / 110.0), 3, 6)
 	var crates: int = clampi(roundi(area / 35.0), 9, 16)
 	var laid := 0
+	_light_middle(area)
 	_open_pipes = EnvFloor._shuffled(["pipe-bend", "pipe-riser", "pipe-manifold", "pipe-pump"], _rng)
 	if _place_group(_pipe_run):
 		laid += 1
@@ -657,6 +660,45 @@ static func _fill_sewer(area: float) -> void:
 	if _rng.randf() < 0.6:
 		_place_wall(_line(["valve"]))
 	_small = false
+
+## Squatters' burn barrels near the middle, out of reach of the wall torches.
+## Rewards land in the middle itself, so they stand just off it.
+static func _light_middle(area: float) -> void:
+	var bounds := Rect2(_outline[0], Vector2.ZERO)
+	for p in _outline:
+		bounds = bounds.expand(p)
+	var spots: Array[Vector2] = []
+	var score: Dictionary = {}
+	var x := bounds.position.x + 2.0
+	while x <= bounds.end.x - 2.0:
+		var y := bounds.position.y + 2.0
+		while y <= bounds.end.y - 2.0:
+			var at := Vector2(x, y)
+			if Geometry2D.is_point_in_polygon(at, _outline):
+				spots.append(at)
+				score[at] = at.distance_to(_middle) - minf(EnvShapes.wall_distance(_outline, at), 6.0) * 1.2 + _rng.randf() * 1.5
+			y += 1.0
+		x += 1.0
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return score[a] < score[b])
+	var want: int = 1 if area < 420.0 else 2
+	var lit: Array[Vector2] = []
+	_loose = true
+	for tries in [[1.8, 1.8], [1.4, 1.2]]:
+		_core = tries[0]
+		for at in spots:
+			if lit.size() >= want:
+				break
+			if lit.any(func(o: Vector2) -> bool: return o.distance_to(at) < 8.0):
+				continue
+			var items := [_item("firebarrel", 0.0, 0.0, _rng.randf_range(-0.6, 0.6))]
+			var box := Rect2(-0.7, -0.7, 1.4, 1.4)
+			if _clear_spot(at, 0.0, box, tries[1], 1.0):
+				_commit(items, at, 0.0, box)
+				lit.append(at)
+		if not lit.is_empty():
+			break
+	_core = -1.0
+	_loose = false
 
 ## A pipe that rises out of the open floor and dives back into it.
 static func _place_free_pipe() -> bool:
@@ -1137,7 +1179,7 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 		if Geometry2D.is_point_in_polygon(p, shape):
 			return false
 	var core := _corners(origin, yaw, box)
-	if _near(core, _middle, 8.0 if _arena else (2.6 if _loose else 3.2)) or _near(core, _stash, 1.3):
+	if _near(core, _middle, 8.0 if _arena else (_core if _core >= 0.0 else (2.6 if _loose else 3.2))) or _near(core, _stash, 1.3):
 		return false
 	for other in _avoid:
 		if _biome == "undercity":
