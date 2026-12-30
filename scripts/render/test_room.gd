@@ -1238,6 +1238,7 @@ func _spawn_market(saved: Dictionary) -> void:
 		saved["market"] = choice
 		_state[_cell] = saved
 	var stand: Node3D = StandScript.new() as Node3D
+	stand.set("biome", _biome)
 	var look: String = "chip" if str(choice.get("kind", "")) != "weapon" else "weapon"
 	var weapon_id: String = ""
 	var data: Resource = choice.get("data") as Resource
@@ -1302,6 +1303,8 @@ func _spawn_item_room(saved: Dictionary) -> void:
 			hatch.call("seal")
 			continue
 		var stand: Node3D = StandScript.new() as Node3D
+		stand.set("biome", _biome)
+		stand.set("biome", _biome)
 		var weapon_id: String = ""
 		var data: Resource = choice.get("data") as Resource
 		if data != null:
@@ -1344,6 +1347,8 @@ func _spawn_shop(saved: Dictionary) -> void:
 			continue
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
 		var stand: Node3D = StandScript.new() as Node3D
+		stand.set("biome", _biome)
+		stand.set("biome", _biome)
 		var kind_id: int = int(data.get("kind"))
 		var look_kind: String = "weapon"
 		var weapon_id: String = ""
