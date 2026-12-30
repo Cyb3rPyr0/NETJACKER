@@ -17,6 +17,7 @@ const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn"
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
+const FIGHT_MUSIC: Array[String] = ["boss", "miniboss", "challenge"]
 const Foe := preload("res://scripts/render/foes/foe.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
@@ -218,7 +219,7 @@ func _ready() -> void:
 	_intro.closed.connect(_on_intro_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
-	_music.set("volume_db", -11.0)
+	_music.set("volume_db", -14.0)
 	add_child(_music)
 	_loader = FloorLoader.new()
 	_loader.name = "Loader"
@@ -318,7 +319,7 @@ func _enter_lounge() -> void:
 	$Hud.set_data_home(true)
 	_pause.set("in_lounge", true)
 	_floor_clear_left = -1.0
-	_stop_music()
+	_music.call("play_lounge")
 	_pause.set("run_seed", 0)
 	$Hud.hide_summary()
 	_build_lounge()
@@ -536,6 +537,7 @@ func _next_floor(load_first: bool = false) -> void:
 	_layout = FloorGeneratorScript.generate(rng)
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
+	_play_floor_music()
 	_begin_floor(load_first, func() -> void:
 		_player.call("next_floor")
 		Sfx.cue(self, "floor-start", -6.0, 1.0, 0.0)
@@ -587,6 +589,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	$Hud.set_room("%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
+	_play_floor_music()
 	if kind == "boss" and _locked and not _enemies.is_empty():
 		_show_intro(_enemies[0])
 
@@ -1038,6 +1041,7 @@ func _on_died() -> void:
 	if _floor_clear_left >= 0.0 or not _ended.is_empty():
 		return
 	_end_run(false)
+	_music.call("fade_out", 1.5)
 	_death_left = 1.8
 
 func _on_room_cleared() -> void:
@@ -1045,6 +1049,7 @@ func _on_room_cleared() -> void:
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
 	Run.stats.add("rooms")
+	_play_floor_music()
 	Sfx.later(self, 1.1 if kind == "boss" else 0.3, "victory" if kind == "boss" else "room-clear", -4.0 if kind == "boss" else -7.0)
 	if kind == "boss":
 		Run.stats.add("bosses")
@@ -2196,9 +2201,10 @@ func _owns_cyber(cyber: Resource) -> bool:
 			return true
 	return false
 
+## The floor's calm track, or its fight track while a boss, miniboss or challenge is on.
 func _play_floor_music() -> void:
 	if _music != null:
-		_music.call("play_location", "floor_1")
+		_music.call("play_floor", _biome, _locked and _layout != null and _kind_for(_cell) in FIGHT_MUSIC)
 
 func _stop_music() -> void:
 	if _music != null:
