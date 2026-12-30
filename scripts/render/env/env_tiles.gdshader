@@ -43,6 +43,8 @@ float guide_gap(vec2 p) {
 
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
 void fragment() {
 	if (in_hatch(vec3(ground.x, 0.0, ground.y))) {
 		discard;
@@ -64,7 +66,7 @@ void fragment() {
 		}
 		vec3 tone = base * shade * gain * (COLOR.r * 2.0);
 		ALBEDO = tone;
-		EMISSION = tone * self_light;
+		EMISSION = tone * self_light * mood(vec3(ground.x, 0.0, ground.y));
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

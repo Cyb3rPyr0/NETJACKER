@@ -87,6 +87,8 @@ void vertex() {
 
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
 void fragment() {
 	if (in_hatch(world_at)) {
 		discard;
@@ -189,6 +191,9 @@ void fragment() {
 	} else {
 		ALBEDO = tone;
 		EMISSION = tone * self_light;
+	}
+	if (paint != LAMP) {
+		EMISSION *= mood(world_at);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

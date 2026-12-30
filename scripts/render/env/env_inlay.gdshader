@@ -7,13 +7,15 @@ uniform float self_light = 0.6;
 
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
+#include "res://scripts/render/env/env_mood.gdshaderinc"
+
 void fragment() {
 	if (in_hatch((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) {
 		discard;
 	}
 	vec4 c = texture(art, UV);
 	ALBEDO = c.rgb * 0.95;
-	EMISSION = c.rgb * 0.95 * self_light;
+	EMISSION = c.rgb * 0.95 * self_light * mood((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 1.0;

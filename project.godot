@@ -137,3 +137,11 @@ hatch_b={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+room_light={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+room_box={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}

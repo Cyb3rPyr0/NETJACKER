@@ -1,6 +1,6 @@
 class_name EnvLights
 extends RefCounted
-## One real light in front of every long lamp in the walls and the floor. The room between them stays dark.
+## One real light in front of every long lamp in the walls and the floor, and the mood of each floor.
 
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const WALL := {"energy": 2.0, "reach": 5.6}
@@ -8,28 +8,61 @@ const DOOR := {"energy": 1.5, "reach": 4.2}
 const FLOOR := {"energy": 1.1, "reach": 3.4}
 ## Lamp paint and the light it throws, for each kind of room.
 const COLOURS: Dictionary = {
-	"fight": [Color("fba21c"), Color(1.0, 0.68, 0.36)],
+	"fight": [Color("fba21c"), Color(1.0, 0.62, 0.3)],
 	"lounge": [Color("fba21c"), Color(1.0, 0.62, 0.32)],
 	"shop": [Color("ffd45a"), Color(1.0, 0.84, 0.5)],
 	"item": [Color("35d6ff"), Color(0.4, 0.82, 1.0)],
 	"boss": [Color("ff3a2a"), Color(1.0, 0.36, 0.26)],
 	"cache": [Color("4dff88"), Color(0.72, 1.0, 0.8)],
 	"undercity": [Color("c4a15a"), Color(0.86, 0.7, 0.4)],
-	"clinic": [Color("35d6ff"), Color(0.45, 0.85, 1.0)],
-	"vault": [Color("35d6ff"), Color(0.35, 0.7, 1.0)],
+	"clinic": [Color("35d6ff"), Color(0.78, 0.92, 1.0)],
+	"vault": [Color("35d6ff"), Color(0.3, 0.62, 1.0)],
 }
+## The mood of each floor. `baked` tints the light painted into walls, floors and props, and `edge` is how
+## far it falls off toward the walls. `lamps` scales every lamp. Each light is [colour, energy].
+const MOODS: Dictionary = {
+	"lounge": {"baked": Vector3(1, 1, 1), "edge": 0.0, "ambient": [Color(0.28, 0.26, 0.3), 0.7],
+		"key": [Color(1.0, 0.82, 0.62), 0.54], "shade": 1.0, "fill": [Color(1.0, 0.72, 0.42), 2.1], "lamps": 1.0, "bloom": 0.35},
+	# Dim, sooty steel lit by hot sodium lamps and molten metal.
+	"forge": {"baked": Vector3(0.66, 0.66, 0.7), "edge": 0.32, "ambient": [Color(0.24, 0.24, 0.28), 0.6],
+		"key": [Color(0.95, 0.84, 0.74), 0.5], "shade": 1.0, "fill": [Color(1.0, 0.66, 0.4), 1.5], "lamps": 1.35, "bloom": 0.45},
+	# Bright, even, cool white.
+	"clinic": {"baked": Vector3(1.16, 1.24, 1.28), "edge": 0.08, "ambient": [Color(0.46, 0.5, 0.54), 0.9],
+		"key": [Color(0.94, 0.98, 1.0), 0.62], "shade": 0.6, "fill": [Color(0.9, 0.97, 1.0), 1.2], "lamps": 0.8, "bloom": 0.3},
+	# Cold and dim, lit mostly by the machines.
+	"vault": {"baked": Vector3(0.84, 0.9, 0.94), "edge": 0.35, "ambient": [Color(0.22, 0.26, 0.34), 0.7],
+		"key": [Color(0.88, 0.93, 1.0), 0.45], "shade": 1.0, "fill": [Color(0.7, 0.85, 1.0), 1.0], "lamps": 1.15, "bloom": 0.5},
+	# Murky green gloom between pools of torchlight.
+	"undercity": {"baked": Vector3(0.86, 0.94, 0.84), "edge": 0.3, "ambient": [Color(0.15, 0.16, 0.11), 0.45],
+		"key": [Color(0.85, 0.88, 0.78), 0.1], "shade": 1.0, "fill": [Color(0.7, 0.75, 0.6), 0.15], "lamps": 1.0, "bloom": 0.45},
+}
+## Special rooms shift their floor's mood: a tint and a lift.
+const SHIFTS: Dictionary = {
+	"shop": [Vector3(1.06, 1.0, 0.92), 1.2],
+	"item": [Vector3(0.94, 1.02, 1.08), 1.15],
+	"boss": [Vector3(1.1, 0.9, 0.88), 1.05],
+	"cache": [Vector3(0.95, 1.05, 0.97), 1.1],
+}
+const LAVA_GLOW := {"energy": 0.9, "reach": 3.6}
+const RACK_GLOW := {"energy": 1.0, "reach": 3.8}
+## Most extra glows from lava or machines in one room.
+const MOST_GLOWS := 6
 
 ## `lamps` holds {at, kind} for every lit piece, and `theme` when it does not match the room.
-static func build(parent: Node3D, lamps: Array[Dictionary], theme: String) -> void:
+static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome: String = "forge", outline: PackedVector2Array = PackedVector2Array()) -> void:
 	var root := Node3D.new()
 	root.name = "EnvLights"
 	parent.add_child(root)
-	for lamp in lamps:
+	var mood: Dictionary = MOODS.get("lounge" if theme == "lounge" else biome, MOODS.lounge)
+	var all: Array[Dictionary] = lamps.duplicate()
+	if theme != "lounge":
+		all.append_array(_glows(biome))
+	for lamp in all:
 		var kind: Dictionary = lamp.kind
 		var light := OmniLight3D.new()
 		light.position = lamp.at
 		light.light_color = COLOURS[lamp.theme if lamp.get("theme", "") != "" else theme][1]
-		light.light_energy = kind.energy
+		light.light_energy = kind.energy * mood.lamps
 		light.omni_range = kind.reach
 		light.shadow_enabled = false
 		root.add_child(light)
@@ -41,22 +74,72 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String) -> vo
 			light.omni_range = 8.5
 			_sconce(root, lamp.at)
 	Graphics.follow(root, Graphics.LIGHTS_GROUP)
+	var baked: Vector3 = mood.baked
+	var lift := 1.0
+	var key_energy: float = mood.key[1]
+	var ambient: float = mood.ambient[1]
+	var fill: float = mood.fill[1]
+	if SHIFTS.has(theme):
+		baked *= SHIFTS[theme][0]
+		# The Clinic is bright already.
+		lift = 1.0 if biome == "clinic" else SHIFTS[theme][1]
+		if biome == "undercity":
+			# These rooms have no torches, so more of their light is general.
+			key_energy = 0.36
+			ambient = 0.6
+			fill = 1.2
+			lift *= 0.85
+	baked *= lift
+	var box := Rect2(-Vector2.ONE * 10.0, Vector2.ONE * 20.0)
+	if not outline.is_empty():
+		box = Rect2(outline[0], Vector2.ZERO)
+		for p in outline:
+			box = box.expand(p)
+	RenderingServer.global_shader_parameter_set("room_light", Vector4(baked.x, baked.y, baked.z, mood.edge))
+	RenderingServer.global_shader_parameter_set("room_box", Vector4(box.get_center().x, box.get_center().y, box.size.x * 0.5, box.size.y * 0.5))
 	var world := root.get_viewport().get_world_3d()
 	if world != null and world.environment != null:
-		if theme == "undercity":
-			world.environment.ambient_light_energy = 0.42
-			world.environment.ambient_light_color = Color(0.18, 0.12, 0.07)
-		else:
-			world.environment.ambient_light_energy = 0.7
-			world.environment.ambient_light_color = Color(0.28, 0.26, 0.3)
+		world.environment.ambient_light_energy = ambient
+		world.environment.ambient_light_color = mood.ambient[0]
+		world.environment.glow_intensity = mood.bloom
 	var key := parent.get_node_or_null("KeyLight") as DirectionalLight3D
 	if key != null:
-		key.light_energy = 0.08 if theme == "undercity" else 0.54
-	var fill := parent.get_node_or_null("FillLight") as OmniLight3D
-	if fill != null:
-		fill.light_energy = 0.15 if theme == "undercity" else 2.1
-		if theme != "undercity":
-			fill.light_color = Color(1.0, 0.72, 0.42)
+		key.light_color = mood.key[0]
+		key.light_energy = key_energy
+		key.shadow_opacity = mood.shade
+	var glow := parent.get_node_or_null("FillLight") as OmniLight3D
+	if glow != null:
+		glow.light_energy = fill
+		glow.light_color = Color(1.0, 0.72, 0.42) if biome == "undercity" and SHIFTS.has(theme) else mood.fill[0]
+
+## Light spilling from the lava under the Forge floor and from the vault's machines.
+static func _glows(biome: String) -> Array[Dictionary]:
+	var glows: Array[Dictionary] = []
+	var spots: Array[Vector2] = []
+	var from: Array[Vector2] = []
+	var height := 0.8
+	var kind := LAVA_GLOW
+	var colour := Color(1.0, 0.42, 0.12)
+	if biome == "forge":
+		from = EnvFloor.tube_cells
+	elif biome == "vault":
+		height = 1.3
+		kind = RACK_GLOW
+		colour = Color(0.35, 0.8, 1.0)
+		for fit in EnvBiome.fittings:
+			if fit.kind in ["row", "server", "console", "cooler"]:
+				from.append((fit.at as Vector2) + Vector2(sin(fit.turn), cos(fit.turn)) * 1.1)
+	var gap := 6.0 if biome == "forge" else 3.0
+	var stride := maxi(1, from.size() / (MOST_GLOWS * 2))
+	for i in range(stride / 2, from.size(), stride):
+		var at: Vector2 = from[i]
+		if spots.size() >= MOST_GLOWS:
+			break
+		if spots.any(func(o: Vector2) -> bool: return o.distance_to(at) < gap):
+			continue
+		spots.append(at)
+		glows.append({"at": Vector3(at.x, height, at.y), "kind": kind, "colour": colour})
+	return glows
 
 const FLAME: Shader = preload("res://scripts/render/env/env_flame.gdshader")
 static var _flame_mesh: ArrayMesh

@@ -72,7 +72,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
-	EnvLights.build(parent, lamps, theme)
+	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):
 		built.append(_door(parent, ways[i], i))
