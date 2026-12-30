@@ -112,11 +112,11 @@ func _process(delta: float) -> void:
 	if not _opened and t >= 0.3:
 		_opened = true
 		if _sound:
-			_play(Sfx.DOOR_OPEN)
+			_play("hatch-open")
 	if not _shut and t >= 2.45:
 		_shut = true
 		if _sound:
-			_play(Sfx.DOOR_CLOSE)
+			_play("hatch-close")
 	var unlock := _span(t, 0.0, 0.3) - _span(t, 2.5, 2.7)
 	var drop := _span(t, 0.25, 0.45) - _span(t, 2.35, 2.5)
 	var open := _span(t, 0.4, 0.95) - _span(t, 1.9, 2.4)
@@ -147,11 +147,8 @@ func _process(delta: float) -> void:
 		_light.queue_free()
 		seal()
 
-func _play(stream: AudioStream) -> void:
-	var player := Sfx.play(self, stream, "HatchSfx")
-	if player != null:
-		player.volume_db = -10.0
-		player.pitch_scale = 1.25
+func _play(id: String) -> void:
+	Sfx.cue(self, id, -8.0)
 
 static func _span(t: float, from: float, to: float) -> float:
 	return smoothstep(from, to, t)

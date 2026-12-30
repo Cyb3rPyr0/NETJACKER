@@ -3,6 +3,7 @@ extends Area3D
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 const WIDTH: float = 0.08
 ## The drawn bolt never sinks closer to the floor than this.
@@ -66,6 +67,8 @@ func _draw_bolt() -> void:
 
 func _burst(body: Node) -> void:
 	ShotFx.strike(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, body)
+	if not body.has_method("take_damage"):
+		Sfx.cue(get_parent(), "block-shield" if body.is_in_group("enemy") else "wall-hit", -10.0, 1.0, 0.15, 0.08)
 
 func _steer() -> void:
 	var best: Node3D = null
@@ -94,6 +97,7 @@ func _shoot_down() -> void:
 		if global_position.distance_to(shot.global_position) <= 0.28:
 			_hit = true
 			ShotFx.sparks(get_parent(), shot.global_position, direction)
+			Sfx.cue(get_parent(), "shot-pop", -8.0, 1.0, 0.1)
 			shot.queue_free()
 			queue_free()
 			return

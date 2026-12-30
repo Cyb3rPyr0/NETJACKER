@@ -66,6 +66,8 @@ var _player: Node3D
 var _fired := false
 var _done := false
 var _puff := 0.0
+var _hum: AudioStreamPlayer
+var _fell := false
 
 static func make(host: Node, at: Vector3, dir: Vector3, opts: Dictionary) -> Node3D:
 	var z = load("res://scripts/render/foes/foe_zone.gd").new()
@@ -97,6 +99,10 @@ func _build() -> void:
 		elif beam > 0.0 and look in ["", "laser", "bolt", "cut"]: style = 5
 		elif churn != 0.0 and damage > 0: style = 1 if colour.r > colour.b else 2
 	_paint.set_shader_parameter("style", style)
+	if lob_from != Vector3.INF:
+		Fx.sound(get_parent(), "lob", grand, -11.0, 0.15)
+	elif not harmless and warn >= 0.6 and (beam > 0.0 or drop == "pillar"):
+		Fx.sound(get_parent(), "lock-on", grand, -13.0, 0.8)
 	if drop != "":
 		_thing = _make_thing()
 		_thing.visible = false
@@ -344,6 +350,9 @@ func _burn(delta: float, left: float) -> void:
 		Fx.spray(host, at + w * radius * 0.9 + Vector3.UP * 0.6, colour, 2, 10.0, w.cross(Vector3.UP))
 
 func _physics_process(delta: float) -> void:
+	if not _fell and drop != "" and drop != "pillar" and lob_from == Vector3.INF and warn - _age < 0.6:
+		_fell = true
+		Fx.sound(get_parent(), "fall", grand, -12.0, 0.4)
 	_age += delta
 	if _owned and (not is_instance_valid(owner_foe) or owner_foe.health <= 0.0):
 		queue_free()
@@ -391,10 +400,13 @@ func _physics_process(delta: float) -> void:
 			if not _thing.visible:
 				Fx.sparks(get_parent(), global_position + Vector3.UP * 0.4, colour)
 		_ignite()
+		_voice()
 		if on_fire.is_valid():
 			on_fire.call()
 	var left := warn + live - _age
 	if left <= 0.0:
+		if is_instance_valid(_hum):
+			_hum.queue_free()
 		queue_free()
 		return
 	if shape == RING and grow > 0.0:
@@ -427,6 +439,8 @@ func _physics_process(delta: float) -> void:
 		_done = once
 
 func end() -> void:
+	if is_instance_valid(_hum):
+		_hum.queue_free()
 	live = minf(live, maxf(_age - warn, 0.0) + 0.2)
 
 func _holds(off: Vector3) -> bool:
@@ -454,3 +468,68 @@ func _blow(delta: float) -> void:
 	var d := Fx.way(rotation.y + randf_range(-arc, arc) * 0.9)
 	Fx.puff(get_parent(), global_position + d * 0.6 + Vector3.UP * 0.9, d * radius * 3.2, colour.lerp(Color.WHITE, randf() * 0.5), 0.9, 0.45, 0.85)
 	Fx.spray(get_parent(), global_position + d + Vector3.UP * 0.9, colour, 1, radius * 2.0, d * 3.0, 0.2)
+
+## What the zone sounds like as it goes live.
+func _voice() -> void:
+	var host := get_parent()
+	if drop == "mine":
+		Fx.sound(host, "mine-set", false, -12.0, 0.3)
+		return
+	if harmless:
+		return
+	var id := ""
+	var held := false
+	if push != 0.0 and damage <= 0:
+		id = "pull" if push < 0.0 else "push"
+		held = true
+	elif puffs:
+		id = "spray"
+		held = true
+	elif look == "steam":
+		id = "steam"
+	elif look == "splash" or (churn != 0.0 and damage <= 0):
+		id = "splash-big" if grand else "splash"
+	elif damage <= 0:
+		return
+	elif look == "cut" or (shape == CONE):
+		return
+	elif look == "bolt":
+		id = "zap"
+	elif look == "quake":
+		id = "quake-line" if shape == LANE else "slam"
+	elif look == "wall":
+		id = "firewall"
+	elif beam > 0.0:
+		id = "beam" if live < 0.8 else ("beam-long" if live < 2.5 else "beam-huge")
+		held = live >= 0.8
+	elif shape == RING:
+		id = "shockwave"
+	elif style == 6:
+		id = "whirl"
+		held = true
+	elif drop == "coin":
+		id = "foe-coin"
+	elif drop == "crate":
+		id = "break-wood"
+	elif drop == "saw":
+		id = "saw"
+	elif drop == "pillar":
+		id = "pillar"
+	elif drop in ["container", "case"]:
+		id = "slam" if drop == "container" else "break-plastic"
+	elif shape == SQUARE:
+		id = "grid"
+	elif churn != 0.0:
+		id = ("flood" if shape == LANE else "splash") if style == 2 else "sizzle"
+	elif drop != "":
+		id = "blast-small"
+	elif grand and live < 1.0:
+		return
+	else:
+		id = "blast-small"
+	if held:
+		_hum = Fx.sound(self, id, false, -9.0 if grand else -12.0, 0.3)
+		if _hum != null:
+			_hum.process_mode = Node.PROCESS_MODE_INHERIT
+	else:
+		Fx.sound(host, id, grand, -13.0 if id in ["sizzle", "foe-coin"] else -11.0, 0.3 if id == "sizzle" else 0.14)

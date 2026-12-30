@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 		if not _broke:
 			_broke = true
 			_burst()
-			Sfx.play(self, Sfx.DOOR_BANG, "PortalBang")
+			Sfx.cue(self, "portal-rise", -4.0, 1.0, 0.0)
 			var cam: Node = get_viewport().get_camera_3d()
 			if cam != null and cam.has_method("jolt"):
 				cam.call("jolt", 0.22)
@@ -79,7 +79,7 @@ func _process(delta: float) -> void:
 	if _time > SLOT + RISE:
 		if not _lit:
 			_lit = true
-			Sfx.play(self, Sfx.DOOR_OPEN, "PortalOpen")
+			Sfx.cue(self, "portal-open", -5.0, 1.0, 0.0)
 		fill = clampf((_time - SLOT - RISE) / FILL, 0.0, 1.0)
 		fill = fill * fill * (3.0 - 2.0 * fill)
 	_mat.set_shader_parameter("fill", fill)

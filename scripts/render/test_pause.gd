@@ -144,6 +144,7 @@ func pause() -> void:
 	if not allow_pause:
 		return
 	get_tree().paused = true
+	Sfx.cue(self, "ui-open", -6.0, 1.0, 0.0)
 	visible = true
 	for i in _keys.size():
 		_keys[i].show_action("pause", i == 1)
@@ -164,6 +165,8 @@ func pause() -> void:
 	_resume_button.grab_focus()
 
 func resume() -> void:
+	if visible:
+		Sfx.cue(self, "ui-close", -7.0, 1.0, 0.0)
 	get_tree().paused = false
 	visible = false
 	_stats.visible = false

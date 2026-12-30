@@ -99,16 +99,9 @@ static func sparks(host: Node, at: Vector3, c: Color, d: Vector3 = Vector3.FORWA
 	var cols: Array[Color] = [c.lerp(Color.WHITE, 0.7), c]
 	ShotFx.sparks(host, at, d, cols)
 
-static var _heard := {}
-static func sound(host: Node, stream: AudioStream, pitch: float = 1.0, db: float = -8.0) -> void:
-	var now := Time.get_ticks_msec()
-	if now - int(_heard.get(stream, -1000)) < 70:
-		return
-	_heard[stream] = now
-	var s: AudioStreamPlayer = Sfx.play(host, stream, "FoeSfx")
-	if s != null:
-		s.pitch_scale = pitch
-		s.volume_db = db
+## Bosses sound louder and lower.
+static func sound(host: Node, id: String, grand := false, db := -10.0, gap := 0.1, pitch := 1.0) -> AudioStreamPlayer:
+	return Sfx.cue(host, id, db + (3.0 if grand else 0.0), pitch * (0.85 if grand else 1.0), 0.07, gap)
 
 static func jolt(host: Node, size: float) -> void:
 	var cam := host.get_viewport().get_camera_3d()
@@ -334,6 +327,7 @@ static func scorch_lane(host: Node, at: Vector3, d: Vector3, length: float, widt
 		return m)
 
 static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, arc: float, t := 0.3) -> void:
+	sound(host, "boss-slash" if radius > 3.5 else "foe-slash", false, -7.0 if radius > 3.5 else -9.0)
 	_play(host, flat(at), t, {"yaw": yaw(d)}, func(b):
 		var m := wave(b, SLASH, c, radius, Vector3(0, 0.9, 0))
 		m.material_override.set_shader_parameter("arc", arc)
@@ -344,6 +338,10 @@ static func cut(host: Node, from: Vector3, to: Vector3, c: Color, width := 1.5, 
 	var l := from.distance_to(to)
 	if l < 0.1:
 		return
+	if kind == CUT:
+		sound(host, "cut", false, -7.0, 0.12)
+	elif kind == BOLT:
+		sound(host, "zap", false, -9.0, 0.15)
 	_play(host, from, t, {"fade": kind != CUT}, func(b):
 		var m := beam(b, kind, c, width, l)
 		lay(m, from, to, width)
@@ -416,6 +414,7 @@ static func gather(host: Node, at: Vector3, c: Color, radius := 3.0, n := 2) -> 
 ## Something heavy hitting the floor.
 static func impact(host: Node, at: Vector3, c: Color, radius := 2.0, rubble := Color(0.35, 0.33, 0.33)) -> void:
 	var k := clampf(radius / 2.0, 0.5, 2.0)
+	sound(host, "slam", false, -8.0 + k * 2.0, 0.12, 1.15 - k * 0.15)
 	blast(host, flat(at) + Vector3.UP * 0.8, c, radius * 2.6, 0.4)
 	shock(host, at, c, radius * 1.25, 0.4)
 	scorch(host, at, c, radius * 1.1)

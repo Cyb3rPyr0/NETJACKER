@@ -20,6 +20,16 @@ const DEBUG_KEYS: Dictionary = {
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const Slash := preload("res://scripts/render/test_slash.gd")
+## Sound, loudness and pitch of each weapon.
+const SOUNDS: Dictionary = {
+	"pistol": ["shot-pistol", -5.0, 1.0], "dual_pistols": ["shot-dual", -6.0, 1.0],
+	"rifle": ["shot-rifle", -5.0, 1.0], "ak47": ["shot-ak", -6.0, 1.0],
+	"mac10": ["shot-smg", -9.0, 1.0], "dual_mac10s": ["shot-smg", -10.0, 1.1], "mp5": ["shot-mp5", -8.0, 1.0],
+	"revolver": ["shot-revolver", -4.0, 1.0], "desert_eagle": ["shot-eagle", -4.0, 1.0],
+	"shotgun": ["shot-shotgun", -3.0, 1.0],
+	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "energy_blade": ["swing-energy", -6.0, 1.0],
+}
+const HEAVY: Array[String] = ["rifle", "ak47", "mp5", "mac10", "dual_mac10s", "shotgun"]
 ## Bullets fly at this height, where every enemy can be hit.
 const FLIGHT_HEIGHT: float = 0.7
 ## A drawn bolt comes down from the barrel to the flight height over at least this many metres.
@@ -68,6 +78,8 @@ func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	weapon_changed.emit(str(weapon.get("display_name")), _weapon_id())
 	if _player != null:
 		_player.call("hold_weapon", _weapon_id())
+	if drop_previous:
+		Sfx.cue(self, "equip", -8.0)
 	if drop_previous and changed:
 		var room: Node = _player.get_parent() if _player != null else null
 		if room != null and room.has_method("drop_weapon"):
@@ -124,6 +136,7 @@ func _physics_process(delta: float) -> void:
 			ammo = _reload_target
 			ammo_changed.emit(ammo, _capacity())
 			reload_finished.emit()
+			Sfx.cue(self, "reload-heavy-in" if _weapon_id() in HEAVY else "reload-in", -6.0)
 		return
 	if Input.is_action_just_pressed("reload"):
 		_start_reload()
@@ -175,7 +188,7 @@ func _fire() -> void:
 	ammo -= 1
 	_cooldown = float(weapon.get("fire_interval")) * float(_player.get("fire_interval_mult"))
 	ammo_changed.emit(ammo, _capacity())
-	Sfx.play(self, Sfx.SHOT, "PistolShotSfx")
+	_sound()
 	ShotFx.muzzle(room, barrel, line)
 	shot_fired.emit()
 
@@ -224,6 +237,7 @@ func _swing(aim: Vector2) -> void:
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult
 	ammo_changed.emit(ammo, _capacity())
 	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach)
+	_sound()
 	shot_fired.emit()
 
 func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback: float) -> void:
@@ -237,6 +251,7 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
+	Sfx.cue(self, "hit-blade", -6.0, 0.8 if _weapon_id() == "battleaxe" else 1.0, 0.08)
 
 
 func uses_ammo() -> bool:
@@ -259,5 +274,15 @@ func _start_reload() -> void:
 	_reload_target = _reload_fill()
 	_reload_left = float(weapon.get("reload_time"))
 	_reload_time = maxf(_reload_left, 0.01)
-	Sfx.play(self, Sfx.RELOAD, "PistolReloadSfx")
+	var id := _weapon_id()
+	var out := "reload-heavy-out" if id in HEAVY else "reload-out"
+	if id == "revolver":
+		out = "reload-spin"
+	elif id == "shotgun":
+		out = "reload-shell"
+	Sfx.cue(self, out, -6.0)
 	reload_started.emit(_reload_left)
+
+func _sound() -> void:
+	var s: Array = SOUNDS.get(_weapon_id(), SOUNDS["pistol"])
+	Sfx.cue(self, s[0], s[1], s[2], 0.05, 0.03)

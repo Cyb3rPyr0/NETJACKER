@@ -87,6 +87,8 @@ func _process(delta: float) -> void:
 		node.position.x -= SPEED * delta
 		if node.position.x < -SPAN * 0.5:
 			node.position.x += SPAN
+	if _express.position.x >= 70.0 and _express.position.x - SPEED * 2.0 * delta < 70.0:
+		preload("res://scripts/render/test_sfx.gd").cue(self, "train-pass", -10.0)
 	_express.position.x -= SPEED * 2.0 * delta
 	if _express.position.x < -SPAN:
 		_express.position.x = SPAN * randf_range(1.0, 2.0)

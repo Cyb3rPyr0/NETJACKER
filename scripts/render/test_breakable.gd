@@ -8,6 +8,17 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 const BLAST_RADIUS: float = 2.6
 const SHAKE_TIME: float = 0.16
+## What each prop sounds like it is made of. The rest go by their first colour.
+const STUFF: Dictionary = {
+	"glass": ["clinic-monitor", "market-tvs", "transit-sign", "casino-table"],
+	"ceramic": ["dojo-jars", "dojo-bonsai", "station-pot", "dojo-andon"],
+	"tech": ["vault-ups", "vault-blades", "vault-battery", "vault-drives", "forge-welder", "forge-generator", "station-cells", "market-board", "clinic-cold"],
+	"coins": ["casino-chips", "casino-coins", "casino-gold"],
+	"wood": ["dojo-chest", "dojo-chests", "dojo-casks", "dojo-sticks", "dojo-scrolls", "market-fruit", "market-steamer"],
+	"soft": ["casino-gifts", "market-parcels", "station-sacks"],
+	"plastic": ["clinic-case", "clinic-cases", "clinic-bin", "clinic-totes", "vault-case", "transit-case", "transit-cases", "market-totes", "market-stools", "market-bin", "casino-cases"],
+}
+const KNOCKS: Dictionary = {"glass": "plastic", "ceramic": "plastic", "tech": "metal", "coins": "metal"}
 
 signal smashed(at: Vector3, oil: bool, acid: bool)
 
@@ -60,6 +71,8 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 	health -= amount
 	if health > 0.0:
 		_shake = SHAKE_TIME
+		var stuff := _stuff()
+		Sfx.cue(self, "prop-hit-" + str(KNOCKS.get(stuff, stuff)), -9.0, 1.0, 0.1)
 		set_process(true)
 		return
 	health = 0.0
@@ -68,9 +81,14 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 	smashed.emit(at, kind == "oil-barrel", kind == "toxic-barrel")
 	BreakFx.spawn(room, _model(), at, rotation.y, Vector3(dir.x, 0.0, dir.y).limit_length(1.0) * 1.6, BLAST_RADIUS)
 	var blows: bool = kind == "explosive-barrel" or bool(Models.info(_model()).get("blast", false))
-	var sound: AudioStreamPlayer = Sfx.play(room, Sfx.SHOT if blows else Sfx.HIT, "BreakSfx")
-	if sound != null:
-		sound.pitch_scale = 0.38 if blows else 0.75
+	var heard := "break-" + _stuff()
+	if blows:
+		heard = "explode" if kind in ["explosive-barrel", "clinic-oxygen"] or Models.info(_model()).get("fire", false) else "foam"
+	elif kind == "oil-barrel":
+		heard = "spill"
+	elif kind == "toxic-barrel":
+		heard = "acid"
+	Sfx.cue(room, heard, -3.0 if blows else -5.0, 1.0, 0.08, 0.07)
 	if blows:
 		_tell(room, "barrel_blast", [at, BLAST_RADIUS])
 		queue_free()
@@ -89,3 +107,15 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 func _tell(room: Node, method: String, args: Array) -> void:
 	if room != null and room.has_method(method):
 		room.callv(method, args)
+
+func _stuff() -> String:
+	var model := _model()
+	if model.begins_with("wood"):
+		return "wood"
+	if model.begins_with("boxes"):
+		return "plastic"
+	for stuff: String in STUFF:
+		if model in STUFF[stuff]:
+			return stuff
+	var bits: Array = Models.info(model).get("bits", [])
+	return "soft" if not bits.is_empty() and bits[0] in ["cardboard", "cloth"] else "metal"

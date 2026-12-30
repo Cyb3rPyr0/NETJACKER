@@ -109,14 +109,9 @@ func _pop(i: int) -> void:
 	_flash(at, 2.4, 8.0, 0.12, _glow)
 	for k in 3:
 		_fire_puff(at, randf_range(0.9, 1.4), Vector3(randf_range(-3, 3), randf_range(0, 3), randf_range(-2, 2)), 0.45)
-	_sound(0.6 + i * 0.05, -8.0)
+	Sfx.cue(get_parent(), "boss-pop", -7.0, 0.9 + i * 0.06, 0.05, 0.05)
 	_jolt(0.08)
 
-func _sound(pitch: float, volume: float) -> void:
-	var sound: AudioStreamPlayer = Sfx.play(self, Sfx.SHOT, "DeathSfx")
-	if sound != null:
-		sound.pitch_scale = pitch
-		sound.volume_db = volume
 
 func _jolt(size: float) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -137,7 +132,7 @@ func _explode() -> void:
 		_enemy.visible = false
 	if parts.is_empty():
 		parts = _make_scrap()
-	_sound(0.3 if _boss else randf_range(0.42, 0.5), 0.0 if _boss else -5.0)
+	Sfx.cue(get_parent(), "boss-die" if _boss else "foe-die", -1.0 if _boss else -5.0, 1.0 if _boss else 1.15 - (_power - 1.0) * 0.4, 0.08, 0.08)
 	_jolt(0.3 if _boss else 0.07 * p)
 	_flash(_centre, 3.4 * p, 9.0, 0.14, _glow)
 	_light = OmniLight3D.new()

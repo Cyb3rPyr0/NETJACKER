@@ -305,6 +305,7 @@ func _offers(biome: String) -> void:
 func _shared(room: Node3D) -> void:
 	var at := _stage.global_position
 	_put(Merchant.build(), Vector3(2, 0, 0))
+	Sfx.warm()
 	var n := 0
 	for k: String in Pickups.MODELS:
 		_put(Pickups.build(k), _spot(n) + Vector3.UP)

@@ -36,6 +36,8 @@ func _init() -> void:
 
 func show_choice(price: int) -> void:
 	_price = price
+	if not visible:
+		preload("res://scripts/render/test_sfx.gd").cue(self, "prompt", -6.0, 1.0, 0.0)
 	visible = true
 	_lay_out()
 

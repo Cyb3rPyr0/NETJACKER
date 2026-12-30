@@ -81,6 +81,9 @@ static func group(sides: float = 0.0, top: float = 0.0, bottom: float = 0.0) -> 
 
 ## Buttons are plain text. The one in focus or under the mouse changes colour.
 static func bare_button(button: Button, font: FontFile, size: int, color: Color, lit: Color) -> void:
+	button.mouse_entered.connect(func() -> void:
+		if not button.disabled and not button.has_focus():
+			preload("res://scripts/render/test_sfx.gd").cue(button, "ui-hover", -8.0, 1.0, 0.03, 0.05))
 	button.add_theme_font_override("font", font)
 	button.add_theme_font_size_override("font_size", size)
 	outline(button)

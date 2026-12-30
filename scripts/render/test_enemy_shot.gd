@@ -93,6 +93,7 @@ func _hit_items() -> void:
 func _burst(body: Node) -> void:
 	_hit = true
 	ShotFx.strike(get_parent(), global_position, direction, body, ShotFx.ENEMY)
+	preload("res://scripts/render/test_sfx.gd").cue(get_parent(), "foe-fizz", -14.0, 1.0, 0.1, 0.15)
 	queue_free()
 
 func _animate() -> void:

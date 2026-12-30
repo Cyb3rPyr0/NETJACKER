@@ -122,6 +122,7 @@ func open(item: Dictionary) -> void:
 	_landed = false
 	visible = true
 	get_tree().paused = true
+	Sfx.cue(self, "reveal-in", -6.0, 1.0, 0.0)
 	_animate()
 
 static func stats_line(gun: WeaponData) -> String:
@@ -147,7 +148,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	if pressed and _time >= GUARD and _leaving < 0.0:
 		_leaving = 0.0
-		Sfx.play(self, Sfx.MENU, "MenuSfx")
+		Sfx.cue(self, "ui-close", -6.0, 1.0, 0.0)
 
 ## Shuts at once and hands the game back.
 func close() -> void:
@@ -166,10 +167,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not _landed and _time >= LAND:
 		_landed = true
-		var boom := Sfx.play(self, Sfx.DOOR_BANG, "BoomSfx")
-		if boom != null:
-			boom.volume_db = -9.0
-			boom.pitch_scale = 1.3
+		Sfx.cue(self, "reveal", -5.0, 1.0 if _weapon else 1.12, 0.0)
 	if _leaving >= 0.0:
 		_leaving += delta
 		if _leaving >= LEAVE:

@@ -206,6 +206,8 @@ func show_prompt(text: String, action: String = "") -> void:
 	if asked == _prompt_shown:
 		return
 	_prompt_shown = asked
+	if action != "" and text != "":
+		preload("res://scripts/render/test_sfx.gd").cue(self, "prompt", -6.0, 1.0, 0.0, 0.15)
 	_prompt.text = text.get_slice("\n", 0)
 	_prompt_detail.text = text.substr(_prompt.text.length() + 1)
 	_prompt_detail.visible = not _prompt_detail.text.is_empty()

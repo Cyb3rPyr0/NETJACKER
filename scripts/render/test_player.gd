@@ -82,6 +82,8 @@ var _hit_invuln_left: float = 0.0
 var _hit_flash_left: float = 0.0
 var _dodge_time_left: float = 0.0
 var _dodge_direction: Vector2 = Vector2.ZERO
+var _stride: float = 0.0
+var _beat: float = 0.0
 var _refresh_progress: float = 0.0
 var _camera: Camera3D
 
@@ -163,6 +165,17 @@ func _update_body(delta: float) -> void:
 		_body.face(aim_direction)
 	_body.track_aim(aim_direction)
 	_body.animate(delta, travel, invulnerable)
+	if not invulnerable and travel.length() > 1.0:
+		_stride += travel.length() * delta
+		if _stride > 1.7:
+			_stride = 0.0
+			Sfx.cue(self, "squelch" if _oil_count > 0 else "step", -10.0 if _oil_count > 0 else -9.0, 1.0, 0.12)
+	if health <= 2 and health > 0:
+		_beat -= delta
+		if _beat <= 0.0:
+			_beat = 1.4
+			if get_tree().get_first_node_in_group("enemy") != null:
+				Sfx.cue(self, "low-health", -8.0, 1.0, 0.0)
 	_floor_glow.rotation.y = _body.rotation.y
 
 func hold_weapon(weapon_id: String) -> void:
@@ -185,6 +198,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		shield_changed.emit(false)
 		hit_invulnerable = true
 		_hit_invuln_left = 0.4
+		Sfx.cue(self, "shield-break", -3.0)
 		return
 	Run.stats.add("damage", mini(amount, health))
 	health = maxi(health - amount, 0)
@@ -203,7 +217,8 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	_hit_invuln_left = HIT_INVULNERABLE_TIME
 	_hit_flash_left = HIT_FLASH_TIME
 	_paint_body(HIT_TINT)
-	Sfx.play(self, Sfx.HIT, "HitSfx")
+	Sfx.cue(self, "hurt", -2.0)
+	_beat = 0.8
 
 func _on_shot_fired() -> void:
 	Run.stats.add("shots")
@@ -250,6 +265,8 @@ func _dodge_strike() -> void:
 
 func _try_dodge(input_dir: Vector2) -> void:
 	if invulnerable or dodge_charges <= 0:
+		if not invulnerable:
+			Sfx.cue(self, "not-ready", -10.0, 1.0, 0.0, 0.4)
 		return
 	_dodge_hits.clear()
 	_dodge_direction = input_dir if input_dir != Vector2.ZERO else aim_direction
@@ -260,6 +277,7 @@ func _try_dodge(input_dir: Vector2) -> void:
 	Run.stats.add("dodges")
 	invulnerable = true
 	_body.start_dash(_dodge_direction)
+	Sfx.cue(self, "dodge", -6.0)
 	dodge_charges -= 1
 	_refresh_progress = 0.0
 	dodge_charges_changed.emit(dodge_charges)
@@ -272,6 +290,7 @@ func _update_dodge_refresh(delta: float) -> void:
 	_refresh_progress = minf(_refresh_progress + delta / (DODGE_REFRESH * _dodge_refresh_mult), 1.0)
 	if _refresh_progress >= 1.0:
 		dodge_charges += 1
+		Sfx.cue(self, "dodge-ready", -8.0, 1.0, 0.0)
 		_refresh_progress = 0.0
 		dodge_charges_changed.emit(dodge_charges)
 	dodge_refresh_changed.emit(_refresh_progress, dodge_charges, dodge_max)
@@ -283,6 +302,7 @@ func heal(amount: int) -> void:
 	if dead or amount <= 0:
 		return
 	health = mini(health + amount, max_health)
+	Sfx.cue(self, "heal", -5.0, 1.0, 0.02, 0.2)
 	health_changed.emit(health, max_health)
 
 func revive() -> void:
@@ -336,6 +356,8 @@ func revive() -> void:
 func slow(mult: float, time: float = 0.15) -> void:
 	if parts.has("steady"):
 		return
+	if time > 0.5 and _slow_left <= 0.0:
+		Sfx.cue(self, "slowed", -8.0, 1.0, 0.05, 1.0)
 	_slow = minf(_slow, mult) if _slow_left > 0.0 else mult
 	_slow_left = maxf(_slow_left, time)
 
@@ -348,9 +370,11 @@ func fling(push: Vector2) -> void:
 	if parts.has("steady"):
 		return
 	_knockback = push
+	Sfx.cue(self, "flung", -6.0, 1.0, 0.05, 0.3)
 
 func add_oil() -> void:
 	_oil_count += 1
+	Sfx.cue(self, "squelch", -6.0, 0.9, 0.1, 0.3)
 
 func remove_oil() -> void:
 	_oil_count = maxi(_oil_count - 1, 0)
@@ -385,6 +409,7 @@ func equip_chip(data: Resource) -> void:
 		parts.merge(effects, true)
 		_read_parts()
 		_body.fit_part(slot, id)
+		Sfx.cue(self, "install", -6.0)
 		if effects.has("heart"):
 			add_heart_container()
 		if effects.has("floor_shield"):
@@ -420,6 +445,7 @@ func _add_heart(healed: int) -> bool:
 		return false
 	max_health += 2
 	health = mini(health + healed, max_health)
+	Sfx.cue(self, "heart-up", -4.0, 1.0, 0.0, 0.3)
 	health_changed.emit(health, max_health)
 	return true
 
@@ -428,6 +454,7 @@ func grant_shield() -> bool:
 	if dead or shielded:
 		return false
 	shielded = true
+	Sfx.cue(self, "shield-up", -6.0, 1.0, 0.0, 0.3)
 	shield_changed.emit(true)
 	return true
 
@@ -483,13 +510,17 @@ func _update_ability(delta: float) -> void:
 	_ability_charge = minf(_ability_charge + delta, _ability_cooldown())
 	if _ability_charge >= _ability_cooldown():
 		ability_ready = true
+		Sfx.cue(self, "pulse-ready", -8.0, 1.0, 0.0)
 	ability_changed.emit(_ability_charge / _ability_cooldown(), ability_ready)
 
 func _try_pulse() -> void:
 	if not ability_ready or dead:
+		if not dead:
+			Sfx.cue(self, "not-ready", -10.0, 1.0, 0.0, 0.4)
 		return
 	ability_ready = false
 	Run.stats.add("pulses")
+	Sfx.cue(self, "pulse", -3.0)
 	_ability_charge = 0.0
 	var pulse: Node3D = PulseScript.new() as Node3D
 	get_parent().add_child(pulse)

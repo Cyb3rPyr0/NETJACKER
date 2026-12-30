@@ -41,6 +41,7 @@ func set_effects(effects: Dictionary) -> void:
 	set_physics_process(burn > 0.0 or hunt)
 
 func quake(host: Node, damage: float) -> void:
+	Fx.Sfx.cue(host, "quake", -5.0)
 	var wave := Pulse.new()
 	host.add_child(wave)
 	wave.global_position = global_position
@@ -74,7 +75,10 @@ func _physics_process(delta: float) -> void:
 				if gap <= BURN_REACH + float(foe.get_meta("reach", 0.0)) and foe.has_method("take_damage"):
 					Fx.sparks(host.get_parent(), foe.global_position + Vector3.UP * 0.8, FIRE, Vector3.UP)
 					foe.call("take_damage", burn, Vector2.ZERO, 0.0)
+					Fx.Sfx.cue(host, "burn", -8.0, 1.0, 0.1, 0.5)
 	if _mark != null and hunt:
+		if not _mark.visible and not off and alive.size() == 1:
+			Fx.Sfx.cue(host, "mark", -8.0, 1.0, 0.0, 1.0)
 		_mark.visible = not off and alive.size() == 1
 		if _mark.visible:
 			_mark.global_position = Fx.flat(alive[0].global_position) + Vector3.UP * 0.03

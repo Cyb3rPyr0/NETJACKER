@@ -2,6 +2,7 @@ extends Control
 ## What the merchant says: his face up close beside a dark box. The only panel in the HUD.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
+const Sfx := preload("res://scripts/render/test_sfx.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
 const FACE: Texture2D = preload("res://assets/ui/hud/merchant_face.png")
 const FACE_SIZE: float = 216.0
@@ -53,15 +54,19 @@ func say(words: String) -> void:
 	_letters = 0.0
 	_key.show_action("interact")
 	visible = true
+	Sfx.cue(self, "ui-open", -9.0, 1.0, 0.0)
 	_lay_out()
 
 func hush() -> void:
+	if visible:
+		Sfx.cue(self, "ui-close", -10.0, 1.0, 0.0)
 	visible = false
 
 ## Shows the whole line if it is still being typed. Otherwise closes the box.
 func advance() -> void:
 	if _typing():
 		_text.visible_characters = -1
+		Sfx.cue(self, "ui-back", -10.0, 1.3, 0.0)
 	else:
 		hush()
 
@@ -77,6 +82,7 @@ func _process(delta: float) -> void:
 	if _typing():
 		_letters += delta * LETTERS_PER_SECOND
 		_text.visible_characters = int(_letters)
+		Sfx.cue(self, "talk", -8.0, 1.0, 0.2, 0.08)
 	_lay_out()
 
 func _lay_out() -> void:

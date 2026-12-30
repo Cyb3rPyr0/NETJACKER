@@ -2,6 +2,9 @@ extends Node3D
 ## A themed enemy's projectile. Moves in metres per second.
 
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
+const SOUNDS := {"can": "foe-throw", "needle": "foe-needle", "rivet": "foe-rivet", "arrow": "foe-arrow", "card": "foe-card",
+	"chip": "foe-chip", "coin": "foe-coin", "star": "foe-star", "sign": "foe-throw", "dice": "foe-dice",
+	"missile": "foe-missile", "wave": "foe-wave", "bit": "foe-bit"}
 
 var dir := Vector3.BACK
 var speed := 7.0
@@ -42,6 +45,7 @@ static func fire(host: Node, at: Vector3, way: Vector3, opts: Dictionary) -> Nod
 
 func _build() -> void:
 	_player = get_tree().get_first_node_in_group("player")
+	Fx.sound(get_parent(), SOUNDS.get(look, "foe-shot-heavy" if radius >= 0.4 else "foe-shot"), grand, -12.0, 0.12 if look in ["chip", "missile"] else 0.09)
 	if radius < 0.4 and wide == 0.0 and back_after == 0.0:
 		add_to_group("enemy_shot")
 	var r := radius * 2.0
@@ -151,6 +155,7 @@ func _physics_process(delta: float) -> void:
 				dir = dir.bounce(n).normalized()
 				step = Vector3.ZERO
 				Fx.sparks(get_parent(), global_position, colour, dir)
+				Fx.sound(get_parent(), "foe-dice" if look == "dice" else "bounce", grand, -12.0, 0.15)
 				if radius >= 0.5:
 					Fx.flash(get_parent(), global_position, colour, 3.5, 0.2)
 					Fx.spray(get_parent(), global_position, colour, 12, 10.0, dir)
@@ -190,6 +195,10 @@ func _physics_process(delta: float) -> void:
 
 func _end() -> void:
 	Fx.sparks(get_parent(), global_position, colour, -dir)
+	if radius >= 0.5 or (look == "missile" and grand):
+		Fx.sound(get_parent(), "blast-small", false, -10.0, 0.15)
+	elif _age <= life:
+		Fx.sound(get_parent(), "foe-fizz", false, -14.0, 0.15)
 	if radius >= 0.5 or (look == "missile" and grand):
 		var k := maxf(radius * 2.0, 1.0)
 		Fx.blast(get_parent(), global_position, colour, k * 2.4, 0.3)
