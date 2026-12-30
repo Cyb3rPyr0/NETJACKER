@@ -54,6 +54,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 			culverts.append({"position": drain.at + drain.out * EnvEdge.DEPTH, "culvert": true})
 		lamps = EnvWalls.build(parent, walls, ways + culverts, seed_value)
 		lamps.append_array(ground.lamps)
+	EnvBiome.Layout.holes = blocked.duplicate()
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
 	EnvLights.build(parent, lamps, theme)
 	var built: Array = []

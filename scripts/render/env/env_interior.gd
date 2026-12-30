@@ -39,12 +39,15 @@ const PROPS: Dictionary = {
 static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dictionary], shell: bool = false, outline: PackedVector2Array = PackedVector2Array(), seed_value: int = 1) -> Array[Dictionary]:
 	var solid: Array[Dictionary] = []
 	EnvBiome.mounts.clear()
+	EnvBiome.Layout.clear()
 	if not theme in EnvShapes.SPECIAL:
 		var room := Node3D.new()
 		room.name = "EnvInterior"
 		parent.add_child(room)
 		if biome == "forge":
 			EnvBiome.forge(room, outline, doors, seed_value, solid, lamps)
+			if theme == "fight" and not outline.is_empty():
+				EnvBiome.Layout.build(room, biome, outline, doors, solid, seed_value)
 		else:
 			EnvBiome.dress(room, biome, outline, doors, solid, seed_value)
 		return solid
@@ -66,6 +69,8 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 			if not shell:
 				_lay(root, _pad(), Vector3.ZERO, 0.0)
 	EnvBiome.special(root, biome, theme, free, solid)
+	if theme == "boss" and EnvBiome.Layout.has(biome) and not outline.is_empty():
+		EnvBiome.Layout.build(root, biome, outline, doors, solid, seed_value, true)
 	return solid
 
 ## Wares stand in a shallow arc in front of the counter.
@@ -149,14 +154,14 @@ static func _biome_boss(root: Node3D, free: Array[Vector2i], solid: Array[Dictio
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var at := Vector3(x * 8.0, 0.0, z * 5.6)
-			var kind: String = "server" if biome == "vault" else ("bed" if biome == "clinic" else "pipe")
+			var kind: String = "row" if biome == "vault" else ("bed" if biome == "clinic" else "pipe")
 			EnvBiome._place(root, kind, at, 0.0, Vector3(1.6, 2.0, 1.0), solid, biome)
 			lamps.append({"at": at + Vector3(0.0, 1.6, 0.0), "kind": PILLAR_LIGHT})
 	for side in free:
 		if side == Vector2i(0, 1):
 			continue
 		var reach := Vector3(side.x * 12.0, 0.0, side.y * 10.0)
-		var extra: String = "cabinet" if biome == "clinic" else ("hatch" if biome == "undercity" else "server")
+		var extra: String = "cabinet" if biome == "clinic" else ("hatch" if biome == "undercity" else "row")
 		EnvBiome._place(root, extra, reach, _facing_in(side), Vector3(1.4, 1.6, 0.8), solid, biome)
 
 static func _facing_in(side: Vector2i) -> float:

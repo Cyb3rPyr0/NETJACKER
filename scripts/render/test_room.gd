@@ -68,12 +68,6 @@ const TAKE_RANGE: float = 1.8
 ## The counter keeps the player further from the merchant than from a stand.
 const TALK_RANGE: float = 2.6
 ## Props in a room with a fight, and in a quiet one. A few seeded extras are added to fights.
-const FIGHT_PROPS: Array[String] = ["boxes-a", "boxes-b", "boxes-c", "oil-barrel", "explosive-barrel", "explosive-barrel"]
-const EXTRA_PROPS: Array[String] = ["boxes-a", "oil-barrel", "explosive-barrel"]
-const QUIET_PROPS: Array[String] = ["boxes-c", "boxes-a", "oil-barrel"]
-const SEWER_FIGHT: Array[String] = ["wood-crate", "wood-stack", "wood-pile", "toxic-barrel"]
-const SEWER_EXTRA: Array[String] = ["wood-crate", "wood-stack", "wood-tall"]
-const SEWER_QUIET: Array[String] = ["wood-stack", "wood-tall"]
 const KIT_PROPS: Dictionary = {
 	"clinic": ["clinic-case", "clinic-cases", "clinic-cart", "clinic-bin", "clinic-monitor"],
 	"vault": ["vault-case", "vault-cases", "vault-ups", "vault-spool", "vault-cart"],
@@ -391,7 +385,7 @@ func _enter_room(from_dir: Vector2i) -> void:
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	_clear_enemies()
-	_plan_props(spec.outline, spec.doors, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
+	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
 	_visited[_cell] = true
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
@@ -857,8 +851,8 @@ func _room_state() -> Dictionary:
 		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
 
-## Chooses where props stand: clear of doors, walkways, holes and each other. Crates keep to the walls.
-func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fight: bool) -> void:
+## Chooses which of the room's planned prop groups stand in it.
+func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> void:
 	_props.clear()
 	_debris_outline = outline
 	if EnvInterior.PROPS.has(_theme()):
@@ -875,30 +869,14 @@ func _plan_props(outline: PackedVector2Array, doors: Array, seed_value: int, fig
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 91
-	var sewer: bool = _biome == "undercity"
-	var kinds: Array[String] = (SEWER_QUIET if sewer else QUIET_PROPS).duplicate()
-	if KIT_PROPS.has(_biome):
-		var pool: Array = EnvFloor._shuffled(KIT_PROPS[_biome], rng)
-		kinds.assign(pool.slice(0, rng.randi_range(3, 5) if fight else 2))
-		if fight and _biome == "clinic":
-			for i in rng.randi_range(1, 2):
-				kinds.append("clinic-oxygen")
-		elif fight:
+	if EnvBiome.Layout.has(_biome):
+		_props.assign(EnvBiome.Layout.pick((6 if _biome == "forge" else 8) if fight else 4))
+		if fight and _biome == "vault":
 			_plan_extinguishers(rng)
-	elif fight:
-		kinds = (SEWER_FIGHT if sewer else FIGHT_PROPS).duplicate()
-		var extra: Array[String] = SEWER_EXTRA if sewer else EXTRA_PROPS
-		for i in rng.randi_range(0, 2):
-			kinds.append(extra[rng.randi_range(0, extra.size() - 1)])
-	var bounds := _outline_bounds(outline)
-	for kind in kinds:
-		var by_wall: bool = kind.begins_with("boxes") or kind.begins_with("wood") or (KIT_PROPS.has(_biome) and kind != "clinic-oxygen")
-		for _try in range(60):
-			var at := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
-			var turn: float = rng.randf_range(-0.5, 0.5)
-			if _prop_fits(at, outline, doors, by_wall and _try < 40):
-				_props.append({"kind": kind, "at": Vector3(at.x, 0.0, at.y), "turn": turn})
-				break
+		elif fight:
+			var most: int = 1 if _biome == "undercity" else (rng.randi_range(2, 3) if _biome == "forge" else rng.randi_range(1, 2))
+			for spot in EnvFloor._shuffled(EnvBiome.Layout.hazards, rng).slice(0, most):
+				_props.append(spot)
 
 ## Extinguishers only hang on walls or stand right beside a server rack.
 func _plan_extinguishers(rng: RandomNumberGenerator) -> void:
@@ -908,26 +886,9 @@ func _plan_extinguishers(rng: RandomNumberGenerator) -> void:
 	var second: Array = hung if is_same(first, stood) else stood
 	for group in [first, second + first]:
 		for mount in group:
-			if _props.all(func(prop: Dictionary) -> bool: return (prop.at as Vector3).distance_to(mount.at) > 4.0):
+			if _props.all(func(prop: Dictionary) -> bool: return not str(prop.kind).begins_with("vault-extinguisher") or (prop.at as Vector3).distance_to(mount.at) > 4.0):
 				_props.append(mount.duplicate())
 				break
-
-func _prop_fits(at: Vector2, outline: PackedVector2Array, doors: Array, by_wall: bool) -> bool:
-	if not _inside(outline, at) or EnvFloor.on_path(at, doors, Vector2(_middle.x, _middle.z), 0.5):
-		return false
-	if at.distance_to(Vector2(_middle.x, _middle.z)) < 3.0:
-		return false
-	var wall: float = EnvShapes.wall_distance(outline, at)
-	if wall < 0.85 or (by_wall and wall > 1.7):
-		return false
-	if EnvFloor.in_water(at):
-		return false
-	if at.distance_to(Vector2(_stash.x, _stash.z)) < 1.6:
-		return false
-	for door in doors:
-		if at.distance_to(door.position) < 3.2:
-			return false
-	return not _is_taken(Vector3(at.x, 0.0, at.y), 1.5)
 
 ## True when a prop or a hole in the floor is closer than `gap`.
 func _is_taken(at: Vector3, gap: float) -> bool:
@@ -1101,6 +1062,14 @@ func _spawn_secret(seed_value: int, saved: Dictionary) -> void:
 func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionary) -> void:
 	if seed_value % 4 != 0:
 		return
+	# In an arranged room the mimic takes the place of one of its crates.
+	var hiding: Dictionary = {}
+	if EnvBiome.Layout.has(_biome) and not EnvInterior.PROPS.has(_theme()):
+		for i in range(_props.size() - 1, -1, -1):
+			if str(_props[i].kind) in ["boxes-a", "boxes-b", "boxes-c", "wood-crate", "wood-tall", "wood-stack", "clinic-case", "clinic-cases", "vault-case", "vault-cases"]:
+				hiding = _props[i]
+				_props.remove_at(i)
+				break
 	var broken: Array = saved.get("broken", [])
 	if broken.has("mimic"):
 		return
@@ -1115,8 +1084,14 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 		prop.set("disguise", "wood-crate")
 	elif KIT_PROPS.has(_biome):
 		prop.set("disguise", _biome + "-case")
+	if not hiding.is_empty():
+		prop.set("disguise", hiding.kind)
 	add_child(prop)
-	prop.global_position = _enemy_spot(outline, rng, spots)
+	if hiding.is_empty():
+		prop.global_position = _enemy_spot(outline, rng, spots)
+	else:
+		prop.global_position = hiding.at
+		prop.rotation.y = float(hiding.turn)
 	prop.smashed.connect(_on_smashed.bind("mimic"))
 	_content.append(prop)
 

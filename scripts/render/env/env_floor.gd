@@ -51,6 +51,8 @@ const LAMP_GAP := 6.0
 static var wet_cells: Array[Vector2] = []
 ## Where each channel meets a wall, as {at, out}. `at` is on the floor outline.
 static var drains: Array[Dictionary] = []
+## Centres of the bridges over those channels.
+static var bridges_at: Array[Vector2] = []
 
 static func in_water(at: Vector2) -> bool:
 	for cell in wet_cells:
@@ -62,6 +64,7 @@ static func in_water(at: Vector2) -> bool:
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int, theme: String, spots: Dictionary, biome: String = "forge") -> Dictionary:
 	wet_cells.clear()
 	drains.clear()
+	bridges_at.clear()
 	var root := Node3D.new()
 	root.name = "EnvFloor"
 	parent.add_child(root)
@@ -276,6 +279,7 @@ static func _lakes(places: Dictionary, lit: Dictionary, open: Dictionary, bounds
 		var at: Vector2 = floor_cells[cell]
 		_drop_cell(places, lit, cell, owner)
 		_lay(places, "bridge", _place(at, bridge[1], step))
+		bridges_at.append(at)
 	return lakes
 
 ## Straight runs that touch a wall at both ends and stay off the doors.
