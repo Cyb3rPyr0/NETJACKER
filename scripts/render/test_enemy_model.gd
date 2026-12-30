@@ -1,5 +1,5 @@
 extends Node3D
-## The 3D body of an enemy, built for one floor. Floors without one keep the old look.
+## The 3D body of an enemy, built for one floor. Enemies without one keep the old look.
 ## Models face +Z. Moving parts are named in the file and posed here.
 
 const SHADER: Shader = preload("res://scripts/render/test_enemy.gdshader")
@@ -35,6 +35,9 @@ const LOOKS: Dictionary = {
 		"light": Color(1.0, 0.35, 0.3), "wear": 0.3,
 	},
 }
+## While floors lack enemies of their own, every variant spawns on every floor.
+## Turn this off to keep each variant on its own floor.
+const ANYWHERE := true
 const TURN_SPEED := 14.0
 ## Where the laser launcher's middle barrel is, and the gap between barrels.
 const LASER_MUZZLE := Vector3(0.0, 1.12, 0.64)
@@ -61,10 +64,14 @@ var _crouch := 0.0
 var _dead := -1.0
 var _turned := false
 
-## A body for this kind of enemy on the current floor, or null when the floor has none.
+## A body for this kind of enemy, or null when there is none. `biome` asks for one floor's variant.
 static func make(what: String, biome: String = "") -> Node3D:
 	if biome == "":
 		biome = EnvPanels.biome
+		if ANYWHERE:
+			var variants: Array = EnvBiome.IDS.filter(func(id: String) -> bool: return MODELS.get(id, {}).has(what))
+			if not variants.is_empty():
+				biome = variants.pick_random()
 	if not MODELS.has(biome) or not MODELS[biome].has(what):
 		return null
 	var body: Node3D = load("res://scripts/render/test_enemy_model.gd").new()
