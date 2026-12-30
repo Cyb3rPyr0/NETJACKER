@@ -24,6 +24,8 @@ const LOOKS: Dictionary = {
 	"forge": {
 		"tones": ["5c5c60", "2c2c30", "8a8a8e", "141416", "38383c", "c09a34", "9a7a3a", "f06a10", "ffb040", "c09a34", "444448", "a02c08"],
 		"light": Color(1.0, 0.55, 0.16), "wear": 1.0,
+		# The spider has no silver: its light shell and steel take the darker metal.
+		"swaps": {"spider": {0: "444448", 2: "38383c"}},
 	},
 	# Clinical white metal. Its glow is the cyan of the Clinic's wall lamps.
 	"clinic": {
@@ -86,6 +88,9 @@ func _build(what: String, biome: String) -> void:
 	var tones := PackedColorArray()
 	for tone in look["tones"]:
 		tones.append(Color(tone))
+	var swaps: Dictionary = look.get("swaps", {}).get(what, {})
+	for slot in swaps:
+		tones[slot] = Color(swaps[slot])
 	for i in 2:
 		var paint := ShaderMaterial.new()
 		paint.shader = SHADER
