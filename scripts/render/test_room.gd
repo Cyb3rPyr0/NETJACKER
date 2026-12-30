@@ -126,6 +126,8 @@ var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
 var _biome: String = "forge"
 static var _previews := 0
+## Floors played this run, in order.
+var _floors_done: Array[String] = []
 var _music: Node
 var _fight_started_msec: int = 0
 var _fight_hurt: bool = false
@@ -189,6 +191,8 @@ func _show_main_menu() -> void:
 	_kinds.clear()
 	Run.reset()
 	_player.call("revive")
+	$Player/Weapon.call("set_weapon", PISTOL)
+	_drop_portal()
 	_player.visible = false
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	$Hud.visible = false
@@ -341,8 +345,7 @@ func _start_floor() -> void:
 	_layout = FloorGeneratorScript.generate(rng)
 	var pick := RandomNumberGenerator.new()
 	pick.seed = _run_seed + 17
-	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
-	biomes.append_array(EnvPanels.Later.LOOKS.keys())
+	var biomes: Array[String] = _all_floors()
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
 	# Test build only: the first runs show each new floor in turn.
 	var fresh: Array = EnvPanels.Later.LOOKS.keys()
@@ -350,17 +353,54 @@ func _start_floor() -> void:
 	if _previews < fresh.size():
 		_biome = fresh[_previews]
 		_previews += 1
+	_floors_done = [_biome]
+	_read_layout()
+	_play_floor_music()
+	Run.stats.begin(EnvBiome.title(_biome))
+	_pause.set("run_seed", _run_seed)
+	$Hud.hide_summary()
+	_enter_room(Vector2i(0, 1))
+
+func _all_floors() -> Array[String]:
+	var biomes: Array[String] = ["forge", "undercity", "clinic", "vault"]
+	biomes.append_array(EnvPanels.Later.LOOKS.keys())
+	return biomes
+
+func _floors_left() -> Array[String]:
+	var left: Array[String] = []
+	for b in _all_floors():
+		if not _floors_done.has(b):
+			left.append(b)
+	return left
+
+func _read_layout() -> void:
 	_cell = _layout.start_cell
 	_kinds.clear()
 	var cells: Array = _layout.cells
 	var kinds: Array = _layout.room_kinds
 	for i in range(cells.size()):
 		_kinds[cells[i]] = str(kinds[i]) if i < kinds.size() else "combat"
-	_play_floor_music()
-	Run.stats.begin(EnvBiome.title(_biome))
-	_pause.set("run_seed", _run_seed)
-	$Hud.hide_summary()
+
+## Moves on to a floor not yet played this run. Gear, scrap and health come along.
+func _next_floor() -> void:
+	_layout = null
+	_wipe_content()
+	_state.clear()
+	_drop_debris()
+	_cleared.clear()
+	_visited.clear()
+	_locked = false
+	var left := _floors_left()
+	_biome = left[Run.rng.randi_range(0, left.size() - 1)]
+	_floors_done.append(_biome)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _run_seed + _floors_done.size() * 7919
+	_layout = FloorGeneratorScript.generate(rng)
+	_read_layout()
+	Run.stats.floor_name = EnvBiome.title(_biome)
 	_enter_room(Vector2i(0, 1))
+	_flash("FLOOR %d/%d  %s" % [_floors_done.size(), _all_floors().size(), EnvBiome.title(_biome)])
+	_prompt_left = 3.0
 
 func _enter_room(from_dir: Vector2i) -> void:
 	_entry_dir = from_dir
@@ -1642,7 +1682,10 @@ func _check_portal() -> void:
 	if _portal == null or not is_instance_valid(_portal) or _floor_clear_left >= 0.0:
 		return
 	if bool(_portal.call("contains", _player.global_position)):
-		_show_run_summary("FLOOR CLEAR")
+		if not _floors_left().is_empty():
+			_next_floor()
+			return
+		_show_run_summary("RUN COMPLETE")
 		Run.stats.finish("wins")
 		_floor_clear_left = 2.8
 
@@ -1664,7 +1707,7 @@ func _stop_music() -> void:
 
 func _show_run_summary(title: String) -> void:
 	var seconds: int = int(Run.stats.now("time"))
-	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
+	$Hud.show_summary("%s\nROOMS %d\nKILLS %d\nSCRAP %d\nTIME %d:%02d" % [title, int(Run.stats.now("visited")) if Run.stats.now("visited") > 0 else _visited.size(), Run.kills, Run.scrap_earned, seconds / 60, seconds % 60])
 
 
 func _flash(text: String) -> void:
