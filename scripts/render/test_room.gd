@@ -46,8 +46,6 @@ const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
-## Chance that a dead boss leaves a health module next to its item.
-const BOSS_MODULE_CHANCE: float = 0.5
 ## Chance of a key from each enemy, and from clearing a fight while a locked room waits.
 const ENEMY_KEY_CHANCE: float = 0.03
 const CLEAR_KEY_CHANCE: float = 0.10
@@ -886,8 +884,13 @@ func _on_room_cleared() -> void:
 			var choices: Array = POOL.pick_choices(1, Run.rng)
 			if not choices.is_empty():
 				_spawn_item(_player.global_position + Vector3(1.2, 0, 0), choices[0])
-			if Run.rng.randf() < BOSS_MODULE_CHANCE:
-				_spawn_pickup(_player.global_position + Vector3(-1.2, 0, 0), "module", 1)
+			# Every dead boss leaves a heart container opposite its item.
+			var spot: Vector3 = _player.global_position + Vector3(-1.2, 0, 0)
+			for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				spot = _player.global_position + way * 1.2
+				if debris_fits(spot + way * 0.4) and debris_fits(spot):
+					break
+			_spawn_pickup(spot, "container", 1)
 		_state[_cell] = saved
 		_raise_portal(false)
 		return
@@ -1757,7 +1760,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
 	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
-		_flash("HEALTH MODULE" if kind == "module" else kind.to_upper())
+		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
 func _beside_solid(at: Vector3) -> Vector3:
