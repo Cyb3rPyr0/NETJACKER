@@ -125,7 +125,6 @@ var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
 var _biome: String = "forge"
-static var _previews := 0
 ## Floors played this run, in order.
 var _floors_done: Array[String] = []
 var _music: Node
@@ -347,12 +346,6 @@ func _start_floor() -> void:
 	pick.seed = _run_seed + 17
 	var biomes: Array[String] = _all_floors()
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
-	# Test build only: the first runs show each new floor in turn.
-	var fresh: Array = EnvPanels.Later.LOOKS.keys()
-	fresh.reverse()
-	if _previews < fresh.size():
-		_biome = fresh[_previews]
-		_previews += 1
 	_floors_done = [_biome]
 	_read_layout()
 	_play_floor_music()
