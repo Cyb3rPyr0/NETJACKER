@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Rig := preload("res://scripts/render/test_enemy_model.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const ART: String = "res://assets/sprites/laser/"
 const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
@@ -33,6 +34,7 @@ var _charge_left: float = 0.0
 var _beam_left: float = 0.0
 var _aim: Vector3 = Vector3.FORWARD
 var _sprite: Sprite3D
+var _rig: Rig
 var _metal: StandardMaterial3D
 var _glow: Sprite3D
 var _face: Vector2 = Vector2(0.0, 1.0)
@@ -49,8 +51,13 @@ var _barrel_pixels: Dictionary = {}
 func _ready() -> void:
 	add_to_group("enemy")
 	_sprite = $Body
-	_paint_body()
-	_show_facing()
+	_rig = Rig.make("laser") as Rig
+	if _rig != null:
+		_sprite.visible = false
+		add_child(_rig)
+	else:
+		_paint_body()
+		_show_facing()
 	_build_beams()
 	_build_fx()
 	_player = get_tree().get_first_node_in_group("player") as Node3D
@@ -77,8 +84,15 @@ func _paint_body() -> void:
 	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.add_child(_glow)
 
+func _process(_delta: float) -> void:
+	if _rig == null or _dead:
+		return
+	_rig.face = _face
+	_rig.speed = velocity.length()
+	_rig.charge = 1.0 - clampf(_charge_left / TELEGRAPH, 0.0, 1.0) if _charge_left > 0.0 else 0.0
+
 func _show_facing() -> void:
-	if _sprite == null:
+	if _sprite == null or _rig != null:
 		return
 	var sector: int = int(round(_face.angle() / (PI / 4.0))) % 8
 	if sector < 0:
@@ -103,7 +117,12 @@ func _show_facing() -> void:
 	_glow.flip_h = flip
 
 func _face_move(move: Vector3) -> void:
-	if move.length() > 0.05:
+	if _rig != null and _player != null and is_instance_valid(_player) and _charge_left <= 0.0 and _beam_left <= 0.0:
+		# The model keeps its barrels on the player while it backs off.
+		var to := _player.global_position - global_position
+		if Vector2(to.x, to.z).length() > 0.05:
+			_face = Vector2(to.x, to.z).normalized()
+	elif move.length() > 0.05:
 		_face = Vector2(move.x, move.z).normalized()
 	elif _aim.length() > 0.05:
 		_face = Vector2(_aim.x, _aim.z).normalized()
@@ -137,6 +156,8 @@ func _physics_process(delta: float) -> void:
 			_hit_player = false
 			_stop_pull()
 			Sfx.play(self, Sfx.SHOT, "LaserSfx")
+			if _rig != null:
+				_rig.kick()
 		velocity = Vector3.ZERO
 		move_and_slide()
 		_face_move(Vector3.ZERO)
@@ -159,6 +180,9 @@ func _physics_process(delta: float) -> void:
 	if _fire_timer <= 0.0 and _player != null:
 		_charge_left = TELEGRAPH
 		_lock_aim()
+		if _rig != null:
+			_rig.face = Vector2(_aim.x, _aim.z)
+			_rig.snap()
 		_show_charge()
 
 func _lock_aim() -> void:
@@ -317,6 +341,9 @@ func _muzzle() -> Vector3:
 	return center / float(barrels.size())
 
 func _barrels() -> Array[Vector3]:
+	if _rig != null:
+		_rig.face = Vector2(_aim_dir().x, _aim_dir().z)
+		return _rig.barrels()
 	var points: Array[Vector3] = []
 	var pixels: Array[Vector2] = _glow_pixels()
 	if pixels.size() == BEAM_COUNT:
@@ -462,7 +489,8 @@ func _try_beam_hit() -> void:
 	var aim: Vector3 = _aim_dir()
 	var point: Vector3 = _player.global_position + Vector3(0.0, 0.6, 0.0)
 	var hit: bool = false
-	for origin in _barrels():
+	# The model's barrels sit higher, so hits are judged from the same grid the sprite used.
+	for origin in (_fallback_barrels() if _rig != null else _barrels()):
 		var along: float = (point - origin).dot(aim)
 		if along < 0.2 or along > BEAM_RANGE:
 			continue
@@ -481,12 +509,16 @@ func make_elite() -> void:
 	health = 5.0
 	if _sprite != null:
 		_sprite.scale = Vector3(1.2, 1.2, 1.2)
+	if _rig != null:
+		_rig.scale = Vector3.ONE * 1.2
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if _dead or amount <= 0.0:
 		return
 	health -= amount
 	Sfx.play(self, Sfx.HIT, "HitSfx")
+	if _rig != null:
+		_rig.hit()
 	if dir != Vector2.ZERO and knockback > 0.0:
 		global_position += Vector3(dir.x, 0.0, dir.y).normalized() * 0.12
 	if health <= 0.0:
@@ -494,6 +526,8 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 		health = 0.0
 		_hide_beams()
 		_hide_fx()
+		if _rig != null:
+			_rig.die()
 		died.emit()
 		await get_tree().create_timer(0.4).timeout
 		queue_free()

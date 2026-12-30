@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal died
 
 const Scale := preload("res://scripts/render/world_scale.gd")
+const Rig := preload("res://scripts/render/test_enemy_model.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const PLAYER_REACH: float = 1.25
 const REACH := {
@@ -32,6 +33,8 @@ var _timer: float = 0.0
 var _jump_dir: Vector3 = Vector3.RIGHT
 var _player: Node3D
 var _body: Node3D
+var _rig: Rig
+var _size := 1.0
 var _parts: Array[MeshInstance3D] = []
 ## Laid over the model to flash or colour it. Its own paint is never changed.
 var _tint: StandardMaterial3D
@@ -54,6 +57,18 @@ const TURN_SPEED: float = 16.0
 func _ready() -> void:
 	add_to_group("enemy")
 	_body = $Body
+	_rig = Rig.make("spider") as Rig
+	if _rig != null:
+		var old: Node = $Body/Model
+		_body.remove_child(old)
+		old.queue_free()
+		_build_lights()
+		_build_warning()
+		_body.add_child(_rig)
+		_eye_light.position = Vector3(0.0, 0.95, 0.62)
+		_show_facing()
+		_body.rotation.y = _yaw()
+		return
 	_tint = StandardMaterial3D.new()
 	_tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -105,6 +120,8 @@ func _yaw() -> float:
 	return atan2(_face.x, _face.y)
 
 func _paint(color: Color, strength: float = 0.0) -> void:
+	if _rig != null:
+		return
 	_tint.albedo_color = Color(color, strength)
 	for part in _parts:
 		part.material_overlay = _tint if strength > 0.0 else null
@@ -118,6 +135,10 @@ func _aim(dir: Vector3) -> void:
 func _process(delta: float) -> void:
 	if _state != State.DEAD:
 		_body.rotation.y = lerp_angle(_body.rotation.y, _yaw(), minf(1.0, TURN_SPEED * delta))
+		if _rig != null:
+			_rig.speed = velocity.length() if _state == State.WALK else 0.0
+			_rig.charge = 1.0 - clampf(_timer / CHARGE_TIME, 0.0, 1.0) if _state == State.CHARGE else 0.0
+			_rig.leap = sin((1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0)) * PI) if _state == State.JUMP else 0.0
 
 const GLOW := Color(1.0, 0.55, 0.16)
 const FLASH: float = 0.6
@@ -208,6 +229,7 @@ func make_elite() -> void:
 	health = 5.0
 	hit_damage = 2
 	_body.scale = Vector3.ONE * 1.22
+	_size = 1.22
 	_paint(Color(1.0, 0.6, 0.25), 0.14)
 
 
@@ -216,6 +238,7 @@ func make_miniboss() -> void:
 	health = 8.0
 	hit_damage = 2
 	_body.scale = Vector3.ONE * 1.4
+	_size = 1.4
 	_paint(Color(1.0, 0.25, 0.15), 0.16)
 
 
@@ -226,6 +249,8 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	Sfx.play(self, Sfx.HIT, "HitSfx")
 	_flash_left = 0.12
 	_paint(HIT, FLASH)
+	if _rig != null:
+		_rig.hit()
 	if dir != Vector2.ZERO and knockback > 0.0:
 		_knockback = Vector3(dir.x, 0.0, dir.y).normalized() * Scale.metres(knockback)
 	if health <= 0.0:
@@ -269,7 +294,8 @@ func _update_charge() -> void:
 	var t: float = 1.0 - clampf(_timer / CHARGE_TIME, 0.0, 1.0)
 	if t < 0.5:
 		_face_player()
-	_body.scale = Vector3(1.0 + 0.12 * t, 1.0 - 0.18 * t, 1.0)
+	if _rig == null:
+		_body.scale = Vector3(1.0 + 0.12 * t, 1.0 - 0.18 * t, 1.0)
 	_paint(CHARGED, 0.4 * t)
 	_place_warning(t)
 
@@ -306,7 +332,8 @@ func _update_jump_pose() -> void:
 	var t: float = 1.0 - clampf(_timer / JUMP_TIME, 0.0, 1.0)
 	var hop: float = sin(t * PI)
 	_body.position.y = 0.35 * hop
-	_body.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
+	if _rig == null:
+		_body.scale = Vector3(1.0 + 0.08 * hop, 1.0 - 0.05 * hop, 1.0)
 	_paint(HIT)
 
 func _begin_recover() -> void:
@@ -317,7 +344,7 @@ func _begin_recover() -> void:
 func _reset_pose() -> void:
 	_set_warning(false)
 	_body.position.y = 0.0
-	_body.scale = Vector3.ONE
+	_body.scale = Vector3.ONE * (_size if _rig != null else 1.0)
 	if _flash_left <= 0.0:
 		_paint(HIT)
 	_show_facing()
@@ -329,6 +356,8 @@ func _die() -> void:
 	_show_facing()
 	_paint(BURNT, 0.72)
 	_set_lights(false)
+	if _rig != null:
+		_rig.die()
 	died.emit()
 	await get_tree().create_timer(0.8).timeout
 	queue_free()
