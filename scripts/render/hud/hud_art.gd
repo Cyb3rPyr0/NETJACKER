@@ -103,7 +103,7 @@ static func padding(sides: float, top: float, bottom: float) -> StyleBoxEmpty:
 	box.content_margin_bottom = bottom
 	return box
 
-## Dark rim that keeps text readable straight on the picture. Nothing in the UI has a panel behind it.
+## Dark rim that keeps text readable straight on the picture. Only the two left HUD readouts have a panel behind them.
 static func outline(text: Control) -> void:
 	text.add_theme_color_override("font_outline_color", INK)
 	text.add_theme_constant_override("outline_size", 7)
@@ -114,6 +114,19 @@ static func group(sides: float = 0.0, top: float = 0.0, bottom: float = 0.0) -> 
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.add_theme_stylebox_override("panel", padding(sides, top, bottom))
 	return made
+
+## See-through black backing for a HUD readout: a box with its top right corner cut off.
+## `bleed` runs it out to the left edge of the screen.
+static func backing(item: CanvasItem, rect: Rect2, by: float, bleed: float = 0.0) -> void:
+	var a := rect.position - Vector2(bleed, 0)
+	var b := rect.end
+	var c1 := Vector2(b.x - by, a.y)
+	var c2 := Vector2(b.x, a.y + by)
+	item.draw_colored_polygon(PackedVector2Array([a, c1, c2, b, Vector2(a.x, b.y)]), Color(0, 0, 0, 0.5))
+	item.draw_polyline(PackedVector2Array([a, c1, c2, b, Vector2(a.x, b.y)]), Color(PALE, 0.14), 1.5, true)
+	item.draw_line(c1, c2, Color(CYAN, 0.8), 2.5, true)
+	var off := Vector2(5, -5)
+	item.draw_line(c1.lerp(c2, 0.2) + off, c1.lerp(c2, 0.6) + off, Color(PINK, 0.85), 2.5, true)
 
 ## Corners of a box leaning right, inside `rect`.
 static func leaning(rect: Rect2, lean: float = -1.0) -> PackedVector2Array:

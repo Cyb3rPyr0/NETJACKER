@@ -162,6 +162,7 @@ func set_touch(on: bool) -> void:
 	_docks[_status_panel] = [Control.PRESET_TOP_LEFT, MARGIN, TOUCH_LIST_DROP] if on else [Control.PRESET_BOTTOM_RIGHT, MARGIN, 0.0]
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on else HORIZONTAL_ALIGNMENT_RIGHT
 	_status_panel.queue_redraw()
+	_weapon_panel.queue_redraw()
 	_gun.custom_minimum_size.x = 84.0 if on else 124.0
 	for panel in [_weapon_panel, _status_panel]:
 		_place(panel)
@@ -582,11 +583,13 @@ func _build_vitals(root: Control) -> void:
 	_data_label = Art.slant("", 26, Art.VIOLET)
 	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	scrap.add_child(_data_label)
+	column.draw.connect(func() -> void: Art.backing(column, Rect2(-10, -10, column.size.x + 34, column.size.y + 18), 26.0, MARGIN))
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:
 	var panel := Art.group(6.0, 4.0, 14.0)
 	panel.draw.connect(func() -> void:
+		Art.backing(panel, Rect2(-8, -6, panel.size.x + 26, panel.size.y + 12), 22.0, 0.0 if HudKey.touch else MARGIN)
 		var y := panel.size.y - 4.0
 		Art.fade(panel, Vector2(0, y - 2), Vector2(panel.size.x, 6), Art.INK)
 		Art.fade(panel, Vector2(0, y), Vector2(panel.size.x, 2), Art.CYAN)
