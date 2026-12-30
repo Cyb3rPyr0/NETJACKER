@@ -46,6 +46,7 @@ const PARTS: Dictionary = {
 		"frame": {"name": "Frame legs", "effects": {}},
 		"mantis_legs": {"name": "Mantis Legs", "effects": {}},
 		"piston_legs": {"name": "Piston Legs", "effects": {"shockwave": 2.0}},
+		"spider_legs": {"name": "Spider Legs", "effects": {"stab": 2.0}},
 	},
 	"feet": {
 		"frame": {"name": "Frame feet", "effects": {}},

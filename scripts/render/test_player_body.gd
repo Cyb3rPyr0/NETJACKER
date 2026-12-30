@@ -9,6 +9,7 @@ const Coat := preload("res://scripts/render/test_player_coat.gd")
 const Glow := preload("res://scripts/render/test_player_glow.gd")
 const Trail := preload("res://scripts/render/test_dodge_trail.gd")
 const Rig := preload("res://scripts/render/robot/robot_rig.gd")
+const Spider := preload("res://scripts/render/robot/spider_legs.gd")
 
 ## True draws the modular robot. False brings back the original coated character.
 const ROBOT := true
@@ -32,6 +33,8 @@ var _skeleton: Skeleton3D
 var _trail: Trail
 ## The robot's fitted parts, or null for the original character.
 var rig: Rig
+## Drives the spider legs while they are worn.
+var spider: Spider
 
 func _ready() -> void:
 	var model: Node3D = MODEL.instantiate() as Node3D
@@ -68,6 +71,10 @@ func _ready() -> void:
 func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	if _dead:
 		_fall = minf(_fall + delta / FALL_TIME, 1.0)
+		if spider != null:
+			spider.fall(_fall)
+			_trail.advance(delta, false, _hold.model())
+			return
 		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
 		position.y = 0.16 * _fall
 		if _coat != null:
@@ -77,19 +84,29 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	var speed: float = travel.length()
 	if speed > RUN_MIN_SPEED:
 		_target_yaw = _yaw_of(travel)
-	if dashing:
+	if spider != null:
+		# Six legs take a moment to come round.
+		var left := angle_difference(_yaw, _target_yaw)
+		var most := (40.0 if dashing else 14.0) * delta
+		_yaw = wrapf(_yaw + clampf(left * (1.0 - exp(-(30.0 if dashing else 12.0) * delta)), -most, most), -PI, PI)
+	elif dashing:
 		_yaw = _target_yaw
 	else:
 		_yaw = lerp_angle(_yaw, _target_yaw, 1.0 - exp(-TURN_RATE * delta))
 	rotation.y = _yaw
-	if not dashing:
+	if spider != null:
+		_play("idle", 1.0)
+		spider.release()
+	elif not dashing:
 		if speed > RUN_MIN_SPEED:
 			_play("run", speed / RUN_CLIP_SPEED)
 		elif _anim.current_animation != "dash":
 			_play("idle", 1.0)
 	_hold.release()
 	_anim.advance(delta)
-	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing)
+	if spider != null:
+		spider.advance(delta, dashing)
+	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing and spider == null)
 	if _coat != null:
 		_coat.advance(delta, speed)
 	_trail.advance(delta, dashing, _hold.model())
@@ -98,6 +115,13 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 func fit_part(slot: String, id: String, side: String = "") -> bool:
 	if rig == null or not rig.fit(slot, id, side):
 		return false
+	var crawls := rig.fitted("legs") == Spider.ID
+	if crawls and spider == null:
+		spider = Spider.new(_skeleton)
+		spider.probe = get_parent() is CharacterBody3D
+	elif not crawls and spider != null:
+		spider.release()
+		spider = null
 	_trail.rebind(rig.bodies())
 	return true
 
@@ -120,8 +144,9 @@ func swing_weapon(direction: Vector2) -> float:
 
 func start_dash(direction: Vector2) -> void:
 	_target_yaw = _yaw_of(direction)
-	_anim.stop(true)
-	_anim.play("dash", 0.03, 1.0)
+	if spider == null:
+		_anim.stop(true)
+		_anim.play("dash", 0.03, 1.0)
 	_trail.start(Vector3(direction.x, 0.0, direction.y))
 
 func face(direction: Vector2) -> void:
@@ -138,6 +163,8 @@ func die() -> void:
 	_dead = true
 	_fall = 0.0
 	_anim.pause()
+	if spider != null:
+		spider.die()
 
 func reset() -> void:
 	_dead = false
@@ -146,6 +173,8 @@ func reset() -> void:
 	position.y = 0.0
 	if _coat != null:
 		_coat.reset()
+	if spider != null:
+		spider.reset()
 	_trail.clear()
 	_anim.play("idle")
 

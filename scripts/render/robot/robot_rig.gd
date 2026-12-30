@@ -5,6 +5,7 @@ extends RefCounted
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Glow := preload("res://scripts/render/test_player_glow.gd")
+const Spider := preload("res://scripts/render/robot/spider_legs.gd")
 
 const OUTLINE := 0.007
 ## Halo size and strength per slot.
@@ -33,6 +34,9 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 		push_warning("No robot part %s/%s" % [slot, id])
 		return false
 	var sides: Array = [""]
+	if id == Spider.ID:
+		Spider.add_bones(_skeleton)
+		side = ""
 	if slot in Parts.PAIRED:
 		sides = [side] if side != "" else ["L", "R"]
 	for s: String in sides:
@@ -43,6 +47,11 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 		_mounts[mount] = {"id": id, "meshes": []}
 		if id != "":
 			_wear(mount, slot, id, s)
+	# Spider legs leave nowhere for feet. They come back with other legs.
+	var hidden := fitted("legs") == Spider.ID
+	for s in ["L", "R"]:
+		for mesh: MeshInstance3D in _mounts.get("feet." + s, {}).get("meshes", []):
+			mesh.visible = not hidden
 	return true
 
 func fitted(slot: String, side: String = "L") -> String:
@@ -52,13 +61,16 @@ func fitted(slot: String, side: String = "L") -> String:
 func bodies() -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for mount in _mounts.values():
-		if not (mount.meshes as Array).is_empty():
+		if not (mount.meshes as Array).is_empty() and (mount.meshes[0] as MeshInstance3D).visible:
 			out.append(mount.meshes[0])
 	return out
 
 func set_tint(tint: Vector3) -> void:
 	_tint = tint
-	for body in bodies():
+	for mount in _mounts.values():
+		if (mount.meshes as Array).is_empty():
+			continue
+		var body: MeshInstance3D = mount.meshes[0]
 		for i in body.get_surface_override_material_count():
 			(body.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("tint", tint)
 
@@ -117,6 +129,8 @@ func _layer(mesh: Mesh, paint: Material) -> MeshInstance3D:
 func _attach(worn: Array, mesh: MeshInstance3D, skin: Skin, label: String) -> void:
 	mesh.name = label.replace(".", "_")
 	mesh.skin = skin
+	if label.begins_with("legs") and _mounts.get(label.get_slice("_", 0), {}).get("id", "") == Spider.ID:
+		mesh.extra_cull_margin = 2.0
 	_skeleton.add_child(mesh)
 	mesh.skeleton = NodePath("..")
 	worn.append(mesh)

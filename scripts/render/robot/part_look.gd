@@ -11,6 +11,9 @@ const TURNS := {
 	"arms": Vector3(0, 20, 55), "hands": Vector3(50, 0, 20), "legs": Vector3(5, 30, 0), "feet": Vector3(22, 40, 0),
 }
 
+## Parts that read better from their own angle.
+const OWN_TURNS := {"spider_legs": Vector3(38, 25, 0)}
+
 static var _built := {}
 
 static func has(id: String) -> bool:
@@ -30,7 +33,7 @@ static func build(id: String, tip: float = 0.0) -> Node3D:
 	body.mesh = made.mesh
 	body.layers = Toon.DRAW_LAYER
 	body.set_surface_override_material(0, Toon.many(made.keys, 1.1, 0.012, Parts.tones(slot, id)))
-	var turn: Vector3 = TURNS.get(slot, Vector3.ZERO)
+	var turn: Vector3 = OWN_TURNS.get(id, TURNS.get(slot, Vector3.ZERO))
 	body.rotation = turn * (PI / 180.0)
 	lean.add_child(body)
 	return holder
