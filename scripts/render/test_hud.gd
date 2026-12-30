@@ -87,8 +87,6 @@ var _boss_panel: PanelContainer
 var _boss_name: Label
 var _boss_bar: HudBar
 var _reload_icon: HudDial
-var _reload_hint: VBoxContainer
-var _reload_key: HudKey
 var _weapon_panel: PanelContainer
 var _dodge_box: VBoxContainer
 ## Where each docked part sits: [preset, margin, extra drop].
@@ -480,17 +478,6 @@ func _build_weapon(root: Control) -> void:
 	titles.add_child(_ammo_label)
 	_ammo_row = HudAmmo.new()
 	column.add_child(_ammo_row)
-	_reload_hint = VBoxContainer.new()
-	_reload_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_reload_hint.alignment = BoxContainer.ALIGNMENT_CENTER
-	_reload_hint.add_theme_constant_override("separation", 4)
-	row.add_child(_reload_hint)
-	_reload_key = HudKey.new(15)
-	_reload_key.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_reload_hint.add_child(_reload_key)
-	var reload_caption := Art.label("RELOAD", 13, Art.DIM)
-	reload_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_reload_hint.add_child(reload_caption)
 	var dodge := VBoxContainer.new()
 	dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dodge.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -567,10 +554,6 @@ func _refresh() -> void:
 	for i in _dials.size():
 		_dials[i].show_charge(1.0 if i < _dodge else (_dodge_progress if i == _dodge else 0.0))
 	_ammo_row.visible = _mag > 0
-	_reload_hint.visible = _mag > 0 and not HudKey.touch
-	if _reload_hint.visible:
-		_reload_key.show_action("reload")
-		_reload_hint.modulate.a = 1.0 if _ammo < _mag and not _reloading else 0.5
 	_ammo_row.show_rounds(_ammo, _mag)
 	if _mag <= 0:
 		_ammo_label.text = "MELEE"
