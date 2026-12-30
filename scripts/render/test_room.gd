@@ -2022,11 +2022,14 @@ func _reveal(item: Dictionary) -> void:
 	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
 	if _layout != null:
 		_refresh_map()
+	_hush()
+	_popup.open(item)
+
+func _hush() -> void:
 	_prompt_left = 0.0
 	$Hud.show_prompt("")
 	$Hud.set_messages_shown(false)
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
-	_popup.open(item)
 
 func _on_popup_closed() -> void:
 	if not _on_main_menu and not _pause.visible:
@@ -2155,6 +2158,10 @@ func on_data_taken(amount: int) -> void:
 	_prompt_left = 2.5
 	if _home != null and is_instance_valid(_home):
 		_home.call("retitle", _home_note())
+	if not Run.records.met_data and not _in_lounge and not _on_main_menu and _death_left < 0.0 and not _popup.is_open():
+		Run.records.meet_data()
+		_hush()
+		_popup.open_data(amount)
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:

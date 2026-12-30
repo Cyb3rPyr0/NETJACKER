@@ -99,10 +99,13 @@ const FINE_TONES: Dictionary = {
 	"heart2": ["8e1618", "c02424", "e63a34", "f4706a"],
 	"copper": ["5a2a14", "8a4420", "b0602e", "c87c44"],
 	"copperdark": ["3a1a0c", "5a2a14", "74381a", "8a4824"],
-	"data": ["5a28b0", "7c40e0", "9a60ff", "b080ff"],
-	"datadark": ["341470", "4a2098", "5e2cb8", "7038cc"],
-	"datalit": ["8a58e8", "a878ff", "c09aff", "d4b8ff"],
-	"dataglow": ["ecd8ff", "ecd8ff", "ecd8ff", "ecd8ff"],
+	"datadeep": ["1e0c40", "2a1058", "36166e", "421c80"],
+	"datadark": ["3a1a80", "4e26a4", "6034c0", "7044d0"],
+	"data": ["5a2cc0", "7444e4", "8a5cff", "9c74ff"],
+	"data2": ["6a3ad8", "8254f0", "966cff", "a884ff"],
+	"datalit": ["9a78f0", "b090ff", "c4a8ff", "d4c0ff"],
+	"dataglow": ["e4d4ff", "e4d4ff", "e4d4ff", "e4d4ff"],
+	"databeam": ["d0a0ff", "d0a0ff", "d0a0ff", "d0a0ff"],
 	"brass": ["5a4416", "846622", "a8882e", "c0a044"],
 }
 
@@ -113,6 +116,8 @@ static func build(kind: String) -> Node3D:
 	var fine: bool = kind in FINE
 	if fine:
 		tones.merge(FINE_TONES, true)
+	if kind == "data":
+		tones["violet"] = FINE_TONES["databeam"]
 	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
 	if fine and kind != "key":

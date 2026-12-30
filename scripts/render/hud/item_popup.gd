@@ -36,6 +36,10 @@ var _landed := false
 var _sparks: Array[Vector3] = []
 var _glow: GradientTexture2D
 var _weapon := false
+var _guard := GUARD
+var _focus := FOCUS
+## How far the words move up to make room for a longer text.
+var _lift := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -99,6 +103,7 @@ func open(item: Dictionary) -> void:
 	var data := item.get("data") as Resource
 	if data == null:
 		return
+	_arrange(0.0, 720.0, GUARD)
 	_weapon = data is WeaponData
 	_accent = Art.GOLD if _weapon else Art.CYAN
 	_view.show_item(data)
@@ -117,10 +122,37 @@ func open(item: Dictionary) -> void:
 			_tag.text = "%s PART INSTALLED" % (data as ChipData).part_slot.to_upper()
 		if _text.text == "":
 			_text.text = str(data.get("description"))
+	_stats.add_theme_color_override("font_color", _accent)
+	_begin()
+
+## Explains data the first time any is picked up.
+func open_data(amount: int) -> void:
+	_weapon = false
+	_accent = Art.VIOLET
+	# Longer words need more room, and more time before a stray press skips them.
+	_arrange(50.0, 900.0, 1.2)
+	_view.show_pickup("data")
+	_tag.text = "NEW CURRENCY FOUND"
+	_title.text = "%d DATA" % amount
+	_text.text = "Spend Data in the workshop to buy weapons and body parts.\nTake the workshop portal to keep it. This ends your current run."
+	_stats.text = "DYING BEFORE YOU RETURN TO THE WORKSHOP LOSES IT"
+	_stats.add_theme_color_override("font_color", Art.PINK)
+	_begin()
+
+func _arrange(lift: float, wide: float, guard: float) -> void:
+	_lift = lift
+	_guard = guard
+	_focus = FOCUS - Vector2(0, lift * 0.6)
+	_title.set_meta("y", 438.0 - lift)
+	_title.position.y = 438.0 - lift
+	_text.set_meta("y", 522.0 - lift)
+	_text.size.x = wide
+	_text.position.x = (STAGE.x - wide) * 0.5
+
+func _begin() -> void:
 	_tag.add_theme_color_override("font_color", _accent)
 	_tag.queue_redraw()
 	Art.shadow(_title, 5.0, Art.PINK)
-	_stats.add_theme_color_override("font_color", _accent)
 	_hint.text = "TAP TO CONTINUE" if touch else "PRESS ANY BUTTON TO CONTINUE"
 	_sparks.clear()
 	for i in 36:
@@ -154,7 +186,7 @@ func _input(event: InputEvent) -> void:
 	# Fingers still reach the touch controls, so they never lose track of one.
 	if event is InputEventKey or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
-	if pressed and _time >= GUARD and _leaving < 0.0:
+	if pressed and _time >= _guard and _leaving < 0.0:
 		_leaving = 0.0
 		Sfx.cue(self, "ui-close", -6.0, 1.0, 0.0)
 
@@ -202,8 +234,8 @@ func _animate() -> void:
 	# The item spins up from below, overshoots and settles.
 	var rise := _span(t, 0.0, 0.5)
 	var grow := _pop(rise)
-	_view.scale = Vector2.ONE * maxf(grow, 0.01) * (1.0 - gone * 0.3)
-	_view.position = FOCUS - VIEW * 0.5 + Vector2(0, (1.0 - _out(rise)) * 160.0 + sin(t * 2.2) * 6.0)
+	_view.scale = Vector2.ONE * maxf(grow, 0.01) * (1.0 - gone * 0.3) * (0.9 if _lift > 0.0 else 1.0)
+	_view.position = _focus - VIEW * 0.5 + Vector2(0, (1.0 - _out(rise)) * 160.0 + sin(t * 2.2) * 6.0)
 	var spin := (1.0 - _out(_span(t, 0.0, 0.6))) * TAU * 1.5
 	_view.turn.rotation = Vector3(0.12 + sin(t * 1.3) * 0.06, spin + sin(t * 1.1) * 0.45, (0.14 if _weapon else 0.0) + (1.0 - _out(rise)) * 0.8)
 	var flash := 1.0 - _span(t, LAND, LAND + 0.3)
@@ -214,10 +246,10 @@ func _animate() -> void:
 	_title.modulate.a = minf(slam * 2.0, 1.0)
 	_slide(_text, _span(t, 0.45, 0.7), 24.0)
 	_text.visible_ratio = _span(t, 0.45, 0.9)
-	_stats.position.y = 522 + maxf(_text.get_line_count(), 1) * 32 + 14
+	_stats.position.y = 522 - _lift + maxf(_text.get_line_count(), 1) * 32 + 14
 	_stats.set_meta("y", _stats.position.y)
 	_slide(_stats, _span(t, 0.6, 0.85), 20.0)
-	_hint.modulate.a = _span(t, 0.9, 1.2) * (0.65 + 0.35 * sin(t * 4.0))
+	_hint.modulate.a = _span(t, maxf(0.9, _guard), maxf(0.9, _guard) + 0.3) * (0.65 + 0.35 * sin(t * 4.0))
 	_root.queue_redraw()
 	_back.queue_redraw()
 	_front.queue_redraw()
@@ -237,20 +269,20 @@ func _draw_back() -> void:
 		var a := i * TAU / 14.0 + t * 0.25
 		var reach := (520.0 if i % 2 == 0 else 380.0) * open_up
 		var w := 0.09 if i % 2 == 0 else 0.05
-		_back.draw_polygon(PackedVector2Array([FOCUS, FOCUS + Vector2.from_angle(a - w) * reach, FOCUS + Vector2.from_angle(a + w) * reach]),
+		_back.draw_polygon(PackedVector2Array([_focus, _focus + Vector2.from_angle(a - w) * reach, _focus + Vector2.from_angle(a + w) * reach]),
 			PackedColorArray([Color(_accent, 0.3), Color(_accent, 0.0), Color(_accent, 0.0)]))
 	var r := 300.0 * open_up * (1.0 + sin(t * 3.0) * 0.04)
-	_back.draw_texture_rect(_glow, Rect2(FOCUS - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(_accent, 0.45))
+	_back.draw_texture_rect(_glow, Rect2(_focus - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(_accent, 0.45))
 	# Broken rings turning against each other.
 	for i in 3:
 		var a := i * TAU / 3.0 + t * 0.6
-		_back.draw_arc(FOCUS, 190.0 * open_up + 1.0, a, a + 1.5, 32, Color(_accent, 0.55), 3.0, true)
-		_back.draw_arc(FOCUS, 208.0 * open_up + 1.0, -a * 0.7, -a * 0.7 + 0.6, 16, Color(_accent, 0.35), 6.0, true)
+		_back.draw_arc(_focus, 190.0 * open_up + 1.0, a, a + 1.5, 32, Color(_accent, 0.55), 3.0, true)
+		_back.draw_arc(_focus, 208.0 * open_up + 1.0, -a * 0.7, -a * 0.7 + 0.6, 16, Color(_accent, 0.35), 6.0, true)
 	# Band behind the words.
 	var band := _out(_span(t, 0.2, 0.5))
 	var half := 520.0 * band
-	var top := 432.0
-	var bottom := 628.0 if _weapon else 600.0
+	var top := 432.0 - _lift
+	var bottom := (628.0 if _weapon or _lift > 0.0 else 600.0) - _lift
 	var dark := Color(0.02, 0.025, 0.04, 0.6)
 	for s in [-1.0, 1.0]:
 		var mid := Vector2(640, top)
@@ -271,12 +303,12 @@ func _draw_front() -> void:
 	for i in 2:
 		var k := _span(t, i * 0.1, 0.55 + i * 0.15)
 		if k > 0.0 and k < 1.0:
-			_front.draw_arc(FOCUS, 60.0 + _out(k) * (520.0 - i * 160.0), 0, TAU, 64, Color(_accent.lerp(Color.WHITE, 0.4), 1.0 - k), 14.0 * (1.0 - k) + 1.0, true)
+			_front.draw_arc(_focus, 60.0 + _out(k) * (520.0 - i * 160.0), 0, TAU, 64, Color(_accent.lerp(Color.WHITE, 0.4), 1.0 - k), 14.0 * (1.0 - k) + 1.0, true)
 	var burst := _span(t, 0.0, 0.8)
 	if burst < 1.0:
 		for s in _sparks:
 			var dir := Vector2.from_angle(s.x)
-			var at := FOCUS + dir * (80.0 + _out(burst) * s.y)
+			var at := _focus + dir * (80.0 + _out(burst) * s.y)
 			_front.draw_line(at, at - dir * s.z * (1.5 - burst), Color(_accent.lerp(Color.WHITE, 0.5 * (1.0 - burst)), 1.0 - burst), 4.0 * (1.0 - burst) + 1.0)
 	var flash := 1.0 - _span(t, 0.0, 0.25)
 	if flash > 0.0:
@@ -285,5 +317,5 @@ func _draw_front() -> void:
 	for i in 16:
 		var s := _sparks[i]
 		var life := fmod(t * 0.35 + i * 0.137, 1.0)
-		var at := FOCUS + Vector2(cos(s.x) * 300.0, 160.0 - life * 340.0)
+		var at := _focus + Vector2(cos(s.x) * 300.0, 160.0 - life * 340.0)
 		_front.draw_circle(at, 2.5, Color(_accent, sin(life * PI) * 0.8))

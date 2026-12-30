@@ -53,6 +53,8 @@ var _run_kills: Dictionary = {}
 var _run_mods: Array[String] = []
 ## Permanent currency, the weapons bought with it and the one each run starts with.
 var data := 0
+## Set once the player has been told what data is.
+var met_data := false
 var bought: Array[String] = []
 var loadout := PISTOL
 ## Body mods bought at the assembly table, and slot -> the one each run starts with.
@@ -88,6 +90,7 @@ func _init() -> void:
 	for path in cfg.get_value("armoury", "mods", []):
 		mods.append(str(path))
 	data = maxi(int(cfg.get_value("bench", "data", 0)), 0)
+	met_data = bool(cfg.get_value("bench", "met_data", false))
 	for path in cfg.get_value("bench", "bought", []):
 		if BENCH.has(str(path)) and not bought.has(str(path)):
 			bought.append(str(path))
@@ -207,6 +210,7 @@ func _store() -> void:
 	cfg.set_value("armoury", "kills", kills)
 	cfg.set_value("armoury", "mods", Array(mods))
 	cfg.set_value("bench", "data", data)
+	cfg.set_value("bench", "met_data", met_data)
 	cfg.set_value("bench", "bought", Array(bought))
 	cfg.set_value("bench", "loadout", loadout)
 	cfg.set_value("assembly", "owned", Array(owned_mods))
@@ -241,6 +245,10 @@ static func boss_data(depth: int) -> int:
 
 func add_data(amount: int) -> void:
 	data += maxi(amount, 0)
+	_store()
+
+func meet_data() -> void:
+	met_data = true
 	_store()
 
 func owns(path: String) -> bool:
