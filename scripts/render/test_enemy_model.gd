@@ -14,14 +14,23 @@ const MODELS: Dictionary = {
 	"clinic": {
 		"drone": preload("res://assets/models/enemies/clinic-drone.glb"),
 	},
+	# Kept for companions, which are not in the game yet. No floor uses this key.
+	"companion": {
+		"drone": preload("res://assets/models/companions/medic-drone.glb"),
+	},
 }
 ## Shell, frame, steel, black, paint, mark, trim, glow, core, hazard, second shell, dim glow.
 const LOOKS: Dictionary = {
 	"forge": {
-		"tones": ["5c5c60", "2c2c30", "8a8a8e", "141416", "a85a2c", "c09a34", "9a7a3a", "f06a10", "ffb040", "c09a34", "444448", "a02c08"],
+		"tones": ["5c5c60", "2c2c30", "8a8a8e", "141416", "38383c", "c09a34", "9a7a3a", "f06a10", "ffb040", "c09a34", "444448", "a02c08"],
 		"light": Color(1.0, 0.55, 0.16), "wear": 1.0,
 	},
+	# Clinical white metal. Its glow is the cyan of the Clinic's wall lamps.
 	"clinic": {
+		"tones": ["d6dcde", "343a42", "8a949c", "1a1d22", "b4bcc0", "a2abb1", "8a949c", "35d6ff", "a8eeff", "b4bcc0", "c2c9cc", "1a7c9c"],
+		"light": Color(0.4, 0.82, 1.0), "wear": 0.3,
+	},
+	"companion": {
 		"tones": ["d4dada", "3a424e", "848e98", "1a1d24", "3e8a88", "c03a32", "aab4be", "f03028", "ff9a88", "c03a32", "b8c0c0", "901818"],
 		"light": Color(1.0, 0.35, 0.3), "wear": 0.3,
 	},

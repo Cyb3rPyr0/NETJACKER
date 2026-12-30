@@ -49,7 +49,7 @@ void fragment() {
 		vec2 w = local_at.xz + vec2(local_at.y * 1.3, local_at.y * 0.7);
 		float n = noise(w * 11.0) * 0.65 + noise(w * 27.0) * 0.35;
 		tone *= 1.0 + (n - 0.5) * 0.16 * wear;
-		if (slot == 4 || slot == 5 || slot == 9) {
+		if (slot == 5 || slot == 9) {
 			// Chipped paint.
 			tone = mix(tone, palette[1].rgb, step(0.74, n) * 0.7 * step(0.5, wear));
 		}
