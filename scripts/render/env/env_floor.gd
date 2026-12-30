@@ -3,6 +3,7 @@ extends RefCounted
 ## Lays grey floor tiles inside a room outline. Every tile covers whole 2 m cells, so edges always meet.
 ## The walkway between the doors stays quiet. Same seed lays the same floor.
 
+const Tube := preload("res://scripts/render/env/env_tube.gd")
 const PATH_HALF_WIDTH := 1.5
 const PATH_TILE := "a"
 const LAMP_TILE := "b"
@@ -28,10 +29,10 @@ const THEMES: Dictionary = {
 	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"]},
 }
 ## Every Forge floor is laid from these detailed tiles. Repeats make a tile more common.
+## Vents only run along the lava tube.
 const FORGE_TILES: Array[String] = [
 	"plain-hatch", "plain-hatch", "plain-tread", "plain-tread", "plain-seam", "plain-seam", "plain-patch", "plain-patch",
 	"plain-mark", "plain-handle", "plain-handle", "split-handle", "split-handle", "quad-bolts", "quad-bolts", "quad-hatch", "quad-hatch",
-	"plain-vent", "plain-slots", "split-vent", "split-slots", "quad-vent", "vent-a", "vent-b", "vent-c",
 ]
 ## Quieter tiles for the walkway between doors.
 const FORGE_PATH: Array[String] = ["plain-tread", "plain-tread", "plain-seam", "plain-handle", "quad-bolts", "quad-bolts", "split-handle", "plain-hatch"]
@@ -54,6 +55,8 @@ static var drains: Array[Dictionary] = []
 ## Centres of the bridges over those channels.
 static var bridges_at: Array[Vector2] = []
 
+## Centres of the cells over the lava tube of the Forge room just built.
+static var tube_cells: Array[Vector2] = []
 ## Flooring kept for the crushers of the room just built, and where each crusher stands on it.
 static var pad := Rect2()
 static var crushers: Array[Vector2] = []
@@ -72,6 +75,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	drains.clear()
 	bridges_at.clear()
 	crushers.clear()
+	tube_cells.clear()
 	pad = Rect2()
 	var root := Node3D.new()
 	root.name = "EnvFloor"
@@ -127,7 +131,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var broken: Array[Dictionary] = []
 	var area: int = open.size()
 	if biome == "forge":
-		return {"holes": broken, "lamps": _forge(root, open, walk, bounds, step, seed_value, theme)}
+		return {"holes": broken, "lamps": _forge(root, open, walk, bounds, step, seed_value, theme, outline, doors, spots)}
 	var tiles: Dictionary = THEMES[theme]
 	if not (biome == "undercity" and theme == "undercity"):
 		for id in tiles.large:
@@ -210,13 +214,24 @@ static func _plan_crushers(root: Node3D, open: Dictionary, walk: Dictionary, bou
 
 ## Lays the Forge's detailed tiles, never the same one twice side by side. Returns its floor lamps.
 ## Special rooms keep the lamps of their shell.
-static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int, theme: String) -> Array[Dictionary]:
+static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int, theme: String, outline: PackedVector2Array, doors: Array, spots: Dictionary) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 13 + 611
 	var places: Dictionary = {}
 	var lamps: Array[Dictionary] = []
 	var picked: Dictionary = {}
 	var most: int = 0 if theme in EnvShapes.SPECIAL else roundi(open.size() / CELLS_PER_LAMP)
+	var cells: Dictionary = {}
+	for cell in open.keys() + walk.keys():
+		cells[cell] = _middle(cell, Vector2i.ONE, bounds, step)
+	var tube: Dictionary = {} if theme == "lounge" else Tube.plan(cells, outline, doors, spots, theme, rng)
+	for cell in tube.get("cells", []):
+		tube_cells.append(cells[cell])
+		_lay(places, "plain", _place(cells[cell], 0, step))
+		open.erase(cell)
+		walk.erase(cell)
+	if not tube.is_empty():
+		Tube.draw(root, tube_cells, tube.into, tube.out, seed_value)
 	for cell in _shuffled(open.keys(), rng) + walk.keys():
 		var at := _middle(cell, Vector2i.ONE, bounds, step)
 		var place := _place(at, rng.randi_range(0, 3), step)

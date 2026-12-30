@@ -45,16 +45,13 @@ const PLAIN: Dictionary = {
 }
 ## Forge tiles built on the plain ones with small details added. The letter picks the detail.
 const DETAILED: Dictionary = {
-	"plain-vent": "plain", "plain-hatch": "plain", "plain-tread": "plain", "plain-seam": "plain",
-	"plain-patch": "plain", "plain-mark": "plain", "plain-slots": "plain", "plain-handle": "plain",
-	"split-vent": "split", "split-slots": "split", "split-handle": "split",
-	"quad-vent": "quad", "quad-bolts": "quad", "quad-hatch": "quad",
-	"vent-a": "plain", "vent-b": "plain", "vent-c": "plain",
+	"plain-hatch": "plain", "plain-tread": "plain", "plain-seam": "plain",
+	"plain-patch": "plain", "plain-mark": "plain", "plain-handle": "plain",
+	"split-handle": "split",
+	"quad-bolts": "quad", "quad-hatch": "quad",
 	"lamp": "plain",
 }
 const DETAIL_Y := 0.0955
-## Paint of the warm inside of a vent, known to env_panel.gdshader.
-const EMBER := 9
 ## How far Forge floor tones are pulled toward the middle grey, so the floor sits behind the props.
 const CALM := 0.25
 const CALM_INK := 0.016
@@ -131,18 +128,6 @@ static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
 		return _meshes[id]
 	return _mesh("floor-" + id, Vector3.UP, lit)
 
-## The floor of a vent, warmest in the middle.
-static func _ember(st: SurfaceTool, c: Vector2, h: Vector2, y: float, heat: float = 1.0) -> void:
-	var n := 4
-	for i in n:
-		for j in n:
-			for k in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var u := Vector2(i + k.x, j + k.y) / n * 2.0 - Vector2.ONE
-				var warm := (1.0 - 0.75 * smoothstep(0.2, 1.15, u.length())) * heat
-				st.set_color(Color8(EMBER * 16, roundi(warm * 255.0), 0))
-				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(c.x + u.x * h.x, y, c.y + u.y * h.y))
-
 static func _plain(plates: Array) -> ArrayMesh:
 	return _plain_into(plates).commit()
 
@@ -162,9 +147,6 @@ static func _detailed(id: String) -> ArrayMesh:
 	var st := _plain_into(PLAIN[DETAILED[id]])
 	var y := DETAIL_Y
 	match id:
-		"plain-vent":
-			_vent(st, Vector2(0.0, 0.46), Vector2(0.42, 0.13), 3)
-			_seam(st, Vector2(0.0, 0.22), Vector2(0.78, 0.012))
 		"plain-hatch":
 			_inset(st, Vector2(0.18, -0.12), Vector2(0.3, 0.26), 3)
 			_flat(st, Vector2(0.18, 0.06), Vector2(0.1, 0.025), y + 0.004, INK)
@@ -192,29 +174,14 @@ static func _detailed(id: String) -> ArrayMesh:
 				_bar(st, Vector2(-0.36 + i * 0.16, 0.5), 0.1, 0.035, 1.0, y, 8)
 			_flat(st, Vector2(0.38, -0.5), Vector2(0.16, 0.025), y, 2)
 			_flat(st, Vector2(0.32, -0.42), Vector2(0.1, 0.02), y, 3)
-		"plain-slots":
-			for s in [-1.0, 1.0]:
-				_vent(st, Vector2(s * 0.42, 0.0), Vector2(0.1, 0.36), 6)
-			_seam(st, Vector2(0.0, 0.0), Vector2(0.012, 0.5))
 		"plain-handle":
 			_ring(st, Vector2.ZERO, Vector2(0.5, 0.5), 0.012, 4)
 			_inset(st, Vector2(0.0, 0.3), Vector2(0.16, 0.06), 4)
 			_flat(st, Vector2(0.0, 0.3), Vector2(0.12, 0.015), y + 0.004, 2)
-		"split-vent":
-			_vent(st, Vector2(0.41, 0.0), Vector2(0.2, 0.5), 7)
-			for s in [-1.0, 1.0]:
-				_flat(st, Vector2(-0.41, s * 0.62), Vector2(0.025, 0.025), y, 2)
-		"split-slots":
-			for s in [-1.0, 1.0]:
-				_vent(st, Vector2(s * 0.41, 0.5), Vector2(0.22, 0.1), 2)
-				_flat(st, Vector2(s * 0.41, -0.62), Vector2(0.025, 0.025), y, 2)
 		"split-handle":
 			for s in [-1.0, 1.0]:
 				_inset(st, Vector2(s * 0.2, 0.0), Vector2(0.05, 0.16), 4)
 				_seam(st, Vector2(s * 0.41, s * 0.4), Vector2(0.37, 0.012))
-		"quad-vent":
-			_vent(st, Vector2(0.41, 0.41), Vector2(0.22, 0.22), 4)
-			_vent(st, Vector2(-0.41, -0.41), Vector2(0.22, 0.22), 4)
 		"quad-bolts":
 			for c in [Vector2(0.41, 0.41), Vector2(0.41, -0.41), Vector2(-0.41, 0.41), Vector2(-0.41, -0.41)]:
 				for s in [-1.0, 1.0]:
@@ -232,33 +199,7 @@ static func _detailed(id: String) -> ArrayMesh:
 			_flat(st, Vector2(-0.2, -0.04), Vector2(0.1, 0.025), y + 0.004, INK)
 			for i in 3:
 				_flat(st, Vector2(0.4, -0.36 + i * 0.14), Vector2(0.14, 0.025), y, 4)
-		"vent-a":
-			_vent(st, Vector2.ZERO, Vector2(0.5, 0.34), 5)
-		"vent-b":
-			for s in [-1.0, 1.0]:
-				_vent(st, Vector2(s * 0.27, 0.0), Vector2(0.2, 0.46), 7)
-		"vent-c":
-			_inset(st, Vector2.ZERO, Vector2(0.52, 0.52), 3)
-			for i in 4:
-				for j in 4:
-					_flat(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24), Vector2(0.08, 0.08), y + 0.004, 4)
-					var near := 1.0 - Vector2(i - 1.5, j - 1.5).length() * 0.25
-					_ember(st, Vector2((i - 1.5) * 0.24, (j - 1.5) * 0.24 - 0.02), Vector2(0.08, 0.06), y + 0.006, near)
 	return st.commit()
-
-## A small grille sunk into a plate: a rim, a dark well and `slats` bars across it.
-static func _vent(st: SurfaceTool, c: Vector2, h: Vector2, slats: int) -> void:
-	var y := DETAIL_Y
-	_flat(st, c, h + Vector2(0.05, 0.05), y, INK)
-	_flat(st, c, h + Vector2(0.035, 0.035), y + 0.002, 3)
-	_ember(st, c, h, y + 0.004)
-	var pitch := h.y * 2.0 / slats
-	for i in slats:
-		var z := c.y - h.y + (i + 0.5) * pitch
-		_flat(st, Vector2(c.x, z), Vector2(h.x, pitch * 0.26), y + 0.006, 1)
-		_flat(st, Vector2(c.x, z - pitch * 0.16), Vector2(h.x, pitch * 0.08), y + 0.008, 2)
-	if h.x > 0.3:
-		_flat(st, c, Vector2(0.02, h.y), y + 0.01, 3)
 
 static func _inset(st: SurfaceTool, c: Vector2, h: Vector2, paint: int) -> void:
 	_flat(st, c, h + Vector2(0.016, 0.016), DETAIL_Y, INK)
@@ -325,7 +266,7 @@ static func crusher_pad(count: int) -> ArrayMesh:
 		_flat(st, Vector2(0, z), Vector2(1.94, 0.93), y + 0.002, 2)
 		for s in [-1.0, 1.0]:
 			_flat(st, Vector2(s * 2.24, z), Vector2(0.16, 0.7), y, INK)
-			_ember(st, Vector2(s * 2.24, z), Vector2(0.13, 0.67), y + 0.001, 0.55)
+			_flat(st, Vector2(s * 2.24, z), Vector2(0.13, 0.67), y + 0.001, 6)
 			for g in 7:
 				_flat(st, Vector2(s * 2.24, z - 0.6 + g * 0.2), Vector2(0.13, 0.06), y + 0.002, 1)
 	_meshes[key] = st.commit()
