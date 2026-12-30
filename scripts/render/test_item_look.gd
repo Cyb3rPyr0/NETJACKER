@@ -1,5 +1,5 @@
 extends RefCounted
-## What a pickup or a shop item looks like: 3D for everything that has a model, a chip sprite for the rest. `item_id` is the weapon or implant id.
+## What a pickup or a shop item looks like: a chip model for anything without one of its own. `item_id` is the weapon or implant id.
 
 const Pickups := preload("res://scripts/render/test_pickup_models.gd")
 const Models := preload("res://scripts/render/test_weapon_models.gd")
@@ -8,7 +8,6 @@ const SHOWN_LENGTH: float = 1.35
 ## How far a pair of guns turns away from side-on.
 const PAIR_TURN: float = deg_to_rad(30.0)
 const PartLook := preload("res://scripts/render/robot/part_look.gd")
-const Prop := preload("res://scripts/render/test_prop_sprite.gd")
 
 static func build(kind: String, item_id: String = "") -> Node3D:
 	if kind == "weapon" and Models.has(item_id):
@@ -19,7 +18,7 @@ static func build(kind: String, item_id: String = "") -> Node3D:
 		return Pickups.chip(item_id)
 	if Pickups.MODELS.has(kind):
 		return Pickups.build(kind)
-	return Prop.make("chip", 0.014, 0.0)
+	return Pickups.chip("surge_coil")
 
 ## Side-on and tipped up, so the camera above sees the profile.
 static func _weapon(weapon_id: String) -> Node3D:

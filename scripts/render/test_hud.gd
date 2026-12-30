@@ -29,7 +29,7 @@ const GUNS: Dictionary = {
 }
 
 const MARGIN: int = 20
-const HEART_SIZE: float = 40.0
+const HEART_SIZE: float = 44.0
 ## Hearts wrap onto another row after this many, and shrink past two rows.
 const HEARTS_PER_ROW: int = 8
 ## Messages sit above the weapon panel, which reaches the middle of the screen.
@@ -83,6 +83,7 @@ var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
 var _data_label: Label
+var _coin_label: Label
 ## In the workshop the data count is what is stored. In a run it is what is carried.
 var _data_home := false
 var _summary_panel: PanelContainer
@@ -162,6 +163,7 @@ func set_touch(on: bool) -> void:
 	_docks[_status_panel] = [Control.PRESET_TOP_LEFT, MARGIN, TOUCH_LIST_DROP] if on else [Control.PRESET_BOTTOM_RIGHT, MARGIN, 0.0]
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on else HORIZONTAL_ALIGNMENT_RIGHT
 	_status_panel.queue_redraw()
+	_weapon_panel.queue_redraw()
 	_gun.custom_minimum_size.x = 84.0 if on else 124.0
 	for panel in [_weapon_panel, _status_panel]:
 		_place(panel)
@@ -304,6 +306,7 @@ func set_data_home(home: bool) -> void:
 	_build()
 	_data_home = home
 	_data_label.text = ""
+	_coin_label.text = ""
 	_on_data()
 
 func _on_data() -> void:
@@ -312,6 +315,10 @@ func _on_data() -> void:
 	if _data_label.text != "" and _data_label.text != now:
 		_pop(_data_label)
 	_data_label.text = now
+	var coin := str(Run.records.netcoin if _data_home else Run.netcoin)
+	if _coin_label.text != "" and _coin_label.text != coin:
+		_pop(_coin_label)
+	_coin_label.text = coin
 
 func _on_keys(keys: int) -> void:
 	_build()
@@ -568,25 +575,32 @@ func _build_vitals(root: Control) -> void:
 	scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scrap.add_theme_constant_override("separation", 8)
 	plate.add_child(scrap)
-	scrap.add_child(Art.icon(Art.SCRAP, 34.0))
+	scrap.add_child(Art.icon(Art.SCRAP, 38.0))
 	_scrap_label = Art.slant("0", 26, Art.GOLD)
 	_scrap_label.custom_minimum_size = Vector2(44, 0)
 	_scrap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	scrap.add_child(_scrap_label)
-	scrap.add_child(Art.icon(Art.KEY, 34.0))
+	scrap.add_child(Art.icon(Art.KEY, 38.0))
 	_key_label = Art.slant("", 26, Art.GOLD)
 	_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_key_label.custom_minimum_size = Vector2(36, 0)
 	scrap.add_child(_key_label)
-	scrap.add_child(Art.icon(Art.DATA, 34.0))
+	scrap.add_child(Art.icon(Art.DATA, 38.0))
 	_data_label = Art.slant("", 26, Art.VIOLET)
 	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_data_label.custom_minimum_size = Vector2(40, 0)
 	scrap.add_child(_data_label)
+	scrap.add_child(Art.icon(Art.NETCOIN, 38.0))
+	_coin_label = Art.slant("", 26, Art.MINT)
+	_coin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	scrap.add_child(_coin_label)
+	column.draw.connect(func() -> void: Art.backing(column, Rect2(-10, -10, column.size.x + 34, column.size.y + 18), 26.0, MARGIN))
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
 func _build_weapon(root: Control) -> void:
 	var panel := Art.group(6.0, 4.0, 14.0)
 	panel.draw.connect(func() -> void:
+		Art.backing(panel, Rect2(-8, -6, panel.size.x + 26, panel.size.y + 12), 22.0, 0.0 if HudKey.touch else MARGIN)
 		var y := panel.size.y - 4.0
 		Art.fade(panel, Vector2(0, y - 2), Vector2(panel.size.x, 6), Art.INK)
 		Art.fade(panel, Vector2(0, y), Vector2(panel.size.x, 2), Art.CYAN)

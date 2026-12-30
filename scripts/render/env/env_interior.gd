@@ -60,7 +60,11 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 	parent.add_child(root)
 	var free: Array[Vector2i] = SIDES.filter(func(side: Vector2i) -> bool: return not doors.any(func(door: Dictionary) -> bool: return door.dir == side))
 	if Special.has(biome, theme):
+		Special.outline = outline
+		Special.doors = doors
 		Special.build(root, biome, theme, free, solid, lamps)
+		if theme == "challenge" and not outline.is_empty():
+			EnvBiome.Layout.build(root, biome, outline, doors, solid, seed_value, true, true)
 		if theme == "boss" and not outline.is_empty():
 			EnvBiome.Layout.build(root, biome, outline, doors, solid, seed_value, true)
 		return solid

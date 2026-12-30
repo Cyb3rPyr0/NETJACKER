@@ -4,7 +4,7 @@ extends RefCounted
 
 const PATH := "user://stats.cfg"
 const COUNTS: Array[String] = [
-	"runs", "wins", "deaths", "extracts", "data", "time", "kills", "elites", "bosses", "rooms", "visited", "clean",
+	"runs", "wins", "deaths", "extracts", "data", "netcoin", "time", "kills", "elites", "bosses", "rooms", "visited", "clean",
 	"scrap", "spent", "weapons", "cybernetics", "props", "shots", "dodges", "pulses", "damage",
 ]
 const RECORDS: Array[String] = ["best_kills", "best_rooms", "best_scrap", "fastest_win"]

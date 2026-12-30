@@ -1,5 +1,5 @@
 extends Node3D
-## The 3D body of an enemy, built for one floor. Enemies without one keep the old look.
+## The 3D body of an enemy, built for one floor.
 ## Models face +Z. Moving parts are named in the file and posed here.
 
 const SHADER: Shader = preload("res://scripts/render/test_enemy.gdshader")
@@ -90,7 +90,7 @@ var _crouch := 0.0
 var _dead := -1.0
 var _turned := false
 
-## A body for this kind of enemy, or null when there is none. `biome` asks for one floor's variant.
+## A body for this kind of enemy. Floors without one use the Forge body. `biome` asks for one floor's variant.
 static func make(what: String, biome: String = "") -> Node3D:
 	if biome == "":
 		biome = EnvPanels.biome

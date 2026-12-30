@@ -7,7 +7,7 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 
 const HOLOGRAM: Shader = preload("res://scripts/render/hub_hologram.gdshader")
 
-## The plan is painted to match in assets/textures/hub-floor.png: garage west, ops east, lounge beyond.
+## The plan is painted to match in assets/textures/hub-floor.webp: garage west, ops east, lounge beyond.
 const OUTLINE: Array[Vector2] = [
 	Vector2(-3.0, -12.0), Vector2(3.0, -12.0), Vector2(3.0, -9.0), Vector2(10.0, -9.0),
 	Vector2(10.0, -5.0), Vector2(15.0, -5.0), Vector2(17.0, -3.0), Vector2(17.0, 5.0),

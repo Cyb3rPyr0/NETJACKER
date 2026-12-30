@@ -2,10 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/shop_stock.gd" id="1_stock"]
 [ext_resource type="Script" path="res://scripts/data/shop_item_data.gd" id="2_item"]
-[ext_resource type="Texture2D" path="res://assets/sprites/heart.png" id="3_heart"]
 [ext_resource type="Resource" path="res://data/cybernetics/surge_coil.tres" id="6_surge"]
-[ext_resource type="Texture2D" path="res://assets/sprites/props/chip.png" id="7_chip"]
-[ext_resource type="Texture2D" path="res://assets/ui/hud/health_module.png" id="8_module"]
 [ext_resource type="Resource" path="res://data/weapons/revolver.tres" id="w_revolver"]
 [ext_resource type="Resource" path="res://data/weapons/shotgun.tres" id="w_shotgun"]
 [ext_resource type="Resource" path="res://data/weapons/dual_pistols.tres" id="w_dual_pistols"]
@@ -52,7 +49,6 @@ kind = 0
 display_name = "Heart"
 price = 4
 heal_amount = 2
-icon = ExtResource("3_heart")
 
 [sub_resource type="Resource" id="Resource_half"]
 script = ExtResource("2_item")
@@ -60,7 +56,6 @@ kind = 0
 display_name = "Half Heart"
 price = 2
 heal_amount = 1
-icon = ExtResource("3_heart")
 
 [sub_resource type="Resource" id="Resource_surge"]
 script = ExtResource("2_item")
@@ -68,7 +63,6 @@ kind = 2
 display_name = "Surge Coil"
 price = 8
 cybernetic = ExtResource("6_surge")
-icon = ExtResource("7_chip")
 
 [sub_resource type="Resource" id="Resource_module"]
 script = ExtResource("2_item")
@@ -76,7 +70,6 @@ kind = 3
 display_name = "Health Module"
 price = 10
 chance = 0.5
-icon = ExtResource("8_module")
 
 [sub_resource type="Resource" id="Resource_revolver"]
 script = ExtResource("2_item")

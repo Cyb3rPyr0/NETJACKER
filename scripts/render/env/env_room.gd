@@ -70,7 +70,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvBiome.Layout.holes = blocked.duplicate()
 	Tiles.Vault.clear()
 	if biome == "vault":
-		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss"])
+		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss", "challenge"])
 	EnvPanels.Later.Path.clear()
 	if EnvPanels.Later.has(biome):
 		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)

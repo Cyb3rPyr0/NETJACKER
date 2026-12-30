@@ -154,6 +154,7 @@ func _rise() -> void:
 	_body.scale = Vector3(1, 0.05, 1)
 	create_tween().tween_property(_body, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Fx.shock(get_parent(), global_position, HOT, 1.2, 0.3)
+	Fx.sound(get_parent(), "dummy-up", false, -10.0, 0.2)
 
 func _post() -> Vector3:
 	return home + Vector3(0, 0, sin(_along) * rail)

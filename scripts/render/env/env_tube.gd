@@ -16,6 +16,7 @@ const STYLES := 8
 const ROUTES: Dictionary = {
 	"shop": [[Vector2(-9, -2), Vector2(9, -2)]],
 	"item": [[Vector2(-7, -9), Vector2(-7, 9)], [Vector2(7, -9), Vector2(7, 9)]],
+	"challenge": [[Vector2(-7, -11), Vector2(-7, 11)], [Vector2(7, -11), Vector2(7, 11)]],
 	"boss": [[Vector2(-13, -13), Vector2(-13, 9), Vector2(17, 9)], [Vector2(13, -13), Vector2(13, 13)]],
 }
 

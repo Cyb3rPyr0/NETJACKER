@@ -1,6 +1,6 @@
 extends "res://scripts/render/test_hub.gd"
 ## The two rooms off the hideout: the archive of finished runs and the armoury's firing range.
-## Each floor is painted to match in assets/textures/<room>-floor.png.
+## Each floor is painted to match in assets/textures/<room>-floor.webp.
 
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Hologram := preload("res://scripts/render/robot/hologram.gd")

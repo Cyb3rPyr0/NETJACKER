@@ -5,8 +5,8 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://scripts/render/env/env_tiles.gdshader")
 const ATLAS: Dictionary = {
-	"clinic": preload("res://assets/textures/clinic-floor.png"),
-	"vault": preload("res://assets/textures/vault-floor.png"),
+	"clinic": preload("res://assets/textures/clinic-floor.webp"),
+	"vault": preload("res://assets/textures/vault-floor.webp"),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Guide := preload("res://scripts/render/env/env_guide.gd")
@@ -95,6 +95,11 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 			var far: float = (cells[cell] as Vector2).length()
 			if far < 8.5:
 				laid[cell] = [9 if far > 6.5 else 5, 0, true]
+	elif biome == "clinic" and theme == "challenge":
+		for cell in cells:
+			var far: float = (cells[cell] as Vector2).length()
+			if far < 7.0 or EnvFloor.on_path(cells[cell], doors, middle):
+				laid[cell] = [9 if far > 5.0 else 5, 0, true]
 	elif biome == "clinic" and theme == "shop":
 		for cell in cells:
 			if absf(cells[cell].x) < 7.0 and cells[cell].y > -1.0 and cells[cell].y < 4.0:
@@ -175,7 +180,7 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 	for lamp in lamps:
 		var at := Vector2(lamp.at.x, lamp.at.z)
 		var cell := Vector2i(((at - bounds.position) / step).floor())
-		if not whole.has(cell) or (guided and Guide.touches(cells[cell], step * 0.5)):
+		if not whole.has(cell) or (theme == "challenge" and at.length() < 6.0) or (guided and Guide.touches(cells[cell], step * 0.5)):
 			continue
 		var st: SurfaceTool = chunks[Vector2i(cell.x / 4, cell.y / 4)]
 		var c: Vector2 = cells[cell]

@@ -10,7 +10,6 @@ const PARTS_DIR: String = "res://data/parts"
 const PART_SHARE: float = 0.45
 ## Share of the remaining picks that are weapons. The rest are chips and cybernetics.
 const WEAPON_SHARE: float = 0.65
-const WEAPON_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 
 @export var weapons: Array[WeaponData] = []
 ## Extra cybernetics to offer, on top of any files found in data/cybernetics/.
@@ -30,7 +29,6 @@ func list_items() -> Array[Dictionary]:
 			"display_name": weapon.display_name,
 			"description": _weapon_text(weapon),
 			"data": weapon,
-			"icon": WEAPON_ICON,
 		})
 	for chip: Resource in _load_dir(CHIPS_DIR) + _load_dir(PARTS_DIR):
 		if chip == null:
@@ -40,7 +38,6 @@ func list_items() -> Array[Dictionary]:
 			"display_name": str(chip.get("display_name")),
 			"description": str(chip.get("description")),
 			"data": chip,
-			"icon": WEAPON_ICON,
 		})
 	for cyber: Resource in _all_cybernetics():
 		if cyber == null:
@@ -56,7 +53,6 @@ func list_items() -> Array[Dictionary]:
 			"display_name": title,
 			"description": detail,
 			"data": cyber,
-			"icon": WEAPON_ICON,
 		})
 	return items
 

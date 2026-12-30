@@ -234,6 +234,7 @@ func _cell(item: Resource, caption: String = "", side: float = 50.0) -> Button:
 			Art.ring(cell, box, Color(Art.CYAN, 0.45), 1.5))
 	cell.set_meta("item", item)
 	cell.pressed.connect(_detail.bind(item))
+	cell.pressed.connect(func() -> void: preload("res://scripts/render/test_sfx.gd").cue(self, "ui-select", -8.0))
 	_cells.append(cell)
 	return cell
 
@@ -327,7 +328,7 @@ func _pose(weapon_id: String, chips: Array) -> void:
 	if _body == null:
 		_body = Body.new()
 		_view.add_child(_body)
-		_body.set_tint(Color(1.15, 1.15, 1.2) if Body.ROBOT else Color(1.7, 1.7, 1.8))
+		_body.set_tint(Color(1.15, 1.15, 1.2))
 		_body.face(Vector2(0.45, 1.0))
 		_body.set("_yaw", _body.get("_target_yaw"))
 	var worn := Parts.worn(chips)

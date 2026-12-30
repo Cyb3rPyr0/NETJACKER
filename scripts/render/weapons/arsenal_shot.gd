@@ -262,10 +262,11 @@ func _strike(n: Node3D) -> bool:
 		"disc", "chakram":
 			K.hit(n, damage, dir, push)
 			_spark(n)
-			Fx.Sfx.cue(host, "hit-blade", -8.0, 1.2, 0.1, 0.06)
+			Fx.Sfx.cue(host, "hit-disc" if kind == "disc" else "hit-blade", -8.0, 1.0 if kind == "disc" else 1.2, 0.1, 0.06)
 			return false
 		"bolt":
 			_spark(n)
+			Fx.Sfx.cue(host, "hit-bolt", -7.0, 1.0, 0.08)
 			if not K.hit(n, damage if K.gives(n) else damage * 1.5, dir, 0.0) and K.gives(n):
 				_grab(n, 9.0)
 				return true
@@ -284,6 +285,7 @@ func _strike(n: Node3D) -> bool:
 			return true
 		"toast":
 			_spark(n)
+			Fx.Sfx.cue(host, "hit-toast", -8.0, 1.0, 0.1)
 			Fx.chunks(host, _look.global_position, Color(0.8, 0.55, 0.25), 5, 4.0, 0.15)
 			if not K.hit(n, damage, dir, push):
 				var s = K.status(n)
@@ -311,6 +313,7 @@ func _meet(w: Dictionary) -> void:
 			_fizzle()
 		"chakram", "harpoon":
 			_spark(null)
+			Fx.Sfx.cue(host, "ricochet" if kind == "chakram" else "hit-spear", -10.0, 1.0, 0.1)
 			_turn_back()
 		"disc" when bounces > 0:
 			bounces -= 1
@@ -322,16 +325,16 @@ func _meet(w: Dictionary) -> void:
 				dir = K.off(global_position, t.global_position).normalized()
 			_struck.clear()
 			_spark(null)
-			Fx.Sfx.cue(host, "bounce", -9.0, 1.2, 0.1, 0.08)
+			Fx.Sfx.cue(host, "ricochet", -10.0, 1.0, 0.1, 0.08)
 		"bolt":
 			_spark(null)
-			Fx.Sfx.cue(host, "wall-hit", -9.0, 0.9)
+			Fx.Sfx.cue(host, "bolt-stick", -9.0, 1.0, 0.1)
 			_stick(1.0)
 		_:
 			_spark(null)
 			if kind == "toast":
 				Fx.chunks(host, _look.global_position, Color(0.8, 0.55, 0.25), 5, 4.0, 0.15)
-			Fx.Sfx.cue(host, "wall-hit", -10.0, 1.0, 0.15, 0.08)
+			Fx.Sfx.cue(host, "hit-toast" if kind == "toast" else "wall-hit", -10.0, 1.0, 0.15, 0.08)
 			_end()
 
 func _stick(t: float) -> void:
@@ -342,6 +345,7 @@ func _stick(t: float) -> void:
 
 func _turn_back() -> void:
 	_state = "back"
+	Fx.Sfx.cue(get_parent(), "reel" if kind == "harpoon" else "throw-chakram", -11.0, 1.0 if kind == "harpoon" else 1.2, 0.05, 0.2)
 	_struck.clear()
 	_carry = 0.0
 
@@ -353,6 +357,7 @@ func _return(delta: float) -> void:
 	var to := K.off(global_position, owner_body.global_position)
 	var step := speed * 1.15 * delta
 	if to.length() <= maxf(step, 0.7):
+		Fx.Sfx.cue(get_parent(), "catch", -10.0, 1.0 if kind == "chakram" else 0.8)
 		_end()
 		return
 	dir = to.normalized()
@@ -376,6 +381,8 @@ func _grab(n: Node3D, most: float) -> void:
 		s.pin(0.3, colour)
 	if kind == "harpoon":
 		Fx.Sfx.cue(get_parent(), "pull", -8.0, 1.6)
+	else:
+		Fx.Sfx.cue(get_parent(), "flung", -10.0, 1.2)
 
 ## A bolt carries its target on. A harpoon reels it in.
 func _drag(delta: float) -> void:
@@ -418,6 +425,7 @@ func _drag(delta: float) -> void:
 		if not K.hit(body, damage * 0.5, -to, 0.0) and s != null:
 			s.pin(0.8, colour)
 		Fx.flash(host, global_position, colour, 2.0, 0.15)
+		Fx.Sfx.cue(host, "slam-light", -7.0)
 		_let_go()
 
 func _let_go() -> void:
@@ -434,9 +442,11 @@ func _zap() -> void:
 	var host := get_parent()
 	var at := _look.global_position
 	var list := K.near(K.foes(self), global_position, blast)
+	if not list.is_empty():
+		Fx.Sfx.cue(host, "plasma-zap", -11.0, 1.0, 0.15, 0.25)
 	for n in list.slice(0, 5):
 		var to := K.up(n.global_position, 0.9)
-		Fx.cut(host, at, to, colour, 1.2, 0.18, Fx.BOLT)
+		Fx.cut(host, at, to, colour, 1.2, 0.18, Fx.BOLT, false)
 		Fx.flash(host, to, colour, 1.4, 0.12)
 		K.hit(n, damage, K.off(global_position, n.global_position), 0.0)
 	for n in K.near(K.props(self), global_position, 1.2):
@@ -450,7 +460,7 @@ func _fizzle() -> void:
 	Fx.shock(host, global_position, colour, blast, 0.3)
 	for n in K.near(K.foes(self), global_position, blast * 0.7):
 		K.hit(n, damage * 2.0, K.off(global_position, n.global_position), 120.0)
-	Fx.Sfx.cue(host, "blast-small", -9.0, 1.4)
+	Fx.Sfx.cue(host, "plasma-burst", -7.0)
 	_end()
 
 func _snack(n: Node3D) -> void:
@@ -474,7 +484,7 @@ func _snack(n: Node3D) -> void:
 			K.hit(n, damage, dir, 0.0)
 			K.shove(n, dir, 450.0)
 		"crisps":
-			Fx.Sfx.cue(host, "burn", -7.0)
+			Fx.Sfx.cue(host, "hit-toast", -8.0, 1.3)
 			if not K.hit(n, damage * 0.7, dir, 100.0) and K.status(n) != null:
 				K.status(n).burn(damage * 0.5, 3.0)
 		"bar":
@@ -485,6 +495,7 @@ func _snack(n: Node3D) -> void:
 			if not K.hit(n, damage * 0.7, dir, 0.0) and K.status(n) != null:
 				K.status(n).slow(0.35, 3.5, colour)
 		"ice":
+			Fx.Sfx.cue(host, "shatter-ice", -10.0, 1.2)
 			if not K.hit(n, damage * 0.7, dir, 0.0) and K.status(n) != null:
 				K.status(n).freeze(1.6)
 		"donut":

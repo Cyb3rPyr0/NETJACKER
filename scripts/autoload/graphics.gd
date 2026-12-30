@@ -7,6 +7,7 @@ const SECTION := "graphics"
 const OPTIONS: Dictionary = {
 	"aa": ["ANTI-ALIASING", [0, 2, 4, 8], ["OFF", "2X", "4X", "8X"]],
 	"scale": ["RENDER SCALE", [50, 67, 75, 85, 100], ["50%", "67%", "75%", "85%", "100%"]],
+	"fsr": ["UPSCALING", [0, 1, 2], ["OFF", "FSR 1", "FSR 2"]],
 	"shadows": ["SHADOWS", [0, 1, 2], ["OFF", "LOW", "HIGH"]],
 	"lights": ["ROOM LIGHTS", [0, 1, 2], ["OFF", "FEWER", "ALL"]],
 	"glow": ["GLOW", [false, true], ["OFF", "ON"]],
@@ -23,8 +24,11 @@ const PRESETS: Dictionary = {
 	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
 	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
 }
-const OTHERS: Dictionary = {"brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true}
+const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true}
 const MSAA: Dictionary = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
+const UPSCALERS: Array[Viewport.Scaling3DMode] = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2]
+## Render scale taken when upscaling is switched on at full resolution, where it would do nothing.
+const FSR_SCALE := 75
 ## Nodes that follow these options join one of these groups.
 const LIGHTS_GROUP := "gfx_lights"
 const EFFECTS_GROUP := "gfx_effects"
@@ -39,6 +43,8 @@ static var live: RefCounted
 var mobile := false
 var values: Dictionary = {}
 var _world: Node
+## Whether switching upscaling on lowered the render scale.
+var _lowered := false
 
 func _init(on_mobile: Variant = null) -> void:
 	mobile = is_mobile() if on_mobile == null else bool(on_mobile)
@@ -52,8 +58,10 @@ static func is_mobile() -> bool:
 		return bool(JavaScriptBridge.eval("/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)", true))
 	return false
 
-## Browsers pace frames themselves, and phones are always fullscreen.
+## Browsers pace frames themselves, and phones are always fullscreen. Only the Forward+ renderer has FSR.
 static func offered(key: String) -> bool:
+	if key == "fsr":
+		return RenderingServer.get_current_rendering_method() == "forward_plus"
 	return not (key == "vsync" and (OS.has_feature("web") or OS.has_feature("mobile")))
 
 func defaults() -> Dictionary:
@@ -83,11 +91,21 @@ func preset() -> String:
 	return "CUSTOM"
 
 func use_preset(id: String) -> void:
+	_lowered = false
 	values.merge(PRESETS[id], true)
 
 func step(key: String, by: int) -> void:
 	var choices: Array = OPTIONS[key][1]
 	values[key] = choices[posmod(choices.find(values[key]) + by, choices.size())]
+	if key == "fsr":
+		if values.fsr > 0 and values.scale == 100:
+			values.scale = FSR_SCALE
+			_lowered = true
+		elif values.fsr == 0 and _lowered:
+			values.scale = 100
+			_lowered = false
+	else:
+		_lowered = _lowered and key != "scale"
 
 func shown(key: String) -> String:
 	return OPTIONS[key][2][OPTIONS[key][1].find(values[key])]
@@ -104,8 +122,10 @@ func apply() -> void:
 	if tree == null:
 		return
 	var view := tree.root
-	view.msaa_3d = MSAA[values.aa]
-	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	var fsr: int = values.fsr if offered("fsr") else 0
+	# FSR 2 smooths edges itself.
+	view.msaa_3d = Viewport.MSAA_DISABLED if fsr == 2 else MSAA[values.aa]
+	view.scaling_3d_mode = UPSCALERS[fsr]
 	if not view.size_changed.is_connected(fit_scale):
 		view.size_changed.connect(fit_scale)
 	fit_scale()

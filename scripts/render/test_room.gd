@@ -8,6 +8,7 @@ const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const HatchScript := preload("res://scripts/render/test_hatch.gd")
+const ChallengeScript := preload("res://scripts/render/test_challenge.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const ItemPopup := preload("res://scripts/render/hud/item_popup.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
@@ -17,15 +18,12 @@ const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn"
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
+const FIGHT_MUSIC: Array[String] = ["boss", "miniboss", "challenge"]
 const Foe := preload("res://scripts/render/foes/foe.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
-const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
-const CHARGER_SCENE: PackedScene = preload("res://scenes/render/test_charger.tscn")
-const SHOOTER_SCENE: PackedScene = preload("res://scenes/render/test_shooter.tscn")
-const BEETLE_SCENE: PackedScene = preload("res://scenes/render/test_beetle.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
 const FloorLoader := preload("res://scripts/render/floor_loader.gd")
 const BreakFx := preload("res://scripts/render/test_break_fx.gd")
@@ -42,8 +40,6 @@ const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 ## Rooms with more props than this drop loot less often from each one, so a full room pays about the same.
 const FULL_LOOT_PROPS := 6.0
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
-const HEART_ICON: Texture2D = preload("res://assets/sprites/heart.png")
-const GUN_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 const DOOR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SPIDER_COUNT: int = 3
 const DRONE_COUNT: int = 2
@@ -127,6 +123,8 @@ var _stands: Array[Dictionary] = []
 var _reroll_dismissed: bool = false
 ## Shop hatches in this room, by slot.
 var _hatches: Dictionary = {}
+## Runs the waves of the challenge room the player is in.
+var _challenge: Node3D
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
 ## Debris left by broken props, one holder per room so it is still there on return.
@@ -218,7 +216,7 @@ func _ready() -> void:
 	_intro.closed.connect(_on_intro_closed)
 	_music = MusicScript.new()
 	_music.name = "Music"
-	_music.set("volume_db", -11.0)
+	_music.set("volume_db", -14.0)
 	add_child(_music)
 	_loader = FloorLoader.new()
 	_loader.name = "Loader"
@@ -263,7 +261,7 @@ func _show_main_menu() -> void:
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	$Hud.visible = false
 	_floor_clear_left = -1.0
-	_stop_music()
+	_music.call("play_menu")
 	_menu.call("show_menu")
 
 func _on_menu_start() -> void:
@@ -318,7 +316,7 @@ func _enter_lounge() -> void:
 	$Hud.set_data_home(true)
 	_pause.set("in_lounge", true)
 	_floor_clear_left = -1.0
-	_stop_music()
+	_music.call("play_lounge")
 	_pause.set("run_seed", 0)
 	$Hud.hide_summary()
 	_build_lounge()
@@ -536,6 +534,7 @@ func _next_floor(load_first: bool = false) -> void:
 	_layout = FloorGeneratorScript.generate(rng)
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
+	_play_floor_music()
 	_begin_floor(load_first, func() -> void:
 		_player.call("next_floor")
 		Sfx.cue(self, "floor-start", -6.0, 1.0, 0.0)
@@ -569,7 +568,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	_clear_enemies()
-	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
+	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
 	if not _visited.has(_cell):
 		Run.stats.add("visited")
 	_visited[_cell] = true
@@ -587,6 +586,10 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	$Hud.set_room("%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
+	_play_floor_music()
+	if _challenge != null:
+		_flash(_challenge.call("title"))
+		_prompt_left = 2.0
 	if kind == "boss" and _locked and not _enemies.is_empty():
 		_show_intro(_enemies[0])
 
@@ -678,7 +681,7 @@ func _room_has_fight() -> bool:
 	if _cell == _layout.start_cell:
 		return false
 	var kind: String = _kind_for(_cell)
-	return kind != "item" and kind != "shop" and kind != "cache" and kind != "curse"
+	return not kind in ["item", "shop", "cache", "curse", "challenge"]
 
 func _kind_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -720,7 +723,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		return
 	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
 	var pack := Vector3.INF
-	for id in FoeData.pick(_biome, rng, (3.0 if kind == "challenge" else 0.0) + FoeData.budget_extra(_depth())):
+	for id in FoeData.pick(_biome, rng, FoeData.budget_extra(_depth())):
 		if old.has(id):
 			_spawn_group(old[id], id.capitalize(), 1, outline, rng, spots)
 			continue
@@ -735,7 +738,60 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 			enemy.global_position = _enemy_spot(outline, rng, spots)
 		adopt_enemy(enemy)
 	Sfx.later(self, 0.35, "fight-start", -9.0)
-	if kind == "challenge" or rng.randf() < 0.34:
+	if rng.randf() < 0.34:
+		_make_one_elite()
+
+## A challenge room waits empty until its trigger is used.
+func _spawn_challenge(seed_value: int) -> void:
+	var done := _cleared.has(_cell)
+	var hatch := _shop_hatch(0, _middle, done)
+	if done:
+		return
+	_challenge = ChallengeScript.new() as Node3D
+	add_child(_challenge)
+	_challenge.global_position = _middle
+	_challenge.call("setup", self, _biome, hatch, seed_value)
+	_content.append(_challenge)
+	_stands.append({"node": _challenge, "kind": "challenge", "verb": _challenge.call("verb"), "reach": ChallengeScript.REACH})
+
+func _start_challenge(stand: Dictionary) -> void:
+	_stands.erase(stand)
+	_locked = true
+	_slam_wait = SLAM_WAIT
+	_fight_started_msec = Time.get_ticks_msec()
+	_fight_hurt = false
+	_fight_health = int(_player.get("health"))
+	_play_floor_music()
+	_challenge.call("start")
+
+## Open floor for a wave's enemy, well away from the player.
+func _wave_spot(rng: RandomNumberGenerator, spots: Array[Vector3]) -> Vector3:
+	var at := _enemy_spot(_debris_outline, rng, spots)
+	if at != _middle:
+		return at
+	at = FoeFx.spot(self, _player.global_position, 4.0, 8.0, 1.5)
+	spots[-1] = at
+	return at
+
+func _spawn_wave(ids: Array[String], spots: Array[Vector3], elite: bool) -> void:
+	# Every enemy of the last wave is dead, so the elite comes from this one.
+	_enemies.clear()
+	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
+	for i in ids.size():
+		var id := ids[i]
+		if old.has(id):
+			var made: Node3D = (old[id] as PackedScene).instantiate() as Node3D
+			add_child(made)
+			made.global_position = spots[i]
+			adopt_enemy(made)
+			continue
+		var enemy: Node3D = Foe.make(id)
+		add_child(enemy)
+		enemy.global_position = spots[i]
+		if FoeData.FOES[id].has("pack"):
+			enemy.set("minion", ids.find(id) < i)
+		adopt_enemy(enemy)
+	if elite:
 		_make_one_elite()
 
 ## Floors behind this one in the run.
@@ -822,16 +878,11 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy.get("elite") == true:
 		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
-		if Run.rng.randf() < 0.35:
-			_spawn_pickup(enemy.global_position + Vector3(-0.2, 0, 0.4), "ammo", 1)
 	if Run.rng.randf() < ENEMY_KEY_CHANCE:
 		_spawn_pickup(enemy.global_position + Vector3(0.2, 0, -0.4), "key", 1)
 
 func _drop_kind(drop: Dictionary) -> String:
-	var scene: PackedScene = drop.get("scene") as PackedScene
-	if scene != null and str(scene.resource_path).contains("heart"):
-		return "health"
-	return "scrap"
+	return str(drop.get("kind", "scrap"))
 
 func _enemy_spot(outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> Vector3:
 	var bounds := _outline_bounds(outline)
@@ -905,7 +956,7 @@ func _physics_process(delta: float) -> void:
 	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
-	if _locked and _enemies_down():
+	if _locked and _enemies_down() and (_challenge == null or _challenge.call("step", delta)):
 		_locked = false
 		_cleared[_cell] = true
 		_on_room_cleared()
@@ -1038,6 +1089,7 @@ func _on_died() -> void:
 	if _floor_clear_left >= 0.0 or not _ended.is_empty():
 		return
 	_end_run(false)
+	_music.call("fade_out", 1.5)
 	_death_left = 1.8
 
 func _on_room_cleared() -> void:
@@ -1045,6 +1097,7 @@ func _on_room_cleared() -> void:
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
 	Run.stats.add("rooms")
+	_play_floor_music()
 	Sfx.later(self, 1.1 if kind == "boss" else 0.3, "victory" if kind == "boss" else "room-clear", -4.0 if kind == "boss" else -7.0)
 	if kind == "boss":
 		Run.stats.add("bosses")
@@ -1080,6 +1133,14 @@ func _on_room_cleared() -> void:
 			var prize: Array = _roll(1)
 			if not prize.is_empty():
 				_spawn_item(_middle, prize[0])
+			var coin: Vector3 = _middle + Vector3(0, 0, 1.5)
+			for way: Vector3 in [Vector3(0, 0, 1.5), Vector3(1.6, 0, 0), Vector3(-1.6, 0, 0), Vector3(0, 0, -1.5)]:
+				coin = _middle + way
+				if debris_fits(coin + way * 0.4) and debris_fits(coin):
+					break
+			_spawn_pickup(coin, "netcoin", Records.challenge_coin(_depth()))
+			_flash("CHALLENGE COMPLETE")
+			_prompt_left = 2.2
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
@@ -1089,8 +1150,6 @@ func _on_room_cleared() -> void:
 			_spawn_pickup(_middle, "scrap", 4)
 			if Run.rng.randf() < 0.35:
 				_spawn_pickup(_middle + Vector3(0.8, 0, 0), "container", 1)
-			elif Run.rng.randf() < 0.4:
-				_spawn_pickup(_middle + Vector3(0.8, 0, 0), "shield", 1)
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
@@ -1125,7 +1184,9 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_cache(saved)
 	elif kind == "curse":
 		_spawn_curse(saved)
-	if kind != "shop" and kind != "item" and kind != "cache" and kind != "curse":
+	elif kind == "challenge":
+		_spawn_challenge(seed_value)
+	if not kind in ["shop", "item", "cache", "curse", "challenge"]:
 		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
 	_spawn_breakables(saved)
@@ -1599,8 +1660,6 @@ func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
 	var drops: Array = BREAK_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(at, _drop_kind(drop), int(drop.get("amount", 1)))
-	if Run.rng.randf() < 0.18:
-		_spawn_pickup(at + Vector3(0.4, 0, 0), "ammo", 1)
 
 func _spawn_item_room(saved: Dictionary) -> void:
 	var choices: Array = saved.get("choices", [])
@@ -1850,6 +1909,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
+	if stand_kind == "challenge":
+		return node.call("prompt")
 	if stand_kind in ["hub", "bench", "assembly"]:
 		return str(stand.name).to_upper()
 	if stand_kind in ["archive", "showcase", "armoury"]:
@@ -1910,6 +1971,8 @@ func _use_stand(stand: Dictionary) -> void:
 	if stand_kind == "hub":
 		$Hud.set_messages_shown(false)
 		_notice.open(str(stand.name))
+	elif stand_kind == "challenge":
+		_start_challenge(stand)
 	elif stand_kind == "shop":
 		_buy(stand)
 	elif stand_kind == "merchant":
@@ -2022,11 +2085,14 @@ func _reveal(item: Dictionary) -> void:
 	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
 	if _layout != null:
 		_refresh_map()
+	_hush()
+	_popup.open(item)
+
+func _hush() -> void:
 	_prompt_left = 0.0
 	$Hud.show_prompt("")
 	$Hud.set_messages_shown(false)
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
-	_popup.open(item)
 
 func _on_popup_closed() -> void:
 	if not _on_main_menu and not _pause.visible:
@@ -2069,7 +2135,13 @@ func _make_portal(title: String, at: Vector3, instant: bool, quiet: bool) -> Nod
 
 func _home_note() -> String:
 	var kept := Run.data + _loose_data()
-	return "EXTRACT\nKEEP %d DATA" % kept if kept > 0 else "EXTRACT"
+	var coin := Run.netcoin + _loose_data(false, "netcoin")
+	var note := "EXTRACT"
+	if kept > 0:
+		note += "\nKEEP %d DATA" % kept
+	if coin > 0:
+		note += "\nKEEP %d NETCOIN" % coin
+	return note
 
 ## The open floor nearest the far side of the arena that fits the portals.
 func _portal_spot(pair: bool) -> Vector3:
@@ -2133,6 +2205,7 @@ func _check_portal() -> void:
 	Sfx.cue(self, "portal-enter", -4.0, 1.0, 0.0)
 	# Data left lying in the arena comes along.
 	Run.add_data(_loose_data(true))
+	Run.add_netcoin(_loose_data(true, "netcoin"))
 	if onward:
 		_next_floor(true)
 		return
@@ -2140,10 +2213,10 @@ func _check_portal() -> void:
 	_end_run(_floors_left().is_empty(), true)
 	_floor_clear_left = 2.0
 
-func _loose_data(take: bool = false) -> int:
+func _loose_data(take: bool = false, kind: String = "data") -> int:
 	var sum := 0
 	for node in _content:
-		if node != null and is_instance_valid(node) and node.get_script() == PickupScript and node.get("kind") == "data" and not node.get("taken"):
+		if node != null and is_instance_valid(node) and node.get_script() == PickupScript and node.get("kind") == kind and not node.get("taken"):
 			sum += int(node.get("amount"))
 			if take:
 				node.set("taken", true)
@@ -2155,6 +2228,20 @@ func on_data_taken(amount: int) -> void:
 	_prompt_left = 2.5
 	if _home != null and is_instance_valid(_home):
 		_home.call("retitle", _home_note())
+	if not Run.records.met_data and not _in_lounge and not _on_main_menu and _death_left < 0.0 and not _popup.is_open():
+		Run.records.meet_data()
+		_hush()
+		_popup.open_data(amount)
+
+func on_netcoin_taken(amount: int) -> void:
+	_flash("+%d NETCOIN    EXTRACT TO KEEP IT" % amount)
+	_prompt_left = 2.5
+	if _home != null and is_instance_valid(_home):
+		_home.call("retitle", _home_note())
+	if not Run.records.met_netcoin and not _in_lounge and not _on_main_menu and _death_left < 0.0 and not _popup.is_open():
+		Run.records.meet_netcoin()
+		_hush()
+		_popup.open_netcoin(amount)
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -2166,13 +2253,10 @@ func _owns_cyber(cyber: Resource) -> bool:
 			return true
 	return false
 
+## The floor's calm track, or its fight track while a boss, miniboss or challenge is on.
 func _play_floor_music() -> void:
 	if _music != null:
-		_music.call("play_location", "floor_1")
-
-func _stop_music() -> void:
-	if _music != null:
-		_music.call("stop_music")
+		_music.call("play_floor", _biome, _locked and _layout != null and _kind_for(_cell) in FIGHT_MUSIC)
 
 ## Logs the run the moment it ends, so quitting during the summary loses nothing.
 func _end_run(won: bool, extracted: bool = false) -> void:
@@ -2182,16 +2266,24 @@ func _end_run(won: bool, extracted: bool = false) -> void:
 	var title := "RUN COMPLETE" if won else ("EXTRACTED" if extracted else "DEAD")
 	if carried > 0:
 		title += "\nDATA %s %d" % ["KEPT" if safe else "LOST", carried]
+	var coin := Run.netcoin
+	if coin > 0:
+		title += "\nNETCOIN %s %d" % ["KEPT" if safe else "LOST", coin]
 	$Hud.show_summary(title)
 	if not Run.stats.active:
 		return
 	var record := Sheet.snapshot(_player)
 	record["data"] = carried
+	record["netcoin"] = coin
 	record["extracted"] = extracted and not won
+	if carried > 0 or coin > 0:
+		Sfx.later(self, 0.6 if safe else 0.9, "data-banked" if safe else "data-lost", -6.0)
 	if safe:
 		Run.stats.add("data", Run.bank_data())
+		Run.stats.add("netcoin", Run.bank_netcoin())
 	else:
 		Run.data = 0
+		Run.netcoin = 0
 	Run.stats.finish("wins" if won else ("extracts" if extracted else "deaths"))
 	var floors: Array = []
 	for biome in _floors_done:
@@ -2241,9 +2333,9 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
 	if not _restoring:
-		var rare: bool = kind in ["data", "key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
+		var rare: bool = kind in ["data", "netcoin", "key", "container", "module"] or (kind == "item" and not item.get("dropped", false))
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
-	if kind in ["key", "container", "module", "shield", "ammo"]:
+	if kind in ["key", "container", "module"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
@@ -2341,6 +2433,7 @@ func _wipe_content() -> void:
 		if node != null and is_instance_valid(node):
 			node.free()
 	_content.clear()
+	_challenge = null
 	_stands.clear()
 	_hatches.clear()
 	$Hud.hush()

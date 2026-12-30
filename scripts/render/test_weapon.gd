@@ -25,10 +25,18 @@ const Arsenal := preload("res://scripts/render/weapons/arsenal.gd")
 const SOUNDS: Dictionary = {
 	"pistol": ["shot-pistol", -5.0, 1.0], "dual_pistols": ["shot-dual", -6.0, 1.0],
 	"rifle": ["shot-rifle", -5.0, 1.0], "ak47": ["shot-ak", -6.0, 1.0],
-	"mac10": ["shot-smg", -9.0, 1.0], "dual_mac10s": ["shot-smg", -10.0, 1.1], "mp5": ["shot-mp5", -8.0, 1.0],
+	"mac10": ["shot-smg", -9.0, 1.0], "dual_mac10s": ["shot-dual-smg", -10.0, 1.0], "mp5": ["shot-mp5", -8.0, 1.0],
 	"revolver": ["shot-revolver", -4.0, 1.0], "desert_eagle": ["shot-eagle", -4.0, 1.0],
 	"shotgun": ["shot-shotgun", -3.0, 1.0],
 	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "energy_blade": ["swing-energy", -6.0, 1.0],
+}
+const HITS: Dictionary = {"battleaxe": "hit-axe", "energy_blade": "hit-energy"}
+## Reload sounds of their own: rl-<name>-out as it starts and rl-<name>-in as it ends.
+const RELOADS: Dictionary = {
+	"railgun": "energy", "arc_caster": "energy", "plasma_cannon": "energy", "smart_smg": "energy",
+	"grenade_launcher": "launcher", "rocket_launcher": "launcher", "harpoon_gun": "launcher",
+	"flamethrower": "tank", "cryo_sprayer": "tank", "crossbow": "bow", "toaster": "toaster",
+	"confetti_cannon": "party", "minigun": "minigun", "double_barrel": "break", "disc_launcher": "disc",
 }
 const HEAVY: Array[String] = ["rifle", "ak47", "mp5", "mac10", "dual_mac10s", "shotgun",
 	"railgun", "minigun", "burst_rifle", "grenade_launcher", "rocket_launcher", "flamethrower", "disc_launcher", "plasma_cannon", "smart_smg", "cryo_sprayer"]
@@ -150,7 +158,10 @@ func _physics_process(delta: float) -> void:
 			ammo = _reload_target
 			ammo_changed.emit(ammo, _capacity())
 			reload_finished.emit()
-			Sfx.cue(self, "reload-heavy-in" if _weapon_id() in HEAVY else "reload-in", -6.0)
+			var done := "reload-heavy-in" if _weapon_id() in HEAVY else "reload-in"
+			if RELOADS.has(_weapon_id()):
+				done = "rl-%s-in" % RELOADS[_weapon_id()]
+			Sfx.cue(self, done, -6.0)
 		return
 	if Input.is_action_just_pressed("reload"):
 		_start_reload()
@@ -273,7 +284,7 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
-	Sfx.cue(self, "hit-blade", -6.0, 0.8 if _weapon_id() == "battleaxe" else 1.0, 0.08)
+	Sfx.cue(self, HITS.get(_weapon_id(), "hit-blade"), -6.0, 1.0, 0.08)
 
 
 func uses_ammo() -> bool:
@@ -298,9 +309,11 @@ func _start_reload() -> void:
 	_reload_time = maxf(_reload_left, 0.01)
 	var id := _weapon_id()
 	var out := "reload-heavy-out" if id in HEAVY else "reload-out"
-	if id == "revolver":
+	if RELOADS.has(id):
+		out = "rl-%s-out" % RELOADS[id]
+	elif id == "revolver":
 		out = "reload-spin"
-	elif id in ["shotgun", "double_barrel"]:
+	elif id == "shotgun":
 		out = "reload-shell"
 	Sfx.cue(self, out, -6.0)
 	reload_started.emit(_reload_left)

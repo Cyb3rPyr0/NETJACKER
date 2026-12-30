@@ -56,6 +56,8 @@ func _size() -> float:
 
 ## `power` is damage per second.
 func burn(power: float, time: float) -> void:
+	if burn_left <= 0.0:
+		Fx.Sfx.cue(foe.get_parent(), "ignite", -11.0, 1.0, 0.1, 0.4)
 	burn_power = maxf(burn_power if burn_left > 0.0 else 0.0, power)
 	burn_left = maxf(burn_left, time)
 
@@ -65,6 +67,8 @@ func stun(time: float, c := ZAP) -> void:
 		return
 	if _immune > 0.0 or frozen:
 		return
+	if hold_left <= 0.0:
+		Fx.Sfx.cue(foe.get_parent(), "stun", -11.0, 1.0, 0.1, 0.3)
 	hold_left = maxf(hold_left, time)
 	_hold_colour = c
 
@@ -121,6 +125,7 @@ func _thaw() -> void:
 		frozen = false
 		chill = 0.0
 		_immune = THAW
+		Fx.Sfx.cue(foe.get_parent(), "shatter-ice", -9.0, 1.0, 0.1, 0.2)
 		if _ice != null:
 			_ice.queue_free()
 			_ice = null

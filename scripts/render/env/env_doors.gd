@@ -5,9 +5,9 @@ extends RefCounted
 ## Built facing the room: x along the wall, y up, z into the room.
 
 ## When two special rooms share a door, the first of these wins.
-const KINDS: Array[String] = ["boss", "cache", "item", "shop"]
+const KINDS: Array[String] = ["boss", "cache", "challenge", "item", "shop"]
 const KEYHOLE := Color("ff4303")
-const LEAVES: Dictionary = {"boss": "boss", "cache": "locked", "item": "item", "shop": "shop"}
+const LEAVES: Dictionary = {"boss": "boss", "cache": "locked", "item": "item", "shop": "shop", "challenge": "boss"}
 static var biome: String = "forge"
 
 ## Inside the shop every door shows what is beyond it, so the way back to a fight is a plain door.
@@ -36,8 +36,8 @@ static func leaf(kind: String) -> ArrayMesh:
 
 static func frame(kind: String) -> ArrayMesh:
 	if EnvPanels.Later.has(biome):
-		return EnvPanels.Later.mesh(biome, "frame-" + kind)
-	var heavy: bool = kind == "boss" or kind == "cache"
+		return EnvPanels.Later.mesh(biome, "frame-" + ("boss" if kind == "challenge" else kind))
+	var heavy: bool = kind in ["boss", "cache", "challenge"]
 	var post: float = 0.24 if heavy else 0.16
 	var parts: Array = []
 	for side in [-1.0, 1.0]:
@@ -68,6 +68,11 @@ static func frame(kind: String) -> ArrayMesh:
 				parts.append([Vector3((i - 2) * 0.36, 2.50, 0.14), Vector3(0.20, 0.20, 0.16), "gunlight", _roll(45.0)])
 			for side in [-1.0, 1.0]:
 				parts.append([Vector3(side * 0.24, 2.32, 0.28), Vector3(0.26, 0.07, 0.04), "orange", _roll(side * 24.0)])
+		"challenge":
+			# One mark for each wave.
+			for i in 3:
+				parts.append([Vector3((i - 1) * 0.42, 2.32, 0.29), Vector3(0.2, 0.2, 0.05), "orange", _roll(45.0)])
+				parts.append([Vector3((i - 1) * 0.4, 0.014, 0.95), Vector3(0.26, 0.03, 0.26), "orange", 45.0])
 		"cache":
 			parts.append([Vector3(0.0, 2.32, 0.30), Vector3(0.34, 0.20, 0.10), "gunlight"])
 			_keyhole(parts, Vector3(0.0, 2.33, 0.36), 0.5)

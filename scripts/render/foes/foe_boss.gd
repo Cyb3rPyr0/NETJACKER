@@ -367,6 +367,7 @@ func _tend() -> void:
 	if alive == 0:
 		_clear_nodes()
 		say("SHIELD DOWN")
+		Fx.Sfx.cue(host, "shield-break", -5.0, 0.8)
 		thump(0.15)
 
 # --- Crucible Titan ---
@@ -1353,6 +1354,7 @@ func a_echo(_o: Dictionary) -> void:
 		ghost.tint = Color(colour, 0.75)
 		ghost.face = Vector2(s[1].x, s[1].z)
 		Fx.add(host, ghost, s[0])
+		sfx("ghost", -11.0, 0.3)
 		Fx.flash(host, s[0] + Vector3.UP * 2.0, colour, 5.0, 0.25)
 		Fx.rise(host, s[0], colour, 1.5, 8)
 		s.append(ghost)

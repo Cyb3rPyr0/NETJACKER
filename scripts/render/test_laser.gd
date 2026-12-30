@@ -7,8 +7,6 @@ const Scale := preload("res://scripts/render/world_scale.gd")
 const Rig := preload("res://scripts/render/test_enemy_model.gd")
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-const ART: String = "res://assets/sprites/laser/"
-const SECTORS: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 const MAX_HEALTH: float = 3.0
 const MOVE_SPEED: float = 55.0
 const FIRE_INTERVAL: float = 2.8
@@ -25,7 +23,6 @@ const KEEP: float = 6.0
 const GLOW := Color(1.0, 0.55, 0.16)
 const MUZZLE_HEIGHT: float = 0.85
 const MUZZLE_REACH: float = 0.46
-const BEAM_COUNT: int = 9
 const BEAM_WIDTH: float = 1.8
 const AIM_WIDTH: float = 0.4
 const SIGHT_GLOW := Color(1.0, 0.22, 0.1)
@@ -40,12 +37,8 @@ var _fire_timer: float = 1.2
 var _charge_left: float = 0.0
 var _beam_left: float = 0.0
 var _aim: Vector3 = Vector3.FORWARD
-var _sprite: Sprite3D
 var _rig: Rig
-var _metal: StandardMaterial3D
-var _glow: Sprite3D
 var _face: Vector2 = Vector2(0.0, 1.0)
-var _shown: String = ""
 var _sight: MeshInstance3D
 var _beam: MeshInstance3D
 var _dot: MeshInstance3D
@@ -58,43 +51,15 @@ var _charge_light: OmniLight3D
 var _beam_spot: SpotLight3D
 var _beam_lights: Array[OmniLight3D] = []
 var _pulling: bool = false
-var _barrel_pixels: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("enemy")
-	_sprite = $Body
 	_rig = Rig.make("laser") as Rig
-	if _rig != null:
-		_sprite.visible = false
-		add_child(_rig)
-	else:
-		_paint_body()
-		_show_facing()
+	add_child(_rig)
 	_build_beams()
 	_build_fx()
 	_player = get_tree().get_first_node_in_group("player") as Node3D
 	_fire_timer = randf_range(0.8, FIRE_INTERVAL)
-
-func _paint_body() -> void:
-	var metal := StandardMaterial3D.new()
-	metal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	metal.alpha_scissor_threshold = 0.5
-	metal.metallic = 0.93
-	metal.roughness = 0.7
-	metal.metallic_specular = 0.22
-	metal.normal_enabled = true
-	metal.emission_enabled = false
-	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	metal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_metal = metal
-	_sprite.material_override = metal
-	_glow = Sprite3D.new()
-	_glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_glow.shaded = false
-	_glow.pixel_size = _sprite.pixel_size
-	_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sprite.add_child(_glow)
 
 func _process(_delta: float) -> void:
 	if _rig == null or _dead:
@@ -102,31 +67,6 @@ func _process(_delta: float) -> void:
 	_rig.face = _face
 	_rig.speed = velocity.length()
 	_rig.charge = 1.0 - clampf(_charge_left / TELEGRAPH, 0.0, 1.0) if _charge_left > 0.0 else 0.0
-
-func _show_facing() -> void:
-	if _sprite == null or _rig != null:
-		return
-	var sector: int = int(round(_face.angle() / (PI / 4.0))) % 8
-	if sector < 0:
-		sector += 8
-	var facing: String = SECTORS[sector]
-	var flip: bool = facing in ["w", "sw", "nw"]
-	if facing == "w":
-		facing = "e"
-	elif facing == "sw":
-		facing = "se"
-	elif facing == "nw":
-		facing = "ne"
-	var key: String = facing + ("f" if flip else "")
-	if key == _shown:
-		return
-	_shown = key
-	_sprite.texture = load(ART + facing + ".png")
-	_sprite.flip_h = flip
-	_metal.albedo_texture = _sprite.texture
-	_metal.normal_texture = load(ART + facing + "_n.png")
-	_glow.texture = load(ART + facing + "_e.png")
-	_glow.flip_h = flip
 
 func _face_move(move: Vector3) -> void:
 	if _rig != null and _player != null and is_instance_valid(_player) and _charge_left <= 0.0 and _beam_left <= 0.0:
@@ -138,7 +78,6 @@ func _face_move(move: Vector3) -> void:
 		_face = Vector2(move.x, move.z).normalized()
 	elif _aim.length() > 0.05:
 		_face = Vector2(_aim.x, _aim.z).normalized()
-	_show_facing()
 
 ## Share of its pace the player's weapons leave it. Zero holds it still.
 var drag := 1.0
@@ -415,85 +354,8 @@ func _muzzle() -> Vector3:
 	return center / float(barrels.size())
 
 func _barrels() -> Array[Vector3]:
-	if _rig != null:
-		_rig.face = Vector2(_aim_dir().x, _aim_dir().z)
-		return _rig.barrels()
-	var points: Array[Vector3] = []
-	var pixels: Array[Vector2] = _glow_pixels()
-	if pixels.size() == BEAM_COUNT:
-		for pixel in pixels:
-			points.append(_pixel_world(pixel))
-		return points
-	return _fallback_barrels()
-
-func _glow_pixels() -> Array[Vector2]:
-	var empty: Array[Vector2] = []
-	if _glow == null or _glow.texture == null:
-		return empty
-	var key: String = _glow.texture.resource_path
-	if _barrel_pixels.has(key):
-		return _barrel_pixels[key]
-	var image: Image = _glow.texture.get_image()
-	if image == null:
-		return empty
-	var found: Array[Vector2] = _find_glows(image)
-	_barrel_pixels[key] = found
-	return found
-
-func _find_glows(image: Image) -> Array[Vector2]:
-	var width: int = image.get_width()
-	var height: int = image.get_height()
-	var seen := PackedByteArray()
-	seen.resize(width * height)
-	var blobs: Array[Vector2] = []
-	for y in range(height):
-		for x in range(width):
-			var index: int = y * width + x
-			if seen[index] == 1:
-				continue
-			var color: Color = image.get_pixel(x, y)
-			if color.a < 0.16 or color.r < 0.31:
-				continue
-			var stack: Array[Vector2i] = [Vector2i(x, y)]
-			seen[index] = 1
-			var sum := Vector2.ZERO
-			var count: int = 0
-			while not stack.is_empty():
-				var cell: Vector2i = stack.pop_back()
-				sum += Vector2(cell)
-				count += 1
-				for step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var next: Vector2i = cell + step
-					if next.x < 0 or next.y < 0 or next.x >= width or next.y >= height:
-						continue
-					var next_index: int = next.y * width + next.x
-					if seen[next_index] == 1:
-						continue
-					var next_color: Color = image.get_pixel(next.x, next.y)
-					if next_color.a < 0.16 or next_color.r < 0.31:
-						continue
-					seen[next_index] = 1
-					stack.append(next)
-			if count >= 4:
-				blobs.append(sum / float(count))
-	blobs.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y or (is_equal_approx(a.y, b.y) and a.x < b.x))
-	return blobs
-
-func _pixel_world(pixel: Vector2) -> Vector3:
-	var texture: Texture2D = _glow.texture
-	var size: Vector2 = texture.get_size()
-	var local_x: float = (pixel.x - size.x * 0.5) * _sprite.pixel_size * _sprite.scale.x
-	var local_y: float = (size.y * 0.5 - pixel.y) * _sprite.pixel_size * _sprite.scale.y
-	if _glow.flip_h:
-		local_x = -local_x
-	var right := Vector3.RIGHT
-	var up := Vector3.UP
-	var cam := get_viewport().get_camera_3d()
-	if cam != null:
-		right = cam.global_transform.basis.x
-		up = cam.global_transform.basis.y
-	return _sprite.global_position + right * local_x + up * local_y
-
+	_rig.face = Vector2(_aim_dir().x, _aim_dir().z)
+	return _rig.barrels()
 func _fallback_barrels() -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	var aim: Vector3 = _aim_dir()
@@ -585,8 +447,6 @@ func _try_beam_hit() -> void:
 func make_elite() -> void:
 	elite = true
 	health = 5.0
-	if _sprite != null:
-		_sprite.scale = Vector3(1.2, 1.2, 1.2)
 	if _rig != null:
 		_rig.scale = Vector3.ONE * 1.2
 

@@ -4,11 +4,6 @@ extends RefCounted
 ## on the only path into the boss, and the reward room is a dead-end side trip.
 
 const FloorLayoutScript = preload("res://scripts/data/floor_layout.gd")
-const COMBAT_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_room.tscn")
-const SHOP_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_shop.tscn")
-const ITEM_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_item.tscn")
-const BOSS_SCENE: PackedScene = preload("res://scenes/rooms/scrapyard_boss.tscn")
-
 const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const MIN_ROOMS: int = 6
 const MAX_ROOMS: int = 9
@@ -19,7 +14,9 @@ const START_SHAPES: Array[String] = ["wide", "small", "octagon"]
 ## Straight shapes with room for three or four doors. Every slanted shape has it.
 const BUSY_SHAPES: Array[String] = ["wide", "small", "t", "plus", "alcove", "notch"]
 ## These rooms always use the shape made for them.
-const OWN_SHAPE: Array[String] = ["shop", "item", "boss", "cache"]
+const OWN_SHAPE: Array[String] = ["shop", "item", "boss", "cache", "challenge"]
+## Rooms a challenge room may branch off, and how often each is favoured. Never the boss or a locked room.
+const CHALLENGE_HOSTS: Dictionary = {"combat": 2, "miniboss": 2, "item": 6, "shop": 4}
 ## Chance that a spare dead end is locked.
 const LOCKED_CHANCE: float = 0.6
 
@@ -84,7 +81,6 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 
 	var layout: Resource = FloorLayoutScript.new()
 	var layout_cells: Array[Vector2i] = []
-	var layout_rooms: Array[PackedScene] = []
 	var kinds: Array[String] = []
 	var seeds: Array[int] = []
 	var shapes: Array[String] = []
@@ -92,23 +88,18 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 		layout_cells.append(cell)
 		seeds.append(rng.randi())
 		if cell == boss:
-			layout_rooms.append(BOSS_SCENE)
 			kinds.append("boss")
 			shapes.append("wide")
 		elif cell == shop:
-			layout_rooms.append(SHOP_SCENE)
 			kinds.append("shop")
 			shapes.append("wide")
 		elif cell == reward:
-			layout_rooms.append(ITEM_SCENE)
 			kinds.append("item")
 			shapes.append("wide")
 		else:
-			layout_rooms.append(COMBAT_SCENE)
 			kinds.append("combat")
 			shapes.append(_pick_shape(rng, cell == start, _open_dirs(cell, occupied), shapes))
 	layout.set("cells", layout_cells)
-	layout.set("rooms", layout_rooms)
 	layout.set("start_cell", start)
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)
@@ -118,7 +109,7 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 	return layout
 
 
-## Turns spare combat rooms into a challenge, locked rooms (kind "cache"), or a miniboss.
+## Turns spare combat rooms into locked rooms (kind "cache"), a miniboss or a cursed room, then adds the challenge room.
 ## The only shop is the one in front of the boss.
 ## At least one ordinary fight stays when the floor has room for it.
 static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary) -> void:
@@ -137,8 +128,6 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 			kinds[locked] = "cache"
 			combat.erase(locked)
 			dead.erase(locked)
-	if combat.size() >= 2 and rng.randf() < 0.55:
-		_assign_side(rng, layout, "challenge", combat, dead, occupied, start)
 	if combat.size() >= 2:
 		var mini_at: int = combat[rng.randi_range(0, combat.size() - 1)]
 		kinds[mini_at] = "miniboss"
@@ -147,6 +136,25 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 	if combat.size() >= 2 and rng.randf() < 0.45:
 		_assign_side(rng, layout, "curse", combat, dead, occupied, start)
 	layout.set("room_kinds", kinds)
+	_assign_challenge(rng, layout, start, occupied)
+
+
+## Every floor gets one challenge room in a new dead end, so it never lies on the way anywhere.
+static func _assign_challenge(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary) -> void:
+	var cells: Array = layout.get("cells")
+	var kinds: Array = layout.get("room_kinds")
+	var spots: Array[Vector2i] = []
+	for i in cells.size():
+		var weight: int = CHALLENGE_HOSTS.get(str(kinds[i]), 0)
+		if weight == 0:
+			continue
+		for direction: Vector2i in DIRECTIONS:
+			var next: Vector2i = cells[i] + direction
+			if not occupied.has(next) and next != start + Vector2i.DOWN and _degree(next, occupied) == 1:
+				for n in weight:
+					spots.append(next)
+	if not spots.is_empty():
+		_branch(rng, layout, "challenge", spots[rng.randi_range(0, spots.size() - 1)], occupied, start)
 
 
 ## Optional rooms only ever sit in a dead end, so nobody has to cross one. With none free, a new one branches off.
@@ -169,10 +177,14 @@ static func _assign_side(rng: RandomNumberGenerator, layout: Resource, kind: Str
 				spots.append(next)
 	if spots.is_empty():
 		return
-	var cell: Vector2i = spots[rng.randi_range(0, spots.size() - 1)]
+	_branch(rng, layout, kind, spots[rng.randi_range(0, spots.size() - 1)], occupied, start)
+
+
+static func _branch(rng: RandomNumberGenerator, layout: Resource, kind: String, cell: Vector2i, occupied: Dictionary, start: Vector2i) -> void:
+	var cells: Array = layout.get("cells")
+	var kinds: Array = layout.get("room_kinds")
 	var host: Vector2i = _neighbors(cell, occupied)[0]
 	occupied[cell] = true
-	var rooms: Array = layout.get("rooms")
 	var seeds: Array = layout.get("room_seeds")
 	var shapes: Array[String] = []
 	shapes.assign(layout.get("room_shapes"))
@@ -183,11 +195,9 @@ static func _assign_side(rng: RandomNumberGenerator, layout: Resource, kind: Str
 	shapes.append(_pick_shape(rng, false, _open_dirs(cell, occupied), shapes))
 	cells.append(cell)
 	kinds.append(kind)
-	rooms.append(COMBAT_SCENE)
 	seeds.append(rng.randi())
 	layout.set("cells", cells)
 	layout.set("room_kinds", kinds)
-	layout.set("rooms", rooms)
 	layout.set("room_seeds", seeds)
 	layout.set("room_shapes", shapes)
 
@@ -195,19 +205,15 @@ static func _assign_side(rng: RandomNumberGenerator, layout: Resource, kind: Str
 static func _fallback(rng: RandomNumberGenerator) -> Resource:
 	# A short straight floor that still satisfies shop-before-boss and a reward side trip.
 	var cells: Array[Vector2i] = [
-		Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, -1), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, -1), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(2, 1)
 	]
-	var kinds: Array[String] = ["combat", "combat", "item", "combat", "shop", "boss"]
-	var scenes: Array[PackedScene] = [
-		COMBAT_SCENE, COMBAT_SCENE, ITEM_SCENE, COMBAT_SCENE, SHOP_SCENE, BOSS_SCENE
-	]
-	var shapes: Array[String] = ["wide", "l", "wide", "t", "wide", "wide"]
+	var kinds: Array[String] = ["combat", "combat", "item", "combat", "shop", "boss", "challenge"]
+	var shapes: Array[String] = ["wide", "l", "wide", "t", "wide", "wide", "wide"]
 	var seeds: Array[int] = []
 	for i: int in cells.size():
 		seeds.append(rng.randi())
 	var layout: Resource = FloorLayoutScript.new()
 	layout.set("cells", cells)
-	layout.set("rooms", scenes)
 	layout.set("start_cell", Vector2i(0, 0))
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)

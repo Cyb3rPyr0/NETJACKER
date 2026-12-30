@@ -111,6 +111,8 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 			run[1] = Vector2(0.0, -1.0) if run[0].y != 0.0 else Vector2.ZERO
 	elif theme == "item":
 		Path.spokes(doors, walk, 0.0, 2.0)
+	elif theme == "challenge":
+		Path.spokes(doors, walk, 0.0, 3.5)
 	elif theme == "cache":
 		Path.spokes(doors, walk, 2.0)
 	elif theme == "boss" and l.get("arena_walk", true):
@@ -208,7 +210,7 @@ static func _painted(root: Node3D, biome: String, outline: PackedVector2Array, a
 	if not _floors.has(biome):
 		var paint := ShaderMaterial.new()
 		paint.shader = FLOOR
-		paint.set_shader_parameter("atlas", load("res://assets/textures/%s-floor.png" % biome))
+		paint.set_shader_parameter("atlas", load("res://assets/textures/%s-floor.webp" % biome))
 		paint.set_shader_parameter("gain", look(biome).get("gain", 1.0))
 		paint.set_shader_parameter("lane", look(biome).get("lane", 1.6))
 		paint.set_shader_parameter("ripple", look(biome).get("ripple", Vector3.ZERO))
@@ -231,8 +233,8 @@ static func _floor_paint(biome: String) -> ShaderMaterial:
 	if not _floors.has(biome):
 		var paint := ShaderMaterial.new()
 		paint.shader = FLOOR
-		paint.set_shader_parameter("atlas", load("res://assets/textures/%s-floor.png" % biome))
-		paint.set_shader_parameter("walk", load("res://assets/textures/%s-walk.png" % biome))
+		paint.set_shader_parameter("atlas", load("res://assets/textures/%s-floor.webp" % biome))
+		paint.set_shader_parameter("walk", load("res://assets/textures/%s-walk.webp" % biome))
 		paint.set_shader_parameter("gain", look(biome).get("gain", 1.0))
 		_floors[biome] = paint
 	return _floors[biome]

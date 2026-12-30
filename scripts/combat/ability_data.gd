@@ -11,5 +11,3 @@ extends Resource
 @export var radius: float = 100.0
 ## Push applied to a hit enemy, as a starting speed in px/s.
 @export var knockback: float = 160.0
-## Scene spawned at the player when the ability fires. Root must have `execute(params)`.
-@export var effect_scene: PackedScene

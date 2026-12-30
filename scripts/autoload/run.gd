@@ -19,6 +19,8 @@ var chips: Array[Resource] = []
 var kills: int = 0
 ## Data carried this run. It is kept only when the run ends through a portal home.
 var data: int = 0
+## Netcoin carried this run, kept the same way as data.
+var netcoin: int = 0
 ## Path of every weapon held this run. None of them drops again.
 var held: Dictionary = {}
 ## Gear already on offer elsewhere on this floor. Filled by the room before it rolls more.
@@ -78,6 +80,20 @@ func bank_data() -> int:
 	data = 0
 	if kept > 0:
 		records.add_data(kept)
+	data_changed.emit()
+	return kept
+
+
+func add_netcoin(amount: int) -> void:
+	netcoin += amount
+	data_changed.emit()
+
+
+func bank_netcoin() -> int:
+	var kept := netcoin
+	netcoin = 0
+	if kept > 0:
+		records.add_netcoin(kept)
 	data_changed.emit()
 	return kept
 
@@ -144,6 +160,7 @@ func reset() -> void:
 	chips.clear()
 	kills = 0
 	data = 0
+	netcoin = 0
 	held.clear()
 	offered.clear()
 	data_changed.emit()

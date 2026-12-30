@@ -322,7 +322,7 @@ func _shared(room: Node3D) -> void:
 	for k: String in Pickups.MODELS:
 		_put(Pickups.build(k), _spot(n) + Vector3.UP)
 		n += 1
-	_put(Look.build("nothing"), Vector3.UP)
+	_put(Pickups.chip("surge_coil"), Vector3.UP)
 	await _rest()
 	for k: String in Weapons.MODELS:
 		_put(Weapons.build(k), Vector3.UP)

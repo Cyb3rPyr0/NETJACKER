@@ -3,6 +3,7 @@ extends Node3D
 ## It cuts its own opening in the floor through env_hatch.gdshaderinc, so it works on every floor.
 
 const SHADER: Shader = preload("res://scripts/render/test_hatch.gdshader")
+const KIT: Shader = preload("res://scripts/render/test_kit.gdshader")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const SLOTS: Array[String] = ["hatch_a", "hatch_b", "hatch_c", "hatch_d", "hatch_e", "hatch_f"]
@@ -196,7 +197,7 @@ func _sink_paint(root: Node3D, centre: Vector3) -> void:
 			mesh.set_surface_override_material(i, made[old])
 
 func _sink_copy(old: ShaderMaterial, centre: Vector3) -> ShaderMaterial:
-	if not old.shader in [Toon.TOON, Toon.OUTLINE]:
+	if not old.shader in [Toon.TOON, Toon.OUTLINE, KIT]:
 		return old
 	if not _sinking.has(old.shader):
 		var code: String = old.shader.code
@@ -217,7 +218,7 @@ func _sink_copy(old: ShaderMaterial, centre: Vector3) -> ShaderMaterial:
 	}
 	float fade = 1.0 - smoothstep(0.1, 2.2, below) * 0.85;""")
 		var end := code.rfind("}")
-		code = code.substr(0, end) + "\tALBEDO *= fade;\n" + ("\tEMISSION *= fade;\n" if old.shader == Toon.TOON else "") + "}\n"
+		code = code.substr(0, end) + "\tALBEDO *= fade;\n" + ("\tEMISSION *= fade;\n" if old.shader != Toon.OUTLINE else "") + "}\n"
 		var shader := Shader.new()
 		shader.code = code
 		_sinking[old.shader] = shader

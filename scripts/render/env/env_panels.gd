@@ -5,10 +5,10 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://scripts/render/env/env_panel.gdshader")
 const UNDERCITY: Shader = preload("res://scripts/render/env/env_undercity.gdshader")
-const STONE: Texture2D = preload("res://assets/textures/undercity-slab.png")
-const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.png")
-const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-sewage.png")
-const GRATE_TEX: Texture2D = preload("res://assets/textures/undercity-grate.png")
+const STONE: Texture2D = preload("res://assets/textures/undercity-slab.webp")
+const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.webp")
+const WATER_TEX: Texture2D = preload("res://assets/textures/undercity-sewage.webp")
+const GRATE_TEX: Texture2D = preload("res://assets/textures/undercity-grate.webp")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Later := preload("res://scripts/render/env/env_theme.gd")
 const DIR := "res://assets/models/panels/"

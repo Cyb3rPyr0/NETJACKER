@@ -8,6 +8,7 @@ extends RefCounted
 
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Vault := preload("res://scripts/render/env/env_vault.gd")
+const Challenge := preload("res://scripts/render/env/env_challenge.gd")
 const STEM: Dictionary = {"forge": "forge", "undercity": "sewer", "clinic": "clinic", "vault": "vault"}
 const SIGNS: Dictionary = {"forge": ["SMITHY", Color("ffd45a")], "undercity": ["BLACK MARKET", Color("e8b860")], "clinic": ["PHARMACY", Color("7cf0a0")], "vault": ["EXCHANGE", Color("ffb030")]}
 ## Light thrown by each room's own fittings.
@@ -90,12 +91,15 @@ const FORGE_PIECES: Dictionary = {
 	"boss-pillar": ["boss-pillar", Vector3(1.6, 2.6, 1.6), 1.3], "boss-low": ["shop-counter-50", Vector3(5.0, 1.0, 0.84), 1.25],
 }
 ## Inlays of the later floors all share these sizes.
-const LATER_INLAYS: Dictionary = {"shop-pad": Vector2(1.9, 1.9), "shop-rug": Vector2(8.0, 2.4), "item-floor": Vector2(8.0, 8.0), "boss-floor": Vector2(11.2, 11.2)}
+const LATER_INLAYS: Dictionary = {"shop-pad": Vector2(1.9, 1.9), "shop-rug": Vector2(8.0, 2.4), "item-floor": Vector2(8.0, 8.0), "boss-floor": Vector2(11.2, 11.2), "challenge-floor": Vector2(10.0, 10.0)}
 const MOLTEN := Color(1.0, 0.5, 0.18)
 
 static var _inlays: Dictionary = {}
 ## The later floor's own dressing, empty on the first four floors.
 static var _own: Dictionary = {}
+## The outline and doors of the challenge room being built.
+static var outline := PackedVector2Array()
+static var doors: Array = []
 
 static func _stem() -> String:
 	return STEM.get(_biome, _biome)
@@ -117,7 +121,7 @@ static func _dress() -> void:
 			_light(Vector2(side * at.x, at.y), 1.8, GLOW)
 
 static func has(biome: String, theme: String) -> bool:
-	return (STEM.has(biome) or EnvPanels.Later.has(biome)) and theme in ["shop", "item", "boss"]
+	return (STEM.has(biome) or EnvPanels.Later.has(biome)) and theme in ["shop", "item", "boss", "challenge"]
 
 static func props(biome: String, theme: String) -> Array:
 	if EnvPanels.Later.has(biome):
@@ -140,6 +144,8 @@ static func build(root: Node3D, biome: String, theme: String, free: Array[Vector
 			_item(free)
 		"boss":
 			_boss(free)
+		"challenge":
+			_challenge()
 	if biome == "forge":
 		# The fittings' own lamps come first, so lower light settings keep them.
 		var own: Array[Dictionary] = lamps.slice(before)
@@ -282,6 +288,76 @@ static func _boss(free: Array[Vector2i]) -> void:
 			_put("lamp", Vector2(side * 6.0, -13.4), 0.0)
 			_lamps.append({"at": Vector3(side * 6.0, 2.0, -12.4), "kind": GLOW, "colour": Color(1.0, 0.6, 0.26)})
 
+static func _challenge() -> void:
+	var room: Dictionary = Challenge.of(_biome)
+	_inlay("challenge-floor", Vector2.ZERO)
+	_light(Vector2.ZERO, 2.6, WIDE_GLOW)
+	for p in room.walls:
+		var kind: String = p[0]
+		var off: float = p[2]
+		for side in ([1.0] if off == 0.0 and p[1] != "e" else [1.0, -1.0]):
+			var from := Vector2(side * off, 0.0)
+			var way := Vector2(0.0, -1.0 if p[1] == "n" else 1.0)
+			if p[1] == "e":
+				from = Vector2(0.0, off)
+				way = Vector2(side, 0.0)
+			var hit := Challenge.wall(outline, from, way)
+			if hit.is_empty():
+				continue
+			var inward: Vector2 = hit.inward
+			var size := _challenge_size(kind)
+			var at: Vector2 = hit.at + inward * (size.y * 0.5 + 0.12)
+			if _challenge_piece(kind, at, atan2(inward.x, inward.y)) and p[1] != "s":
+				_light(at + inward * 1.6, 1.8, GLOW)
+	for p in room.open:
+		for side in ([1.0] if p[1] == 0.0 else [1.0, -1.0]):
+			var at := Vector2(side * float(p[1]), p[2])
+			if _challenge_piece(p[0], at, deg_to_rad(side * float(p[3]))):
+				if _biome == "undercity" and p[0] == "item-post":
+					EnvLights.flame(_root, Vector3(at.x, 2.36, at.y), 1.9)
+				if p[0] != "firebarrel":
+					_light(at - at.normalized() * 1.6, 2.0, GLOW)
+				if _biome == "vault":
+					_pad(at, Vector2i(2, 2), 13)
+	var top := Challenge.wall(outline, Vector2.ZERO, Vector2.UP)
+	if not top.is_empty():
+		EnvInterior._sign(_root, room.name, Vector3(0.0, 3.1, top.at.y - 0.5), room.colour)
+
+static func _challenge_size(kind: String) -> Vector2:
+	var size: Vector3
+	if _biome == "forge" and FORGE_PIECES.has(kind):
+		size = FORGE_PIECES[kind][1] * float(FORGE_PIECES[kind][2])
+	elif SIZES.has(kind):
+		size = SIZES[kind] * float(GROW.get(kind, 1.0))
+	elif kind == "furnace":
+		size = EnvBiome._forge_size(kind) * 1.15
+	else:
+		size = (EnvBiome.FITTINGS[kind] if _own.is_empty() else Props.Later.FITTINGS["%s-%s" % [_biome, kind]]) * 1.15
+	return Vector2(size.x, size.z)
+
+## Stands one piece unless it would crowd the doorway or the way in from it.
+static func _challenge_piece(kind: String, at: Vector2, turn: float) -> bool:
+	var size := _challenge_size(kind)
+	for door in doors:
+		var d: Vector2 = door.position
+		if at.distance_to(d) < 2.2 + size.x * 0.5 or EnvFloor.on_path(at, doors, Vector2.ZERO, maxf(size.x, size.y) * 0.5):
+			return false
+	var yaw := rad_to_deg(turn)
+	if SIZES.has(kind):
+		_put(kind, at, yaw)
+	elif kind == "furnace":
+		EnvBiome._place(_root, kind, Vector3(at.x, 0.0, at.y), yaw, EnvBiome._forge_size(kind), _solid, _biome)
+	else:
+		var before := _solid.size()
+		_fit(kind if _own.is_empty() else "%s-%s" % [_biome, kind], at, yaw)
+		if size.x > size.y * 1.6:
+			_solid.resize(before)
+			var n := ceili(size.x / size.y)
+			for i in n:
+				var off := Vector3((i + 0.5) / n * size.x - size.x * 0.5, 0.0, 0.0).rotated(Vector3.UP, turn)
+				_solid.append({"at": Vector3(at.x, 0.0, at.y) + off, "radius": size.y * 0.55})
+	return true
+
 static func _pad(at: Vector2, span: Vector2i, tile: int) -> void:
 	var area := Rect2i(Vector2i(((at - Vault.origin) / Vault.TILE - Vector2(span) * 0.5).round()), span)
 	for x in range(area.position.x, area.end.x):
@@ -326,6 +402,9 @@ static func _fit(kind: String, at: Vector2, yaw: float) -> void:
 	EnvBiome._place(_root, kind, Vector3(at.x, 0.0, at.y), yaw, EnvBiome.FITTINGS.get(kind, Vector3.ONE), _solid, _biome)
 
 static func _light(at: Vector2, height: float, kind: Dictionary) -> void:
+	if _theme == "challenge":
+		_lamps.append({"at": Vector3(at.x, height, at.y), "kind": kind, "colour": Challenge.of(_biome).light})
+		return
 	_lamps.append({"at": Vector3(at.x, height, at.y), "kind": kind, "colour": LIGHTS.get(_biome, _own.get("lights", {}))[_theme]})
 
 ## Flat floor markings, just above the floor.
@@ -334,7 +413,7 @@ static func _inlay(kind: String, at: Vector2, grow: float = 1.0) -> void:
 	if not _inlays.has(id):
 		var paint := ShaderMaterial.new()
 		paint.shader = INLAY
-		paint.set_shader_parameter("art", load("res://assets/textures/inlays/%s.png" % id))
+		paint.set_shader_parameter("art", load("res://assets/textures/inlays/%s.webp" % id))
 		if _biome == "forge":
 			# The Forge's dark steel needs a lift to read against its floor.
 			paint.set_shader_parameter("self_light", 0.9)

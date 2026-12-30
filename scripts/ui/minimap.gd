@@ -3,7 +3,8 @@ extends Control
 ## Top-right floor map. Visited rooms are filled squares. Rooms linked to the
 ## current room show as empty outlines. No panel behind the squares.
 
-const TerminalDrawScript := preload("res://scripts/ui/terminal_draw.gd")
+const AMBER: Color = Color(1.0, 0.72, 0.22, 1)
+const CYAN: Color = Color(0.15, 0.95, 0.90, 1)
 
 const CELL: float = 22.0
 const GAP: float = 6.0
@@ -69,7 +70,7 @@ func _draw() -> void:
 		draw_rect(rect, LINE, true)
 		draw_rect(rect.grow(-1.0), _color_for(at), true)
 		if at == _current:
-			draw_rect(rect.grow(1.0), TerminalDrawScript.AMBER, false, 1.5)
+			draw_rect(rect.grow(1.0), AMBER, false, 1.5)
 		var kind: String = str(_kinds.get(at, "room"))
 		if kind == "item":
 			_draw_reward_mark(rect)
@@ -79,7 +80,7 @@ func _draw() -> void:
 		if _visited.has(next):
 			continue
 		var rect: Rect2 = _cell_rect(next, bounds)
-		draw_rect(rect, TerminalDrawScript.CYAN, false, 1.5)
+		draw_rect(rect, CYAN, false, 1.5)
 		_draw_links(next, bounds)
 
 
