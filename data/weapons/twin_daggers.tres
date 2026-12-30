@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Twin Daggers"
+description = "Very fast stabs. Hits from behind deal triple damage."
+brief = true
+melee = true
+damage = 1.4
+magazine_size = 0
+chamber_bonus = 0
+fire_interval = 0.18
+reload_time = 0.0
+bullet_speed = 0.0
+bullet_range = 80.0
+knockback = 40.0

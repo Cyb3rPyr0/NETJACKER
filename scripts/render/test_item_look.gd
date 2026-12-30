@@ -11,7 +11,7 @@ const PartLook := preload("res://scripts/render/robot/part_look.gd")
 const Prop := preload("res://scripts/render/test_prop_sprite.gd")
 
 static func build(kind: String, item_id: String = "") -> Node3D:
-	if kind == "weapon" and Models.MODELS.has(item_id):
+	if kind == "weapon" and Models.has(item_id):
 		return _weapon(item_id)
 	if kind in ["cyber", "chip"] and PartLook.has(item_id):
 		return PartLook.build(item_id, deg_to_rad(-35.0))
@@ -25,14 +25,16 @@ static func build(kind: String, item_id: String = "") -> Node3D:
 static func _weapon(weapon_id: String) -> Node3D:
 	var holder := Node3D.new()
 	var model: Node3D = Models.build(weapon_id, 0.005)
-	var hold: Dictionary = Models.HOLDS[weapon_id]
-	var front: float = -(hold["muzzle"] as Vector3).z
+	var hold: Dictionary = Models.hold_of(weapon_id)
+	var front: float = float(hold.get("front", -(hold["muzzle"] as Vector3).z))
 	var back: float = float(hold.get("back", 0.24 if hold.has("support") else 0.05))
 	var size: float = clampf(SHOWN_LENGTH / (front + back), 1.0, 3.2)
 	model.scale = Vector3.ONE * size
 	# A pair turns a little toward the camera, so both guns show.
-	model.rotation = Vector3(0.0, -PI * 0.5 + (PAIR_TURN if hold.has("each") else 0.0), 0.0)
+	model.rotation = Vector3(0.0, -PI * 0.5 + (deg_to_rad(float(hold["turn"])) if hold.has("turn") else (PAIR_TURN if hold.has("each") else 0.0)), 0.0)
 	model.position = Vector3(-(front - back) * 0.5 * size, 0.0, 0.0)
+	if float(hold.get("turn", 0.0)) > 45.0:
+		model.position = Vector3.ZERO
 	var tip := Node3D.new()
 	tip.rotation = Vector3(deg_to_rad(-40.0), 0.0, deg_to_rad(8.0))
 	tip.add_child(model)

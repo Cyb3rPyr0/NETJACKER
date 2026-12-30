@@ -284,6 +284,52 @@ func _build(id: String) -> void:
 				box(Vector3(0.14, 0.06, 0.8), Vector3(0.45 * s, 0.36, 0), ACCENT, true, Vector3.ZERO, false)
 				box(Vector3(0.4, 0.06, 0.1), Vector3(0, 0.36, 0.45 * s), DARK, false, Vector3.ZERO, false)
 			box(Vector3(0.42, 0.3, 0.16), Vector3(0, 0.85, -0.4), DEEP)
+		"grenade":
+			lathe([Vector2(0.14, -0.25), Vector2(0.17, -0.2), Vector2(0.17, 0.08)], Color("6a7a48"))
+			lathe([Vector2(0.17, 0.08), Vector2(0.12, 0.22), Vector2(0.0, 0.3)], GOLD)
+			lathe([Vector2(0.18, -0.08), Vector2(0.18, 0.0)], ACCENT, true, 8, Vector3.ZERO, Vector3.ZERO, false)
+		"harpoon":
+			lathe([Vector2(0.04, -0.8), Vector2(0.04, 0.5)], STEEL, false, 6)
+			lathe([Vector2(0.06, 0.45), Vector2(0.16, 0.5), Vector2(0.0, 0.95)], ACCENT, true, 6)
+			for s in [-1.0, 1.0]:
+				slab([Vector2(0.05 * s, 0.6), Vector2(0.3 * s, 0.3), Vector2(0.08 * s, 0.42)], 0.05, PALE)
+			lathe([Vector2(0.08, -0.85), Vector2(0.08, -0.7)], GOLD, false, 6)
+		"chakram":
+			for i in 12:
+				var a := i * TAU / 12
+				var b := a + TAU / 12
+				slab([Vector2(cos(a), sin(a)) * 0.3, Vector2(cos(a), sin(a)) * 0.44, Vector2(cos(b), sin(b)) * 0.44, Vector2(cos(b), sin(b)) * 0.3], 0.05, STEEL, false, Vector3.ZERO, Vector3.ZERO, false)
+				slab([Vector2(cos(a), sin(a)) * 0.34, Vector2(cos(a), sin(a)) * 0.39, Vector2(cos(b), sin(b)) * 0.39, Vector2(cos(b), sin(b)) * 0.34], 0.07, ACCENT, true, Vector3.ZERO, Vector3.ZERO, false)
+				if i % 2 == 0:
+					slab([Vector2(cos(a), sin(a)) * 0.42, Vector2(cos(b), sin(b)) * 0.42, Vector2(cos(b + 0.4), sin(b + 0.4)) * 0.6], 0.04, PALE, true)
+			box(Vector3(0.62, 0.07, 0.08), Vector3.ZERO, GOLD)
+		"toast":
+			slab([Vector2(-0.22, -0.25), Vector2(0.22, -0.25), Vector2(0.22, 0.08), Vector2(0.28, 0.18), Vector2(0.18, 0.3), Vector2(-0.18, 0.3), Vector2(-0.28, 0.18), Vector2(-0.22, 0.08)], 0.1, Color("7a4a20"))
+			slab([Vector2(-0.17, -0.2), Vector2(0.17, -0.2), Vector2(0.17, 0.1), Vector2(0.21, 0.18), Vector2(0.14, 0.25), Vector2(-0.14, 0.25), Vector2(-0.21, 0.18), Vector2(-0.17, 0.1)], 0.12, Color("d8a050"), false, Vector3.ZERO, Vector3.ZERO, false)
+			box(Vector3(0.12, 0.14, 0.1), Vector3(0.05, 0, 0.05), Color("3a2010"), false, Vector3(0, 0.5, 0), false)
+			box(Vector3(0.08, 0.14, 0.08), Vector3(-0.08, 0, -0.1), ACCENT, true, Vector3(0, 0.3, 0), false)
+		"crisps":
+			box(Vector3(0.4, 0.16, 0.44), Vector3.ZERO, ACCENT)
+			for s in [-1.0, 1.0]:
+				box(Vector3(0.44, 0.05, 0.08), Vector3(0, 0, 0.25 * s), GOLD)
+			disc(0.12, 0.19, 0.0, PALE, true, 10, false)
+		"bar":
+			box(Vector3(0.24, 0.1, 0.56), Vector3.ZERO, Color("5a3018"))
+			box(Vector3(0.26, 0.12, 0.32), Vector3(0, 0, -0.13), ACCENT)
+			box(Vector3(0.27, 0.13, 0.06), Vector3(0, 0, -0.1), PALE, true, Vector3.ZERO, false)
+			for i in 2:
+				box(Vector3(0.09, 0.13, 0.09), Vector3(0.06 * (i * 2 - 1), 0, 0.16), Color("7a4424"), false, Vector3.ZERO, false)
+		"gum":
+			lathe([Vector2(0.0, -0.2), Vector2(0.14, -0.14), Vector2(0.2, 0.0), Vector2(0.14, 0.14), Vector2(0.0, 0.2)], ACCENT, true, 10)
+			box(Vector3(0.1, 0.1, 0.1), Vector3(0.06, 0.15, 0.05), PALE, true, Vector3.ZERO, false)
+		"donut":
+			for i in 10:
+				var a := i * TAU / 10
+				var b := a + TAU / 10
+				slab([Vector2(cos(a), sin(a)) * 0.1, Vector2(cos(a), sin(a)) * 0.3, Vector2(cos(b), sin(b)) * 0.3, Vector2(cos(b), sin(b)) * 0.1], 0.14, Color("c88a48"), false, Vector3.ZERO, Vector3.ZERO, false)
+				slab([Vector2(cos(a), sin(a)) * 0.12, Vector2(cos(a), sin(a)) * 0.27, Vector2(cos(b), sin(b)) * 0.27, Vector2(cos(b), sin(b)) * 0.12], 0.05, ACCENT, false, Vector3(0, 0.08, 0), Vector3.ZERO, false)
+				if i % 2 == 0:
+					box(Vector3(0.08, 0.03, 0.03), Vector3(cos(a), 0, sin(a)) * 0.2 + Vector3(0, 0.11, 0), PALE, true, Vector3(0, a * 2, 0), false)
 		"drip":
 			# A floating infusion canister.
 			_line = 0.04

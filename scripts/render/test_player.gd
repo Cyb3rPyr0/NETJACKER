@@ -61,6 +61,10 @@ var _dodge_hits: Dictionary = {}
 var fire_interval_mult: float = 1.0
 var magazine_delta: int = 0
 var _speed_mult: float = 1.0
+## Slowing from a heavy weapon in use, and a brief burst of speed from a snack.
+var weapon_pace: float = 1.0
+var _rush: float = 1.0
+var _rush_left: float = 0.0
 var _dodge_refresh_mult: float = 1.0
 var _pulse_chip_mult: float = 1.0
 var _chain_pulse: bool = false
@@ -134,6 +138,9 @@ func _physics_process(delta: float) -> void:
 		_hit_flash_left -= delta
 		_paint_body(HIT_TINT if _hit_flash_left > 0.0 else Color.WHITE)
 	_fire_left = maxf(_fire_left - delta, 0.0)
+	_rush_left -= delta
+	if _rush_left <= 0.0:
+		_rush = 1.0
 	_slow_left -= delta
 	if _slow_left <= 0.0:
 		_slow = 1.0
@@ -148,7 +155,7 @@ func _physics_process(delta: float) -> void:
 			if parts.has("shockwave"):
 				_part_fx.quake(get_parent(), float(parts.shockwave))
 	else:
-		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * minf(_oil_multiplier(), _slow)
+		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * weapon_pace * _rush * minf(_oil_multiplier(), _slow)
 		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
 		_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
@@ -337,6 +344,8 @@ func revive() -> void:
 	_refresh_progress = 0.0
 	_oil_count = 0
 	_slow = 1.0
+	_rush = 1.0
+	_rush_left = 0.0
 	_shove = Vector2.ZERO
 	dodge_max = DODGE_COUNT
 	dodge_charges = dodge_max
@@ -364,6 +373,10 @@ func slow(mult: float, time: float = 0.15) -> void:
 		Sfx.cue(self, "slowed", -8.0, 1.0, 0.05, 1.0)
 	_slow = minf(_slow, mult) if _slow_left > 0.0 else mult
 	_slow_left = maxf(_slow_left, time)
+
+func rush(mult: float, time: float) -> void:
+	_rush = mult
+	_rush_left = time
 
 func shove(push: Vector2) -> void:
 	if parts.has("steady"):

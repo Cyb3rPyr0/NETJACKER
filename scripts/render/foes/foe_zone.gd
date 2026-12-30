@@ -384,6 +384,11 @@ func _burn(delta: float, left: float) -> void:
 		Fx.spray(host, at + w * radius * 0.9 + Vector3.UP * 0.6, colour, 2, 10.0, w.cross(Vector3.UP))
 
 func _physics_process(delta: float) -> void:
+	# A warning or attack tied to a frozen or stunned enemy waits with it.
+	if (_owned or _follows) and is_instance_valid(owner_foe if _owned else follow):
+		var tied: Node = owner_foe if _owned else follow
+		if tied.get("drag") == 0.0 and float(tied.get("health")) > 0.0:
+			return
 	if not _fell and drop != "" and drop != "pillar" and lob_from == Vector3.INF and warn - _age < 0.6:
 		_fell = true
 		Fx.sound(get_parent(), "fall", grand, -12.0, 0.4)

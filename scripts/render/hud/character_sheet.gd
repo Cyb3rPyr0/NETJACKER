@@ -310,8 +310,9 @@ func _pose(weapon_id: String) -> void:
 		_body.get("spider").reset()
 		_body.animate(0.05, Vector2.ZERO, false)
 	else:
-		_camera.size = 2.4
-		_camera.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.12, 8))
+		var boxed: bool = _body.get("cabinet") != null
+		_camera.size = 3.0 if boxed else 2.4
+		_camera.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.3 if boxed else 1.12, 8))
 	if _held != weapon_id:
 		_held = weapon_id
 		_body.equip(weapon_id)

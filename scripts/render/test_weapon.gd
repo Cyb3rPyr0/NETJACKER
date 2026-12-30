@@ -20,6 +20,7 @@ const DEBUG_KEYS: Dictionary = {
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const Slash := preload("res://scripts/render/test_slash.gd")
+const Arsenal := preload("res://scripts/render/weapons/arsenal.gd")
 ## Sound, loudness and pitch of each weapon.
 const SOUNDS: Dictionary = {
 	"pistol": ["shot-pistol", -5.0, 1.0], "dual_pistols": ["shot-dual", -6.0, 1.0],
@@ -29,7 +30,8 @@ const SOUNDS: Dictionary = {
 	"shotgun": ["shot-shotgun", -3.0, 1.0],
 	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "energy_blade": ["swing-energy", -6.0, 1.0],
 }
-const HEAVY: Array[String] = ["rifle", "ak47", "mp5", "mac10", "dual_mac10s", "shotgun"]
+const HEAVY: Array[String] = ["rifle", "ak47", "mp5", "mac10", "dual_mac10s", "shotgun",
+	"railgun", "minigun", "burst_rifle", "grenade_launcher", "rocket_launcher", "flamethrower", "disc_launcher", "plasma_cannon", "smart_smg", "cryo_sprayer"]
 ## Bullets fly at this height, where every enemy can be hit.
 const FLIGHT_HEIGHT: float = 0.7
 ## A drawn bolt comes down from the barrel to the flight height over at least this many metres.
@@ -48,10 +50,15 @@ var _reloading: bool = false
 var _reload_left: float = 0.0
 var _reload_target: int = 0
 var _reload_time: float = 1.0
+var _arsenal: Arsenal
 
 @onready var _player: CharacterBody3D = get_parent() as CharacterBody3D
 
 func _ready() -> void:
+	_arsenal = Arsenal.new()
+	_arsenal.gun = self
+	_arsenal.player = _player
+	add_child(_arsenal)
 	set_weapon(PISTOL)
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -61,6 +68,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	for action in KeyBinds.actions():
 		if key.is_action(action):
 			return
+	if key.physical_keycode in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT]:
+		var all: Array = Arsenal.LOOKS.keys()
+		var step := 1 if key.physical_keycode == KEY_BRACKETRIGHT else -1
+		set_weapon(load("res://data/weapons/%s.tres" % all[posmod(all.find(_weapon_id()) + step, all.size())]))
 	if DEBUG_KEYS.has(key.physical_keycode):
 		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[key.physical_keycode]))
 
@@ -78,6 +89,8 @@ func set_weapon(data: Resource, drop_previous: bool = false) -> void:
 	weapon_changed.emit(str(weapon.get("display_name")), _weapon_id())
 	if _player != null:
 		_player.call("hold_weapon", _weapon_id())
+	if _arsenal != null:
+		_arsenal.equip(_weapon_id())
 	if drop_previous:
 		Sfx.cue(self, "equip", -8.0)
 	if drop_previous and changed:
@@ -142,6 +155,9 @@ func _physics_process(delta: float) -> void:
 		_start_reload()
 		if _reloading:
 			return
+	if _arsenal.id != "":
+		_arsenal.trigger(delta, Input.is_action_pressed("shoot"))
+		return
 	if Input.is_action_pressed("shoot") and _cooldown <= 0.0:
 		_fire()
 
@@ -155,6 +171,10 @@ func _fire() -> void:
 	if bool(weapon.get("melee")):
 		_swing(aim)
 		return
+	bullets(aim)
+
+## Fires one round of plain bullets.
+func bullets(aim: Vector2) -> void:
 	var room: Node = _player.get_parent()
 	var barrel: Vector3 = _player.call("aim_weapon", aim) as Vector3
 	var start: Vector3 = _clear_start(barrel)
@@ -181,7 +201,7 @@ func _fire() -> void:
 		shot.set("speed", float(weapon.get("bullet_speed")))
 		shot.set("max_range", float(weapon.get("bullet_range")))
 		shot.set("damage", float(weapon.get("damage")) * damage_mult)
-		shot.set("homing", bool(_player.get("homing_shots")))
+		shot.set("homing", bool(_player.get("homing_shots")) or _weapon_id() == "smart_smg")
 		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) else 0)
 		shot.set("knockback", float(weapon.get("knockback")))
 		room.add_child(shot)
@@ -279,11 +299,14 @@ func _start_reload() -> void:
 	var out := "reload-heavy-out" if id in HEAVY else "reload-out"
 	if id == "revolver":
 		out = "reload-spin"
-	elif id == "shotgun":
+	elif id in ["shotgun", "double_barrel"]:
 		out = "reload-shell"
 	Sfx.cue(self, out, -6.0)
 	reload_started.emit(_reload_left)
 
 func _sound() -> void:
+	if Arsenal.has(_weapon_id()):
+		_arsenal._sound()
+		return
 	var s: Array = SOUNDS.get(_weapon_id(), SOUNDS["pistol"])
 	Sfx.cue(self, s[0], s[1], s[2], 0.05, 0.03)

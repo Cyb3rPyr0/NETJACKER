@@ -98,8 +98,13 @@ func _process(_delta: float) -> void:
 	_face_camera()
 	_place_lights()
 
+## Share of its pace the player's weapons leave it. Zero holds it still.
+var drag := 1.0
+
 func _physics_process(delta: float) -> void:
 	if _dead:
+		return
+	if drag < 1.0 and preload("res://scripts/render/weapons/foe_status.gd").skips(self, "_knockback", delta):
 		return
 	if _player == null:
 		_player = get_parent().get_node_or_null("Player") as Node3D

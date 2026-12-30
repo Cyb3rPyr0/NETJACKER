@@ -4,6 +4,8 @@ extends Area3D
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const Kit := preload("res://scripts/render/weapons/arsenal_kit.gd")
+var _mark: Node3D
 
 const WIDTH: float = 0.08
 ## The drawn bolt never sinks closer to the floor than this.
@@ -39,6 +41,8 @@ func _ready() -> void:
 	monitoring = true
 	collision_mask |= 16
 	_look = ShotFx.gun(gun)
+	if gun == "confetti_cannon":
+		$Mesh.visible = false
 	_material = ShotFx.bolt_material(gun, 1 if homing else (2 if pierce > 0 else 0))
 	_material.set_shader_parameter("glow", bolt_glow * 1.3)
 	$Mesh.material_override = _material
@@ -60,6 +64,9 @@ func _physics_process(delta: float) -> void:
 	_travelled += step * Scale.PIXELS_PER_METRE
 	lift = maxf(lift - lift_fall * step, LOWEST - global_position.y)
 	_draw_bolt()
+	if gun == "confetti_cannon" and randf() < 0.6:
+		var c: Color = Kit.PARTY[randi() % Kit.PARTY.size()]
+		ShotFx.Bits.pool(get_parent()).emit(ShotFx.Bits.CHUNK, global_position + Vector3(0.0, lift, 0.0), direction * 6.0 + Vector3.UP * 2.0, 0.5, 0.2, c, 7.0, 3.0)
 	_wisp -= step
 	if _wisp <= 0.0 and int(_look[0]) in [2, 3] and ShotFx.Bits.Graphics.full_effects:
 		_wisp = 0.8
@@ -76,12 +83,23 @@ func _draw_bolt() -> void:
 	_material.set_shader_parameter("fade", clampf((max_range - _travelled) / 90.0, 0.25, 1.0))
 
 func _burst(body: Node) -> void:
+	if gun == "confetti_cannon":
+		Kit.confetti(get_parent(), global_position + Vector3(0.0, lift, 0.0), 3, -direction, 4.0)
+		return
 	var size: float = 0.7 if int(_look[0]) == 4 else float(_look[4])
 	ShotFx.strike(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, body, ShotFx.gun_colours(gun), size)
 	if not body.has_method("take_damage"):
 		Sfx.cue(get_parent(), "block-shield" if body.is_in_group("enemy") else "wall-hit", -10.0, 1.0, 0.15, 0.08)
 
 func _steer() -> void:
+	if gun == "smart_smg":
+		if not Kit.alive(_mark):
+			_mark = Kit.aimed(Kit.foes(self), global_position, direction, 14.0, 0.9)
+		if _mark != null:
+			var to := Kit.off(global_position, _mark.global_position)
+			if to.length() > 0.05:
+				direction = Kit.Fx.way(rotate_toward(Kit.Fx.yaw(direction), Kit.Fx.yaw(to), 0.16))
+		return
 	var best: Node3D = null
 	var best_dist: float = 7.0
 	for node in get_tree().get_nodes_in_group("enemy"):
@@ -121,7 +139,12 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body.has_method("take_damage"):
 		var push := Vector2(direction.x, direction.z)
-		body.call("take_damage", damage, push, knockback)
+		if gun == "confetti_cannon" and body.is_in_group("enemy"):
+			var at: Vector3 = (body as Node3D).global_position
+			if Kit.hit(body, damage, direction, knockback):
+				load("res://scripts/render/weapons/streamers.gd").burst(get_parent(), at)
+		else:
+			body.call("take_damage", damage, push, knockback)
 	_burst(body)
 	if pierce > 0 and body.is_in_group("enemy"):
 		pierce -= 1

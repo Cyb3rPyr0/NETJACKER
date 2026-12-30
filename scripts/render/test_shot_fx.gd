@@ -19,6 +19,11 @@ const GUNS: Dictionary = {
 	"revolver": [3, Color(0.2, 0.65, 1.0), 1.0, 2.6, 1.5],
 	"desert_eagle": [3, Color(0.6, 0.5, 1.0), 1.15, 3.0, 1.7],
 	"shotgun": [4, Color(0.15, 0.8, 0.9), 0.5, 1.1, 1.8],
+	"minigun": [1, Color(1.0, 0.75, 0.3), 0.6, 1.8, 1.1],
+	"double_barrel": [4, Color(1.0, 0.6, 0.25), 0.6, 1.4, 2.6],
+	"burst_rifle": [2, Color(0.2, 0.9, 0.75), 0.75, 2.8, 1.2],
+	"smart_smg": [1, Color(1.0, 0.3, 0.35), 0.6, 1.6, 0.8],
+	"confetti_cannon": [4, Color(1.0, 0.4, 0.8), 0.7, 1.2, 2.0],
 }
 
 const FLASH_LIFE: float = 0.09

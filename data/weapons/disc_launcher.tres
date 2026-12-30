@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Disc Launcher"
+description = "Saw blades cut through enemies and bounce off walls."
+brief = true
+damage = 2.0
+magazine_size = 8
+chamber_bonus = 0
+fire_interval = 0.45
+reload_time = 1.6
+bullet_speed = 800.0
+bullet_range = 1600.0
+knockback = 60.0

@@ -140,8 +140,13 @@ func _face_move(move: Vector3) -> void:
 		_face = Vector2(_aim.x, _aim.z).normalized()
 	_show_facing()
 
+## Share of its pace the player's weapons leave it. Zero holds it still.
+var drag := 1.0
+
 func _physics_process(delta: float) -> void:
 	if _dead:
+		return
+	if drag < 1.0 and preload("res://scripts/render/weapons/foe_status.gd").skips(self, "_knock", delta):
 		return
 	if _knock != Vector3.ZERO:
 		move_and_collide(_knock * delta)

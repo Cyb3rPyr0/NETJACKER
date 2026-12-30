@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Double-Barrel Shotgun"
+description = "Two huge blasts. Each one throws you backward."
+brief = true
+damage = 0.9
+magazine_size = 2
+chamber_bonus = 0
+fire_interval = 0.35
+reload_time = 1.6
+bullet_speed = 820.0
+bullet_range = 420.0
+knockback = 160.0
+pellets = 10
+spread_degrees = 30.0

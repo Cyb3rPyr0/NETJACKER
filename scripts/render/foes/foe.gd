@@ -32,6 +32,8 @@ var _shape: CollisionShape3D
 var busy := false
 var cool := 1.0
 var pace := 1.0
+## Share of its pace the player's weapons leave it. Zero holds it still.
+var drag := 1.0
 var boost := 0.0
 var hidden := false
 var shielded := false
@@ -307,16 +309,26 @@ func label(text: String, c := Color.WHITE) -> void:
 func _physics_process(delta: float) -> void:
 	if health <= 0.0 or player == null:
 		return
+	if drag <= 0.0:
+		_knock = _knock.move_toward(Vector3.ZERO, 20.0 * delta)
+		velocity = _knock
+		if _knock != Vector3.ZERO:
+			move_and_slide()
+		else:
+			_shoved = false
+		_rig.speed = 0.0
+		return
 	_age += delta
 	boost = maxf(boost - delta, 0.0)
 	_guard -= delta
 	pace = 1.35 if boost > 0.0 else 1.0
+	# Attacks keep time with their warnings. Slowing only holds back walking and the next attack.
 	tick.emit(delta * pace)
 	if health <= 0.0:
 		return
-	_think(delta)
+	_think(delta * drag)
 	if walking and not player.dead:
-		move = _steer(delta) * pace
+		move = _steer(delta) * pace * drag
 		if facing and d.move != "roam":
 			face(toward())
 	_knock = _knock.move_toward(Vector3.ZERO, 20.0 * delta)
@@ -976,7 +988,8 @@ func a_arrow(_o: Dictionary) -> void:
 	while left > 0.0:
 		left -= await tick
 		_rig.charge = 1.0 - left
-		face(Fx.way(z.rotation.y))
+		if is_instance_valid(z):
+			face(Fx.way(z.rotation.y))
 	_rig.charge = 0.0
 	_rig.kick()
 	shoot(aim, {"look": "arrow", "speed": 22.0, "life": 1.2, "radius": 0.25})

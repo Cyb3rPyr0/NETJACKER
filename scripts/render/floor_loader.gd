@@ -328,6 +328,9 @@ func _shared(room: Node3D) -> void:
 		_put(Weapons.build(k), Vector3.UP)
 		_put(Look.build("weapon", k), Vector3.UP)
 		await _rest()
+	# The rest of the arsenal shares these shaders and loads when found.
+	_put(Weapons.build("railgun"), Vector3.UP)
+	preload("res://scripts/render/weapons/arsenal_shot.gd").warm(_stage)
 	var slick := Slick.new()
 	_put(slick, Vector3.ZERO)
 	slick.place(at)

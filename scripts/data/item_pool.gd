@@ -8,6 +8,8 @@ const CHIPS_DIR: String = "res://data/chips"
 const PARTS_DIR: String = "res://data/parts"
 ## Share of picks that are robot parts, so they turn up often enough to see.
 const PART_SHARE: float = 0.45
+## Share of the remaining picks that are weapons. The rest are chips and cybernetics.
+const WEAPON_SHARE: float = 0.65
 const WEAPON_ICON: Texture2D = preload("res://assets/sprites/pistol.png")
 
 @export var weapons: Array[WeaponData] = []
@@ -80,16 +82,21 @@ func pick_choices(count: int, rng: RandomNumberGenerator = null) -> Array[Dictio
 			items = fresh
 	_shuffle(items, rng)
 	var parts: Array[Dictionary] = []
+	var arms: Array[Dictionary] = []
 	var others: Array[Dictionary] = []
 	for item in items:
 		if item.data is ChipData and (item.data as ChipData).part_slot != "":
 			parts.append(item)
+		elif item.kind == "weapon":
+			arms.append(item)
 		else:
 			others.append(item)
 	var take: int = mini(maxi(count, 0), items.size())
 	var choices: Array[Dictionary] = []
 	for i: int in take:
-		var from: Array[Dictionary] = parts if others.is_empty() or (not parts.is_empty() and rng.randf() < PART_SHARE) else others
+		var from: Array[Dictionary] = arms if others.is_empty() or (not arms.is_empty() and rng.randf() < WEAPON_SHARE) else others
+		if from.is_empty() or (not parts.is_empty() and rng.randf() < PART_SHARE):
+			from = parts
 		choices.append(from.pop_back())
 	return choices
 
@@ -107,6 +114,8 @@ func pick_part(rng: RandomNumberGenerator, skip: Resource = null) -> Resource:
 func _weapon_text(weapon: WeaponData) -> String:
 	if weapon == null:
 		return ""
+	if weapon.brief:
+		return weapon.description
 	if bool(weapon.get("melee")):
 		return "Melee swing. Damage %s." % String.num(weapon.damage, 2)
 	var damage: String = String.num(weapon.damage, 2)

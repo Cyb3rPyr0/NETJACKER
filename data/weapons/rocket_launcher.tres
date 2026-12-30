@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Rocket Launcher"
+description = "Slow rockets with a very large blast."
+brief = true
+damage = 7.0
+magazine_size = 3
+chamber_bonus = 0
+fire_interval = 1.2
+reload_time = 2.2
+bullet_speed = 420.0
+bullet_range = 1100.0
+knockback = 320.0

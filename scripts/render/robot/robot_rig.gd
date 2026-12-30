@@ -52,6 +52,9 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 	for s in ["L", "R"]:
 		for mesh: MeshInstance3D in _mounts.get("feet." + s, {}).get("meshes", []):
 			mesh.visible = not hidden
+	# A cabinet body replaces the chassis too.
+	for mesh: MeshInstance3D in _mounts.get("core", {}).get("meshes", []):
+		mesh.visible = fitted("chest") != "vending_machine"
 	return true
 
 func fitted(slot: String, side: String = "L") -> String:
