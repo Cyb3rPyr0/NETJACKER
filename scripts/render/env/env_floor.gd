@@ -29,7 +29,7 @@ const THEMES: Dictionary = {
 	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"]},
 }
 ## Every Forge floor is laid from these detailed tiles. Repeats make a tile more common.
-## Vents only run along the lava tube.
+## Vents only run along the lava tubes.
 const FORGE_TILES: Array[String] = [
 	"plain-hatch", "plain-hatch", "plain-tread", "plain-tread", "plain-seam", "plain-seam", "plain-patch", "plain-patch",
 	"plain-mark", "plain-handle", "plain-handle", "split-handle", "split-handle", "quad-bolts", "quad-bolts", "quad-hatch", "quad-hatch",
@@ -55,7 +55,7 @@ static var drains: Array[Dictionary] = []
 ## Centres of the bridges over those channels.
 static var bridges_at: Array[Vector2] = []
 
-## Centres of the cells over the lava tube of the Forge room just built.
+## Centres of the cells over the lava tubes of the Forge room just built.
 static var tube_cells: Array[Vector2] = []
 ## Flooring kept for the crushers of the room just built, and where each crusher stands on it.
 static var pad := Rect2()
@@ -224,14 +224,17 @@ static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rec
 	var cells: Dictionary = {}
 	for cell in open.keys() + walk.keys():
 		cells[cell] = _middle(cell, Vector2i.ONE, bounds, step)
-	var tube: Dictionary = {} if theme == "lounge" else Tube.plan(cells, outline, doors, spots, theme, rng)
-	for cell in tube.get("cells", []):
-		tube_cells.append(cells[cell])
-		_lay(places, "plain", _place(cells[cell], 0, step))
-		open.erase(cell)
-		walk.erase(cell)
-	if not tube.is_empty():
-		Tube.draw(root, tube_cells, tube.into, tube.out, seed_value)
+	var tubes: Array = [] if theme == "lounge" else Tube.plan(cells, outline, doors, spots, theme, rng)
+	for tube in tubes:
+		for cell in tube.cells:
+			if tube_cells.has(cells[cell]):
+				continue
+			tube_cells.append(cells[cell])
+			_lay(places, "plain", _place(cells[cell], 0, step))
+			open.erase(cell)
+			walk.erase(cell)
+	if not tubes.is_empty():
+		Tube.draw(root, tubes, cells, seed_value)
 	for cell in _shuffled(open.keys(), rng) + walk.keys():
 		var at := _middle(cell, Vector2i.ONE, bounds, step)
 		var place := _place(at, rng.randi_range(0, 3), step)

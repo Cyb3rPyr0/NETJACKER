@@ -1155,7 +1155,7 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 		if _near(core, cell, 1.4):
 			return false
 	for cell in EnvFloor.tube_cells:
-		if _near(core, cell, 0.9):
+		if _near(core, cell, 0.6):
 			return false
 	for bridge in EnvFloor.bridges_at:
 		if _near(core, bridge, 2.6):
