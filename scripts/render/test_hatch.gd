@@ -20,7 +20,7 @@ const GLOW := 5
 
 ## Frame, plate, trim, dark, ink, glow, height of the floor, grain.
 const LOOKS: Dictionary = {
-	"forge": ["2e2e30", "242426", "5e4a26", "121214", "0a0a0a", "35d6ff", -0.02, 0.08],
+	"forge": ["2e2e30", "242426", "5e4a26", "121214", "0a0a0a", "35d6ff", 0.014, 0.08],
 	"undercity": ["6e6252", "55585a", "9a7a3a", "1e1a16", "0c0a08", "ffb030", 0.026, 0.22],
 	"clinic": ["3e7c7a", "a4aeae", "a8342e", "2a3236", "141a1a", "35d6ff", 0.011, 0.05],
 	"vault": ["465064", "2a3140", "9a7e34", "12161e", "080a10", "35d6ff", 0.011, 0.06],
