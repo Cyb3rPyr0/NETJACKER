@@ -111,6 +111,8 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 			run[1] = Vector2(0.0, -1.0) if run[0].y != 0.0 else Vector2.ZERO
 	elif theme == "item":
 		Path.spokes(doors, walk, 0.0, 2.0)
+	elif theme == "challenge":
+		Path.spokes(doors, walk, 0.0, 3.5)
 	elif theme == "cache":
 		Path.spokes(doors, walk, 2.0)
 	elif theme == "boss" and l.get("arena_walk", true):

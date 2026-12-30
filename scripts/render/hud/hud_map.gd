@@ -71,7 +71,10 @@ func _tile(rect: Rect2, kind: String, here: bool, alpha: float) -> void:
 			for i in 8:
 				star.append(c + Vector2.from_angle(i * TAU / 8.0) * (8.0 if i % 2 == 0 else 2.8))
 			draw_colored_polygon(star, ink)
-		"challenge", "miniboss":
+		"challenge":
+			for i in 3:
+				draw_rect(Rect2(c + Vector2(-6.5 + i * 4.75, 5.0 - (5.0 + i * 3.0)), Vector2(3.5, 5.0 + i * 3.0)), ink)
+		"miniboss":
 			draw_line(c + Vector2(-5, -5), c + Vector2(5, 5), ink, 3.0)
 			draw_line(c + Vector2(5, -5), c + Vector2(-5, 5), ink, 3.0)
 		"cache":

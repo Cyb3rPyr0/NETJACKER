@@ -13,6 +13,7 @@ const COLOURS: Dictionary = {
 	"shop": [Color("ffd45a"), Color(1.0, 0.84, 0.5)],
 	"item": [Color("35d6ff"), Color(0.4, 0.82, 1.0)],
 	"boss": [Color("ff3a2a"), Color(1.0, 0.36, 0.26)],
+	"challenge": [Color("ff7a1a"), Color(1.0, 0.55, 0.25)],
 	"cache": [Color("4dff88"), Color(0.72, 1.0, 0.8)],
 	"undercity": [Color("c4a15a"), Color(0.86, 0.7, 0.4)],
 	"clinic": [Color("35d6ff"), Color(0.78, 0.92, 1.0)],
@@ -42,6 +43,7 @@ const SHIFTS: Dictionary = {
 	"shop": [Vector3(1.06, 1.0, 0.92), 1.2],
 	"item": [Vector3(0.94, 1.02, 1.08), 1.15],
 	"boss": [Vector3(1.1, 0.9, 0.88), 1.05],
+	"challenge": [Vector3(1.08, 0.95, 0.92), 1.08],
 	"cache": [Vector3(0.95, 1.05, 0.97), 1.1],
 }
 const LAVA_GLOW := {"energy": 0.9, "reach": 3.6}

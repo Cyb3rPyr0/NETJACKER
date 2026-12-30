@@ -18,6 +18,7 @@ varying vec3 local_at;
 void vertex() {
 	slot = pick >= 0 ? pick : int(UV2.x);
 	bevel = pick >= 0 ? 0.0 : UV2.y;
+	// hatch_hook
 	local_at = joined ? vec3(UV.x, UV.y, 0.0) : VERTEX;
 }
 

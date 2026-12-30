@@ -28,6 +28,8 @@ static var _taken: Array[Dictionary] = []
 static var _rng := RandomNumberGenerator.new()
 static var _small := false
 static var _arena := false
+## Challenge rooms are smaller arenas with no exit portal.
+static var _trial := false
 static var _loose := false
 ## How close to the middle a group may stand. Below zero keeps the usual distance.
 static var _core := -1.0
@@ -48,7 +50,8 @@ static func clear() -> void:
 static func has(biome: String) -> bool:
 	return biome in ["forge", "clinic", "vault", "undercity"] or Props.Later.FLOORS.has(biome)
 
-static func build(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary], seed_value: int, arena: bool = false) -> void:
+static func build(root: Node3D, biome: String, outline: PackedVector2Array, doors: Array, solid: Array[Dictionary], seed_value: int, arena: bool = false, trial: bool = false) -> void:
+	_trial = trial
 	_root = root
 	_biome = biome
 	_outline = outline
@@ -76,7 +79,7 @@ static func build(root: Node3D, biome: String, outline: PackedVector2Array, door
 		_fill_arena()
 		if biome == "undercity":
 			_place_group(_barrel_pile)
-		for i in (2 if biome == "forge" else 3):
+		for i in (2 if biome == "forge" or trial else 3):
 			_place_group(store)
 		_fill_hazards()
 		_finish()
@@ -263,12 +266,35 @@ static func _fill_arena() -> void:
 		_taken.append({"shape": _corners(f.at, f.turn, Rect2(-half, f.size))})
 		_hubs.append(f.at)
 	# Room for the exit portal, which opens opposite the way in.
-	for door in _doors:
+	for door in ([] if _trial else _doors):
 		var back: Vector2 = -door.position
 		var turn := atan2(float(door.dir.x), float(door.dir.y))
 		_taken.append({"shape": _corners(back, turn, Rect2(-3.2, 0.0, 6.4, 5.0))})
 	_spare = 0.4
 	_spread = true
+	if _trial and _biome != "vault":
+		match _biome:
+			"forge":
+				for make in [_ingot_store, _weld_bay, _power_stack]:
+					_small = true
+					_place_wall(make.call(), true)
+			"undercity":
+				_place_group(_pipe_run)
+				_place_group(_pipe_single)
+			"clinic":
+				_place_group(_equip_bay)
+				_place_group(_cold_store)
+			_:
+				_small = true
+				for i in 2:
+					_place_wall(_later_store(), true)
+				_small = false
+				for make in EnvFloor._shuffled(_later_groups("walls" if _biome == "transit" else "arena"), _rng).slice(0, 2):
+					_place_group(make)
+		_small = false
+		_spread = false
+		_spare = 1.0
+		return
 	match _biome:
 		"forge":
 			_small = true
@@ -380,6 +406,7 @@ static func wall_spot(outline: PackedVector2Array, doors: Array, size: Vector3, 
 	for m in EnvBiome.fittings:
 		_taken.append({"shape": _corners(m.at, m.turn, Rect2(-m.size * 0.5, m.size))})
 	_arena = false
+	_trial = false
 	_avoid = holes
 	_spare = 0.6
 	_hubs = []
@@ -1299,7 +1326,7 @@ static func _clear_spot(origin: Vector2, yaw: float, box: Rect2, margin: float, 
 		if Geometry2D.is_point_in_polygon(p, shape):
 			return false
 	var core := _corners(origin, yaw, box)
-	if _near(core, _middle, 8.0 if _arena else (_core if _core >= 0.0 else (2.6 if _loose else 3.2))) or _near(core, _stash, 1.3):
+	if _near(core, _middle, (6.5 if _trial else 8.0) if _arena else (_core if _core >= 0.0 else (2.6 if _loose else 3.2))) or _near(core, _stash, 1.3):
 		return false
 	for other in _avoid:
 		if _biome == "undercity":

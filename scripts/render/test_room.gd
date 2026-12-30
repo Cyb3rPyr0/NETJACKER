@@ -8,6 +8,7 @@ const BreakableScript := preload("res://scripts/render/test_breakable.gd")
 const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const HatchScript := preload("res://scripts/render/test_hatch.gd")
+const ChallengeScript := preload("res://scripts/render/test_challenge.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const ItemPopup := preload("res://scripts/render/hud/item_popup.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
@@ -122,6 +123,8 @@ var _stands: Array[Dictionary] = []
 var _reroll_dismissed: bool = false
 ## Shop hatches in this room, by slot.
 var _hatches: Dictionary = {}
+## Runs the waves of the challenge room the player is in.
+var _challenge: Node3D
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
 ## Debris left by broken props, one holder per room so it is still there on return.
@@ -565,7 +568,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 		_player.global_position = entry.at + inward * 1.8
 		_player.global_position.y = 0.0
 	_clear_enemies()
-	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell)
+	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
 	if not _visited.has(_cell):
 		Run.stats.add("visited")
 	_visited[_cell] = true
@@ -584,6 +587,9 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_refresh_map()
 	$Hud.show_prompt("")
 	_play_floor_music()
+	if _challenge != null:
+		_flash(_challenge.call("title"))
+		_prompt_left = 2.0
 	if kind == "boss" and _locked and not _enemies.is_empty():
 		_show_intro(_enemies[0])
 
@@ -675,7 +681,7 @@ func _room_has_fight() -> bool:
 	if _cell == _layout.start_cell:
 		return false
 	var kind: String = _kind_for(_cell)
-	return kind != "item" and kind != "shop" and kind != "cache" and kind != "curse"
+	return not kind in ["item", "shop", "cache", "curse", "challenge"]
 
 func _kind_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -717,7 +723,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		return
 	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
 	var pack := Vector3.INF
-	for id in FoeData.pick(_biome, rng, (3.0 if kind == "challenge" else 0.0) + FoeData.budget_extra(_depth())):
+	for id in FoeData.pick(_biome, rng, FoeData.budget_extra(_depth())):
 		if old.has(id):
 			_spawn_group(old[id], id.capitalize(), 1, outline, rng, spots)
 			continue
@@ -731,8 +737,61 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		else:
 			enemy.global_position = _enemy_spot(outline, rng, spots)
 		adopt_enemy(enemy)
-	Sfx.later(self, 0.35, "challenge-start" if kind == "challenge" else "fight-start", -7.0 if kind == "challenge" else -9.0)
-	if kind == "challenge" or rng.randf() < 0.34:
+	Sfx.later(self, 0.35, "fight-start", -9.0)
+	if rng.randf() < 0.34:
+		_make_one_elite()
+
+## A challenge room waits empty until its trigger is used.
+func _spawn_challenge(seed_value: int) -> void:
+	var done := _cleared.has(_cell)
+	var hatch := _shop_hatch(0, _middle, done)
+	if done:
+		return
+	_challenge = ChallengeScript.new() as Node3D
+	add_child(_challenge)
+	_challenge.global_position = _middle
+	_challenge.call("setup", self, _biome, hatch, seed_value)
+	_content.append(_challenge)
+	_stands.append({"node": _challenge, "kind": "challenge", "verb": _challenge.call("verb"), "reach": ChallengeScript.REACH})
+
+func _start_challenge(stand: Dictionary) -> void:
+	_stands.erase(stand)
+	_locked = true
+	_slam_wait = SLAM_WAIT
+	_fight_started_msec = Time.get_ticks_msec()
+	_fight_hurt = false
+	_fight_health = int(_player.get("health"))
+	_play_floor_music()
+	_challenge.call("start")
+
+## Open floor for a wave's enemy, well away from the player.
+func _wave_spot(rng: RandomNumberGenerator, spots: Array[Vector3]) -> Vector3:
+	var at := _enemy_spot(_debris_outline, rng, spots)
+	if at != _middle:
+		return at
+	at = FoeFx.spot(self, _player.global_position, 4.0, 8.0, 1.5)
+	spots[-1] = at
+	return at
+
+func _spawn_wave(ids: Array[String], spots: Array[Vector3], elite: bool) -> void:
+	# Every enemy of the last wave is dead, so the elite comes from this one.
+	_enemies.clear()
+	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
+	for i in ids.size():
+		var id := ids[i]
+		if old.has(id):
+			var made: Node3D = (old[id] as PackedScene).instantiate() as Node3D
+			add_child(made)
+			made.global_position = spots[i]
+			adopt_enemy(made)
+			continue
+		var enemy: Node3D = Foe.make(id)
+		add_child(enemy)
+		enemy.global_position = spots[i]
+		if FoeData.FOES[id].has("pack"):
+			enemy.set("minion", ids.find(id) < i)
+		adopt_enemy(enemy)
+	if elite:
 		_make_one_elite()
 
 ## Floors behind this one in the run.
@@ -897,7 +956,7 @@ func _physics_process(delta: float) -> void:
 	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
-	if _locked and _enemies_down():
+	if _locked and _enemies_down() and (_challenge == null or _challenge.call("step", delta)):
 		_locked = false
 		_cleared[_cell] = true
 		_on_room_cleared()
@@ -1080,6 +1139,8 @@ func _on_room_cleared() -> void:
 				if debris_fits(coin + way * 0.4) and debris_fits(coin):
 					break
 			_spawn_pickup(coin, "netcoin", Records.challenge_coin(_depth()))
+			_flash("CHALLENGE COMPLETE")
+			_prompt_left = 2.2
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
@@ -1123,7 +1184,9 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_cache(saved)
 	elif kind == "curse":
 		_spawn_curse(saved)
-	if kind != "shop" and kind != "item" and kind != "cache" and kind != "curse":
+	elif kind == "challenge":
+		_spawn_challenge(seed_value)
+	if not kind in ["shop", "item", "cache", "curse", "challenge"]:
 		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
 	_spawn_breakables(saved)
@@ -1846,6 +1909,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
+	if stand_kind == "challenge":
+		return node.call("prompt")
 	if stand_kind in ["hub", "bench", "assembly"]:
 		return str(stand.name).to_upper()
 	if stand_kind in ["archive", "showcase", "armoury"]:
@@ -1906,6 +1971,8 @@ func _use_stand(stand: Dictionary) -> void:
 	if stand_kind == "hub":
 		$Hud.set_messages_shown(false)
 		_notice.open(str(stand.name))
+	elif stand_kind == "challenge":
+		_start_challenge(stand)
 	elif stand_kind == "shop":
 		_buy(stand)
 	elif stand_kind == "merchant":
@@ -2370,6 +2437,7 @@ func _wipe_content() -> void:
 		if node != null and is_instance_valid(node):
 			node.free()
 	_content.clear()
+	_challenge = null
 	_stands.clear()
 	_hatches.clear()
 	$Hud.hush()
