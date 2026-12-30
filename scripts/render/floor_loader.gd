@@ -276,7 +276,13 @@ func _attacks() -> void:
 	Zone.make(_stage, at, Vector3.BACK, {"warn": 0.0, "live": 5.0, "harmless": true, "drop": "pillar"})
 	Zone.make(_stage, at, Vector3.BACK, {"shape": 1, "warn": 0.0, "live": 5.0, "harmless": true, "beam": 1.0})
 	Zone.make(_stage, at, Vector3.BACK, {"warn": 5.0, "harmless": true, "drop": "crate", "lob_from": at + Vector3.UP})
-	for look in ["orb", "missile"]:
+	FoeFx.drawn(_stage, "tube", FoeFx.paint(FoeFx.WAVE, FoeFx.WALL, Color.WHITE), Vector3.ONE)
+	FoeFx.drawn(_stage, "orb", FoeFx.paint(FoeFx.WAVE, FoeFx.SHIELD, Color.WHITE), Vector3.ONE)
+	FoeFx.drawn(_stage, "sheet", FoeFx.paint(FoeFx.WAVE, FoeFx.CURTAIN, Color.WHITE), Vector3.ONE)
+	FoeFx.shock(_stage, at, Color.WHITE, 2.0, 2.0)
+	FoeFx.spray(_stage, at + Vector3.UP, Color.WHITE)
+	FoeFx.puff(_stage, at + Vector3.UP, Vector3.UP, Color.WHITE, 1.0, 2.0)
+	for look in ["orb", "missile", "can"]:
 		_still(FoeShot.fire(_stage, at, Vector3.BACK, {"look": look}))
 
 func _offers(biome: String) -> void:

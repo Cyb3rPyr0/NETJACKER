@@ -592,6 +592,7 @@ func _clear_enemies() -> void:
 			enemy.free()
 	_enemies.clear()
 	FoeFx.clear(get_tree())
+	FoeFx.sweep(get_tree())
 
 func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()

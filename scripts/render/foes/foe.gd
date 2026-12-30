@@ -59,6 +59,10 @@ var _size := 1.0
 var _base_tint := Color(0, 0, 0, 0)
 var _age := 0.0
 var _barrier: StaticBody3D
+## Bosses get the full set of effects.
+var grand := false
+const GOLD := Color("ffc840")
+var _puffed := 0.0
 
 static func make(what: String) -> CharacterBody3D:
 	var path := "res://scripts/render/foes/foe.gd" if Data.FOES.has(what) else "res://scripts/render/foes/foe_boss.gd"
@@ -153,17 +157,51 @@ func wait(t: float) -> void:
 
 func wind(t: float, track := true) -> void:
 	var left := t
+	var orb: MeshInstance3D
+	if grand:
+		orb = Fx.glow(self, Fx.ORB, colour, 0.1)
 	while left > 0.0:
 		if track:
 			look()
 		_rig.charge = 1.0 - left / t
+		if orb != null:
+			orb.position = muzzle() - global_position
+			orb.scale = Vector3.ONE * (0.6 + 2.0 * _rig.charge)
+			if Graphics.full_effects or randf() < 0.5:
+				Fx.gather(host, muzzle(), colour, 3.5, 1)
 		left -= await tick
 	_rig.charge = 0.0
 	_rig.kick()
+	if orb != null:
+		orb.queue_free()
+		Fx.flash(host, muzzle(), colour, 4.0, 0.2)
+
+## Where a boss gathers its power.
+func muzzle() -> Vector3:
+	return _rig.global_position + aim * (radius + 0.3) + Vector3.UP * 2.2
+
+## Dust and streaks behind something moving fast.
+func wake(way: Vector3) -> void:
+	if _age - _puffed < (0.04 if Graphics.full_effects else 0.08):
+		return
+	_puffed = _age
+	var side := way.cross(Vector3.UP) * randf_range(-radius, radius)
+	if not grand:
+		Fx.puff(host, global_position + Vector3.UP * 0.3, -way * 2.0, Fx.DUST, 0.7, 0.4, 0.6)
+		return
+	if hidden:
+		Fx.chunks(host, global_position + side + Vector3.UP * 0.2, Color(0.4, 0.32, 0.25), 1, 3.0, 0.4)
+		Fx.puff(host, global_position + side + Vector3.UP * 0.4, Vector3.UP * 1.5, Fx.DUST, 1.4, 0.5, 0.7)
+		return
+	Fx.puff(host, global_position + side + Vector3.UP * 0.4, -way * 3.0 + Vector3.UP, Fx.DUST, 1.5, 0.6, 0.7)
+	Fx.mote(host, global_position + side * 1.3 + Vector3.UP * randf_range(0.6, 3.2), way * 20.0, colour, 0.2, 0.14, Fx.Bits.SPARK)
+	if randf() < 0.5:
+		Fx.spray(host, global_position + side + Vector3.UP * 0.2, colour, 1, 8.0, -way)
 
 func zone(at: Vector3, way: Vector3, o: Dictionary):
 	if not o.has("colour"):
 		o["colour"] = colour
+	o["grand"] = grand
 	return Zone.make(host, at, way, o)
 
 func tell(way: Vector3, length: float, width: float, t: float, o: Dictionary = {}):
@@ -172,10 +210,13 @@ func tell(way: Vector3, length: float, width: float, t: float, o: Dictionary = {
 	return zone(global_position, way, z)
 
 func shoot(way: Vector3, o: Dictionary = {}, from := Vector3.INF):
-	var s := {"colour": colour}
+	var s := {"colour": colour, "grand": grand}
 	s.merge(o, true)
 	if from == Vector3.INF:
 		from = global_position + way * radius * 0.8
+	if grand and _age - _puffed > 0.1:
+		_puffed = _age
+		Fx.flash(host, Fx.flat(from) + Vector3.UP * Fx.FLY, s.colour, 2.6, 0.15)
 	return Shot.fire(host, from, way, s)
 
 func fan(way: Vector3, n: int, spread: float, o: Dictionary = {}) -> void:
@@ -187,6 +228,8 @@ func fan(way: Vector3, n: int, spread: float, o: Dictionary = {}) -> void:
 func ring(n: int, o: Dictionary = {}, turn := 0.0) -> void:
 	for i in n:
 		shoot(Fx.way(turn + i * TAU / n), o)
+	if grand:
+		Fx.shock(host, global_position, o.get("colour", colour), radius + 2.0, 0.3)
 	sfx(1.1)
 
 func wave(at: Vector3, reach: float, grow := 7.0, o: Dictionary = {}) -> void:
@@ -226,6 +269,10 @@ func summon(what: String, at: Vector3):
 	f.global_position = Fx.keep(host, global_position, at, 1.0)
 	if host.has_method("adopt_enemy"):
 		host.adopt_enemy(f)
+	if grand:
+		Fx.column(host, f.global_position, colour, 3.0, 7.0, 0.5)
+		Fx.shock(host, f.global_position, colour, 2.5, 0.4)
+		Fx.rise(host, f.global_position, colour, 1.2, 8)
 	return f
 
 func hide_body(on: bool) -> void:
@@ -288,12 +335,16 @@ func _think(delta: float) -> void:
 	elif _rig.tint == Color(0.3, 1.0, 0.6, 0.25):
 		_rig.tint = _base_tint
 	if _flee > 0.0:
+		var before := ceili(_flee)
 		_flee -= delta
+		if _age - _puffed > 0.15:
+			_puffed = _age
+			Fx.mote(host, global_position + Vector3.UP * 1.1, Vector3.UP * 0.8, GOLD, 0.4, 0.3)
+		if ceili(_flee) < before and ceili(_flee) > 0 and ceili(_flee) <= 3:
+			label(str(ceili(_flee)), GOLD)
 		if _flee <= 0.0:
-			say("PICKPOCKET ESCAPED")
-			Fx.sparks(host, global_position + Vector3.UP * 0.5, colour)
-			health = 0.0
-			queue_free()
+			_flee = 0.0
+			_tunnel()
 		return
 	if busy or player.dead:
 		return
@@ -519,7 +570,8 @@ func die() -> void:
 			var f = summon(d.split[0], global_position + Fx.way(i * TAU / d.split[1]) * 0.8)
 			f._knock = Fx.way(i * TAU / d.split[1]) * 6.0
 	if _stolen > 0 and host.has_method("_spawn_pickup"):
-		host._spawn_pickup(global_position, "scrap", _stolen + 2)
+		host._spawn_pickup(global_position, "scrap", _stolen)
+		say("SCRAP RECOVERED")
 	died.emit()
 	await get_tree().create_timer(1.0, false).timeout
 	queue_free()
@@ -543,26 +595,23 @@ func _build_barrier() -> void:
 	_barrier.collision_layer = 16
 	_barrier.collision_mask = 0
 	add_child(_barrier)
-	Fx.bit(_barrier, "box", Vector3(3.6, 1.5, 0.05), Color(colour, 0.3), Vector3(0, 0.9, 1.0))
+	var wall := Fx.drawn(_barrier, "sheet", Fx.paint(Fx.WAVE, Fx.CURTAIN, colour, false, 0.7), Vector3(1, 1.5, 3.6), Vector3(-1.8, 0.15, 1.0))
+	wall.rotation.y = PI / 2
+	wall.material_override.set_shader_parameter("span", 3.6)
 	for y in [0.15, 0.9, 1.65]:
 		Fx.bit(_barrier, "box", Vector3(3.6, 0.05, 0.07), colour, Vector3(0, y, 1.0))
 	for x in [-1.8, 1.8]:
 		Fx.bit(_barrier, "box", Vector3(0.06, 1.55, 0.07), colour, Vector3(x, 0.9, 1.0))
 
-func bar(c: Color, w := 0.07) -> MeshInstance3D:
-	var b := Fx.bit(self, "box", Vector3.ONE, c)
+func bar(c: Color, w := 0.07, kind: int = Fx.TETHER) -> MeshInstance3D:
+	var b := Fx.beam(self, kind, c, w, 1.0, Vector3.ZERO, true)
 	b.top_level = true
-	b.set_meta("w", w)
+	b.visible = false
+	b.set_meta("w", w * 6.0)
 	return b
 
 func stretch(b: Node3D, from: Vector3, to: Vector3) -> void:
-	var l := from.distance_to(to)
-	if l < 0.05:
-		b.visible = false
-		return
-	b.visible = true
-	var w: float = b.get_meta("w")
-	b.global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.RIGHT).scaled_local(Vector3(w, w, l)), (from + to) * 0.5)
+	Fx.lay(b, from, to, b.get_meta("w"))
 
 func _link(delta: float) -> void:
 	if _link_bars.is_empty():
@@ -588,7 +637,7 @@ func a_slag(_o: Dictionary) -> void:
 	zone(global_position - aim * 1.0, aim, {"radius": 0.9, "warn": 0.35, "live": 3.5, "churn": 1.0, "once": false, "glow": 0.8})
 
 func a_slam(o: Dictionary) -> void:
-	zone(global_position, aim, {"radius": 1.8, "warn": 0.8, "live": 0.2, "owner_foe": self})
+	zone(global_position, aim, {"radius": 1.8, "warn": 0.8, "live": 0.2, "owner_foe": self, "look": "quake"})
 	await wind(0.8)
 	thump(0.12)
 	wave(global_position, o.reach, 6.5)
@@ -667,6 +716,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 		var step := before.distance_to(global_position)
 		gone += maxf(step, spd * dt * 0.3)
 		mark += step
+		wake(way)
 		if not struck and dist() < radius + 0.6:
 			if o.get("grab", false):
 				if not player.invulnerable and not player.dead:
@@ -693,8 +743,13 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 				continue
 			if o.get("bore", false) and who.is_in_group("breakable") and who.health <= 0.0:
 				continue
+			if grand:
+				Fx.impact(host, global_position + way * radius, colour, 2.5)
+				Fx.jolt(self, 0.2)
 			break
 	remove_collision_exception_with(player)
+	if grand:
+		Fx.dust(host, global_position, radius * 1.5, 8, Fx.DUST, 1.4)
 	return struck
 
 func a_dash(o: Dictionary) -> void:
@@ -725,7 +780,7 @@ func a_lunge(o: Dictionary) -> void:
 	await wait(0.5)
 
 func a_pulse(o: Dictionary) -> void:
-	zone(global_position, aim, {"radius": o.reach, "warn": 0.9, "live": 0.25, "owner_foe": self})
+	zone(global_position, aim, {"radius": o.reach, "warn": 0.9, "live": 0.25, "owner_foe": self, "look": "bolt"})
 	await wind(0.9)
 	for i in 8:
 		Fx.sparks(host, global_position + Fx.way(i * TAU / 8) * o.reach * 0.6 + Vector3.UP * 0.5, colour)
@@ -753,7 +808,7 @@ func a_heal(_o: Dictionary) -> void:
 	if is_instance_valid(a) and a.health > 0.0:
 		a.heal(2.0)
 		a.label("+", Color(0.4, 1.0, 0.6))
-		Fx.sparks(host, a.global_position + Vector3.UP, Color(0.4, 1.0, 0.6))
+		Fx.rise(host, a.global_position, Color(0.4, 1.0, 0.6), 0.8, 5, 2.5, Fx.Bits.PLUS)
 
 func a_lob(o: Dictionary) -> void:
 	await wind(0.5)
@@ -796,7 +851,7 @@ func a_burrow(_o: Dictionary) -> void:
 	await wait(1.0)
 
 func a_strike(_o: Dictionary) -> void:
-	var b := bar(colour, 0.05)
+	var b := bar(colour, 0.07, Fx.SIGHT)
 	var left := 0.6
 	while left > 0.0:
 		left -= await tick
@@ -852,6 +907,9 @@ func grab_throw(hold := 0.5, power := 1300.0) -> void:
 	Fx.hurt(player, 1, way)
 	throw(way, power)
 	thump(0.1)
+	if grand:
+		Fx.blast(host, player.global_position + Vector3.UP, colour, 3.5, 0.3)
+		Fx.spray(host, player.global_position + Vector3.UP, colour, 14, 12.0, way)
 
 func a_grab(_o: Dictionary) -> void:
 	var way := look()
@@ -886,8 +944,7 @@ func a_arrow(_o: Dictionary) -> void:
 	await wait(0.5)
 
 func a_cloak(_o: Dictionary) -> void:
-	for i in 4:
-		Fx.sparks(host, global_position + Vector3.UP, colour, Fx.way(i * 1.57))
+	Fx.dust(host, global_position, 1.0, 8, Fx.SMOKE, 1.3)
 	hide_body(true)
 	await wait(1.0)
 	global_position = Fx.spot(host, player.global_position, 4.0, 6.0)
@@ -895,17 +952,16 @@ func a_cloak(_o: Dictionary) -> void:
 	_rig.face = Vector2(aim.x, aim.z)
 	_rig.snap()
 	hide_body(false)
-	Fx.sparks(host, global_position + Vector3.UP, colour)
+	Fx.dust(host, global_position, 1.0, 6, Fx.SMOKE, 1.1)
 	await wind(0.45)
 	fan(look(), 3, 0.5, {"look": "star", "speed": 10.0})
 	await wait(0.5)
 
-func a_steal(_o: Dictionary) -> void:
-	if player.invulnerable:
+func a_steal(o: Dictionary) -> void:
+	if player.invulnerable or player.dead:
 		return
-	var n := mini(Run.scrap, 5)
+	var n := mini(Run.scrap, o.get("take", 5))
 	if n <= 0 or not Run.spend_scrap(n):
-		Fx.hurt(player, 1, to_player())
 		_knock = -toward() * 8.0
 		await wait(0.8)
 		return
@@ -913,5 +969,34 @@ func a_steal(_o: Dictionary) -> void:
 	label("-%d" % n, Color("ffc840"))
 	say("SCRAP STOLEN")
 	Fx.sound(host, Fx.Sfx.PICKUP, 0.7)
-	_flee = 7.0
+	Fx.chunks(host, player.global_position + Vector3.UP, GOLD, 6, 4.0, 0.2)
+	_flee = o.get("flee", 8.0)
 	_goal = Vector3.INF
+
+## The pickpocket digs away with what it stole. It can still be killed while it digs.
+func _tunnel() -> void:
+	busy = true
+	walking = false
+	move = Vector3.ZERO
+	var dirt := Color("8a6a48")
+	var hole = zone(global_position, aim, {"radius": 0.8, "warn": 0.0, "live": 1.6, "harmless": true, "colour": dirt})
+	var t := 1.2
+	var left := t
+	while left > 0.0:
+		var dt: float = await tick
+		left -= dt
+		_rig.twirl += dt * 16.0
+		_rig.position.y = -1.6 * (1.0 - maxf(left, 0.0) / t)
+		if _age - _puffed > 0.08:
+			_puffed = _age
+			Fx.chunks(host, global_position + Vector3.UP * 0.2, dirt, 2, 3.5, 0.25)
+			Fx.puff(host, global_position + Fx.way(randf() * TAU) * 0.5 + Vector3.UP * 0.3, Vector3.UP * 1.5, Fx.DUST, 0.8, 0.5)
+	Fx.dust(host, global_position, 1.0, 8, dirt, 1.0)
+	Fx.scorch(host, global_position, dirt, 1.0, 3.0)
+	if is_instance_valid(hole):
+		hole.queue_free()
+	say("PICKPOCKET ESCAPED WITH %d SCRAP" % _stolen)
+	_stolen = 0
+	health = 0.0
+	remove_from_group("enemy")
+	queue_free()
