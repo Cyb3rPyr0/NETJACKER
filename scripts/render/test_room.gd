@@ -827,6 +827,10 @@ func _move_doors(delta: float) -> void:
 		door.door.position = door.closed + Vector3.UP * DOOR_LIFT * shown
 		# Solid from the moment the room locks, so nobody is caught in the doorway.
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
+		if door.has("mark"):
+			var lit: Material = door.marks[0 if wanted or _in_lounge else 1]
+			if door.mark.material_override != lit:
+				door.mark.material_override = lit
 	if opening:
 		Sfx.play(self, Sfx.DOOR_OPEN, "DoorOpenSfx")
 	if closing:

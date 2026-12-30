@@ -3,6 +3,7 @@ extends RefCounted
 ## Builds one room from data. Gameplay nodes stay outside this builder.
 
 const Batch := preload("res://scripts/render/env/env_batch.gd")
+const DoorMark := preload("res://scripts/render/env/env_door_mark.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
@@ -83,8 +84,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
+	var marks := DoorMark.paints(biome)
 	for i in range(ways.size()):
-		built.append(_door(parent, ways[i], i))
+		built.append(_door(parent, ways[i], i, marks))
 	EnvLights.bake(parent)
 	Batch.merge(parent)
 	return {"doors": built, "blocked": blocked, "middle": middle, "stash": spots.stash}
@@ -120,7 +122,7 @@ static func _hide_old(parent: Node3D) -> void:
 			col.disabled = true
 
 ## The door stands inside the wall slot and rises into the wall above it.
-static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
+static func _door(parent: Node3D, door: Dictionary, index: int, marks: Array[ShaderMaterial]) -> Dictionary:
 	var pos: Vector2 = door.position
 	var dir: Vector2i = door.dir
 	var outward := Vector3(dir.x, 0, dir.y)
@@ -152,4 +154,11 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	body.rotation.y = yaw
 	body.position = closed
 	parent.add_child(body)
-	return {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
+	var made := {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
+	if kind == "":
+		var mark := DoorMark.build(EnvDoors.biome, door.style, dir.y > 0, place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5), marks[0])
+		mark.name = "EnvDoorMark%d" % index
+		parent.add_child(mark)
+		made["mark"] = mark
+		made["marks"] = marks
+	return made
