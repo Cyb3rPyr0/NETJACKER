@@ -147,8 +147,8 @@ func _build() -> void:
 	Art.shadow(title, 3.0)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	head.add_child(Art.icon(Art.DATA, 36))
-	_purse = Art.slant("%d DATA" % Run.records.data, 28, Art.VIOLET)
+	head.add_child(Art.icon(Art.DATA if _assembly else Art.NETCOIN, 36))
+	_purse = Art.slant("%d DATA" % Run.records.data if _assembly else "%d NETCOIN" % Run.records.netcoin, 28, Art.VIOLET if _assembly else Art.MINT)
 	_purse.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(_purse)
 	var tabs := _row(page, 0)
@@ -231,7 +231,7 @@ func _add_status() -> void:
 # Weapons
 
 func _build_weapons() -> Control:
-	_note(page, "Bosses drop data. Take the workshop portal after a boss to keep it. Weapons bought here are yours for good, and every run starts with the one equipped.", Art.DIM, 15)
+	_note(page, "Challenge rooms pay Netcoin. Take the workshop portal after a boss to keep it. Weapons bought here are yours for good, and every run starts with the one equipped.", Art.DIM, 15)
 	var list := _scroll(page)
 	list.add_theme_constant_override("separation", 6)
 	var paths: Array = [Records.PISTOL]
@@ -270,12 +270,12 @@ func _offer(list: Control, path: String) -> Button:
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.add_child(Art.slant(w.display_name.to_upper(), 24, Art.CYAN if on else Art.GOLD))
 	_note(info, POOL._weapon_text(w), Art.PALE, 15)
-	var state := "EQUIPPED" if on else ("OWNED" if owned else "%d DATA" % price)
-	info.add_child(Art.label(state, 14, Art.CYAN if on else (GOOD if owned else Art.VIOLET), true))
+	var state := "EQUIPPED" if on else ("OWNED" if owned else "%d NETCOIN" % price)
+	info.add_child(Art.label(state, 14, Art.CYAN if on else (GOOD if owned else Art.MINT), true))
 	var text := "IN USE" if on else ("EQUIP" if owned else "BUY")
 	var b := _button(text, _use.bind(path), 20, 170)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if not owned and r.data < price:
+	if not owned and r.netcoin < price:
 		b.add_theme_color_override("font_color", Color(Art.DIM, 0.5))
 	row.add_child(b)
 	return b
@@ -295,7 +295,7 @@ func _use(path: String) -> void:
 		_said = "%s BOUGHT AND EQUIPPED" % title
 	else:
 		Sfx.cue(self, "denied", -7.0)
-		_said = "NEED %d MORE DATA" % (int(Records.BENCH[path]) - r.data)
+		_said = "NEED %d MORE NETCOIN" % (int(Records.BENCH[path]) - r.netcoin)
 		_said_tint = Art.PINK
 		_build()
 		return

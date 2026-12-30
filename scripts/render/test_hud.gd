@@ -83,6 +83,7 @@ var _head_key: HudKey
 var _head_label: Label
 var _key_label: Label
 var _data_label: Label
+var _coin_label: Label
 ## In the workshop the data count is what is stored. In a run it is what is carried.
 var _data_home := false
 var _summary_panel: PanelContainer
@@ -305,6 +306,7 @@ func set_data_home(home: bool) -> void:
 	_build()
 	_data_home = home
 	_data_label.text = ""
+	_coin_label.text = ""
 	_on_data()
 
 func _on_data() -> void:
@@ -313,6 +315,10 @@ func _on_data() -> void:
 	if _data_label.text != "" and _data_label.text != now:
 		_pop(_data_label)
 	_data_label.text = now
+	var coin := str(Run.records.netcoin if _data_home else Run.netcoin)
+	if _coin_label.text != "" and _coin_label.text != coin:
+		_pop(_coin_label)
+	_coin_label.text = coin
 
 func _on_keys(keys: int) -> void:
 	_build()
@@ -582,7 +588,12 @@ func _build_vitals(root: Control) -> void:
 	scrap.add_child(Art.icon(Art.DATA, 38.0))
 	_data_label = Art.slant("", 26, Art.VIOLET)
 	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_data_label.custom_minimum_size = Vector2(40, 0)
 	scrap.add_child(_data_label)
+	scrap.add_child(Art.icon(Art.NETCOIN, 38.0))
+	_coin_label = Art.slant("", 26, Art.MINT)
+	_coin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	scrap.add_child(_coin_label)
 	column.draw.connect(func() -> void: Art.backing(column, Rect2(-10, -10, column.size.x + 34, column.size.y + 18), 26.0, MARGIN))
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 

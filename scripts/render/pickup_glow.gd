@@ -4,13 +4,14 @@ extends MeshInstance3D
 const SHADER: Shader = preload("res://scripts/render/pickup_glow.gdshader")
 ## Colour, width in metres and strength for each look.
 const LOOKS: Dictionary = {
-	"heart": [Color(1.0, 0.28, 0.24), 1.5, 0.7],
-	"half": [Color(1.0, 0.28, 0.24), 1.35, 0.7],
+	"heart": [Color(1.0, 0.28, 0.24), 1.5, 0.45],
+	"half": [Color(1.0, 0.28, 0.24), 1.35, 0.45],
 	"container": [Color(1.0, 0.36, 0.32), 2.4, 1.0],
 	"module": [Color(1.0, 0.3, 0.65), 2.0, 1.0],
-	"scrap": [Color(1.0, 0.72, 0.28), 1.35, 0.7],
-	"key": [Color(1.0, 0.8, 0.3), 1.8, 0.7],
+	"scrap": [Color(1.0, 0.72, 0.28), 1.35, 0.45],
+	"key": [Color(1.0, 0.8, 0.3), 1.8, 0.45],
 	"data": [Color(0.66, 0.45, 1.0), 2.2, 1.0],
+	"netcoin": [Color(0.25, 1.0, 0.55), 2.2, 1.0],
 	"shield": [Color(0.25, 0.8, 1.0), 2.2, 1.0],
 	"ammo": [Color(1.0, 0.58, 0.2), 2.1, 1.0],
 	"weapon": [Color(0.45, 0.85, 1.0), 2.6, 1.0],

@@ -1080,6 +1080,12 @@ func _on_room_cleared() -> void:
 			var prize: Array = _roll(1)
 			if not prize.is_empty():
 				_spawn_item(_middle, prize[0])
+			var coin: Vector3 = _middle + Vector3(0, 0, 1.5)
+			for way: Vector3 in [Vector3(0, 0, 1.5), Vector3(1.6, 0, 0), Vector3(-1.6, 0, 0), Vector3(0, 0, -1.5)]:
+				coin = _middle + way
+				if debris_fits(coin + way * 0.4) and debris_fits(coin):
+					break
+			_spawn_pickup(coin, "netcoin", Records.challenge_coin(_depth()))
 		_maybe_cache_key()
 		_state[_cell] = saved
 		return
@@ -2072,7 +2078,13 @@ func _make_portal(title: String, at: Vector3, instant: bool, quiet: bool) -> Nod
 
 func _home_note() -> String:
 	var kept := Run.data + _loose_data()
-	return "EXTRACT\nKEEP %d DATA" % kept if kept > 0 else "EXTRACT"
+	var coin := Run.netcoin + _loose_data(false, "netcoin")
+	var note := "EXTRACT"
+	if kept > 0:
+		note += "\nKEEP %d DATA" % kept
+	if coin > 0:
+		note += "\nKEEP %d NETCOIN" % coin
+	return note
 
 ## The open floor nearest the far side of the arena that fits the portals.
 func _portal_spot(pair: bool) -> Vector3:
@@ -2136,6 +2148,7 @@ func _check_portal() -> void:
 	Sfx.cue(self, "portal-enter", -4.0, 1.0, 0.0)
 	# Data left lying in the arena comes along.
 	Run.add_data(_loose_data(true))
+	Run.add_netcoin(_loose_data(true, "netcoin"))
 	if onward:
 		_next_floor(true)
 		return
@@ -2143,10 +2156,10 @@ func _check_portal() -> void:
 	_end_run(_floors_left().is_empty(), true)
 	_floor_clear_left = 2.0
 
-func _loose_data(take: bool = false) -> int:
+func _loose_data(take: bool = false, kind: String = "data") -> int:
 	var sum := 0
 	for node in _content:
-		if node != null and is_instance_valid(node) and node.get_script() == PickupScript and node.get("kind") == "data" and not node.get("taken"):
+		if node != null and is_instance_valid(node) and node.get_script() == PickupScript and node.get("kind") == kind and not node.get("taken"):
 			sum += int(node.get("amount"))
 			if take:
 				node.set("taken", true)
@@ -2162,6 +2175,16 @@ func on_data_taken(amount: int) -> void:
 		Run.records.meet_data()
 		_hush()
 		_popup.open_data(amount)
+
+func on_netcoin_taken(amount: int) -> void:
+	_flash("+%d NETCOIN    EXTRACT TO KEEP IT" % amount)
+	_prompt_left = 2.5
+	if _home != null and is_instance_valid(_home):
+		_home.call("retitle", _home_note())
+	if not Run.records.met_netcoin and not _in_lounge and not _on_main_menu and _death_left < 0.0 and not _popup.is_open():
+		Run.records.meet_netcoin()
+		_hush()
+		_popup.open_netcoin(amount)
 
 func _owns_cyber(cyber: Resource) -> bool:
 	if cyber == null:
@@ -2189,18 +2212,24 @@ func _end_run(won: bool, extracted: bool = false) -> void:
 	var title := "RUN COMPLETE" if won else ("EXTRACTED" if extracted else "DEAD")
 	if carried > 0:
 		title += "\nDATA %s %d" % ["KEPT" if safe else "LOST", carried]
+	var coin := Run.netcoin
+	if coin > 0:
+		title += "\nNETCOIN %s %d" % ["KEPT" if safe else "LOST", coin]
 	$Hud.show_summary(title)
 	if not Run.stats.active:
 		return
 	var record := Sheet.snapshot(_player)
 	record["data"] = carried
+	record["netcoin"] = coin
 	record["extracted"] = extracted and not won
-	if carried > 0:
+	if carried > 0 or coin > 0:
 		Sfx.later(self, 0.6 if safe else 0.9, "data-banked" if safe else "data-lost", -6.0)
 	if safe:
 		Run.stats.add("data", Run.bank_data())
+		Run.stats.add("netcoin", Run.bank_netcoin())
 	else:
 		Run.data = 0
+		Run.netcoin = 0
 	Run.stats.finish("wins" if won else ("extracts" if extracted else "deaths"))
 	var floors: Array = []
 	for biome in _floors_done:
@@ -2250,7 +2279,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	pickup.global_position = _beside_solid(Vector3(at.x, 0, at.z))
 	_content.append(pickup)
 	if not _restoring:
-		var rare: bool = kind in ["data", "key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
+		var rare: bool = kind in ["data", "netcoin", "key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
 	if kind in ["key", "container", "module", "shield", "ammo"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))

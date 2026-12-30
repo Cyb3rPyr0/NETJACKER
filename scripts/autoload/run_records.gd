@@ -9,7 +9,7 @@ const RECENT := 10
 const SAVED := 50
 const SHOWN := 5
 const PISTOL := "res://data/weapons/pistol.tres"
-## What the weapons bench sells, and its price in data.
+## What the weapons bench sells, and its price in netcoin.
 const BENCH: Dictionary = {
 	"res://data/weapons/mac10.tres": 30,
 	"res://data/weapons/katana.tres": 40,
@@ -35,6 +35,9 @@ const MODS: Dictionary = {
 ## Data a boss drops, and the extra for each floor behind it.
 const BOSS_DATA := 10
 const BOSS_DATA_STEP := 5
+## Netcoin a cleared challenge room pays, and the extra for each floor behind it.
+const CHALLENGE_COIN := 15
+const CHALLENGE_COIN_STEP := 5
 const MONTHS: Array[String] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
 ## Run number -> record.
@@ -51,10 +54,13 @@ var mods: Array[String] = []
 ## Found during the run in progress. Kept only if the run is finished.
 var _run_kills: Dictionary = {}
 var _run_mods: Array[String] = []
-## Permanent currency, the weapons bought with it and the one each run starts with.
+## Permanent currencies: data buys body mods and netcoin buys weapons.
 var data := 0
-## Set once the player has been told what data is.
+var netcoin := 0
+## Set once the player has been told what each currency is.
 var met_data := false
+var met_netcoin := false
+## Weapons bought and the one each run starts with.
 var bought: Array[String] = []
 var loadout := PISTOL
 ## Body mods bought at the assembly table, and slot -> the one each run starts with.
@@ -91,6 +97,8 @@ func _init() -> void:
 		mods.append(str(path))
 	data = maxi(int(cfg.get_value("bench", "data", 0)), 0)
 	met_data = bool(cfg.get_value("bench", "met_data", false))
+	netcoin = maxi(int(cfg.get_value("bench", "netcoin", 0)), 0)
+	met_netcoin = bool(cfg.get_value("bench", "met_netcoin", false))
 	for path in cfg.get_value("bench", "bought", []):
 		if BENCH.has(str(path)) and not bought.has(str(path)):
 			bought.append(str(path))
@@ -211,6 +219,8 @@ func _store() -> void:
 	cfg.set_value("armoury", "mods", Array(mods))
 	cfg.set_value("bench", "data", data)
 	cfg.set_value("bench", "met_data", met_data)
+	cfg.set_value("bench", "netcoin", netcoin)
+	cfg.set_value("bench", "met_netcoin", met_netcoin)
 	cfg.set_value("bench", "bought", Array(bought))
 	cfg.set_value("bench", "loadout", loadout)
 	cfg.set_value("assembly", "owned", Array(owned_mods))
@@ -251,14 +261,25 @@ func meet_data() -> void:
 	met_data = true
 	_store()
 
+static func challenge_coin(depth: int) -> int:
+	return CHALLENGE_COIN + CHALLENGE_COIN_STEP * maxi(depth, 0)
+
+func add_netcoin(amount: int) -> void:
+	netcoin += maxi(amount, 0)
+	_store()
+
+func meet_netcoin() -> void:
+	met_netcoin = true
+	_store()
+
 func owns(path: String) -> bool:
 	return path == PISTOL or bought.has(path)
 
 ## Buys a weapon for good and makes it the one runs start with.
 func buy(path: String) -> bool:
-	if not BENCH.has(path) or owns(path) or data < int(BENCH[path]):
+	if not BENCH.has(path) or owns(path) or netcoin < int(BENCH[path]):
 		return false
-	data -= int(BENCH[path])
+	netcoin -= int(BENCH[path])
 	bought.append(path)
 	loadout = path
 	_store()

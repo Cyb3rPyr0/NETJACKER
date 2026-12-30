@@ -170,6 +170,10 @@ func _fill_side() -> void:
 	if carried > 0:
 		var kept := Records.won(record) or Records.extracted(record)
 		_fact(b, "DATA KEPT" if kept else "DATA LOST", str(carried), Art.VIOLET if kept else Art.PINK, px)
+	var coin := int(record.get("netcoin", 0))
+	if coin > 0:
+		var banked := Records.won(record) or Records.extracted(record)
+		_fact(b, "NETCOIN KEPT" if banked else "NETCOIN LOST", str(coin), Art.MINT if banked else Art.PINK, px)
 	for row in Table.LOOT:
 		if row[0] != "scrap":
 			_fact(b, row[1], figure(record, row[0]), Art.PALE, px)

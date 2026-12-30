@@ -23,6 +23,8 @@ const HEARTS: Array[Texture2D] = [
 ]
 const SCRAP: Texture2D = preload("res://assets/ui/hud/scrap.png")
 const DATA: Texture2D = preload("res://assets/ui/hud/data.png")
+const NETCOIN: Texture2D = preload("res://assets/ui/hud/netcoin.png")
+const MINT := Color(0.3, 0.95, 0.6)
 const VIOLET := Color(0.78, 0.58, 1.0)
 const KEY: Texture2D = preload("res://assets/ui/hud/key.png")
 

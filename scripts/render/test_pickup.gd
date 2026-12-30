@@ -6,7 +6,7 @@ const Look := preload("res://scripts/render/test_item_look.gd")
 const Glow := preload("res://scripts/render/pickup_glow.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 ## Healing, hearts, shields and robot parts make their own sound on the player.
-const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item", "data": "get-data"}
+const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item", "data": "get-data", "netcoin": "get-netcoin"}
 
 var kind: String = "scrap"
 var amount: int = 1
@@ -29,7 +29,7 @@ func setup(drop_kind: String, drop_amount: int, needs_interact: bool = false, ch
 
 func _ready() -> void:
 	# Enemy shots stop at items. Scrap is too small to give cover.
-	if kind != "scrap" and kind != "data":
+	if kind != "scrap" and kind != "data" and kind != "netcoin":
 		add_to_group("floor_item")
 	collision_layer = 0
 	collision_mask = 1
@@ -54,7 +54,7 @@ func _ready() -> void:
 		var data: Resource = item.get("data") as Resource
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
-	elif kind in ["key", "container", "module", "shield", "ammo", "data"]:
+	elif kind in ["key", "container", "module", "shield", "ammo", "data", "netcoin"]:
 		look_kind = kind
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
@@ -62,7 +62,7 @@ func _ready() -> void:
 	add_child(Glow.new(look_kind, look, weapon_id))
 
 func _physics_process(delta: float) -> void:
-	if (kind == "scrap" or kind == "health" or kind == "data") and not taken:
+	if (kind == "scrap" or kind == "health" or kind == "data" or kind == "netcoin") and not taken:
 		_magnet(delta)
 	if taken or not player_inside:
 		return
@@ -101,6 +101,8 @@ func _try_take(body: Node) -> void:
 		Run.add_key()
 	elif kind == "data":
 		Run.add_data(amount)
+	elif kind == "netcoin":
+		Run.add_netcoin(amount)
 	elif kind == "container":
 		if not body.has_method("add_heart_container") or not body.add_heart_container():
 			return
@@ -125,6 +127,8 @@ func _try_take(body: Node) -> void:
 			Sfx.cue(host, heard, -6.0, 1.0, 0.04, 0.05)
 		if kind == "data" and host.has_method("on_data_taken"):
 			host.call("on_data_taken", amount)
+		if kind == "netcoin" and host.has_method("on_netcoin_taken"):
+			host.call("on_netcoin_taken", amount)
 		if kind == "item" and host.has_method("on_item_taken"):
 			host.call("on_item_taken", item)
 	queue_free()

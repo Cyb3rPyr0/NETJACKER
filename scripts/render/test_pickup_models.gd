@@ -17,10 +17,11 @@ const MODELS: Dictionary = {
 	"key": preload("res://assets/models/pickups/key.glb"),
 	"ammo": preload("res://assets/models/pickups/ammo.glb"),
 	"data": preload("res://assets/models/pickups/data.glb"),
+	"netcoin": preload("res://assets/models/pickups/netcoin.glb"),
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.2, "data": 0.0, "key": 0.0, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "data": 0.0, "key": 0.0, "netcoin": 0.0, "ammo": 0.16, "shield": 0.2}
 ## The heart that beats inside the canister, and where it hangs.
 const CORE: PackedScene = preload("res://assets/models/pickups/container-heart.glb")
 const CORE_AT := Vector3(-0.0176, 0.1734, 0.0542)
@@ -78,7 +79,7 @@ const TONES: Dictionary = {
 }
 
 ## The detailed pickups take a thinner ink line and paints of their own.
-const FINE: Array[String] = ["scrap", "heart", "half", "key", "container", "data"]
+const FINE: Array[String] = ["scrap", "heart", "half", "key", "container", "data", "netcoin"]
 ## Tipped less, so the camera sees them as solid objects.
 const SOLID_TILT: float = deg_to_rad(-28.0)
 const FINE_TONES: Dictionary = {
@@ -109,6 +110,11 @@ const FINE_TONES: Dictionary = {
 	"datalit": ["9a78f0", "b090ff", "c4a8ff", "d4c0ff"],
 	"dataglow": ["e4d4ff", "e4d4ff", "e4d4ff", "e4d4ff"],
 	"databeam": ["d0a0ff", "d0a0ff", "d0a0ff", "d0a0ff"],
+	"coindeep": ["06281c", "0a3826", "0e4630", "12543a"],
+	"coindark": ["0c5a38", "127048", "188656", "1e9a64"],
+	"coin": ["12a050", "18b85c", "20cc68", "34dc78"],
+	"coinlit": ["5ad898", "70e4a8", "88eeb8", "a0f6c8"],
+	"coinglow": ["d8ffe8", "d8ffe8", "d8ffe8", "d8ffe8"],
 	"brass": ["5a4416", "846622", "a8882e", "c0a044"],
 }
 
@@ -121,9 +127,12 @@ static func build(kind: String) -> Node3D:
 		tones.merge(FINE_TONES, true)
 	if kind == "data":
 		tones["violet"] = FINE_TONES["databeam"]
+	if kind == "netcoin":
+		tones["green"] = ["f4fff8", "f4fff8", "f4fff8", "f4fff8"]
+		tones["lime"] = ["7dffb8", "7dffb8", "7dffb8", "7dffb8"]
 	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
-	if kind == "key" or kind == "data":
+	if kind == "key" or kind == "data" or kind == "netcoin":
 		return _tipped(model, SIZE * (0.85 if kind == "data" else 1.0), SOLID_TILT, _moving(kind, model))
 	if fine:
 		var idle := Idle.new()
@@ -153,6 +162,9 @@ static func _moving(kind: String, model: Node3D) -> Node3D:
 		lean.rotation = Vector3(0, -0.25, -0.62)
 		loose.reparent(spinner, false)
 		idle.pulse(body.get_surface_override_material(0), ["amber", "orange"])
+	elif kind == "netcoin":
+		loose.reparent(lean, false)
+		idle.pulse(body.get_surface_override_material(0), ["green", "lime"])
 	else:
 		lean.rotation = Vector3(0.22, 0, 0)
 		var face := Node3D.new()

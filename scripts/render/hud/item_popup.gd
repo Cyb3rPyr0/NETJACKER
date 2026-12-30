@@ -134,7 +134,20 @@ func open_data(amount: int) -> void:
 	_view.show_pickup("data")
 	_tag.text = "NEW CURRENCY FOUND"
 	_title.text = "%d DATA" % amount
-	_text.text = "Spend Data in the workshop to buy weapons and body parts.\nTake the workshop portal to keep it. This ends your current run."
+	_text.text = "Spend Data in the workshop to buy body parts.\nTake the workshop portal to keep it. This ends your current run."
+	_stats.text = "DYING BEFORE YOU RETURN TO THE WORKSHOP LOSES IT"
+	_stats.add_theme_color_override("font_color", Art.PINK)
+	_begin()
+
+## Explains netcoin the first time any is picked up.
+func open_netcoin(amount: int) -> void:
+	_weapon = false
+	_accent = Art.MINT
+	_arrange(50.0, 900.0, 1.2)
+	_view.show_pickup("netcoin")
+	_tag.text = "NEW CURRENCY FOUND"
+	_title.text = "%d NETCOIN" % amount
+	_text.text = "Earned in challenge rooms. Spend Netcoin at the weapons bench to buy weapons.\nTake the workshop portal to keep it. This ends your current run."
 	_stats.text = "DYING BEFORE YOU RETURN TO THE WORKSHOP LOSES IT"
 	_stats.add_theme_color_override("font_color", Art.PINK)
 	_begin()
