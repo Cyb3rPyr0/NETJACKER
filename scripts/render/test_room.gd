@@ -642,8 +642,6 @@ func _make_one_elite() -> void:
 ## The boss waits on the far side of the arena from the door the player came through.
 func _spawn_boss() -> void:
 	var id: String = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).boss
-	if _biome != "transit" and Run.rng.randf() < FoeData.VISIT:
-		id = FoeData.FLOORS.market.boss
 	var enemy: Node3D = Foe.make(id)
 	enemy.name = "Boss"
 	add_child(enemy)

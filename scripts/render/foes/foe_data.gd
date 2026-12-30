@@ -63,8 +63,6 @@ const FLOORS: Dictionary = {
 }
 const OLD_COST: Dictionary = {"spider": 0.8, "drone": 1.0, "laser": 1.6}
 const BUDGET := 5.0
-## The Neon market has no floor yet, so its crew turns up on other floors now and then.
-const VISIT := 0.2
 
 static func cost(id: String) -> float:
 	return OLD_COST.get(id, FOES.get(id, {}).get("cost", 1.0))
@@ -72,8 +70,6 @@ static func cost(id: String) -> float:
 ## Picks one room's fight.
 static func pick(biome: String, rng: RandomNumberGenerator, extra: float = 0.0) -> Array[String]:
 	var pool: Array = FLOORS.get(biome, FLOORS.forge).foes.duplicate()
-	if rng.randf() < VISIT:
-		pool = FLOORS.market.foes.duplicate()
 	# Each room draws from part of the roster, so fights differ.
 	var kinds := rng.randi_range(2, 3) + (1 if extra > 0.0 else 0)
 	while pool.size() > kinds:

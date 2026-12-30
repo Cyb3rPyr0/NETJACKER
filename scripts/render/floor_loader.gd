@@ -261,8 +261,6 @@ func _reveal(foe: Node) -> void:
 func _roster(biome: String) -> Array[String]:
 	var out: Array[String] = []
 	var crews: Array = [FoeData.FLOORS.get(biome, FoeData.FLOORS.forge)]
-	if FoeData.VISIT > 0.0 and FoeData.FLOORS.has("market") and biome != "market":
-		crews.append(FoeData.FLOORS.market)
 	for crew: Dictionary in crews:
 		for id: String in crew.foes + [crew.chief, crew.boss]:
 			if not out.has(id):
