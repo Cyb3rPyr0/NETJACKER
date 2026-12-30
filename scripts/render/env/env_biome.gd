@@ -214,6 +214,7 @@ static func forge(root: Node3D, outline: PackedVector2Array, doors: Array, seed_
 	rng.seed = seed_value + 404
 	for at in EnvFloor.crushers:
 		_place(root, "press", Vector3(at.x, 0.0, at.y), 0.0, _forge_size("press"), solid, "forge")
+	preload("res://scripts/render/env/env_crushers.gd").drive(root)
 	var spot: Dictionary = Layout.wall_spot(outline, doors, _forge_size("furnace"), rng)
 	if not spot.is_empty():
 		var hearth: Vector2 = spot.at
