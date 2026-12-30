@@ -90,7 +90,7 @@ static func _floor(biome: String, id: String, lit: bool) -> ArrayMesh:
 static func _tile(parts: Array, biome: String, id: String, lit: bool, at: Vector3) -> void:
 	match biome:
 		"undercity":
-			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(1.90, 0.03, 1.90), "polymer"])
+			parts.append([at + Vector3(0.0, 0.1, 0.0), Vector3(2.0, 0.03, 2.0), "polymer"])
 			if lit:
 				parts.append([at + Vector3(0.0, 0.12, 0.7), Vector3(1.2, 0.02, 0.08), "orange"])
 		"clinic":

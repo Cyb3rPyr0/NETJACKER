@@ -44,7 +44,7 @@ void fragment() {
 		ALBEDO = tone;
 		EMISSION = tone * self_light;
 	} else if (world_at.y < 0.55) {
-		vec2 uv = world_at.xz * 0.42;
+		vec2 uv = world_at.xz / 9.6;
 		vec3 tex = texture(stone, uv).rgb;
 		ALBEDO = tex * (1.05 + float(shade) * 0.05);
 		EMISSION = ALBEDO * 0.34;
