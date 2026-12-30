@@ -530,15 +530,6 @@ func note_kill() -> void:
 	_kill_heal_count = 0
 	heal(1)
 
-func fill_pulse() -> bool:
-	if dead or ability_ready:
-		return false
-	ability_ready = true
-	_ability_charge = _ability_cooldown()
-	ability_changed.emit(1.0, true)
-	return true
-
-
 func equip_cybernetic(data: Resource) -> void:
 	if data == null:
 		return

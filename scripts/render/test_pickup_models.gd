@@ -2,6 +2,7 @@ extends Object
 ## Floor pickups and implant chips as small 3D icons, tipped so the camera sees the front.
 
 const Toon := preload("res://scripts/render/test_toon.gd")
+const Idle := preload("res://scripts/render/pickup_idle.gd")
 const PlinthDetail := preload("res://scripts/render/test_plinth_detail.gd")
 const BRIGHTEN: float = 1.1
 const SIZE: float = 2.1
@@ -14,12 +15,14 @@ const MODELS: Dictionary = {
 	"module": preload("res://assets/models/pickups/health-module.glb"),
 	"container": preload("res://assets/models/pickups/heart-container.glb"),
 	"key": preload("res://assets/models/pickups/key.glb"),
-	"battery": preload("res://assets/models/pickups/battery.glb"),
 	"ammo": preload("res://assets/models/pickups/ammo.glb"),
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.2, "battery": 0.2, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "ammo": 0.16, "shield": 0.2}
+## The heart that beats inside the canister, and where it hangs.
+const CORE: PackedScene = preload("res://assets/models/pickups/container-heart.glb")
+const CORE_AT := Vector3(-0.0176, 0.1734, 0.0542)
 const PLINTH: PackedScene = preload("res://assets/models/pickups/plinth.glb")
 
 ## Implants as microchips, by implant id. They lie flat in the file, face up.
@@ -96,9 +99,6 @@ const FINE_TONES: Dictionary = {
 	"copper": ["5a2a14", "8a4420", "b0602e", "c87c44"],
 	"copperdark": ["3a1a0c", "5a2a14", "74381a", "8a4824"],
 	"brass": ["5a4416", "846622", "a8882e", "c0a044"],
-	"teal1": ["0a4a66", "0e6488", "12789e", "1a8cb0"],
-	"teal2": ["0e6a90", "1488b0", "1aa0c8", "30b4d8"],
-	"teal3": ["1488b0", "1ca8d0", "40c4e4", "80dcf0"],
 }
 
 static func build(kind: String) -> Node3D:
@@ -110,7 +110,16 @@ static func build(kind: String) -> Node3D:
 		tones.merge(FINE_TONES, true)
 	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
-	return _tipped(model, SIZE, SOLID_TILT if fine and kind != "key" else TILT)
+	if fine and kind != "key":
+		var idle := Idle.new()
+		idle.beats = kind != "scrap"
+		if kind == "container":
+			idle.core = CORE.instantiate() as Node3D
+			Toon.paint(idle.core, BRIGHTEN, 0.0035, tones)
+			idle.core.position = CORE_AT
+			model.add_child(idle.core)
+		return _tipped(model, SIZE, SOLID_TILT, idle)
+	return _tipped(model, SIZE, TILT)
 
 static func chip(id: String) -> Node3D:
 	var model: Node3D = (CHIPS[id] as PackedScene).instantiate() as Node3D
@@ -126,9 +135,10 @@ static func plinth(biome: String = "forge") -> Node3D:
 	model.add_child(PlinthDetail.build(biome, TONES, BRIGHTEN))
 	return model
 
-static func _tipped(model: Node3D, size: float, tilt: float) -> Node3D:
+static func _tipped(model: Node3D, size: float, tilt: float, tip: Node3D = null) -> Node3D:
 	model.scale = Vector3.ONE * size
-	var tip := Node3D.new()
+	if tip == null:
+		tip = Node3D.new()
 	tip.rotation.x = tilt
 	tip.add_child(model)
 	var holder := Node3D.new()

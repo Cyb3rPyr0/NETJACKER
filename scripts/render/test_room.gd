@@ -792,8 +792,6 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	if enemy.get("elite") == true:
 		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
-		if Run.rng.randf() < 0.45:
-			_spawn_pickup(enemy.global_position + Vector3(-0.4, 0, 0.3), "battery", 1)
 		if Run.rng.randf() < 0.35:
 			_spawn_pickup(enemy.global_position + Vector3(-0.2, 0, 0.4), "ammo", 1)
 	if Run.rng.randf() < ENEMY_KEY_CHANCE:
@@ -2048,7 +2046,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 	if not _restoring:
 		var rare: bool = kind in ["key", "container", "module", "shield"] or (kind == "item" and not item.get("dropped", false))
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
-	if kind in ["key", "battery", "container", "module", "shield", "ammo"]:
+	if kind in ["key", "container", "module", "shield", "ammo"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.

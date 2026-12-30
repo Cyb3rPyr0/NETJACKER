@@ -5,7 +5,7 @@ extends Area3D
 const Look := preload("res://scripts/render/test_item_look.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 ## Healing, hearts, shields and robot parts make their own sound on the player.
-const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "battery": "get-battery", "ammo": "get-ammo", "item": "get-item"}
+const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item"}
 
 var kind: String = "scrap"
 var amount: int = 1
@@ -53,7 +53,7 @@ func _ready() -> void:
 		var data: Resource = item.get("data") as Resource
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
-	elif kind in ["key", "battery", "container", "module", "shield", "ammo"]:
+	elif kind in ["key", "container", "module", "shield", "ammo"]:
 		look_kind = kind
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
@@ -97,9 +97,6 @@ func _try_take(body: Node) -> void:
 			return
 	elif kind == "key":
 		Run.add_key()
-	elif kind == "battery":
-		if not body.has_method("fill_pulse") or not body.fill_pulse():
-			return
 	elif kind == "container":
 		if not body.has_method("add_heart_container") or not body.add_heart_container():
 			return
