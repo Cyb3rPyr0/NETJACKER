@@ -201,7 +201,7 @@ const GLOW: Shader = preload("res://scripts/render/foes/foe_glow.gdshader")
 const WAVE: Shader = preload("res://scripts/render/foes/foe_wave.gdshader")
 const Bits := preload("res://scripts/render/foes/foe_bits.gd")
 const Burst := preload("res://scripts/render/foes/foe_burst.gd")
-enum { LASER, CUT, TETHER, STREAK, PILLAR, SIGHT, BOLT }
+enum { LASER, CUT, TETHER, STREAK, PILLAR, SIGHT, BOLT, AIM }
 enum { ORB, FLARE, BLAST, CLOUD, HALO }
 enum { WALL, SLASH, CRESCENT, SHIELD, CURTAIN, SCORCH, SHOCK, WHIRL, POOL, SCORCH_LANE }
 const DUST := Color(0.42, 0.4, 0.4)

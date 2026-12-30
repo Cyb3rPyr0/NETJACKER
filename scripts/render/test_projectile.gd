@@ -8,9 +8,6 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 const WIDTH: float = 0.08
 ## The drawn bolt never sinks closer to the floor than this.
 const LOWEST: float = 0.12
-## Width and length of the drawn bolt with its glow, in metres.
-const BOLT_WIDTH: float = 0.40
-const BOLT_LENGTH: float = 0.85
 ## How far the drawn nose leads the shot's own position.
 const BOLT_NOSE: float = 0.12
 
@@ -26,6 +23,10 @@ var lift: float = 0.0
 ## How much `lift` falls per metre. It never changes in flight, so the bolt is drawn along one straight line.
 var lift_fall: float = 0.0
 var bolt_size: float = 1.0
+## Which gun fired it, for its look.
+var gun: String = "pistol"
+var _look: Array
+var _wisp: float = 0.0
 var bolt_glow: float = 0.75
 var _struck: Array[Node] = []
 
@@ -37,9 +38,11 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	monitoring = true
 	collision_mask |= 16
-	_material = ShotFx.bolt_material()
-	_material.set_shader_parameter("glow", bolt_glow)
+	_look = ShotFx.gun(gun)
+	_material = ShotFx.bolt_material(gun, 1 if homing else (2 if pierce > 0 else 0))
+	_material.set_shader_parameter("glow", bolt_glow * 1.3)
 	$Mesh.material_override = _material
+	$Mesh.extra_cull_margin = 3.0
 	_draw_bolt()
 
 func _physics_process(delta: float) -> void:
@@ -57,16 +60,24 @@ func _physics_process(delta: float) -> void:
 	_travelled += step * Scale.PIXELS_PER_METRE
 	lift = maxf(lift - lift_fall * step, LOWEST - global_position.y)
 	_draw_bolt()
+	_wisp -= step
+	if _wisp <= 0.0 and int(_look[0]) in [2, 3] and ShotFx.Bits.Graphics.full_effects:
+		_wisp = 0.8
+		var off := Vector3(randf_range(-0.1, 0.1), randf_range(-0.05, 0.1), randf_range(-0.1, 0.1))
+		ShotFx.Bits.pool(get_parent()).emit(ShotFx.Bits.MOTE, global_position + Vector3(0.0, lift, 0.0) + off, off * 6.0, 0.25, 0.16, _look[1], 0.0, 2.0)
 	if _travelled >= max_range:
+		ShotFx.fizzle(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, _look[1])
 		queue_free()
 
 func _draw_bolt() -> void:
-	var length: float = BOLT_LENGTH * bolt_size
-	$Mesh.transform = Transform3D(Basis.looking_at(direction, Vector3.UP, true) * Basis.from_scale(Vector3(BOLT_WIDTH * bolt_size, 1.0, length)), Vector3(0.0, lift, 0.0) - direction * (length * 0.34 - BOLT_NOSE))
+	var length: float = _look[3]
+	$Mesh.transform = Transform3D(Basis.looking_at(direction, Vector3.UP, true) * Basis.from_scale(Vector3(_look[2], 1.0, length)), Vector3(0.0, lift, 0.0) - direction * (length * 0.4 - BOLT_NOSE))
 	_material.set_shader_parameter("flown", Scale.metres(_travelled) + BOLT_NOSE)
+	_material.set_shader_parameter("fade", clampf((max_range - _travelled) / 90.0, 0.25, 1.0))
 
 func _burst(body: Node) -> void:
-	ShotFx.strike(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, body)
+	var size: float = 0.7 if int(_look[0]) == 4 else float(_look[4])
+	ShotFx.strike(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, body, ShotFx.gun_colours(gun), size)
 	if not body.has_method("take_damage"):
 		Sfx.cue(get_parent(), "block-shield" if body.is_in_group("enemy") else "wall-hit", -10.0, 1.0, 0.15, 0.08)
 

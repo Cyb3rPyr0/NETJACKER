@@ -170,6 +170,7 @@ func _fire() -> void:
 	for i in pellets:
 		var shot: Area3D = PROJECTILE.instantiate() as Area3D
 		shot.set("lift", lift)
+		shot.set("gun", _weapon_id())
 		shot.set("lift_fall", lift / _descent(to_aim.length()))
 		if pellets > 1:
 			shot.set("bolt_size", 0.75)
@@ -189,7 +190,7 @@ func _fire() -> void:
 	_cooldown = float(weapon.get("fire_interval")) * float(_player.get("fire_interval_mult"))
 	ammo_changed.emit(ammo, _capacity())
 	_sound()
-	ShotFx.muzzle(room, barrel, line)
+	ShotFx.muzzle(room, barrel, line, _weapon_id())
 	shot_fired.emit()
 
 ## Flat line from the barrel to the point the bolt covers when it passes under the cursor.

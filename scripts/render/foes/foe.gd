@@ -218,6 +218,9 @@ func shoot(way: Vector3, o: Dictionary = {}, from := Vector3.INF):
 	s.merge(o, true)
 	if from == Vector3.INF:
 		from = global_position + way * radius * 0.8
+	if not grand and _age - _puffed > 0.1:
+		_puffed = _age
+		Fx.flash(host, Fx.flat(from) + Vector3.UP * Fx.FLY, s.colour, 1.3, 0.12)
 	if grand and _age - _puffed > 0.1:
 		_puffed = _age
 		Fx.flash(host, Fx.flat(from) + Vector3.UP * Fx.FLY, s.colour, 2.6, 0.15)
@@ -686,7 +689,7 @@ func a_spray(o: Dictionary) -> void:
 
 func _ammo(o: Dictionary) -> Dictionary:
 	var s := {"speed": o.get("speed", 7.0), "look": o.get("look", "orb")}
-	for k in ["slow", "curve", "bounce", "home", "radius", "accel"]:
+	for k in ["colour", "slow", "curve", "bounce", "home", "radius", "accel"]:
 		if o.has(k):
 			s[k] = o[k]
 	return s
@@ -821,7 +824,7 @@ func a_heal(_o: Dictionary) -> void:
 		walking = true
 		if dist() < 10.0 and randf() < 0.5:
 			await wind(0.5)
-			shoot(look(), {"speed": 6.0})
+			shoot(look(), {"speed": 6.0, "look": "capsule", "colour": Color("ff3c8c")})
 		return
 	var a = hurt_ones[0]
 	sfx("foe-heal", -12.0)
@@ -877,7 +880,7 @@ func a_burrow(_o: Dictionary) -> void:
 	hide_body(false)
 	thump(0.06)
 	await sink(false, 0.2)
-	ring(6, {"speed": 5.0, "life": 1.6})
+	ring(6, {"speed": 5.0, "life": 1.6, "look": "goo"})
 	await wait(1.0)
 
 func a_strike(_o: Dictionary) -> void:
