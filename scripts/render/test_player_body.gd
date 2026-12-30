@@ -182,6 +182,15 @@ func guard(direction: Vector2) -> void:
 func held() -> Node3D:
 	return _hold.model()
 
+## Turns toward `direction` and opens the dispenser. Returns the seconds until it is open.
+func open_dispenser(direction: Vector2, colour: Color) -> float:
+	if cabinet == null:
+		return 0.0
+	cabinet.open(colour)
+	if not _hold.is_aiming():
+		_turn_to(direction)
+	return Cabinet.OPENING
+
 ## Where a thrown snack leaves the body.
 func dispense(direction: Vector2) -> Vector3:
 	if cabinet == null:
@@ -189,7 +198,7 @@ func dispense(direction: Vector2) -> Vector3:
 	cabinet.kick()
 	if not _hold.is_aiming():
 		_turn_to(direction)
-	return _skeleton.global_transform * Cabinet.SLOT
+	return cabinet.mouth()
 
 ## Keeps a raised weapon on the aim while the body turns under it.
 func track_aim(direction: Vector2) -> void:
