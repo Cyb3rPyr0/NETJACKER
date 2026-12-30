@@ -5,8 +5,8 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://scripts/render/env/env_tiles.gdshader")
 const ATLAS: Dictionary = {
-	"clinic": preload("res://assets/textures/clinic-floor.png"),
-	"vault": preload("res://assets/textures/vault-floor.png"),
+	"clinic": preload("res://assets/textures/clinic-floor.webp"),
+	"vault": preload("res://assets/textures/vault-floor.webp"),
 }
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Guide := preload("res://scripts/render/env/env_guide.gd")

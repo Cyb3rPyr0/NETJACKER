@@ -413,7 +413,7 @@ static func _inlay(kind: String, at: Vector2, grow: float = 1.0) -> void:
 	if not _inlays.has(id):
 		var paint := ShaderMaterial.new()
 		paint.shader = INLAY
-		paint.set_shader_parameter("art", load("res://assets/textures/inlays/%s.png" % id))
+		paint.set_shader_parameter("art", load("res://assets/textures/inlays/%s.webp" % id))
 		if _biome == "forge":
 			# The Forge's dark steel needs a lift to read against its floor.
 			paint.set_shader_parameter("self_light", 0.9)
