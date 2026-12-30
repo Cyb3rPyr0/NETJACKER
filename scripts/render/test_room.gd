@@ -104,6 +104,8 @@ var _state: Dictionary = {}
 var _content: Array[Node] = []
 var _stands: Array[Dictionary] = []
 var _reroll_dismissed: bool = false
+## Shop hatches in this room, by slot.
+var _hatches: Dictionary = {}
 ## Each entry is {"kind", "at", "turn"}. The same room always gets the same ones.
 var _props: Array[Dictionary] = []
 ## Debris left by broken props, one holder per room so it is still there on return.
@@ -1304,7 +1306,8 @@ func _dismiss_reroll() -> void:
 	Sfx.cue(self, "ui-back", -6.0)
 	$Hud.hide_reroll()
 
-## Swaps the shop's unsold weapon and market offer for others, and rolls the chance items again. Works once per shop.
+## Swaps the shop's unsold weapon, part and market offer for others. Works once per shop.
+## Bought slots stay empty and no new ones appear.
 func _reroll_shop() -> void:
 	var saved: Dictionary = _room_state()
 	if bool(saved.get("rerolled", false)):
@@ -1324,7 +1327,6 @@ func _reroll_shop() -> void:
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	saved["rerolled"] = true
-	saved["stocked"] = _roll_stock()
 	if part_left:
 		saved["part_offer"] = _part_offer((saved["part_offer"] as Resource).get("cybernetic"))
 	if weapon_left:
@@ -1347,8 +1349,31 @@ func _reroll_shop() -> void:
 	_flash("REROLLED")
 
 
+## The trapdoor a shop pedestal sinks through once bought. A bought slot shows it shut.
+func _shop_hatch(slot: int, at: Vector3, sold: bool) -> Node3D:
+	# A reroll keeps the hatches already in the floor.
+	if _hatches.has(slot):
+		return _hatches[slot]
+	var hatch: Node3D = HatchScript.new() as Node3D
+	add_child(hatch)
+	hatch.call("setup", slot, _biome, at)
+	_content.append(hatch)
+	_hatches[slot] = hatch
+	if sold:
+		hatch.call("seal")
+	return hatch
+
+
+func _sink_stand(stand: Dictionary) -> void:
+	var node: Node = stand.get("node") as Node
+	if node != null and is_instance_valid(node):
+		node.call("lower", stand.get("hatch"), true, 0.0)
+	_stands.erase(stand)
+
+
 func _spawn_market(saved: Dictionary) -> void:
 	if bool(saved.get("market_sold", false)):
+		_shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, true)
 		return
 	var choice: Dictionary = saved.get("market", {})
 	if choice.is_empty():
@@ -1370,7 +1395,8 @@ func _spawn_market(saved: Dictionary) -> void:
 	add_child(stand)
 	stand.global_position = EnvInterior.MARKET_SPOT
 	_content.append(stand)
-	_stands.append({"node": stand, "kind": "market", "choice": choice})
+	var hatch: Node3D = _shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, false)
+	_stands.append({"node": stand, "kind": "market", "choice": choice, "hatch": hatch})
 
 
 func _buy_market(stand: Dictionary) -> void:
@@ -1397,10 +1423,7 @@ func _buy_market(stand: Dictionary) -> void:
 	var saved: Dictionary = _room_state()
 	saved["market_sold"] = true
 	_state[_cell] = saved
-	var node: Node = stand.get("node") as Node
-	if node != null:
-		node.queue_free()
-	_stands.erase(stand)
+	_sink_stand(stand)
 	_reveal(choice)
 
 
@@ -1493,6 +1516,7 @@ func _spawn_shop(saved: Dictionary) -> void:
 		stocked.append(STOCK.items.size())
 	for entry in stocked:
 		var i: int = int(entry)
+		var hatch: Node3D = _shop_hatch(i, EnvInterior.shop_slot(i), sold.has(i))
 		if sold.has(i):
 			continue
 		var data: Resource = STOCK.items[i] if i < STOCK.items.size() else STOCK.weapons[int(saved["weapon_offer"])]
@@ -1523,7 +1547,7 @@ func _spawn_shop(saved: Dictionary) -> void:
 		add_child(stand)
 		stand.global_position = EnvInterior.shop_slot(i)
 		_content.append(stand)
-		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data})
+		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data, "hatch": hatch})
 	if _is_boss_shop():
 		_spawn_market(saved)
 	_stands.append({"node": get_node("EnvInterior/Merchant"), "kind": "merchant", "reach": TALK_RANGE})
@@ -1701,10 +1725,7 @@ func _buy(stand: Dictionary) -> void:
 	sold.append(index)
 	saved["sold"] = sold
 	_state[_cell] = saved
-	var node: Node = stand.get("node") as Node
-	if node != null:
-		node.queue_free()
-	_stands.erase(stand)
+	_sink_stand(stand)
 	if kind_id == 1:
 		_reveal({"kind": "weapon", "display_name": str(data.get("display_name")), "data": data.get("weapon")})
 	elif kind_id == 2:
@@ -1915,6 +1936,7 @@ func _wipe_content() -> void:
 			node.free()
 	_content.clear()
 	_stands.clear()
+	_hatches.clear()
 	$Hud.hush()
 	$Hud.hide_reroll()
 

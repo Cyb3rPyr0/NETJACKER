@@ -1,11 +1,11 @@
 extends Node3D
-## A trapdoor under an item room pedestal. It opens, lowers the pedestal into a shaft and shuts again.
+## A trapdoor under an item room or shop pedestal. It opens, lowers the pedestal into a shaft and shuts again.
 ## It cuts its own opening in the floor through env_hatch.gdshaderinc, so it works on every floor.
 
 const SHADER: Shader = preload("res://scripts/render/test_hatch.gdshader")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
-const SLOTS: Array[String] = ["hatch_a", "hatch_b"]
+const SLOTS: Array[String] = ["hatch_a", "hatch_b", "hatch_c", "hatch_d", "hatch_e", "hatch_f"]
 const HALF := 0.56
 const RIM := 0.16
 const DEPTH := 2.4
