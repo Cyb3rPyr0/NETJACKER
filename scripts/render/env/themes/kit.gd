@@ -5,6 +5,7 @@ const FLOORS: Dictionary = {
 	"casino": preload("res://scripts/render/env/themes/casino.gd"),
 	"transit": preload("res://scripts/render/env/themes/transit.gd"),
 	"station": preload("res://scripts/render/env/themes/station.gd"),
+	"dojo": preload("res://scripts/render/env/themes/dojo.gd"),
 }
 const FITTINGS: Dictionary = {
 	"casino-slots": Vector3(2.3, 2.2, 1.5),
@@ -54,6 +55,23 @@ const FITTINGS: Dictionary = {
 	"station-engine": Vector3(3.2, 1.9, 1.4),
 	"station-dock": Vector3(1.4, 1.9, 1.4),
 	"station-cover": Vector3(2.4, 1.0, 0.6),
+	"dojo-armoury": Vector3(2.8, 2.4, 1.1),
+	"dojo-armour": Vector3(1.3, 2.4, 1.0),
+	"dojo-swords": Vector3(2.6, 2.3, 0.8),
+	"dojo-console": Vector3(2.4, 2.3, 0.9),
+	"dojo-cabinet": Vector3(2.2, 2.2, 0.8),
+	"dojo-taiko": Vector3(2.0, 2.0, 1.2),
+	"dojo-spears": Vector3(2.0, 2.3, 0.7),
+	"dojo-bamboo": Vector3(2.0, 2.3, 0.8),
+	"dojo-alcove": Vector3(2.2, 2.4, 1.0),
+	"dojo-pond": Vector3(2.5, 0.8, 2.5),
+	"dojo-garden": Vector3(3.0, 0.8, 1.8),
+	"dojo-tree": Vector3(1.8, 2.6, 1.8),
+	"dojo-dummies": Vector3(2.6, 2.0, 1.3),
+	"dojo-tea": Vector3(1.9, 0.6, 2.2),
+	"dojo-forge": Vector3(2.7, 1.2, 1.2),
+	"dojo-toro": Vector3(0.9, 2.0, 0.9),
+	"dojo-fence": Vector3(2.4, 1.0, 0.5),
 }
 const PROPS: Dictionary = {
 	"casino-case": {"solid": Vector3(0.8, 0.58, 0.56), "health": 2.0, "bits": ["dark", "yellow", "chrome"]},
@@ -86,6 +104,17 @@ const PROPS: Dictionary = {
 	"station-pot": {"solid": Vector3(0.6, 1.0, 0.6), "health": 2.0, "bits": ["white", "green"]},
 	"station-tripod": {"solid": Vector3(0.65, 1.2, 0.65), "health": 2.0, "bits": ["yellow", "steel", "dark"]},
 	"station-fuel": {"solid": Vector3(0.7, 1.25, 0.7), "health": 2.0, "bits": ["red", "yellow", "black"], "blast": true, "fire": true},
+	"dojo-chest": {"solid": Vector3(0.9, 0.6, 0.6), "health": 2.0, "bits": ["paintred", "black", "brass"]},
+	"dojo-chests": {"solid": Vector3(1.4, 1.05, 0.7), "health": 3.0, "bits": ["rust", "paintred", "black"]},
+	"dojo-casks": {"solid": Vector3(1.25, 1.25, 0.65), "health": 3.0, "bits": ["stone", "paintred", "cardboard"]},
+	"dojo-jars": {"solid": Vector3(0.9, 0.9, 0.6), "health": 2.0, "bits": ["white", "blue", "teal"]},
+	"dojo-stand": {"solid": Vector3(1.2, 0.9, 0.55), "health": 2.0, "bits": ["iron", "paintred", "chrome"]},
+	"dojo-target": {"solid": Vector3(0.8, 1.25, 0.6), "health": 2.0, "bits": ["cardboard", "white", "black"]},
+	"dojo-andon": {"solid": Vector3(0.55, 1.0, 0.55), "health": 2.0, "bits": ["iron", "stone"]},
+	"dojo-bonsai": {"solid": Vector3(0.75, 1.2, 0.55), "health": 2.0, "bits": ["blue", "green", "rust"]},
+	"dojo-sticks": {"solid": Vector3(0.65, 1.3, 0.65), "health": 2.0, "bits": ["rust", "cardboard"]},
+	"dojo-scrolls": {"solid": Vector3(1.0, 0.9, 0.65), "health": 3.0, "bits": ["rust", "stone", "blue"]},
+	"dojo-keg": {"solid": Vector3(0.7, 1.2, 0.7), "health": 2.0, "bits": ["red", "black", "yellow"], "blast": true, "fire": true},
 }
 
 ## The later floor a model belongs to, or nothing.
