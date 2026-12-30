@@ -47,10 +47,10 @@ const GREYS: Dictionary = {
 	"toxiclight": ["3c8a28", "58b034", "74d048", "96e868"],
 }
 ## Materials that shine by themselves: no ink line and no tint.
-const LIT: Array[String] = ["cyan", "orange", "amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue"]
+const LIT: Array[String] = ["cyan", "orange", "amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue", "heartlit", "cyanlit", "keygold", "keydark"]
 
 ## Lit chip colours that would wash out at full strength.
-const SOFT: Array[String] = ["amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue"]
+const SOFT: Array[String] = ["amber", "violet", "ice", "olive", "red", "green", "lime", "magenta", "teal", "yellow", "pink", "blue", "heartlit", "cyanlit", "keygold", "keydark"]
 
 const Join := preload("res://scripts/render/mesh_join.gd")
 const SLOTS := 16

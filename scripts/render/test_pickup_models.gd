@@ -19,9 +19,7 @@ const MODELS: Dictionary = {
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.18, "key": 0.04, "battery": 0.2, "ammo": 0.16, "shield": 0.2}
-## The key lies flat in its file, bow to the back.
-const KEY_TURN := Vector3(deg_to_rad(50.0), deg_to_rad(-40.0), 0.0)
+const MIDDLES: Dictionary = {"container": 0.18, "battery": 0.2, "ammo": 0.16, "shield": 0.2}
 const PLINTH: PackedScene = preload("res://assets/models/pickups/plinth.glb")
 
 ## Implants as microchips, by implant id. They lie flat in the file, face up.
@@ -75,15 +73,34 @@ const TONES: Dictionary = {
 	"blue": ["4870d6", "4870d6", "4870d6", "4870d6"],
 }
 
+## The detailed pickups take a thinner ink line and paints of their own.
+const FINE: Array[String] = ["scrap", "heart", "half", "key"]
+const FINE_TONES: Dictionary = {
+	"gun": ["16151e", "22212c", "2e2d3a", "3e3c4c"],
+	"metal": ["1c1a26", "2a2836", "383546", "48445a"],
+	"gunlight": ["2a2834", "3c3a48", "504d5e", "666274"],
+	"dark": ["0c0c14", "14131e", "1c1b28", "262434"],
+	"empty": ["12111a", "1a1924", "24222f", "2e2b3a"],
+	"steel": ["4a4856", "666474", "868494", "a4a2b2"],
+	"trace": ["2a0406", "3a0608", "4a0a0c", "5a0e0e"],
+	"heartlit": ["ff8a78", "ff8a78", "ff8a78", "ff8a78"],
+	"gold": ["57360c", "805314", "a2701c", "b68b38"],
+	"golddark": ["3e2608", "5e3c0e", "7a5014", "8e6222"],
+	"goldlight": ["62400e", "8c5e18", "ae7c24", "c09440"],
+	"keygold": ["a85a10", "d08018", "e89e20", "f8b840"],
+	"keydark": ["7a3c0a", "a85e10", "c87a16", "dc9020"],
+	"cyanlit": ["a8f0ff", "a8f0ff", "a8f0ff", "a8f0ff"],
+}
+
 static func build(kind: String) -> Node3D:
 	var tones: Dictionary = TONES.duplicate()
 	tones["heart"] = PINK if kind == "module" else HEART
 	var model: Node3D = (MODELS[kind] as PackedScene).instantiate() as Node3D
-	Toon.paint(model, BRIGHTEN, 0.006, tones)
+	var fine: bool = kind in FINE
+	if fine:
+		tones.merge(FINE_TONES, true)
+	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
-	if kind == "key":
-		model.rotation.y = KEY_TURN.y
-		return _tipped(model, SIZE, KEY_TURN.x)
 	return _tipped(model, SIZE, TILT)
 
 static func chip(id: String) -> Node3D:
