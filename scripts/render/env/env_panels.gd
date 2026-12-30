@@ -50,24 +50,17 @@ const DETAILED: Dictionary = {
 	"split-vent": "split", "split-slots": "split", "split-handle": "split",
 	"quad-vent": "quad", "quad-bolts": "quad", "quad-hatch": "quad",
 	"vent-a": "plain", "vent-b": "plain", "vent-c": "plain",
+	"lamp": "plain",
 }
 const DETAIL_Y := 0.0955
 ## Paint of the warm inside of a vent, known to env_panel.gdshader.
 const EMBER := 9
-## Modelled grate tiles: the dark bed as [x, z, half width, half depth], whether its bars run along x,
-## and the gap between its bars.
-const GRATES: Dictionary = {
-	"b": [0.0, 0.0, 0.56, 0.54, false, 0.21],
-	"2x4-a": [0.0, 0.0, 0.53, 1.55, true, 0.45],
-	"4x4-b": [0.0, -0.15, 1.15, 0.7, false, 0.45],
-}
 ## How far Forge floor tones are pulled toward the middle grey, so the floor sits behind the props.
 const CALM := 0.25
 const CALM_INK := 0.016
 
 static var _meshes: Dictionary = {}
 static var _calm: ShaderMaterial
-static var _shafts: Dictionary = {}
 static var _paint: ShaderMaterial
 ## Active floor look. The Forge keeps the grey panels.
 static var biome: String = "forge"
@@ -136,38 +129,7 @@ static func floor_mesh(id: String, lit: bool = false) -> ArrayMesh:
 		if not _meshes.has(id):
 			_meshes[id] = _plain(PLAIN[id])
 		return _meshes[id]
-	if GRATES.has(id) and biome == "forge":
-		var key := "grate-" + id + str(lit)
-		if not _meshes.has(key):
-			_meshes[key] = _grate(id, lit)
-		return _meshes[key]
 	return _mesh("floor-" + id, Vector3.UP, lit)
-
-static func _grate(id: String, lit: bool) -> ArrayMesh:
-	var st := _build_into("floor-" + id, Vector3.UP, lit)
-	var g: Array = GRATES[id]
-	var c := Vector2(g[0], g[1])
-	var h := Vector2(g[2], g[3])
-	var along_x: bool = g[4]
-	var gap: float = g[5]
-	var wide := gap > 0.3
-	_ember(st, c, h, 0.095, 0.6 if wide else 0.8)
-	if wide:
-		# Extra bars close the wide gaps, so the glow stays inside the grate.
-		var reach: float = h.y if along_x else h.x
-		var count := floori(reach / (gap / 3.0))
-		for i in range(-count, count + 1):
-			if i % 3 == 0:
-				continue
-			var o := i * gap / 3.0
-			if along_x:
-				_flat(st, c + Vector2(0, o), Vector2(h.x - 0.03, 0.04), 0.098, 4)
-			else:
-				_flat(st, c + Vector2(o, 0), Vector2(0.04, h.y - 0.05), 0.098, 4)
-	else:
-		for i in 6:
-			_flat(st, c + Vector2((i - 2.5) * gap, 0), Vector2(0.035, h.y - 0.02), 0.098, 4)
-	return st.commit()
 
 ## The floor of a vent, warmest in the middle.
 static func _ember(st: SurfaceTool, c: Vector2, h: Vector2, y: float, heat: float = 1.0) -> void:
@@ -262,6 +224,14 @@ static func _detailed(id: String) -> ArrayMesh:
 			_inset(st, Vector2(-0.41, 0.41), Vector2(0.2, 0.2), 3)
 			_flat(st, Vector2(-0.41, 0.41), Vector2(0.08, 0.02), y + 0.004, INK)
 			_bar(st, Vector2(0.41, -0.41), 0.2, 0.012, PI * 0.25, y, 4)
+		"lamp":
+			_inset(st, Vector2(0.0, 0.56), Vector2(0.5, 0.07), 4)
+			_flat(st, Vector2(0.0, 0.56), Vector2(0.44, 0.035), y + 0.004, LAMP)
+			_seam(st, Vector2(0.0, 0.36), Vector2(0.78, 0.012))
+			_inset(st, Vector2(-0.2, -0.2), Vector2(0.28, 0.24), 3)
+			_flat(st, Vector2(-0.2, -0.04), Vector2(0.1, 0.025), y + 0.004, INK)
+			for i in 3:
+				_flat(st, Vector2(0.4, -0.36 + i * 0.14), Vector2(0.14, 0.025), y, 4)
 		"vent-a":
 			_vent(st, Vector2.ZERO, Vector2(0.5, 0.34), 5)
 		"vent-b":
@@ -394,21 +364,6 @@ static func edge_mesh(id: String) -> ArrayMesh:
 		return EnvBiome.edge_mesh(id, EnvEdge.DEPTH)
 	return _mesh("edge-" + id, Vector3.UP)
 
-## The dark shaft of a hole tile, measured on the model.
-static func hole_bounds(id: String) -> AABB:
-	if not _shafts.has(id):
-		var shaft := AABB()
-		var found: bool = false
-		var arrays: Array = floor_mesh(id).surface_get_arrays(0)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var paints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		for i in points.size():
-			if points[i].y < FLOOR_THICK * 0.5 and roundi(paints[i].r8 / 16.0) == INK:
-				shaft = shaft.expand(points[i]) if found else AABB(points[i], Vector3.ZERO)
-				found = true
-		_shafts[id] = shaft
-	return _shafts[id]
-
 static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 	if biome == "undercity":
 		return EnvBiome.wall_mesh(biome, "door", lit)
@@ -523,7 +478,8 @@ static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool
 
 ## A model seen from every side, with an ink line around each of its parts.
 ## Cut into squares of `chunk` metres, so each stretch of a big model gets its own lamps.
-static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
+## Faces lying inside `bare` are left out, to make room for floor tiles.
+static func outlined(source: Mesh, chunk: float = INF, bare: PackedVector2Array = PackedVector2Array()) -> Array[ArrayMesh]:
 	var tools: Dictionary = {}
 	for surface in source.get_surface_count():
 		var paint: int = PAINTS.find(source.surface_get_material(surface).resource_name)
@@ -537,6 +493,18 @@ static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
 			sums[spot] = (sums.get(spot, Vector3.ZERO) as Vector3) + normals[i]
 		var lift: float = 0.0 if paint == 0 else TRIM_LIFT
 		for i in range(0, index.size(), 3):
+			if not bare.is_empty():
+				var mid: Vector3 = (points[index[i]] + points[index[i + 1]] + points[index[i + 2]]) / 3.0
+				if mid.y < 0.5:
+					var centre := Vector2(mid.x, mid.z)
+					var over := Geometry2D.is_point_in_polygon(centre, bare)
+					for j in 3:
+						var p: Vector3 = points[index[i + j]]
+						var near := Vector2(p.x, p.z).move_toward(centre, 0.05)
+						if Geometry2D.is_point_in_polygon(near, bare) and EnvShapes.wall_distance(bare, near) > 0.03:
+							over = true
+					if over:
+						continue
 			var face := PackedVector3Array()
 			var line := PackedVector3Array()
 			for j in 3:
@@ -552,6 +520,40 @@ static func outlined(source: Mesh, chunk: float = INF) -> Array[ArrayMesh]:
 	for cell in tools:
 		meshes.append((tools[cell] as SurfaceTool).commit())
 	return meshes
+
+## A floor tile laid at `place`, trimmed to the pieces of floor in `inside`.
+static func clipped(id: String, place: Transform3D, inside: Array[PackedVector2Array]) -> ArrayMesh:
+	var arrays: Array = floor_mesh(id).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var st := _start()
+	for piece in inside:
+		var tris := Geometry2D.triangulate_polygon(piece)
+		for t in range(0, tris.size(), 3):
+			var a := piece[tris[t]]
+			var b := piece[tris[t + 1]]
+			var c := piece[tris[t + 2]]
+			var mid := (a + b + c) / 3.0
+			var planes: Array[Plane] = []
+			for pair in [[a, b], [b, c], [c, a]]:
+				var n: Vector2 = (pair[1] - pair[0]).normalized().orthogonal()
+				if n.dot(mid - pair[0]) > 0.0:
+					n = -n
+				planes.append(Plane(Vector3(n.x, 0, n.y), n.dot(pair[0])))
+			for i in range(0, points.size(), 3):
+				var face := PackedVector3Array([place * points[i], place * points[i + 1], place * points[i + 2]])
+				for plane in planes:
+					if face.size() > 2:
+						face = Geometry3D.clip_polygon(face, plane)
+				if face.size() < 3:
+					continue
+				st.set_color(colours[i])
+				st.set_normal(place.basis * normals[i])
+				for k in range(1, face.size() - 1):
+					for corner in [0, k, k + 1]:
+						st.add_vertex(face[corner])
+	return st.commit()
 
 static func _split(tools: Dictionary, face: PackedVector3Array, normal: Vector3, paint: int, chunk: float) -> void:
 	var low := Vector2i.ZERO

@@ -1,13 +1,13 @@
 class_name EnvFloor
 extends RefCounted
 ## Lays grey floor tiles inside a room outline. Every tile covers whole 2 m cells, so edges always meet.
-## The walkway between the doors stays plain. Same seed lays the same floor.
+## The walkway between the doors stays quiet. Same seed lays the same floor.
 
 const PATH_HALF_WIDTH := 1.5
 const PATH_TILE := "a"
 const LAMP_TILE := "b"
 ## Tiles that have a long lamp, and where on the tile it is.
-const LAMPS: Dictionary = {"b": Vector3(0.0, 0.0, 0.74), "4x4-a": Vector3(0.0, 0.0, 1.72), "2x4-b": Vector3(0.74, 0.0, 0.0)}
+const LAMPS: Dictionary = {"lamp": Vector3(0.0, 0.0, 0.56), "b": Vector3(0.0, 0.0, 0.74), "4x4-a": Vector3(0.0, 0.0, 1.72), "2x4-b": Vector3(0.74, 0.0, 0.0)}
 ## Cells covered by each larger tile, before turning.
 const LARGE: Dictionary = {
 	"4x4-a": Vector2i(2, 2),
@@ -15,50 +15,33 @@ const LARGE: Dictionary = {
 	"2x4-a": Vector2i(1, 2),
 	"2x4-b": Vector2i(1, 2),
 }
-## Tiles used in each kind of room, and whether the floor is broken.
+## Tiles used in each kind of room outside the Forge.
 const THEMES: Dictionary = {
-	"fight": {"small": ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"], "large": ["4x4-a", "4x4-b", "2x4-a", "2x4-b"], "holes": true},
-	"lounge": {"small": ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"], "large": ["4x4-a", "4x4-b", "2x4-a", "2x4-b"], "holes": false},
-	"shop": {"small": ["a", "c", "j"], "large": ["4x4-a", "2x4-b"], "holes": false},
-	"item": {"small": ["j"], "large": [], "holes": false},
-	"boss": {"small": ["a", "b", "g"], "large": ["4x4-a", "4x4-b", "2x4-a"], "holes": false},
-	"cache": {"small": ["c", "j"], "large": [], "holes": false},
-	"undercity": {"small": ["a", "b", "c", "e"], "large": ["4x4-a", "2x4-b"], "holes": false},
-	"clinic": {"small": ["a", "b", "c"], "large": ["4x4-b"], "holes": false},
-	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"], "holes": false},
+	"fight": {"small": ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"], "large": ["4x4-a", "4x4-b", "2x4-a", "2x4-b"]},
+	"lounge": {"small": ["a", "a", "b", "c", "e", "f", "g", "h", "i", "j"], "large": ["4x4-a", "4x4-b", "2x4-a", "2x4-b"]},
+	"shop": {"small": ["a", "c", "j"], "large": ["4x4-a", "2x4-b"]},
+	"item": {"small": ["j"], "large": []},
+	"boss": {"small": ["a", "b", "g"], "large": ["4x4-a", "4x4-b", "2x4-a"]},
+	"cache": {"small": ["c", "j"], "large": []},
+	"undercity": {"small": ["a", "b", "c", "e"], "large": ["4x4-a", "2x4-b"]},
+	"clinic": {"small": ["a", "b", "c"], "large": ["4x4-b"]},
+	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"]},
 }
-## What the Forge draws in place of each small tile. Repeats make a tile more common.
-const CALM_TILES: Array[String] = [
-	"plain", "plain", "plain", "plain", "plain",
-	"split", "split", "split", "quad", "quad", "quad", "quad",
-	"vent-a", "vent-b", "j", "j", "i", "i", "h", "vent-c", "a", "a", "c", "e",
+## Every Forge floor is laid from these detailed tiles. Repeats make a tile more common.
+const FORGE_TILES: Array[String] = [
+	"plain-hatch", "plain-hatch", "plain-tread", "plain-tread", "plain-seam", "plain-seam", "plain-patch", "plain-patch",
+	"plain-mark", "plain-handle", "plain-handle", "split-handle", "split-handle", "quad-bolts", "quad-bolts", "quad-hatch", "quad-hatch",
+	"plain-vent", "plain-slots", "split-vent", "split-slots", "quad-vent", "vent-a", "vent-b", "vent-c",
 ]
-const CALM_PATH: Array[String] = ["plain", "plain", "quad", "split"]
-## Detailed versions of the plain tiles. Repeats of the bare tile keep the floor calm.
-const DETAILS: Dictionary = {
-	"plain": ["plain", "plain", "plain", "plain-vent", "plain-hatch", "plain-tread", "plain-seam", "plain-patch", "plain-mark", "plain-slots", "plain-handle"],
-	"split": ["split", "split-vent", "split-slots", "split-handle"],
-	"quad": ["quad", "quad-vent", "quad-bolts", "quad-hatch"],
-}
-## Share of unlit large tiles the Forge keeps.
-const CALM_LARGE := 0.65
-const HOLES: Dictionary = {
-	"hole-2x2": Vector2i(1, 1),
-	"hole-2x4": Vector2i(1, 2),
-	"hole-4x4": Vector2i(2, 2),
-}
+## Quieter tiles for the walkway between doors.
+const FORGE_PATH: Array[String] = ["plain-tread", "plain-tread", "plain-seam", "plain-handle", "quad-bolts", "quad-bolts", "split-handle", "plain-hatch"]
+const FORGE_LAMP := "lamp"
 ## One of each large tile for about this many cells.
 const CELLS_PER_LARGE := 26.0
-const CELLS_PER_HOLE := 45.0
 
 ## Only characters that walk collide with this layer. Shots and flyers cross it.
 const HOLE_LAYER := 8
 const HOLE_HEIGHT := 1.2
-## Free floor kept between a hole's rim and the doors, the room middle and the next hole.
-const HOLE_DOOR_GAP := 3.6
-const HOLE_SPAWN_GAP := 2.8
-const HOLE_GAP := 2.4
-const HOLE_STASH_GAP := 1.2
 ## One floor lamp for about this many cells, at least this far apart.
 const CELLS_PER_LAMP := 26.0
 ## Share of Undercity rooms that try a bending channel first.
@@ -111,6 +94,23 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 			for corner in [Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(0.4, 0.4), Vector2(-0.4, 0.4)]:
 				if Geometry2D.is_point_in_polygon(at + corner * step, outline):
 					corners += 1
+			if biome == "forge" and theme in EnvShapes.SPECIAL:
+				# These outlines have inward corners, which one straight cut cannot follow.
+				var half := step * 0.5
+				var square := PackedVector2Array([at - half, at + Vector2(half.x, -half.y), at + half, at + Vector2(-half.x, half.y)])
+				var inside := Geometry2D.intersect_polygons(square, outline)
+				var covered := 0.0
+				for piece in inside:
+					for i in piece.size():
+						covered += piece[i].cross(piece[(i + 1) % piece.size()]) * 0.5
+				if inside.is_empty() or absf(covered) < 0.01:
+					continue
+				if absf(covered) < step.x * step.y - 0.01:
+					var edge := EnvPanels.single(EnvPanels.clipped("plain-tread", _place(at, 0, step), inside), Transform3D())
+					edge.material_override = EnvPanels.floor_material()
+					root.add_child(edge)
+					continue
+				corners = 4
 			if corners == 0:
 				continue
 			if corners < 4:
@@ -126,15 +126,13 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		_plan_crushers(root, open, walk, bounds, step, doors, spots, seed_value)
 	var broken: Array[Dictionary] = []
 	var area: int = open.size()
+	if biome == "forge":
+		return {"holes": broken, "lamps": _forge(root, open, walk, bounds, step, seed_value, theme)}
 	var tiles: Dictionary = THEMES[theme]
-	if tiles.holes:
-		var kinds: Array = _shuffled(HOLES.keys(), rng)
-		for i in clampi(roundi(area / CELLS_PER_HOLE), 1, kinds.size()):
-			_fit(places, open, kinds[i], HOLES[kinds[i]], bounds, step, rng, doors, broken, spots)
 	if not (biome == "undercity" and theme == "undercity"):
 		for id in tiles.large:
 			for i in maxi(1, roundi(area / CELLS_PER_LARGE)):
-				_fit(places, open, id, LARGE[id], bounds, step, rng, doors, broken, spots)
+				_fit(places, open, id, LARGE[id], bounds, step, rng)
 	var lamps: Array[Dictionary] = []
 	var lit: Dictionary = {}
 	var most: int = 0 if biome in ["undercity", "vault"] else roundi(area / CELLS_PER_LAMP)
@@ -151,8 +149,6 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	if biome == "undercity" and theme == "undercity":
 		broken.append_array(_lakes(root, places, lit, open, bounds, step, outline, doors, spots, rng))
 	# The Clinic and the vault draw their own floor in env_tiles.gd.
-	if biome == "forge":
-		places = _calm(places, walk, bounds, step, seed_value)
 	if not biome in ["clinic", "vault"]:
 		_draw(root, places, false)
 		_draw(root, lit, true)
@@ -161,7 +157,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	return {"holes": broken, "lamps": lamps}
 
 ## Three to six crushers in one line, centred on flooring of their own. Planned before the rest of the
-## floor, so holes and lamps stay off it. The gap between crushers is too small to walk through.
+## floor, so lamps stay off it. The gap between crushers is too small to walk through.
 static func _plan_crushers(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, doors: Array, spots: Dictionary, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 404
@@ -212,31 +208,36 @@ static func _plan_crushers(root: Node3D, open: Dictionary, walk: Dictionary, bou
 			root.add_child(drawn)
 			return
 
-## Swaps many busy tiles for plainer ones. Holes and lamps stay where they were.
-static func _calm(places: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int) -> Dictionary:
+## Lays the Forge's detailed tiles, never the same one twice side by side. Returns its floor lamps.
+## Special rooms keep the lamps of their shell.
+static func _forge(root: Node3D, open: Dictionary, walk: Dictionary, bounds: Rect2, step: Vector2, seed_value: int, theme: String) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 13 + 611
-	var out: Dictionary = {}
-	for id in places:
-		for place in places[id]:
-			if HOLES.has(id) or (LARGE.has(id) and rng.randf() < CALM_LARGE):
-				_lay(out, id, place)
-				continue
-			for cell in _cover(id, place, bounds, step):
-				var mix: Array[String] = CALM_PATH if walk.has(cell) else CALM_TILES
-				var pick: String = mix[rng.randi_range(0, mix.size() - 1)]
-				var turn := rng.randi_range(0, 3)
-				if DETAILS.has(pick):
-					var kinds: Array = DETAILS[pick]
-					pick = kinds[posmod(hash(Vector3i(cell.x, cell.y, seed_value)), kinds.size())]
-				_lay(out, pick, _place(_middle(cell, Vector2i.ONE, bounds, step), turn, step))
-	return out
+	var places: Dictionary = {}
+	var lamps: Array[Dictionary] = []
+	var picked: Dictionary = {}
+	var most: int = 0 if theme in EnvShapes.SPECIAL else roundi(open.size() / CELLS_PER_LAMP)
+	for cell in _shuffled(open.keys(), rng) + walk.keys():
+		var at := _middle(cell, Vector2i.ONE, bounds, step)
+		var place := _place(at, rng.randi_range(0, 3), step)
+		if lamps.size() < most and open.has(cell) and _light(places, lamps, FORGE_LAMP, place):
+			continue
+		var mix: Array[String] = FORGE_PATH if walk.has(cell) else FORGE_TILES
+		var pick: String = mix[rng.randi_range(0, mix.size() - 1)]
+		for i in 6:
+			if not [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(d: Vector2i) -> bool: return picked.get(cell + d, "") == pick):
+				break
+			pick = mix[rng.randi_range(0, mix.size() - 1)]
+		picked[cell] = pick
+		_lay(places, pick, place)
+	_draw(root, places, false)
+	return lamps
 
 static func _draw(root: Node3D, places: Dictionary, lit: bool) -> void:
 	for id in places:
 		var laid: Array[Transform3D] = []
 		laid.assign(places[id])
-		EnvPanels.scatter(root, EnvPanels.floor_mesh(id, lit), laid, EnvPanels.material() if HOLES.has(id) else EnvPanels.floor_material())
+		EnvPanels.scatter(root, EnvPanels.floor_mesh(id, lit), laid, EnvPanels.floor_material())
 
 ## Lays a tile with its lamp on, unless another floor lamp is too close.
 static func _light(lit: Dictionary, lamps: Array[Dictionary], id: String, place: Transform3D) -> bool:
@@ -249,7 +250,7 @@ static func _light(lit: Dictionary, lamps: Array[Dictionary], id: String, place:
 	return true
 
 ## Puts one tile on free cells picked at random. Skips it when nothing fits.
-static func _fit(places: Dictionary, open: Dictionary, id: String, size: Vector2i, bounds: Rect2, step: Vector2, rng: RandomNumberGenerator, doors: Array, broken: Array[Dictionary], spots: Dictionary) -> void:
+static func _fit(places: Dictionary, open: Dictionary, id: String, size: Vector2i, bounds: Rect2, step: Vector2, rng: RandomNumberGenerator) -> void:
 	for start in _shuffled(open.keys(), rng):
 		var turn: int = rng.randi_range(0, 3)
 		for swap in ([0, 1] if size.x != size.y else [0]):
@@ -263,13 +264,6 @@ static func _fit(places: Dictionary, open: Dictionary, id: String, size: Vector2
 			if cells.size() < span.x * span.y:
 				continue
 			var place := _place(_middle(start, span, bounds, step), quarter, step)
-			if HOLES.has(id):
-				var gap: AABB = EnvPanels.hole_bounds(id)
-				var middle: Vector3 = place * gap.get_center()
-				var hole := {"at": Vector3(middle.x, 0.0, middle.z), "radius": maxf(gap.size.x, gap.size.z) * 0.5}
-				if not _clear_for_hole(hole, doors, broken, spots):
-					continue
-				broken.append(hole)
 			for cell in cells:
 				open.erase(cell)
 			_lay(places, id, place)
@@ -303,21 +297,6 @@ static func on_path(at: Vector2, doors: Array, middle: Vector2, spare: float = 0
 		if at.distance_to(near) < PATH_HALF_WIDTH + spare:
 			return true
 	return at.distance_to(middle) < PATH_HALF_WIDTH + spare
-
-static func _clear_for_hole(hole: Dictionary, doors: Array, broken: Array[Dictionary], spots: Dictionary) -> bool:
-	var at := Vector2(hole.at.x, hole.at.z)
-	var radius: float = hole.radius
-	if pad.has_area() and pad.grow(radius + 1.0).has_point(at):
-		return false
-	if at.distance_to(spots.middle) - radius < HOLE_SPAWN_GAP or at.distance_to(spots.stash) - radius < HOLE_STASH_GAP:
-		return false
-	for door in doors:
-		if at.distance_to(door.position) - radius < HOLE_DOOR_GAP:
-			return false
-	for other in broken:
-		if hole.at.distance_to(other.at) - radius - float(other.radius) < HOLE_GAP:
-			return false
-	return true
 
 ## Cuts sewage channels out of an Undercity floor. Each channel runs wall to wall.
 static func _lakes(root: Node3D, places: Dictionary, lit: Dictionary, open: Dictionary, bounds: Rect2, step: Vector2, outline: PackedVector2Array, doors: Array, spots: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
@@ -699,7 +678,7 @@ static func _block_hole(root: Node3D, hole: Dictionary) -> void:
 
 ## A tile under a slanted wall. Only the half inside the room is drawn.
 static func _cut_tile(root: Node3D, place: Transform3D, at: Vector2, outline: PackedVector2Array) -> void:
-	var tile: MeshInstance3D = EnvPanels.single(EnvPanels.floor_mesh("plain" if EnvPanels.biome == "forge" else "a"), place)
+	var tile: MeshInstance3D = EnvPanels.single(EnvPanels.floor_mesh("plain-tread" if EnvPanels.biome == "forge" else "a"), place)
 	tile.material_override = EnvPanels.floor_material()
 	var best: float = INF
 	for i in outline.size():

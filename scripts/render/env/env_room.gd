@@ -50,6 +50,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvFloor.pad = Rect2()
 	if shell:
 		lamps = EnvShell.build(parent, theme, outline, ways)
+		EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
+		# Sunk a little, so the pads under the wares cover the tile details.
+		(parent.get_node("EnvFloor") as Node3D).position.y = -0.016
 	else:
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
