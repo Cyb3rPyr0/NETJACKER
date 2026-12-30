@@ -102,12 +102,13 @@ func dress(record: Dictionary) -> void:
 	_scale = ASIDE_SIZE if aside else 1.0
 	var gun := Records.weapon_id(record)
 	var worn := Parts.worn(Records.items(record, "chips"))
-	var key := gun + str(worn)
+	var key := gun + str(worn) + str(Parts.Paint.stamp)
 	if _body != null and key != _worn:
 		_worn = key
 		for slot in Parts.SLOTS:
 			_body.fit_part(slot, str(worn.get(slot, "")))
 		_body.equip(gun)
+		_body.repaint()
 		Toon.unlit(_body)
 		_camera.size = 2.7
 		_camera.transform = Transform3D(Basis(Vector3.RIGHT, -0.06), Vector3(0, 1.6, 8))

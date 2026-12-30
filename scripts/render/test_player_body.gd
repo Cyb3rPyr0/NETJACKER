@@ -148,6 +148,14 @@ func fit_part(slot: String, id: String, side: String = "") -> bool:
 	_trail.rebind(rig.bodies())
 	return true
 
+## Takes up the colours the player chose.
+func repaint() -> void:
+	if rig != null:
+		rig.repaint()
+	if cabinet != null:
+		cabinet.repaint()
+	Hold.Models.repaint(_skeleton)
+
 func equip(weapon_id: String) -> void:
 	_hold.equip(weapon_id)
 

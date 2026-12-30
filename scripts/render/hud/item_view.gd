@@ -11,6 +11,8 @@ var turn := Node3D.new()
 var _view := SubViewport.new()
 var _camera := Camera3D.new()
 var _still := false
+## Above 1 fills more of the frame.
+var zoom := 1.0
 
 ## `pixels` is the size it is drawn at. A still view is drawn once.
 func _init(pixels: Vector2i = Vector2i(640, 400), still: bool = false) -> void:
@@ -68,7 +70,7 @@ func show_item(data: Resource) -> void:
 	var box := _bounds(holder)
 	holder.position = -box.get_center()
 	var aspect := float(_view.size.x) / float(_view.size.y)
-	_camera.size = maxf(box.size.y, box.size.x / aspect) / room
+	_camera.size = maxf(box.size.y, box.size.x / aspect) / (room * zoom)
 	for node in holder.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -79,6 +81,12 @@ func show_item(data: Resource) -> void:
 			if paint != null and paint.next_pass != null:
 				paint.set_shader_parameter("tint", Vector3.ONE * (1.15 if PartLook.has(id) else 1.5))
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if _still else SubViewport.UPDATE_ALWAYS
+
+## Takes up new weapon colours without rebuilding the model.
+func repaint() -> void:
+	Models.repaint(turn)
+	if _still and turn.get_child_count() > 0:
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func clear() -> void:
 	for child in turn.get_children():

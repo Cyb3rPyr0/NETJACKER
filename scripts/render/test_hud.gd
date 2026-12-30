@@ -61,6 +61,7 @@ var _scrap_label: Label
 var _ability_label: Label
 var _ability_bar: HudBar
 var _gun: TextureRect
+var _gun_live: Control
 var _weapon_label: Label
 var _ammo_label: Label
 var _ammo_row: HudAmmo
@@ -339,6 +340,20 @@ func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_weapon_label.text = display_name.to_upper()
 	var id: String = Models.model_id(weapon_id)
 	_gun.texture = GUNS[id] if GUNS.has(id) else load("res://assets/ui/hud/gun_%s.png" % id)
+	# Custom colours need the model itself.
+	var painted: bool = not Models.Paint.chosen("weapon").is_empty()
+	if painted and _gun_live == null:
+		_gun_live = preload("res://scripts/render/hud/item_view.gd").new(Vector2i(248, 132), true)
+		_gun_live.set("zoom", 1.22)
+		_gun_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_gun.add_child(_gun_live)
+	_gun.self_modulate.a = 0.0 if painted else 1.0
+	if _gun_live != null:
+		_gun_live.visible = painted
+		if painted:
+			_gun_live.call("show_item", load("res://data/weapons/%s.tres" % id))
+		else:
+			_gun_live.call("clear")
 
 func _on_health(health: int, max_health: int) -> void:
 	var before := _health

@@ -100,6 +100,7 @@ const HOLDS: Dictionary = {
 
 const Arsenal := preload("res://scripts/render/weapons/arsenal_holds.gd")
 static var _tones: Dictionary = {}
+const Paint := preload("res://scripts/render/paint.gd")
 
 static func has(weapon_id: String) -> bool:
 	return MODELS.has(weapon_id) or Arsenal.HOLDS.has(weapon_id)
@@ -114,15 +115,13 @@ static func hold_of(weapon_id: String) -> Dictionary:
 ## The wider arsenal loads each model the first time it is needed.
 static func build(weapon_id: String, outline_width: float = 0.006) -> Node3D:
 	var id := model_id(weapon_id)
-	var tones: Dictionary = Toon.TONES
 	var scene: PackedScene = MODELS.get(id)
 	if scene == null:
 		scene = Toon.Join.scene("res://assets/models/weapons/%s.glb" % id)
-		if _tones.is_empty():
-			_tones = Toon.TONES.merged(Arsenal.TONES)
-		tones = _tones
 	var model: Node3D = scene.instantiate() as Node3D
-	Toon.paint(model, 1.35, outline_width, tones, 0.0 if outline_width < 0.005 else (0.002 if outline_width < 0.006 else 0.004))
+	var painted := Toon.paint(model, 1.35, outline_width, _palette(id), 0.0 if outline_width < 0.005 else (0.002 if outline_width < 0.006 else 0.004))
+	for material in painted:
+		material.set_meta("weapon", id)
 	var hold: Dictionary = hold_of(id)
 	if not hold.has("size") and not hold.has("shift"):
 		return model
@@ -131,6 +130,26 @@ static func build(weapon_id: String, outline_width: float = 0.006) -> Node3D:
 	var holder := Node3D.new()
 	holder.add_child(model)
 	return holder
+
+static func _palette(id: String) -> Dictionary:
+	if MODELS.has(id):
+		return Paint.weapon(id, Toon.TONES)
+	if _tones.is_empty():
+		_tones = Toon.TONES.merged(Arsenal.TONES)
+	return Paint.weapon(id, _tones)
+
+## Takes up the colours the player chose on every weapon under `root`.
+static func repaint(root: Node) -> void:
+	var done: Dictionary = {}
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.get_surface_override_material_count() == 0:
+			continue
+		var material := mesh.get_surface_override_material(0) as ShaderMaterial
+		if material == null or done.has(material) or not material.has_meta("weapon"):
+			continue
+		done[material] = true
+		Toon.fill(material, material.get_meta("keys"), material.get_meta("brighten"), _palette(material.get_meta("weapon")))
 
 ## What the hands hold: one gun, or a parent with "R" and "L" for a pair.
 static func build_held(weapon_id: String) -> Node3D:

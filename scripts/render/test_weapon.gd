@@ -294,7 +294,7 @@ func _start_reload() -> void:
 		return
 	_reloading = true
 	_reload_target = _reload_fill()
-	_reload_left = float(weapon.get("reload_time"))
+	_reload_left = float(weapon.get("reload_time")) * float((_player.get("parts") as Dictionary).get("reload", 1.0))
 	_reload_time = maxf(_reload_left, 0.01)
 	var id := _weapon_id()
 	var out := "reload-heavy-out" if id in HEAVY else "reload-out"

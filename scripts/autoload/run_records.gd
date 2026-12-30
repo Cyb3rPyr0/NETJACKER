@@ -15,6 +15,23 @@ const BENCH: Dictionary = {
 	"res://data/weapons/katana.tres": 30,
 	"res://data/weapons/ak47.tres": 40,
 }
+## Basic body mods the assembly table sells, two per slot, and their price in data.
+const MODS: Dictionary = {
+	"res://data/parts/hard_hat.tres": 10,
+	"res://data/parts/relay_mast.tres": 10,
+	"res://data/parts/marksman_head.tres": 15,
+	"res://data/parts/broker_head.tres": 10,
+	"res://data/parts/capacitor_chest.tres": 10,
+	"res://data/parts/medic_vest.tres": 15,
+	"res://data/parts/brawler_arms.tres": 10,
+	"res://data/parts/loader_arms.tres": 10,
+	"res://data/parts/nimble_hands.tres": 15,
+	"res://data/parts/salvager_claws.tres": 10,
+	"res://data/parts/runner_legs.tres": 10,
+	"res://data/parts/spring_legs.tres": 10,
+	"res://data/parts/glide_skates.tres": 10,
+	"res://data/parts/shock_boots.tres": 10,
+}
 ## Data a boss drops, and the extra for each floor behind it.
 const BOSS_DATA := 10
 const BOSS_DATA_STEP := 5
@@ -38,6 +55,11 @@ var _run_mods: Array[String] = []
 var data := 0
 var bought: Array[String] = []
 var loadout := PISTOL
+## Body mods bought at the assembly table, and slot -> the one each run starts with.
+var owned_mods: Array[String] = []
+var fitted: Dictionary = {}
+## Chosen colours: "body" or "weapon" -> {channel: "rrggbb"}.
+var paint: Dictionary = {"body": {}, "weapon": {}}
 
 func _init() -> void:
 	shown.resize(SHOWN)
@@ -71,6 +93,21 @@ func _init() -> void:
 			bought.append(str(path))
 	var chosen := str(cfg.get_value("bench", "loadout", PISTOL))
 	loadout = chosen if owns(chosen) else PISTOL
+	for path in cfg.get_value("assembly", "owned", []):
+		if MODS.has(str(path)) and not owned_mods.has(str(path)):
+			owned_mods.append(str(path))
+	var worn = cfg.get_value("assembly", "fitted", {})
+	if worn is Dictionary:
+		for slot in worn:
+			var path := str(worn[slot])
+			if owned_mods.has(path) and item(path) != null and str(item(path).get("part_slot")) == str(slot):
+				fitted[str(slot)] = path
+	for what: String in paint:
+		var picked = cfg.get_value("paint", what, {})
+		if picked is Dictionary:
+			for channel in picked:
+				if Color.html_is_valid(str(picked[channel])):
+					paint[what][str(channel)] = str(picked[channel])
 
 func _known(list, most: int) -> Array[int]:
 	var out: Array[int] = []
@@ -172,6 +209,10 @@ func _store() -> void:
 	cfg.set_value("bench", "data", data)
 	cfg.set_value("bench", "bought", Array(bought))
 	cfg.set_value("bench", "loadout", loadout)
+	cfg.set_value("assembly", "owned", Array(owned_mods))
+	cfg.set_value("assembly", "fitted", fitted)
+	for what: String in paint:
+		cfg.set_value("paint", what, paint[what])
 	cfg.save(PATH)
 	changed.emit()
 
@@ -191,7 +232,7 @@ func drop_finds() -> void:
 
 func unlocked(data: Resource) -> bool:
 	var path := data.resource_path
-	return path == PISTOL or kills.has(path) or mods.has(path)
+	return path == PISTOL or kills.has(path) or mods.has(path) or owned_mods.has(path)
 
 # Weapons bench
 
@@ -224,6 +265,49 @@ func choose(path: String) -> bool:
 
 func start_weapon() -> Resource:
 	return weapon({"weapon": loadout})
+
+# Assembly table
+
+## Buys a body mod for good and fits it.
+func buy_mod(path: String) -> bool:
+	if not MODS.has(path) or owned_mods.has(path) or data < int(MODS[path]):
+		return false
+	data -= int(MODS[path])
+	owned_mods.append(path)
+	fitted[str(item(path).get("part_slot"))] = path
+	_store()
+	return true
+
+## Fits an owned mod, or takes it off when it is already fitted.
+func toggle_mod(path: String) -> bool:
+	if not owned_mods.has(path):
+		return false
+	var slot := str(item(path).get("part_slot"))
+	if fitted.get(slot, "") == path:
+		fitted.erase(slot)
+	else:
+		fitted[slot] = path
+	_store()
+	return true
+
+func start_mods() -> Array:
+	return fitted.values()
+
+## Sets one colour. An empty `hex` goes back to the default. `keep` false leaves saving for later.
+func set_paint(what: String, channel: String, hex: String, keep := true) -> void:
+	if hex == "":
+		paint[what].erase(channel)
+	else:
+		paint[what][channel] = hex
+	if keep:
+		_store()
+
+func clear_paint(what: String) -> void:
+	paint[what] = {}
+	_store()
+
+func save() -> void:
+	_store()
 
 # Reading a record
 

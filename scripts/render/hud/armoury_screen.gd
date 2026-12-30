@@ -19,6 +19,7 @@ var _tab_on := "weapons"
 ## Tab -> [{data, name, text}]
 var _stock: Dictionary = {}
 var _icons: Dictionary = {}
+var _painted := 0
 var _queue: Array[Resource] = []
 var _waiting: Dictionary = {}
 var _baker: ItemView
@@ -40,6 +41,10 @@ func _records() -> Records:
 	return Run.records
 
 func open() -> void:
+	var paint: int = ItemView.Models.Paint.stamp
+	if paint != _painted:
+		_painted = paint
+		_icons.clear()
 	_fill_stock()
 	_focus = null
 	_open()
@@ -252,5 +257,5 @@ func _put_on(build: Dictionary, sound: String) -> void:
 		_describe(_focus)
 
 func _reset() -> void:
-	_put_on({"weapon": Records.PISTOL, "chips": [], "cybernetics": []}, "ui-back")
+	_put_on({}, "ui-back")
 	_said.text = "BACK TO DEFAULT"

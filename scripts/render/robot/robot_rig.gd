@@ -44,7 +44,7 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 		if _mounts.has(mount) and _mounts[mount].id == id:
 			continue
 		_strip(mount)
-		_mounts[mount] = {"id": id, "meshes": []}
+		_mounts[mount] = {"id": id, "meshes": [], "slot": slot, "key": "%s/%s/%s" % [slot, id, s]}
 		if id != "":
 			_wear(mount, slot, id, s)
 	# Spider legs leave nowhere for feet. They come back with other legs.
@@ -76,6 +76,17 @@ func set_tint(tint: Vector3) -> void:
 		var body: MeshInstance3D = mount.meshes[0]
 		for i in body.get_surface_override_material_count():
 			(body.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("tint", tint)
+
+## Takes up the colours the player chose.
+func repaint() -> void:
+	for mount: Dictionary in _mounts.values():
+		var worn: Array = mount.meshes
+		if worn.is_empty():
+			continue
+		var tones: Dictionary = Parts.tones(mount.slot, mount.id)
+		Toon.fill((worn[0] as MeshInstance3D).get_surface_override_material(0), _built[mount.key].keys, 1.0, tones)
+		if worn.size() > 2:
+			(worn[2] as MeshInstance3D).material_override = _halo(str(tones.cyan[0]))
 
 func _strip(mount: String) -> void:
 	for mesh: MeshInstance3D in _mounts.get(mount, {}).get("meshes", []):
@@ -114,6 +125,8 @@ func _ink() -> ShaderMaterial:
 func _halo(colour: String) -> ShaderMaterial:
 	var key := "halo" + colour
 	if not _shared.has(key):
+		if _shared.size() > 40:
+			_shared.clear()
 		var paint := ShaderMaterial.new()
 		paint.shader = Glow.SHADER
 		paint.set_shader_parameter("baked", true)

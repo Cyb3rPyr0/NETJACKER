@@ -1,5 +1,5 @@
 extends Node3D
-## The hideout between runs: a weapons bench, a parts table and spots for the people who will give quests.
+## The hideout between runs: a weapons bench, an assembly table and spots for the people who will give quests.
 
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Look := preload("res://scripts/render/test_item_look.gd")
@@ -43,7 +43,7 @@ const REACH := 1.1
 ## Everything the player can use.
 const STATIONS: Array[Dictionary] = [
 	{"model": "weapons", "name": "Weapons Bench", "verb": "USE", "kind": "bench", "at": Vector2(-8.3, -10.2), "text": 1.95, "light": WARM},
-	{"model": "parts", "name": "Parts Table", "verb": "USE", "at": Vector2(-11.0, -4.0), "text": 1.95, "light": COOL},
+	{"model": "parts", "name": "Assembly Table", "verb": "USE", "kind": "assembly", "at": Vector2(-11.0, -4.0), "text": 1.95, "light": COOL},
 	{"model": "handler", "name": "Handler", "verb": "TALK", "at": Vector2(6.5, -7.7), "text": 2.3, "light": COOL},
 	{"model": "fixer", "name": "Fixer", "verb": "TALK", "at": Vector2(6.8, -0.8), "text": 2.3, "light": ROSE},
 	{"model": "scout", "name": "Scout", "verb": "TALK", "at": Vector2(-9.4, 2.0), "text": 2.3, "light": LIME},
@@ -70,11 +70,12 @@ const GUNS: Array = [
 	["ak47", Vector3(0.0, 1.4, 0.15), 1.2],
 ]
 const PARTS: Array = [
-	["scanner_dome", Vector3(-1.35, 1.55, 0.15), 0.8], ["bulwark_plating", Vector3(0.0, 1.6, 0.2), 0.9],
-	["magnet_grips", Vector3(1.35, 1.5, 0.15), 0.8],
+	["broker_head", Vector3(-1.35, 1.55, 0.15), 0.8], ["capacitor_chest", Vector3(0.0, 1.6, 0.2), 0.9],
+	["hard_hat", Vector3(1.35, 1.5, 0.15), 0.8],
 ]
 
 var _floaters: Array[Dictionary] = []
+var _on_show: Array[Dictionary] = []
 var _time := 0.0
 
 ## Furnishes the room and returns its stations as stands.
@@ -143,12 +144,25 @@ func _put(stem: String, at: Vector2, turn: float) -> Node3D:
 	return model
 
 func _show(model: Node3D, kind: String, item: Array, floats: bool) -> void:
-	var look := Look.build(kind, item[0])
-	look.position = item[1]
-	look.scale = Vector3.ONE * float(item[2])
-	model.add_child(look)
+	var holder := Node3D.new()
+	holder.set_meta("keep", true)
+	holder.position = item[1]
+	holder.scale = Vector3.ONE * float(item[2])
+	holder.add_child(Look.build(kind, item[0]))
+	model.add_child(holder)
+	_on_show.append({"holder": holder, "kind": kind, "id": item[0]})
 	if floats:
-		_float(look, 0.05, 0.5)
+		_float(holder, 0.05, 0.5)
+
+## Redraws what is on show in the colours the player chose.
+func repaint() -> void:
+	for s in _on_show:
+		var holder: Node3D = s.holder
+		holder.get_child(0).free()
+		var look := Look.build(s.kind, s.id)
+		holder.add_child(look)
+		for mesh: MeshInstance3D in look.find_children("*", "MeshInstance3D", true, false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _float(node: Node3D, rise: float, sway: float, spin: float = 0.0) -> void:
 	node.set_meta("keep", true)

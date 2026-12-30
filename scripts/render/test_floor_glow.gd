@@ -21,3 +21,9 @@ func _init() -> void:
 	position.y = HEIGHT
 	layers = DRAW_LAYER
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	repaint()
+
+## Follows the light colour the player chose.
+func repaint() -> void:
+	var mine: Dictionary = preload("res://scripts/render/paint.gd").chosen("body")
+	(material_override as ShaderMaterial).set_shader_parameter("glow_color", Color(str(mine.light)) if mine.has("light") else Color(0.12, 0.60, 0.86))

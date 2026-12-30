@@ -50,7 +50,7 @@ func _init(skeleton: Skeleton3D) -> void:
 	rod.radial_segments = 8
 	rod.rings = 1
 	strut.mesh = rod
-	strut.material_override = Toon.single("steel", 1.0, 0.0, Parts.TONES)
+	strut.material_override = Toon._material("steel", 1.0, Parts.tones("chest", ID))
 	strut.layers = Toon.DRAW_LAYER
 	strut.visible = false
 	skeleton.add_child(strut)
@@ -71,10 +71,17 @@ func _plate(size: Vector3, at: Vector3, tone: String) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = box
 	mesh.position = at
-	mesh.material_override = Toon.single(tone, 1.0, 0.0, Parts.tones("chest", ID))
+	mesh.material_override = Toon._material(tone, 1.0, Parts.tones("chest", ID))
+	mesh.set_meta("tone", tone)
 	mesh.layers = Toon.DRAW_LAYER
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flap.add_child(mesh)
+
+func repaint() -> void:
+	var tones := Parts.tones("chest", ID)
+	strut.material_override = Toon._material("steel", 1.0, tones)
+	for mesh: MeshInstance3D in _flap.get_children():
+		mesh.material_override = Toon._material(mesh.get_meta("tone"), 1.0, tones)
 
 func _follow() -> void:
 	var bone := _skeleton.find_bone("chest")

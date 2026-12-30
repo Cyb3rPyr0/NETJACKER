@@ -210,6 +210,7 @@ func _ready() -> void:
 	_bench.player = _player
 	add_child(_bench)
 	_bench.wear.connect(_wear)
+	_bench.painted.connect(_repaint)
 	_bench.closed.connect(_on_popup_closed)
 	_intro = BossIntro.new()
 	_intro.name = "BossIntro"
@@ -313,7 +314,7 @@ func _enter_lounge() -> void:
 	_kinds.clear()
 	Run.reset()
 	_player.call("revive")
-	$Player/Weapon.call("set_weapon", Run.records.start_weapon())
+	_wear({})
 	$Hud.set_data_home(true)
 	_pause.set("in_lounge", true)
 	_floor_clear_left = -1.0
@@ -402,14 +403,14 @@ func _step_in(door: Dictionary) -> void:
 func _lounge_prompt() -> String:
 	return HUB_PROMPT if _wing == "" else str(Wing.ROOMS[_wing].prompt)
 
-## Dresses the player in armoury gear, starting again from the default body and the bench weapon.
+## Dresses the player in armoury gear. A build that names no chips or weapon uses the saved loadout.
 func _wear(build: Dictionary) -> void:
 	if not _in_lounge:
 		return
 	Sfx.muted = true
 	Run.reset()
 	_player.call("revive")
-	for chip in Records.items(build, "chips"):
+	for chip in Records.items(build if build.has("chips") else {"chips": Run.records.start_mods()}, "chips"):
 		_player.call("equip_chip", chip)
 	for cyber in Records.items(build, "cybernetics"):
 		_player.call("equip_cybernetic", cyber)
@@ -418,6 +419,14 @@ func _wear(build: Dictionary) -> void:
 	$Player/Weapon.call("fill_magazine")
 	Sfx.muted = false
 
+
+func _repaint() -> void:
+	_player.call("repaint")
+	var hub := get_node_or_null("EnvLounge")
+	if hub != null and hub.has_method("repaint"):
+		hub.call("repaint")
+	var gun: Resource = $Player/Weapon.get("weapon")
+	$Hud.call("_on_weapon", str(gun.get("display_name")), gun.resource_path.get_file().get_basename())
 
 func _start_floor(load_first: bool = false) -> void:
 	# Nothing from the armoury leaves the lounge.
@@ -807,6 +816,9 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
+	var salvage := float((_player.get("parts") as Dictionary).get("salvage", 0.0))
+	if salvage > 0.0 and Run.rng.randf() < salvage:
+		_spawn_pickup(enemy.global_position + Vector3(-0.3, 0, 0.3), "scrap", 1)
 	if enemy.get("elite") == true:
 		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
@@ -1838,7 +1850,7 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind == "merchant":
 		return "TALK"
-	if stand_kind == "hub" or stand_kind == "bench":
+	if stand_kind in ["hub", "bench", "assembly"]:
 		return str(stand.name).to_upper()
 	if stand_kind in ["archive", "showcase", "armoury"]:
 		var lines := str(stand.name).split("\n", true, 1)
@@ -1891,9 +1903,9 @@ func _use_stand(stand: Dictionary) -> void:
 		else:
 			_archive.open(int(stand.get("pad", -1)))
 		return
-	if stand_kind == "bench":
+	if stand_kind == "bench" or stand_kind == "assembly":
 		$Hud.visible = false
-		_bench.open()
+		_bench.open(stand_kind == "assembly")
 		return
 	if stand_kind == "hub":
 		$Hud.set_messages_shown(false)
