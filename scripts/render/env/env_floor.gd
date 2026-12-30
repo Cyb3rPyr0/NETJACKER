@@ -121,7 +121,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 				_fit(places, open, id, LARGE[id], bounds, step, rng, doors, broken, spots)
 	var lamps: Array[Dictionary] = []
 	var lit: Dictionary = {}
-	var most: int = 0 if biome == "undercity" else roundi(area / CELLS_PER_LAMP)
+	var most: int = 0 if biome in ["undercity", "vault"] else roundi(area / CELLS_PER_LAMP)
 	for id in ["4x4-a", "2x4-b"]:
 		for place in places.get(id, []).duplicate():
 			if lamps.size() * 2 < most and _light(lit, lamps, id, place):

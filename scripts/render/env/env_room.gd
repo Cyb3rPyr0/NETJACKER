@@ -59,6 +59,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		lamps = EnvWalls.build(parent, walls, ways + culverts, seed_value)
 		lamps.append_array(ground.lamps)
 	EnvBiome.Layout.holes = blocked.duplicate()
+	Tiles.Vault.clear()
+	if biome == "vault":
+		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss"])
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):

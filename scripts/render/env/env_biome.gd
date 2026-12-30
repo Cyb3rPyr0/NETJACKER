@@ -453,6 +453,18 @@ static func dress(root: Node3D, biome: String, outline: PackedVector2Array, door
 	if Layout.has(biome):
 		Layout.build(root, biome, outline, doors, solid, seed_value)
 
+## Claims a 3x2 pad of vents near `at` and returns its middle, where the rack stands.
+static func vault_pad(at: Vector3, yaw: float) -> Vector3:
+	var vault = Layout.Vault
+	var pad: Rect2i = vault.pad_near(Vector2(at.x, at.z), yaw, 3, 2)
+	for shift in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -2), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(2, 0)]:
+		var tried := Rect2i(pad.position + shift, pad.size)
+		if vault.is_open(tried):
+			vault.claim(tried, vault.VENT)
+			var c: Vector2 = vault.rect(tried).get_center()
+			return Vector3(c.x, 0.0, c.y)
+	return at
+
 static func special(root: Node3D, biome: String, theme: String, free: Array[Vector2i], solid: Array[Dictionary]) -> void:
 	if biome == "forge":
 		return
@@ -465,7 +477,10 @@ static func special(root: Node3D, biome: String, theme: String, free: Array[Vect
 			"clinic":
 				_place(root, "bed" if theme != "shop" else "cabinet", at, yaw, Vector3(1.8, 0.8, 0.9), solid, biome)
 			"vault":
-				_place(root, "row", at, yaw, Vector3(2.45, 2.0, 0.8), solid, biome)
+				# Only the item room has space for a rack on its pad. The boss arena places its own.
+				if theme == "item" and side != Vector2i(0, 1):
+					var spot := Vector3(side.x * 7.0, 0.0, side.y * 6.5)
+					_place(root, "row", vault_pad(spot, deg_to_rad(yaw)), yaw, Vector3(2.45, 2.0, 0.8), solid, biome)
 
 static func _pipe() -> Array:
 	return [
