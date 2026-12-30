@@ -226,6 +226,8 @@ func _tear_rig() -> Array[Dictionary]:
 	var parts: Array[Dictionary] = []
 	for key in _rig._parts:
 		var source: MeshInstance3D = _rig._parts[key]
+		if not source.is_visible_in_tree():
+			continue
 		var paints: Array = []
 		for i in source.mesh.get_surface_count():
 			paints.append(_looks.get(source.get_surface_override_material(i), _paints[0]))

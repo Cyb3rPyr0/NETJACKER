@@ -18,6 +18,9 @@ const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
 const LoungeFont: FontFile = preload("res://assets/fonts/menu_bold.ttf")
+const Foe := preload("res://scripts/render/foes/foe.gd")
+const FoeData := preload("res://scripts/render/foes/foe_data.gd")
+const FoeFx := preload("res://scripts/render/foes/foe_fx.gd")
 const SPIDER_SCENE: PackedScene = preload("res://scenes/render/test_spider.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const BOSS_SCENE: PackedScene = preload("res://scenes/render/test_boss.tscn")
@@ -511,6 +514,7 @@ func _clear_enemies() -> void:
 		if is_instance_valid(enemy):
 			enemy.free()
 	_enemies.clear()
+	FoeFx.clear(get_tree())
 
 func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -520,51 +524,57 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	if kind == "boss":
 		_spawn_boss()
 		return
+	var floor_foes: Dictionary = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge)
 	if kind == "miniboss":
-		_spawn_group(SPIDER_SCENE, "Spider", 1, outline, rng, spots)
-		if not _enemies.is_empty() and _enemies[0].has_method("make_miniboss"):
-			_enemies[0].call("make_miniboss")
+		var chief: Node3D = Foe.make(floor_foes.chief)
+		add_child(chief)
+		chief.global_position = _enemy_spot(outline, rng, spots)
+		chief.call("make_miniboss")
+		adopt_enemy(chief)
 		return
-	var spiders: int = SPIDER_COUNT + (2 if kind == "challenge" else 0)
-	var drones: int = DRONE_COUNT + (1 if kind == "challenge" else 0)
-	_spawn_group(SPIDER_SCENE, "Spider", spiders, outline, rng, spots)
-	_spawn_group(DRONE_SCENE, "Drone", drones, outline, rng, spots)
-	if rng.randf() < 0.55:
-		_spawn_group(CHARGER_SCENE, "Charger", 1, outline, rng, spots)
-	elif rng.randf() < 0.7:
-		_spawn_group(SHOOTER_SCENE, "Shooter", 1, outline, rng, spots)
-	if rng.randf() < 0.4:
-		_spawn_group(BEETLE_SCENE, "Beetle", 1, outline, rng, spots)
-	if rng.randf() < 0.35:
-		_spawn_group(LASER_SCENE, "Laser", 1, outline, rng, spots)
+	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
+	var pack := Vector3.INF
+	for id in FoeData.pick(_biome, rng, 3.0 if kind == "challenge" else 0.0):
+		if old.has(id):
+			_spawn_group(old[id], id.capitalize(), 1, outline, rng, spots)
+			continue
+		var enemy: Node3D = Foe.make(id)
+		add_child(enemy)
+		if FoeData.FOES[id].has("pack"):
+			if pack == Vector3.INF:
+				pack = _enemy_spot(outline, rng, spots)
+			enemy.global_position = pack + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.8, 0.8))
+			enemy.set("minion", _enemies.any(func(o): return o.get("id") == id))
+		else:
+			enemy.global_position = _enemy_spot(outline, rng, spots)
+		adopt_enemy(enemy)
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
+func adopt_enemy(enemy: Node3D) -> void:
+	enemy.connect("died", _on_enemy_died.bind(enemy))
+	_enemies.append(enemy)
+
 func _make_one_elite() -> void:
 	for enemy in _enemies:
-		if enemy != null and enemy.has_method("make_elite"):
+		if enemy != null and enemy.has_method("make_elite") and not FoeData.FOES.get(enemy.get("id"), {}).has("pack"):
 			enemy.call("make_elite")
 			return
 
 
 ## The boss waits on the far side of the arena from the door the player came through.
 func _spawn_boss() -> void:
-	var enemy: Node3D = BOSS_SCENE.instantiate() as Node3D
+	var id: String = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).boss
+	if _biome != "transit" and Run.rng.randf() < FoeData.VISIT:
+		id = FoeData.FLOORS.market.boss
+	var enemy: Node3D = Foe.make(id)
 	enemy.name = "Boss"
 	add_child(enemy)
 	enemy.global_position = -_player.global_position.limit_length(BOSS_REACH)
-	if EnvPanels.Later.has(_biome):
-		var own: Dictionary = EnvPanels.Later.LOOKS[_biome].SPECIAL
-		if own.has("spawn"):
-			enemy.global_position.z = clampf(enemy.global_position.z, -own.spawn.y, own.spawn.y)
-			if absf(enemy.global_position.x) > 1.0:
-				enemy.global_position.x = signf(enemy.global_position.x) * own.spawn.x
-	_enemies.append(enemy)
-	if enemy.has_signal("died"):
-		enemy.died.connect(_on_enemy_died.bind(enemy))
-	if enemy.has_signal("health_changed"):
-		enemy.health_changed.connect(_on_boss_health)
-		$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("MAX_HEALTH")))
+	adopt_enemy(enemy)
+	enemy.connect("health_changed", _on_boss_health)
+	$Hud.call("name_boss", enemy.get("title"))
+	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
 
 func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: PackedVector2Array, rng: RandomNumberGenerator, spots: Array[Vector3]) -> void:
 	for i in range(count):
@@ -584,6 +594,8 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	Run.stats.add("kills")
 	if _player != null and _player.has_method("note_kill"):
 		_player.call("note_kill")
+	if enemy.get("minion") == true:
+		return
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
@@ -787,6 +799,7 @@ func _on_died() -> void:
 	_death_left = 2.6
 
 func _on_room_cleared() -> void:
+	FoeFx.clear(get_tree())
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
 	Run.stats.add("rooms")
@@ -1123,8 +1136,9 @@ func _spawn_mimic(outline: PackedVector2Array, seed_value: int, saved: Dictionar
 
 
 func reveal_mimic(at: Vector3) -> void:
-	var enemy: Node3D = SPIDER_SCENE.instantiate() as Node3D
-	enemy.name = "MimicSpider"
+	var chief: String = FoeData.FLOORS.get(_biome, FoeData.FLOORS.forge).chief
+	var enemy: Node3D = SPIDER_SCENE.instantiate() as Node3D if _biome in ["forge", "undercity"] else Foe.make(chief)
+	enemy.name = "Mimic"
 	add_child(enemy)
 	enemy.global_position = at
 	if enemy.has_signal("died"):
@@ -1149,7 +1163,7 @@ func barrel_blast(at: Vector3, radius: float) -> void:
 		if body == null or not body.has_method("take_damage"):
 			continue
 		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
-		if offset.length() <= radius:
+		if offset.length() <= radius + float(body.get_meta("reach", 0.0)):
 			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
 	if _player != null and _flat_distance(at) <= radius:
 		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)

@@ -16,6 +16,12 @@ const MODELS: Dictionary = {
 	"clinic": {
 		"drone": preload("res://assets/models/enemies/clinic-drone.glb"),
 	},
+	"undercity": {
+		"spider": preload("res://assets/models/enemies/forge-spider.glb"),
+	},
+	"station": {
+		"drone": preload("res://assets/models/enemies/forge-drone.glb"),
+	},
 	# Kept for companions, which are not in the game yet. No floor uses this key.
 	"companion": {
 		"drone": preload("res://assets/models/companions/medic-drone.glb"),
@@ -34,6 +40,16 @@ const LOOKS: Dictionary = {
 		"tones": ["d6dcde", "343a42", "8a949c", "1a1d22", "b4bcc0", "a2abb1", "8a949c", "35d6ff", "a8eeff", "b4bcc0", "c2c9cc", "1a7c9c"],
 		"light": Color(0.4, 0.82, 1.0), "wear": 0.3,
 	},
+	# Rusty scrap spider.
+	"undercity": {
+		"tones": ["6e4630", "2a2420", "5a3c2a", "141210", "7a4a2a", "8a6a3a", "5a7a68", "f0b030", "ffe090", "8a6a3a", "4a3a2e", "8a5a18"],
+		"light": Color(1.0, 0.7, 0.25), "wear": 1.0,
+	},
+	# Survey drone in station colours.
+	"station": {
+		"tones": ["aaa69a", "303236", "80848a", "18191b", "c8682a", "b48e30", "9a6a3e", "ff4030", "ffb0a0", "b48e30", "66686a", "2a70a0"],
+		"light": Color(1.0, 0.3, 0.25), "wear": 0.7,
+	},
 	"companion": {
 		"tones": ["d4dada", "3a424e", "848e98", "1a1d24", "3e8a88", "c03a32", "aab4be", "f03028", "ff9a88", "c03a32", "b8c0c0", "901818"],
 		"light": Color(1.0, 0.35, 0.3), "wear": 0.3,
@@ -41,7 +57,7 @@ const LOOKS: Dictionary = {
 }
 ## While floors lack enemies of their own, every variant spawns on every floor.
 ## Turn this off to keep each variant on its own floor.
-const ANYWHERE := true
+const ANYWHERE := false
 const TURN_SPEED := 14.0
 ## Where the laser launcher's middle barrel is, and the gap between barrels.
 const LASER_MUZZLE := Vector3(0.0, 1.12, 0.64)
@@ -82,7 +98,7 @@ static func make(what: String, biome: String = "") -> Node3D:
 			if not variants.is_empty():
 				biome = variants.pick_random()
 	if not MODELS.has(biome) or not MODELS[biome].has(what):
-		return null
+		biome = "forge"
 	var body: Node3D = load("res://scripts/render/test_enemy_model.gd").new()
 	body._build(what, biome)
 	return body

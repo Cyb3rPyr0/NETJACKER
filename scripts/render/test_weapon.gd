@@ -229,9 +229,10 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if body == null or not body.has_method("take_damage"):
 		return
 	var offset := Vector2(body.global_position.x - _player.global_position.x, body.global_position.z - _player.global_position.z)
-	if offset.length() > reach or offset.length() < 0.01:
+	var bulk: float = body.get_meta("reach", 0.0)
+	if offset.length() > reach + bulk or offset.length() < 0.01:
 		return
-	if offset.normalized().dot(aim) < 0.35:
+	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
 

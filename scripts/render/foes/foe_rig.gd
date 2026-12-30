@@ -1,0 +1,177 @@
+extends "res://scripts/render/test_enemy_model.gd"
+## Body of a themed enemy. Parts are posed by their names.
+
+## Shell, frame, steel, black, paint, mark, trim, glow, core, spare, second shell, dim glow.
+const THEMES: Dictionary = {
+	"forge": {"tones": ["5c5c60", "2c2c30", "74747a", "141416", "4a4a50", "6a6458", "7a6a4a", "f06a10", "ffb040", "8a7440", "444448", "a02c08"], "wear": 1.0},
+	"market": {"tones": ["8c90a0", "2a2838", "a0a4b4", "121018", "2a8a8a", "e0a030", "c8c0a0", "ff3aa8", "ffb0e0", "e0a030", "5a3a8a", "1a90b0"], "wear": 0.5},
+	"vault": {"tones": ["5a6474", "262c38", "98a4b4", "10141c", "2e5a9a", "d06a20", "b0b8c8", "30c8ff", "b0f0ff", "d06a20", "3c4454", "1a5a90"], "wear": 0.3},
+	"clinic": {"tones": ["d6dcde", "343a42", "8a949c", "1a1d22", "6aa8b8", "a2abb1", "8a949c", "35d6ff", "a8eeff", "b4bcc0", "b4bcc0", "1a7c9c"], "wear": 0.3},
+	"undercity": {"tones": ["6a5a48", "2e2822", "8a8070", "16120e", "8a4a28", "a08040", "5a7a68", "f0b030", "ffe090", "a08040", "4e463c", "8a5a18"], "wear": 1.0},
+	"transit": {"tones": ["b4bac0", "2c3238", "8890a0", "16191c", "2e5a9a", "c09028", "c8642a", "ff5030", "ffc0a0", "e0a020", "646c74", "2a80b0"], "wear": 0.3},
+	"casino": {"tones": ["8a8098", "2a2234", "a098a8", "16121c", "b02038", "e8e0d0", "d0a040", "ff4ab8", "ffd070", "e8e0d0", "5a2e7a", "1f8a5a"], "wear": 0.2},
+	"station": {"tones": ["aaa69a", "303236", "80848a", "18191b", "c8682a", "b48e30", "9a6a3e", "ff4030", "ffb0a0", "b48e30", "66686a", "2a70a0"], "wear": 0.7},
+	"dojo": {"tones": ["8a8c94", "2c2e38", "b0b6bc", "1a1a1e", "b02e2a", "e0d8c8", "c09a3a", "ff5a40", "ffd0a0", "e0d8c8", "34467a", "2a90c0"], "wear": 0.3},
+}
+const SWAPS: Dictionary = {
+	"vault-firewall": {4: "b04a20", 7: "ff7020", 8: "ffd080", 11: "a03010"},
+	"vault-coolant": {7: "90e8ff", 8: "f0ffff", 4: "5a90b0"},
+	"vault-crawler": {4: "2a7a50", 7: "50f090", 8: "c0ffd8", 11: "1a8048"},
+	"clinic-nurse": {4: "d08898"},
+	"undercity-dredger": {7: "90d040", 8: "e0ff90", 11: "4a7018"},
+	"undercity-worm": {7: "a0e040", 8: "e8ffa0", 11: "4a7018"},
+	"undercity-leviathan": {7: "a0e040", 8: "e8ffa0", 11: "4a7018"},
+	"undercity-spawn": {7: "a0e040", 8: "e8ffa0", 11: "4a7018"},
+	"dojo-ronin": {5: "8a7448"},
+	"dojo-koi": {4: "e86a20", 7: "40d0ff", 8: "c0f4ff"},
+	"dojo-archer": {7: "40d0ff", 8: "c0f4ff"},
+	"dojo-shinobi": {7: "ff5aa8", 8: "ffc0e0", 4: "7a2a6a"},
+	"station-orb": {7: "b060ff", 8: "e0c0ff", 4: "6a4a9a"},
+	"transit-runner": {7: "40d0ff", 8: "c0f4ff"},
+	"market-courier": {4: "d04030", 7: "30e0ff", 8: "c0f8ff"},
+}
+
+var tint := Color(0, 0, 0, 0)
+var turn_rate := 10.0
+## 0 to 1: how far unfolding parts are out.
+var open := 1.0
+var twirl := 0.0
+var whirl := 1.0
+var stride_size := 1.0
+var floats := false
+var _open := 1.0
+var _swing := 0.0
+var _whirl := 0.0
+var _size := 1.0
+
+static func build(id: String) -> Node3D:
+	var body = load("res://scripts/render/foes/foe_rig.gd").new()
+	body._make(id)
+	return body
+
+static func glow_of(id: String) -> Color:
+	var swaps: Dictionary = SWAPS.get(id, {})
+	return Color(swaps.get(7, THEMES[id.get_slice("-", 0)].tones[7]))
+
+func _make(id: String) -> void:
+	kind = id
+	name = "Rig"
+	var look: Dictionary = THEMES[id.get_slice("-", 0)]
+	light = glow_of(id)
+	var tones := PackedColorArray()
+	for tone in look.tones:
+		tones.append(Color(tone))
+	var swaps: Dictionary = SWAPS.get(id, {})
+	for slot in swaps:
+		tones[slot] = Color(swaps[slot])
+	for i in 2:
+		var paint := ShaderMaterial.new()
+		paint.shader = SHADER
+		paint.set_shader_parameter("palette", tones)
+		paint.set_shader_parameter("wear", look.wear)
+		_paints.append(paint)
+	var outline := ShaderMaterial.new()
+	outline.shader = Toon.OUTLINE
+	outline.set_shader_parameter("width", 0.014)
+	_paints[0].next_pass = outline
+	var model: Node3D = (load("res://assets/models/enemies/%s.glb" % id) as PackedScene).instantiate()
+	add_child(model)
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		mesh.layers = Toon.DRAW_LAYER
+		for i in mesh.mesh.get_surface_count():
+			var lit: bool = mesh.mesh.surface_get_material(i).resource_name == "kitglow"
+			mesh.set_surface_override_material(i, _paints[1 if lit else 0])
+		_parts[String(mesh.name)] = mesh
+		_rest[String(mesh.name)] = mesh.position
+	_time = randf() * 10.0
+	_size = clampf((_parts["hull"] as MeshInstance3D).get_aabb().size.length() / 2.2, 0.6, 2.5)
+	stride_size = 1.0 / sqrt(_size)
+	phase(1)
+
+## Phase two strips some parts away and brings others out.
+func phase(n: int) -> void:
+	for part: String in _parts:
+		if part.begins_with("shed"):
+			_parts[part].visible = n == 1
+		elif part.begins_with("p2"):
+			_parts[part].visible = n == 2
+
+func part(what: String) -> Node3D:
+	return _parts.get(what)
+
+func _process(delta: float) -> void:
+	_time += delta
+	if _dead >= 0.0:
+		return
+	if not _turned:
+		snap()
+	rotation.y = lerp_angle(rotation.y, atan2(face.x, face.y), minf(1.0, turn_rate * delta))
+	_walk = move_toward(_walk, 1.0 if speed > 0.1 else 0.0, delta * 6.0)
+	_stride += delta * (minf(speed, 8.0) * 4.0 + 2.0) * stride_size * _walk
+	_kick = move_toward(_kick, 0.0, delta * 3.0)
+	_swing = move_toward(_swing, _kick, delta * 14.0)
+	_crouch = move_toward(_crouch, charge, delta * 8.0)
+	_open = move_toward(_open, open, delta * 2.5)
+	_whirl += delta * whirl * (1.0 + _crouch * 3.0)
+	_flash -= delta
+	if _flash > 0.0:
+		_shade("flash", Color(1, 1, 1, 0.45))
+	elif tint.a > 0.0:
+		_shade("flash", tint)
+	else:
+		_shade("flash", Color(light, 0.12 * _crouch))
+	_shade("heat", maxf(_crouch, _kick))
+	var step := sin(_stride) * _walk
+	var c := _crouch
+	var k := _swing
+	for p: String in _parts:
+		var node: Node3D = _parts[p]
+		var rest: Vector3 = _rest[p]
+		var side := signf(rest.x) if absf(rest.x) > 0.001 else 1.0
+		if p == "hull":
+			var bob := absf(step) * 0.04 * _size + (sin(_time * 2.5) * 0.06 if floats else sin(_time * 2.0) * 0.01) * _size
+			_pose(p, Vector3(sin(_time * 70.0) * 0.012 * c, bob - 0.06 * c * _size, -0.08 * _kick * _size), Vector3(0.08 * _walk - 0.08 * c + 0.1 * _kick, twirl, step * 0.03))
+		elif p.begins_with("leg") or p.begins_with("shedleg"):
+			var tail := p.trim_prefix("shed").trim_prefix("leg")
+			if tail.begins_with("_"):
+				var s := step * (1.0 if tail == "_l" else -1.0)
+				_pose(p, Vector3(0, maxf(s, 0.0) * 0.06 * _size, 0), Vector3(-s * 0.45, 0, 0))
+			else:
+				var i := int(tail)
+				var s := sin(_stride * 1.6 + (i % 2) * PI + (i / 2) * PI * 0.8) * _walk
+				_pose(p, Vector3(0, maxf(s, 0.0) * 0.08 * _size, 0), Vector3(0, s * 0.3, maxf(cos(_stride * 1.6 + (i % 2) * PI), 0.0) * 0.15 * side * _walk))
+		elif p.begins_with("arm"):
+			var lag := 1.0 if side < 0 else 0.75
+			_pose(p, Vector3(0, 0, 0.1 * k * _size), Vector3(-1.0 * c * lag + 0.35 * k + step * 0.15 * side + sin(_time * 2.0 + side) * 0.04, -side * 0.3 * k, side * 0.15 * c))
+		elif p == "gun":
+			var sink := (1.0 - _open) * 0.55 if kind == "vault-turret" else 0.0
+			_pose(p, Vector3(0, -sink, -0.12 * _kick * _size), Vector3(-0.08 * _kick, 0, 0))
+		elif p.begins_with("hatch"):
+			_pose(p, Vector3(0, -0.5, 0), Vector3(0, 0, -side * 1.9 * _open))
+		elif p.begins_with("open"):
+			_pose(p, Vector3.ZERO, Vector3(0, -side * 1.2 * (1.0 - _open), 0))
+		elif p == "spinz":
+			node.rotation.z = _whirl * 3.0
+		elif p.begins_with("spinx"):
+			node.rotation.x = _whirl * 1.5 + _stride
+		elif p.begins_with("spin"):
+			node.rotation.y = _whirl * (-2.2 if p == "spin2" else 1.6)
+		elif p.begins_with("reel"):
+			node.rotation.x = lerp_angle(node.rotation.x, _time * (14.0 + int(p.right(1)) * 3.0) if c > 0.05 else snappedf(node.rotation.x, PI / 3.0), 0.5)
+		elif p == "wheel":
+			node.rotation.x += delta * speed * 2.8
+		elif p == "tail":
+			node.rotation.y = sin(_time * 7.0) * 0.35
+		elif p.begins_with("fin"):
+			node.rotation.z = sin(_time * 6.0) * 0.35 * side
+		elif p.begins_with("jaw"):
+			var out := Vector2(rest.x, rest.y).normalized()
+			var gape := 0.1 + sin(_time * 4.0) * 0.08 + 0.5 * maxf(c, _kick)
+			node.basis = Basis(Vector3(-out.y, out.x, 0), gape)
+		elif p == "lift":
+			_pose(p, Vector3(0, 0.4 * c + absf(step) * 0.03, 0), Vector3.ZERO)
+		elif p == "tip":
+			node.rotation.x = -0.5 * maxf(c, _kick)
+		elif p == "crane":
+			node.rotation.y = sin(_time * 0.8) * 0.4 + c * 0.5

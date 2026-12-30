@@ -245,8 +245,8 @@ static func _item(free: Array[Vector2i]) -> void:
 
 static func _boss(free: Array[Vector2i]) -> void:
 	_inlay("boss-floor", Vector2.ZERO, _own.get("inlay", 1.1 if _biome == "forge" else 1.15))
+	# Themed bosses need the floor open, so only the lamps and pads of the old pillars stay.
 	for at: Vector2 in (PILLARS[_biome] if _own.is_empty() else _four(_own.pillar)):
-		_put("boss-pillar", at, 0.0)
 		_light(at - at.normalized() * 1.8, 2.2, WIDE_GLOW)
 		if _biome == "vault":
 			_pad(at, Vector2i(2, 2), 13)

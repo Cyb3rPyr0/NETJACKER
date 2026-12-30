@@ -61,6 +61,9 @@ var dead: bool = false
 var ability_ready: bool = true
 
 var _oil_count: int = 0
+var _slow: float = 1.0
+var _slow_left: float = 0.0
+var _shove: Vector2 = Vector2.ZERO
 var _ability_charge: float = PULSE_COOLDOWN
 var _cooldown_mult: float = 1.0
 var _radius_mult: float = 1.0
@@ -115,6 +118,9 @@ func _physics_process(delta: float) -> void:
 		_hit_flash_left -= delta
 		_paint_body(HIT_TINT if _hit_flash_left > 0.0 else Color.WHITE)
 	_fire_left = maxf(_fire_left - delta, 0.0)
+	_slow_left -= delta
+	if _slow_left <= 0.0:
+		_slow = 1.0
 
 	if invulnerable:
 		_dodge_time_left -= delta
@@ -124,15 +130,17 @@ func _physics_process(delta: float) -> void:
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
 	else:
-		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * _oil_multiplier()
+		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * minf(_oil_multiplier(), _slow)
 		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
 		_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
 	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
-	var pushed: Vector2 = _move_velocity + _knockback
+	var drift: Vector2 = Vector2.ZERO if invulnerable else _shove * Scale.PIXELS_PER_METRE
+	_shove = Vector2.ZERO
+	var pushed: Vector2 = _move_velocity + _knockback + drift
 	velocity = Vector3(Scale.metres(pushed.x), 0.0, Scale.metres(pushed.y))
 	move_and_slide()
-	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE - _knockback
+	_move_velocity = Vector2(velocity.x, velocity.z) * Scale.PIXELS_PER_METRE - _knockback - drift
 
 	_update_body(delta)
 
@@ -222,7 +230,7 @@ func _dodge_strike() -> void:
 		if body == null or _dodge_hits.has(body):
 			continue
 		var dist: float = Vector2(body.global_position.x - global_position.x, body.global_position.z - global_position.z).length()
-		if dist > 1.15 or not body.has_method("take_damage"):
+		if dist > 1.15 + float(body.get_meta("reach", 0.0)) or not body.has_method("take_damage"):
 			continue
 		_dodge_hits[body] = true
 		body.call("take_damage", 1.0, _dodge_direction, 40.0)
@@ -292,6 +300,8 @@ func revive() -> void:
 	_dodge_time_left = 0.0
 	_refresh_progress = 0.0
 	_oil_count = 0
+	_slow = 1.0
+	_shove = Vector2.ZERO
 	dodge_max = DODGE_COUNT
 	dodge_charges = dodge_max
 	_body.reset()
@@ -305,6 +315,17 @@ func revive() -> void:
 	shield_changed.emit(false)
 	dodge_charges_changed.emit(dodge_charges)
 	ability_changed.emit(1.0, true)
+
+## Enemy effects: a brief slow, a steady push for one frame in m/s, and a hard throw in px/s.
+func slow(mult: float, time: float = 0.15) -> void:
+	_slow = minf(_slow, mult) if _slow_left > 0.0 else mult
+	_slow_left = maxf(_slow_left, time)
+
+func shove(push: Vector2) -> void:
+	_shove = (_shove + push).limit_length(12.0)
+
+func fling(push: Vector2) -> void:
+	_knockback = push
 
 func add_oil() -> void:
 	_oil_count += 1

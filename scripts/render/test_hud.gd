@@ -82,6 +82,7 @@ var _key_label: Label
 var _summary_panel: PanelContainer
 var _summary: Label
 var _boss_panel: PanelContainer
+var _boss_name: Label
 var _boss_bar: HudBar
 var _reload_icon: HudDial
 var _weapon_panel: PanelContainer
@@ -228,6 +229,10 @@ func show_summary(text: String) -> void:
 func hide_summary() -> void:
 	_build()
 	_summary_panel.visible = false
+
+func name_boss(title: String) -> void:
+	_build()
+	_boss_name.text = title
 
 func set_boss(health: float, max_health: float) -> void:
 	_build()
@@ -398,6 +403,7 @@ func _build() -> void:
 	var boss := _column(_boss_panel, 5)
 	var boss_name := _message(16, Art.PALE)
 	boss_name.text = "BOSS"
+	_boss_name = boss_name
 	boss.add_child(boss_name)
 	_boss_bar = HudBar.new(380.0)
 	_boss_bar.fill = "boss"
