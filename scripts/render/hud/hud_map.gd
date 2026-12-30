@@ -18,6 +18,8 @@ const FRAME_AREA := Rect2(1, 4, 94, 92)
 const FRAME_EDGE := Vector3(13.0, 13.0, 13.0)
 const UNSEEN := Color(0.55, 0.6, 0.7, 0.4)
 const INK := Color(0.012, 0.012, 0.031)
+## How much larger this map is than the base grid.
+const ZOOM := 1.25
 const SCANNED := Color(0.8, 0.85, 0.95, 0.75)
 
 ## Shows every room of the floor.
@@ -30,7 +32,13 @@ func _ready() -> void:
 	super()
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+func _fit() -> void:
+	super()
+	custom_minimum_size *= ZOOM
+	size = custom_minimum_size
+
 func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * ZOOM)
 	if _visited.is_empty() and not _floor_cells.has(_current):
 		return
 	var bounds: Rect2i = _layout_bounds()
