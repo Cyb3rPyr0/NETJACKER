@@ -20,16 +20,10 @@ const HATCH: Array = ["4a342a", "30323a", "b08a3a", "1a1a1e", "0a0a0c", "40d0ff"
 
 const LOOK: Dictionary = {
 	"walk": {"half": 1.2, "hub": 2.0, "always": true, "round": 0.3, "repeat": 4.0, "shape": 0.0, "chase": 3.0},
-	"base": [[0, 50], [1, 40], [2, 3], [3, 5]],
+	"base": [[13, 10]],
 	"rooms": {"shop": [[13, 10]], "item": [[14, 10]], "boss": [[11, 12], [12, 1]], "cache": [[9, 3], [12, 1]]},
-	"zones": {
-		"pond": [[10], 0.8, true], "garden": [[6], 0.8, true], "tree": [[10], 0.8, true],
-		"dummies": [[9], 0.8, true], "tea": [[4], 0.8, true], "forge": [[8], 0.8, true],
-		"armoury": [[9], 1.4], "armour": [[9], 1.2], "swords": [[4], 1.4], "console": [[8], 1.4],
-		"cabinet": [[4], 1.2], "taiko": [[9], 1.4], "spears": [[4], 1.2], "bamboo": [[7], 1.4], "alcove": [[4], 1.4],
-		"boss-pillar": [[15], 0.4, true],
-	},
-	"rim": 5, "rims": {"boss": 15, "shop": -1, "item": -1}, "patches": [4], "turn_zones": false,
+	"zones": {"boss-pillar": [[15], 0.4, true]},
+	"rims": {"boss": 15}, "turn_zones": false,
 	"chase": "glow_green", "wear": 0.08, "wall_light": 0.6, "lamp_off": "brass",
 	"plaza": Rect2(-6.8, -3.6, 13.6, 7.4),
 	"glows": {
