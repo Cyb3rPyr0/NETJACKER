@@ -3,6 +3,7 @@ extends Area3D
 ## Item rewards wait for interact.
 
 const Look := preload("res://scripts/render/test_item_look.gd")
+const Glow := preload("res://scripts/render/pickup_glow.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 ## Healing, hearts, shields and robot parts make their own sound on the player.
 const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "ammo": "get-ammo", "item": "get-item", "data": "get-data"}
@@ -58,6 +59,7 @@ func _ready() -> void:
 	var look: Node3D = Look.build(look_kind, weapon_id)
 	look.position = Vector3(0, 0.45, 0)
 	add_child(look)
+	add_child(Glow.new(look_kind))
 
 func _physics_process(delta: float) -> void:
 	if (kind == "scrap" or kind == "health" or kind == "data") and not taken:
