@@ -19,7 +19,7 @@ const MODELS: Dictionary = {
 	"shield": preload("res://assets/models/pickups/shield.glb"),
 }
 ## Height of each model's middle, where it is not a heart's.
-const MIDDLES: Dictionary = {"container": 0.18, "battery": 0.2, "ammo": 0.16, "shield": 0.2}
+const MIDDLES: Dictionary = {"container": 0.2, "battery": 0.2, "ammo": 0.16, "shield": 0.2}
 const PLINTH: PackedScene = preload("res://assets/models/pickups/plinth.glb")
 
 ## Implants as microchips, by implant id. They lie flat in the file, face up.
@@ -74,7 +74,9 @@ const TONES: Dictionary = {
 }
 
 ## The detailed pickups take a thinner ink line and paints of their own.
-const FINE: Array[String] = ["scrap", "heart", "half", "key"]
+const FINE: Array[String] = ["scrap", "heart", "half", "key", "container"]
+## Tipped less, so the camera sees them as solid objects.
+const SOLID_TILT: float = deg_to_rad(-28.0)
 const FINE_TONES: Dictionary = {
 	"gun": ["16151e", "22212c", "2e2d3a", "3e3c4c"],
 	"metal": ["1c1a26", "2a2836", "383546", "48445a"],
@@ -84,12 +86,19 @@ const FINE_TONES: Dictionary = {
 	"steel": ["4a4856", "666474", "868494", "a4a2b2"],
 	"trace": ["2a0406", "3a0608", "4a0a0c", "5a0e0e"],
 	"heartlit": ["ff8a78", "ff8a78", "ff8a78", "ff8a78"],
-	"gold": ["57360c", "805314", "a2701c", "b68b38"],
-	"golddark": ["3e2608", "5e3c0e", "7a5014", "8e6222"],
-	"goldlight": ["62400e", "8c5e18", "ae7c24", "c09440"],
+	"gold": ["6a420e", "966418", "bc8624", "d0a040"],
+	"golddark": ["4a2c08", "6e4810", "8e6018", "a47428"],
+	"goldlight": ["7a5012", "a8741e", "cc9630", "e0b450"],
 	"keygold": ["a85a10", "d08018", "e89e20", "f8b840"],
 	"keydark": ["7a3c0a", "a85e10", "c87a16", "dc9020"],
 	"cyanlit": ["a8f0ff", "a8f0ff", "a8f0ff", "a8f0ff"],
+	"heart2": ["8e1618", "c02424", "e63a34", "f4706a"],
+	"copper": ["5a2a14", "8a4420", "b0602e", "c87c44"],
+	"copperdark": ["3a1a0c", "5a2a14", "74381a", "8a4824"],
+	"brass": ["5a4416", "846622", "a8882e", "c0a044"],
+	"teal1": ["0a4a66", "0e6488", "12789e", "1a8cb0"],
+	"teal2": ["0e6a90", "1488b0", "1aa0c8", "30b4d8"],
+	"teal3": ["1488b0", "1ca8d0", "40c4e4", "80dcf0"],
 }
 
 static func build(kind: String) -> Node3D:
@@ -101,7 +110,7 @@ static func build(kind: String) -> Node3D:
 		tones.merge(FINE_TONES, true)
 	Toon.paint(model, BRIGHTEN, 0.0035 if fine else 0.006, tones)
 	model.position.y = -float(MIDDLES.get(kind, 0.1)) * SIZE
-	return _tipped(model, SIZE, TILT)
+	return _tipped(model, SIZE, SOLID_TILT if fine and kind != "key" else TILT)
 
 static func chip(id: String) -> Node3D:
 	var model: Node3D = (CHIPS[id] as PackedScene).instantiate() as Node3D
