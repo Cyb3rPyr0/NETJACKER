@@ -137,7 +137,7 @@ func _think(delta: float) -> void:
 
 func _on_hurt(amount: float) -> void:
 	if _channel >= 0.0:
-		_channel += amount
+		_channel += amount / tough
 	if phase == 1 and not _turning and not d.get("decoy", false) and health <= max_health * 0.5:
 		health = max_health * 0.5
 		_turning = true

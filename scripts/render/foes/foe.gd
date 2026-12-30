@@ -32,6 +32,9 @@ var _shape: CollisionShape3D
 var busy := false
 var cool := 1.0
 var pace := 1.0
+## Set by how deep into the run this foe fights.
+var tough := 1.0
+var haste := 1.0
 ## Share of its pace the player's weapons leave it. Zero holds it still.
 var drag := 1.0
 var boost := 0.0
@@ -63,6 +66,10 @@ var _size := 1.0
 var _base_tint := Color(0, 0, 0, 0)
 var _age := 0.0
 var _barrier: StaticBody3D
+## The firewall's barrier holds for a while, then drops so shots get through.
+const BARRIER_UP := 3.5
+const BARRIER_DOWN := 2.5
+var _barrier_left := BARRIER_UP
 ## Bosses get the full set of effects.
 var grand := false
 const GOLD := Color("ffc840")
@@ -159,7 +166,8 @@ func wait(t: float) -> void:
 	while t > 0.0:
 		t -= await tick
 
-func wind(t: float, track := true) -> void:
+## `lock` holds the aim still for the last part.
+func wind(t: float, track := true, lock := 0.0) -> void:
 	var left := t
 	var orb: MeshInstance3D
 	if t >= 0.35:
@@ -167,7 +175,7 @@ func wind(t: float, track := true) -> void:
 	if grand:
 		orb = Fx.glow(self, Fx.ORB, colour, 0.1)
 	while left > 0.0:
-		if track:
+		if track and left > lock:
 			look()
 		_rig.charge = 1.0 - left / t
 		if orb != null:
@@ -218,6 +226,8 @@ func tell(way: Vector3, length: float, width: float, t: float, o: Dictionary = {
 func shoot(way: Vector3, o: Dictionary = {}, from := Vector3.INF):
 	var s := {"colour": colour, "grand": grand}
 	s.merge(o, true)
+	if haste != 1.0:
+		s["speed"] = float(s.get("speed", 7.0)) * haste
 	if from == Vector3.INF:
 		from = global_position + way * radius * 0.8
 	if not grand and _age - _puffed > 0.1:
@@ -352,6 +362,12 @@ func _think(delta: float) -> void:
 		_link(delta)
 	if _barrier != null:
 		_barrier.rotation.y = _rig.rotation.y
+		_barrier_left -= delta
+		if _barrier_left <= 0.0:
+			var up := not _barrier.visible
+			_barrier.visible = up
+			_barrier.collision_layer = 16 if up else 0
+			_barrier_left = BARRIER_UP if up else BARRIER_DOWN
 	if boost > 0.0:
 		_rig.tint = Color(0.3, 1.0, 0.6, 0.25)
 	elif _rig.tint == Color(0.3, 1.0, 0.6, 0.25):
@@ -518,14 +534,24 @@ func _grow(k: float, hp: float, tint: Color) -> void:
 	_rig.tint = tint
 
 func make_elite() -> void:
-	_grow(1.2, max_health * 2.0, Color(1.0, 0.6, 0.25, 0.14))
+	_grow(1.2, float(d.hp) * 2.0, Color(1.0, 0.6, 0.25, 0.14))
 
 func make_miniboss() -> void:
-	_grow(1.6, 18.0, Color(1.0, 0.25, 0.15, 0.16))
+	_grow(1.6, Data.CHIEF_HEALTH, Color(1.0, 0.25, 0.15, 0.16))
 	d = d.duplicate()
 	d.cool = d.cool * 0.7
 	d["heavy"] = true
 	d["chief"] = true
+
+func harden(depth: int) -> void:
+	if depth <= 0:
+		return
+	tough = Data.health_scale(depth, grand)
+	haste = Data.shot_scale(depth)
+	max_health *= tough
+	health = max_health
+	d = d.duplicate()
+	d.cool = d.cool * Data.cool_scale(depth)
 
 func _blocks(dir: Vector2) -> bool:
 	var g: String = d.get("guard", "")
@@ -535,7 +561,8 @@ func _blocks(dir: Vector2) -> bool:
 	if not front:
 		return false
 	if g == "front":
-		return true
+		# The shield drops for a moment after a shove.
+		return _guard <= 0.0
 	# Ronin parries a couple of shots, then needs a moment.
 	if busy or _guard > 0.0:
 		return false
@@ -722,12 +749,13 @@ func a_fan(o: Dictionary) -> void:
 			await wind(0.18)
 		_rig.tint = _base_tint
 	else:
-		await wind(o.get("wind", 0.55))
+		# A locked aim stops tracking before it fires, so a sidestep gets clear.
+		await wind(o.get("wind", 0.55), true, o.get("lock", 0.0))
 	for w in o.get("waves", 1):
 		var s := _ammo(o)
 		if s.has("curve"):
 			s.curve *= _side
-		fan(look(), o.n + (w % 2), o.spread, s)
+		fan(aim if o.has("lock") else look(), o.n + (w % 2), o.spread, s)
 		_rig.kick()
 		await wait(0.35)
 	await wait(0.2)
@@ -850,7 +878,7 @@ func a_heal(_o: Dictionary) -> void:
 	_rig.charge = 0.0
 	b.queue_free()
 	if is_instance_valid(a) and a.health > 0.0:
-		a.heal(2.0)
+		a.heal(2.0 * a.tough)
 		a.label("+", Color(0.4, 1.0, 0.6))
 		Fx.rise(host, a.global_position, Color(0.4, 1.0, 0.6), 0.8, 5, 2.5, Fx.Bits.PLUS)
 
@@ -911,13 +939,14 @@ func a_strike(_o: Dictionary) -> void:
 
 func a_shove(_o: Dictionary) -> void:
 	look()
-	zone(global_position, aim, {"shape": Zone.CONE, "radius": 3.0, "arc": 0.8, "warn": 0.6, "live": 0.1, "harmless": true, "owner_foe": self})
-	await wind(0.6, false)
+	zone(global_position, aim, {"shape": Zone.CONE, "radius": 2.7, "arc": 0.7, "warn": 0.85, "live": 0.1, "harmless": true, "owner_foe": self})
+	await wind(0.85, false)
 	_rig.whirl = 8.0
 	sfx("shove", -8.0)
-	if hit_near(3.2, 1, 0.9):
-		throw(to_player(), 1100.0)
-	await wait(0.7)
+	if hit_near(2.9, 1, 0.8):
+		throw(to_player(), 900.0)
+	_guard = 1.4
+	await wait(1.0)
 	_rig.whirl = 1.0
 
 func a_slots(_o: Dictionary) -> void:

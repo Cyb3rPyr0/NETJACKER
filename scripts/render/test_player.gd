@@ -220,6 +220,18 @@ func aim_weapon(aim: Vector2) -> Vector3:
 func swing_weapon(aim: Vector2) -> float:
 	return _body.swing_weapon(aim)
 
+## Extra half hearts on each enemy hit, set by the floor. Fractions carry over to the next hit.
+var foe_extra: float = 0.0
+var _foe_owed: float = 0.0
+
+func foe_hit(amount: int) -> int:
+	if foe_extra <= 0.0 or dead or safe or invulnerable or hit_invulnerable or shielded or amount <= 0:
+		return amount
+	_foe_owed += foe_extra
+	var more: int = floori(_foe_owed)
+	_foe_owed -= more
+	return amount + more
+
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
 	if dead or safe or invulnerable or hit_invulnerable or amount <= 0:
 		return

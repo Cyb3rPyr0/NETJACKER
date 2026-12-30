@@ -12,7 +12,7 @@ const FOES: Dictionary = {
 	"market-signboard": {"hp": 4, "speed": 2.2, "r": 0.55, "move": "keep", "near": 5.5, "cost": 1.2, "cool": 2.2, "moves": [["fan", 10, {"n": 5, "spread": 0.9, "flash": true, "look": "neon"}]]},
 	"market-pickpocket": {"hp": 3, "speed": 5.0, "r": 0.4, "move": "chase", "cost": 1.0, "cool": 0.0, "touch": 0, "moves": [["steal", 1.2, {"take": 5, "flee": 8.0}]]},
 
-	"vault-firewall": {"hp": 6, "speed": 2.4, "r": 0.6, "move": "guard", "cost": 1.5, "cool": 3.0, "one": true, "moves": [["fan", 9, {"n": 3, "spread": 0.5, "look": "bit", "wind": 0.7}]]},
+	"vault-firewall": {"hp": 5, "speed": 2.0, "r": 0.6, "move": "guard", "cost": 1.7, "cool": 3.6, "turn": 4.0, "one": true, "moves": [["fan", 8, {"n": 3, "spread": 0.8, "look": "bit", "wind": 0.9, "speed": 5.5, "lock": 0.35}]]},
 	"vault-coolant": {"hp": 5, "speed": 2.8, "r": 0.55, "move": "chase", "near": 2.4, "cost": 1.2, "cool": 2.0, "moves": [["spray", 3.8, {"reach": 4.2, "time": 1.6, "slow": 0.55, "dmg": 0}]]},
 	"vault-crawler": {"hp": 4, "speed": 3.0, "r": 0.55, "move": "keep", "near": 7.0, "cost": 1.0, "cool": 1.0, "one": true, "link": true, "moves": [["burst", 10, {"n": 1, "look": "bit", "gap": 2.5}]]},
 	"vault-turret": {"hp": 5, "speed": 0.0, "r": 0.55, "move": "still", "cost": 1.2, "cool": 2.0, "heavy": true, "moves": [["turret", 13, {"n": 5, "look": "bit", "speed": 8.5}]]},
@@ -30,7 +30,7 @@ const FOES: Dictionary = {
 
 	"transit-inspector": {"hp": 4, "speed": 2.6, "r": 0.5, "move": "keep", "near": 7.0, "cost": 1.2, "cool": 2.6, "moves": [["strike", 14, {}]]},
 	"transit-mule": {"hp": 6, "speed": 2.4, "r": 0.65, "move": "keep", "near": 5.0, "cost": 1.5, "cool": 2.0, "moves": [["dash", 10, {"speed": 12.0, "len": 10.0, "drop": "case"}], ["lob", 10, {"n": 2, "drop": "case"}]]},
-	"transit-guard": {"hp": 6, "speed": 2.3, "r": 0.75, "move": "chase", "cost": 1.5, "cool": 1.6, "heavy": true, "guard": "front", "turn": 2.2, "moves": [["shove", 2.6, {}]]},
+	"transit-guard": {"hp": 5, "speed": 2.0, "r": 0.75, "move": "chase", "cost": 1.7, "cool": 2.4, "heavy": true, "one": true, "guard": "front", "turn": 1.6, "moves": [["shove", 2.2, {}]]},
 	"transit-runner": {"hp": 4, "speed": 3.4, "r": 0.55, "move": "keep", "near": 6.0, "cost": 1.2, "cool": 1.6, "fly": true, "moves": [["dash", 12, {"speed": 20.0, "len": 13.0, "rails": true, "wind": 0.8}]]},
 
 	"casino-dealer": {"hp": 4, "speed": 2.6, "r": 0.5, "move": "keep", "near": 6.0, "cost": 1.2, "cool": 2.0, "moves": [["fan", 11, {"n": 5, "spread": 0.8, "look": "card", "waves": 2, "speed": 8.0}]]},
@@ -63,6 +63,36 @@ const FLOORS: Dictionary = {
 }
 const OLD_COST: Dictionary = {"spider": 0.8, "drone": 1.0, "laser": 1.6}
 const BUDGET := 5.0
+const CHIEF_HEALTH := 32.0
+
+## How the run hardens with each floor after the first.
+const HEALTH_STEP := 0.28
+const BOSS_HEALTH_STEP := 0.25
+## Extra half hearts on each enemy hit. Fractions add up over several hits.
+const HURT_STEP := 0.18
+const BUDGET_STEP := 0.25
+const COOL_STEP := 0.03
+const SHOT_STEP := 0.02
+const PRICE_STEP := 0.15
+
+## `depth` is 0 on the first floor.
+static func health_scale(depth: int, boss: bool = false) -> float:
+	return 1.0 + (BOSS_HEALTH_STEP if boss else HEALTH_STEP) * depth
+
+static func hurt_extra(depth: int) -> float:
+	return HURT_STEP * depth
+
+static func budget_extra(depth: int) -> float:
+	return BUDGET_STEP * depth
+
+static func cool_scale(depth: int) -> float:
+	return maxf(1.0 - COOL_STEP * depth, 0.7)
+
+static func shot_scale(depth: int) -> float:
+	return 1.0 + SHOT_STEP * depth
+
+static func price_scale(depth: int) -> float:
+	return 1.0 + PRICE_STEP * depth
 
 static func cost(id: String) -> float:
 	return OLD_COST.get(id, FOES.get(id, {}).get("cost", 1.0))
@@ -88,6 +118,9 @@ static func pick(biome: String, rng: RandomNumberGenerator, extra: float = 0.0) 
 		var id: String = bag.pop_back()
 		var d: Dictionary = FOES.get(id, {})
 		if (d.get("one", false) or id in ["laser", "vault-turret", "market-pickpocket"]) and out.count(id) >= (2 if id == "vault-turret" else 1):
+			continue
+		# A boosted firewall drags a fight out.
+		if (id == "vault-crawler" and out.has("vault-firewall")) or (id == "vault-firewall" and out.has("vault-crawler")):
 			continue
 		var n: int = d.get("pack", 1)
 		if n > 1 and out.has(id):

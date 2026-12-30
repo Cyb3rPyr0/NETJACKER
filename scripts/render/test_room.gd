@@ -283,6 +283,8 @@ func _enter_lounge() -> void:
 	_save_room()
 	_in_lounge = true
 	_ended = {}
+	_player.set("foe_extra", 0.0)
+	_player.set("_foe_owed", 0.0)
 	_player.set("safe", true)
 	_biome = "forge"
 	EnvPanels.use_biome("forge")
@@ -417,6 +419,7 @@ func _start_floor(load_first: bool = false) -> void:
 	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
 	_floors_done = [_biome]
 	_read_layout()
+	_player.set("_foe_owed", 0.0)
 	_play_floor_music()
 	Run.stats.begin(EnvBiome.title(_biome))
 	_pause.set("run_seed", _run_seed)
@@ -512,6 +515,7 @@ func _next_floor(load_first: bool = false) -> void:
 
 func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_entry_dir = from_dir
+	_player.set("foe_extra", FoeData.hurt_extra(_depth()))
 	_drop_portal()
 	if keep:
 		_save_room()
@@ -686,7 +690,7 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 		return
 	var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE, "laser": LASER_SCENE}
 	var pack := Vector3.INF
-	for id in FoeData.pick(_biome, rng, 3.0 if kind == "challenge" else 0.0):
+	for id in FoeData.pick(_biome, rng, (3.0 if kind == "challenge" else 0.0) + FoeData.budget_extra(_depth())):
 		if old.has(id):
 			_spawn_group(old[id], id.capitalize(), 1, outline, rng, spots)
 			continue
@@ -704,7 +708,18 @@ func _spawn_enemies(outline: PackedVector2Array, seed_value: int) -> void:
 	if kind == "challenge" or rng.randf() < 0.34:
 		_make_one_elite()
 
+## Floors behind this one in the run.
+func _depth() -> int:
+	return maxi(_floors_done.size() - 1, 0)
+
+func _harden(enemy: Node3D) -> void:
+	if enemy.has_method("harden"):
+		enemy.call("harden", _depth())
+	elif enemy.get("health") != null:
+		enemy.set("health", float(enemy.get("health")) * FoeData.health_scale(_depth()))
+
 func adopt_enemy(enemy: Node3D) -> void:
+	_harden(enemy)
 	enemy.connect("died", _on_enemy_died.bind(enemy))
 	_enemies.append(enemy)
 
@@ -712,6 +727,7 @@ func _make_one_elite() -> void:
 	for enemy in _enemies:
 		if enemy != null and enemy.has_method("make_elite") and not FoeData.FOES.get(enemy.get("id"), {}).has("pack"):
 			enemy.call("make_elite")
+			_harden(enemy)
 			return
 
 
@@ -750,6 +766,7 @@ func _spawn_group(scene: PackedScene, prefix: String, count: int, outline: Packe
 		enemy.name = "%s%d" % [prefix, i]
 		add_child(enemy)
 		enemy.global_position = _enemy_spot(outline, rng, spots)
+		_harden(enemy)
 		if enemy.has_signal("died"):
 			enemy.died.connect(_on_enemy_died.bind(enemy))
 		_enemies.append(enemy)
@@ -1351,6 +1368,7 @@ func reveal_mimic(at: Vector3) -> void:
 	enemy.name = "Mimic"
 	add_child(enemy)
 	enemy.global_position = at
+	_harden(enemy)
 	if enemy.has_signal("died"):
 		enemy.died.connect(_on_enemy_died.bind(enemy))
 	_enemies.append(enemy)
@@ -1791,10 +1809,8 @@ func _use_stand(stand: Dictionary) -> void:
 		_take_choice(stand)
 
 func _shop_price(price: int) -> int:
-	var discount: float = float(_player.get("shop_discount"))
-	if discount <= 0.0:
-		return price
-	return maxi(1, int(round(float(price) * (1.0 - discount))))
+	var discount: float = maxf(float(_player.get("shop_discount")), 0.0)
+	return maxi(1, int(round(float(price) * FoeData.price_scale(_depth()) * (1.0 - discount))))
 
 
 func _buy(stand: Dictionary) -> void:

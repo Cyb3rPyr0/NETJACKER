@@ -101,5 +101,5 @@ func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("enemy") or body.name == "Floor":
 		return
 	if body.name == "Player" and body.has_method("take_damage"):
-		body.call("take_damage", int(damage), Vector2(direction.x, direction.z))
+		body.call("take_damage", body.call("foe_hit", int(damage)), Vector2(direction.x, direction.z))
 	_burst(body)
