@@ -15,8 +15,8 @@ const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 ## Same pink as the NETJACKER logo type.
 const LOGO_PINK := Color(239.0 / 255.0, 0.0, 145.0 / 255.0)
-const STEEL := Color(0.16, 0.04, 0.12)
-const WELL := Color(0.07, 0.015, 0.05)
+const STEEL := Color(0.07, 0.11, 0.20)
+const WELL := Color(0.03, 0.05, 0.10)
 const COPPER := Color(0.78, 0.48, 0.22)
 const AMBER := Color(0.95, 0.74, 0.34)
 const MINT := Color(0.42, 0.90, 0.74)
@@ -191,10 +191,10 @@ func _draw_walls() -> void:
 	for row in rows:
 		for col in cols:
 			var plate := Rect2(col * pw + 3.0, row * ph + 3.0, pw - 6.0, ph - 6.0)
-			var lift := 0.04 if (row + col) % 2 == 0 else 0.0
-			_city.draw_rect(plate, STEEL.lerp(LOGO_PINK, 0.10 + lift))
+			var lift := 0.03 if (row + col) % 2 == 0 else 0.0
+			_city.draw_rect(plate, STEEL.lightened(lift))
 			_city.draw_rect(plate, Color(LOGO_PINK, 0.28), false, 1.5)
-			_city.draw_rect(plate.grow(-5.0), Color(WELL, 0.35), false, 1.0)
+			_city.draw_rect(plate.grow(-5.0), Color(0.04, 0.07, 0.13, 0.7), false, 1.0)
 			for corner: Vector2 in [plate.position + Vector2(7, 7), Vector2(plate.end.x - 7, plate.position.y + 7), Vector2(plate.position.x + 7, plate.end.y - 7), plate.end - Vector2(7, 7)]:
 				_city.draw_circle(corner, 2.2, Color(LOGO_PINK, 0.7))
 			# Alternate plates carry a vent, a conduit stub, or a status lamp.
@@ -204,15 +204,15 @@ func _draw_walls() -> void:
 					var vy := plate.position.y + 16.0 + i * 7.0
 					_city.draw_line(Vector2(plate.position.x + 16, vy), Vector2(plate.end.x - 16, vy), Color(LOGO_PINK, 0.22), 2.0)
 			elif kind == 1:
-				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 8), Color(0.05, 0.01, 0.04))
+				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 8), Color(0.02, 0.04, 0.08))
 				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 2), Color(LOGO_PINK, 0.55))
 			elif kind == 2:
-				_city.draw_circle(plate.get_center(), 7.0, Color(0.04, 0.01, 0.03))
+				_city.draw_circle(plate.get_center(), 7.0, Color(0.02, 0.04, 0.08))
 				_city.draw_arc(plate.get_center(), 7.0, 0, TAU, 16, Color(LOGO_PINK, 0.65), 1.5, true)
 				_city.draw_circle(plate.get_center(), 2.4, Color(LOGO_PINK, 0.9))
 	# Horizontal cable trays across the housing.
 	for y in [h * 0.18, h * 0.46, h * 0.72]:
-		_city.draw_rect(Rect2(0, y, w, 7), Color(0.06, 0.015, 0.045))
+		_city.draw_rect(Rect2(0, y, w, 7), Color(0.03, 0.05, 0.10))
 		_city.draw_rect(Rect2(0, y + 2, w, 2), Color(LOGO_PINK, 0.45))
 
 func _draw_looms() -> void:
@@ -221,11 +221,11 @@ func _draw_looms() -> void:
 	# Cable trunks bolted to the housing, left and right of the jack.
 	for side in [0, 1]:
 		var x := 18.0 if side == 0 else w - 34.0
-		_city.draw_rect(Rect2(x, 0, 16, h), Color(0.05, 0.01, 0.035))
+		_city.draw_rect(Rect2(x, 0, 16, h), Color(0.03, 0.05, 0.10))
 		_city.draw_rect(Rect2(x + 4, 0, 3, h), Color(COPPER, 0.4))
 		_city.draw_rect(Rect2(x + 9, 0, 3, h), Color(LOGO_PINK, 0.45))
 		for y in range(36, int(h), 70):
-			_city.draw_rect(Rect2(x - 4, y, 24, 8), Color(0.18, 0.04, 0.12))
+			_city.draw_rect(Rect2(x - 4, y, 24, 8), Color(0.08, 0.12, 0.22))
 			_city.draw_circle(Vector2(x + 8, y + 4), 2.2, Color(LOGO_PINK, 0.9))
 
 func _draw_live() -> void:
