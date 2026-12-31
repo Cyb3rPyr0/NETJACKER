@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal start_requested
 signal test_requested
+signal boss_test_requested(biome: String)
 signal tutorial_requested
 signal quit_requested
 
@@ -12,6 +13,11 @@ const Backdrop := preload("res://scripts/render/hud/menu_backdrop.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const SettingsMenu := preload("res://scripts/render/hud/settings_menu.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const FoeData := preload("res://scripts/render/foes/foe_data.gd")
+const FoeBoss := preload("res://scripts/render/foes/foe_boss.gd")
+const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
+## Floor order for the boss list.
+const BOSS_FLOORS: Array[String] = ["forge", "market", "vault", "clinic", "undercity", "transit", "casino", "station", "dojo"]
 
 var _backdrop: Backdrop
 var _logo: TextureRect
@@ -20,6 +26,9 @@ var _menu_wrap: Control
 var _items: VBoxContainer
 var _settings: SettingsMenu
 var _options_open: bool = false
+var _boss_pick: Control
+var _boss_open: bool = false
+var _boss_button: Button
 var _stats: StatsPanel
 var _stats_button: Button
 var _last := preload("res://scripts/render/hud/last_run.gd").new()
@@ -54,6 +63,8 @@ func _ready() -> void:
 	_start = _button("START RUN", func() -> void: start_requested.emit(), "left")
 	_items.add_child(_start)
 	_items.add_child(_button("TEST MODE", func() -> void: test_requested.emit(), "left"))
+	_boss_button = _button("BOSS TEST", _show_bosses, "left")
+	_items.add_child(_boss_button)
 	_stats_button = _button("STATS", func() -> void:
 		_menu_wrap.visible = false
 		_stats.open(false), "left")
@@ -70,6 +81,8 @@ func _ready() -> void:
 	_stats.closed.connect(func() -> void:
 		_menu_wrap.visible = true
 		_stats_button.grab_focus())
+	_boss_pick = _boss_page()
+	add_child(_boss_pick)
 
 func show_menu() -> void:
 	visible = true
@@ -94,12 +107,17 @@ func show_menu() -> void:
 
 func hide_menu() -> void:
 	_close_options()
+	_close_bosses()
 	_backdrop.wake(false)
 	visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and _stats.visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		_stats.close()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and _boss_open and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		_close_bosses()
 		get_viewport().set_input_as_handled()
 		return
 	if not visible or not _options_open:
@@ -118,6 +136,46 @@ func _button(text: String, callback: Callable, mark: String = "sides") -> Button
 	button.pressed.connect(callback)
 	return button
 
+func _boss_page() -> Control:
+	var wrap := CenterContainer.new()
+	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	wrap.add_child(col)
+	col.add_child(Art.title("BOSS TEST"))
+	var first: Button = null
+	for biome in BOSS_FLOORS:
+		var boss_id: String = FoeData.FLOORS[biome].boss
+		var title: String = str(FoeBoss.BOSSES[boss_id].title)
+		var label := "%s  %s" % [EnvBiome.title(biome), title]
+		var button := _button(label, func() -> void: boss_test_requested.emit(biome), "left")
+		button.custom_minimum_size = Vector2(520, 40)
+		col.add_child(button)
+		if first == null:
+			first = button
+	col.add_child(_button("BACK", _close_bosses, "left"))
+	wrap.set_meta("first", first)
+	return wrap
+
+func _show_bosses() -> void:
+	_boss_open = true
+	_menu_wrap.visible = false
+	_boss_pick.visible = true
+	var first: Button = _boss_pick.get_meta("first")
+	if first != null:
+		first.grab_focus()
+
+func _close_bosses() -> void:
+	_boss_open = false
+	if _boss_pick != null:
+		_boss_pick.visible = false
+	if _menu_wrap != null:
+		_menu_wrap.visible = true
+	if _boss_button != null:
+		_boss_button.grab_focus()
+
 func _show_options() -> void:
 	_options_open = true
 	_menu_wrap.visible = false
@@ -125,6 +183,9 @@ func _show_options() -> void:
 
 func _close_options() -> void:
 	_options_open = false
+	_boss_open = false
+	if _boss_pick != null:
+		_boss_pick.visible = false
 	_stats.visible = false
 	if _settings != null:
 		_settings.visible = false

@@ -45,7 +45,7 @@ const RAIL := Vector2(-5.0, 0.0)
 const RAIL_HALF := 4.5
 const RACK: Array = [
 	["ak47", Vector3(-1.25, 2.1, -0.35), 0.9], ["shotgun", Vector3(0.0, 2.1, -0.35), 0.9], ["rifle", Vector3(1.25, 2.1, -0.35), 0.9],
-	["katana", Vector3(-1.25, 1.55, -0.35), 0.9], ["energy_blade", Vector3(0.0, 1.55, -0.35), 0.9], ["railgun", Vector3(1.25, 1.55, -0.35), 0.9],
+	["katana", Vector3(-1.25, 1.55, -0.35), 0.9], ["beam_saber", Vector3(0.0, 1.55, -0.35), 0.9], ["railgun", Vector3(1.25, 1.55, -0.35), 0.9],
 ]
 ## Seconds without a hit before the scoreboard closes a streak.
 const STREAK_GAP := 3.0

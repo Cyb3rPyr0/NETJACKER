@@ -39,9 +39,14 @@ const LOOKS := {
 	"rubber_chicken": [Color(1.0, 0.9, 0.3), "swing-chicken", -9.0, 1.0],
 	"tesla_rifle": [Color(0.55, 0.75, 1.0), "shot-arc", -6.0, 1.05],
 	"mine_layer": [Color(1.0, 0.4, 0.15), "shot-grenade", -5.0, 0.9],
+	"gauss_pistol": [Color(0.45, 0.75, 1.0), "shot-rifle", -4.0, 1.1],
+	"ion_cannon": [Color(0.35, 0.55, 1.0), "plasma", -5.0, 0.85],
+	"emp_launcher": [Color(0.3, 0.9, 0.85), "shot-grenade", -4.0, 1.05],
+	"glue_sprayer": [Color(0.75, 0.85, 0.2), "cryo", -9.0, 1.0],
+	"taser": [Color(0.4, 0.7, 1.0), "shot-arc", -6.0, 1.15],
 }
 const HITS: Dictionary = {"spear": "hit-spear", "nunchaku": "hit-nunchaku", "monowire_whip": "hit-whip"}
-const LOOPS: Array[String] = ["flamethrower", "cryo_sprayer", "chainsaw"]
+const LOOPS: Array[String] = ["flamethrower", "cryo_sprayer", "chainsaw", "glue_sprayer"]
 const CHARGE := 0.7
 const SPIN_UP := 0.6
 const COMBO_MOST := 6
@@ -182,7 +187,7 @@ func trigger(delta: float, held: bool) -> void:
 		return
 	var ready: bool = gun._cooldown <= 0.0
 	match id:
-		"railgun":
+		"railgun", "gauss_pistol":
 			if not _charging:
 				if held and ready:
 					if gun.ammo <= 0:
@@ -233,7 +238,7 @@ func fire() -> void:
 	var w := _data()
 	var aim := _aim()
 	match id:
-		"minigun", "smart_smg", "confetti_cannon":
+		"minigun", "smart_smg", "confetti_cannon", "gauss_pistol":
 			gun.bullets(aim)
 			return
 		"double_barrel":
@@ -258,7 +263,7 @@ func fire() -> void:
 		_shoot(tip, start, line.normalized(), line.length(), dmg, reach)
 		gun.ammo -= 1
 	gun._cooldown = w.fire_interval * player.fire_interval_mult
-	if id == "railgun":
+	if id == "railgun" or id == "gauss_pistol":
 		gun._cooldown = maxf(gun._cooldown - CHARGE, 0.2)
 	gun.ammo_changed.emit(gun.ammo, gun._capacity())
 	_sound()
@@ -304,7 +309,7 @@ func _shoot(tip: Vector3, start: Vector3, d: Vector3, far: float, dmg: float, re
 			for i in 4:
 				Fx.puff(host, tip - d * 1.4, -d * 4.0 + Fx.way(randf() * TAU) * 1.5, Color(0.6, 0.6, 0.62), 0.9, 0.7)
 			Fx.jolt(player, 0.06)
-		"flamethrower", "cryo_sprayer":
+		"flamethrower", "cryo_sprayer", "glue_sprayer":
 			_spray(tip, d, dmg, reach)
 		"arc_caster":
 			_arc(tip, start, d, dmg, reach)
@@ -325,6 +330,18 @@ func _shoot(tip: Vector3, start: Vector3, d: Vector3, far: float, dmg: float, re
 			Fx.flash(host, tip, c, 1.4, 0.12)
 		"tesla_rifle":
 			_arc(tip, start, d, dmg, reach)
+		"ion_cannon":
+			_launch("ion", tip, start, d, dmg, reach, {"radius": 0.28})
+			Fx.flash(host, tip, c, 2.2, 0.16)
+		"emp_launcher":
+			var goal := _lob_goal(d, far, reach)
+			var way := K.off(start, goal)
+			_launch("emp", tip, start, way if way.length() > 0.1 else d, dmg, reach, {"goal": goal, "blast": 2.6, "stun": 1.1})
+			Fx.flash(host, tip, c, 1.6, 0.12)
+		"taser":
+			_taser(tip, start, d, dmg, reach)
+		"glue_sprayer":
+			_spray(tip, d, dmg, reach)
 		"mine_layer":
 			var mine: Area3D = load("res://scripts/render/weapons/floor_mine.gd").new()
 			mine.set("damage", dmg)
@@ -386,10 +403,31 @@ func _spray(tip: Vector3, d: Vector3, dmg: float, reach: float) -> void:
 			continue
 		if fire_:
 			s.burn(dmg * 3.0, 3.0)
+		elif id == "glue_sprayer":
+			s.slow(0.45, 1.4, c)
 		else:
 			s.cool(0.14)
 	for n in K.cone(K.props(player), at, d, minf(reach, l + 0.8), 0.25):
 		K.hit(n, dmg, d)
+
+func _taser(tip: Vector3, start: Vector3, d: Vector3, dmg: float, reach: float) -> void:
+	var host := _host()
+	var c := _colour()
+	var hit: Node3D = null
+	for n in K.along(K.foes(player), start, d, reach, 0.4):
+		if K.wall(player, start, n.global_position).is_empty():
+			hit = n
+			break
+	var end := start + d * reach
+	if hit != null:
+		end = hit.global_position
+		K.hit(hit, dmg, d, _data().knockback)
+		var s = K.status(hit)
+		if s != null:
+			s.stun(1.0, c)
+	Fx.cut(host, tip, K.up(end, tip.y), c, 1.4, 0.18, Fx.BOLT, false)
+	Fx.flash(host, tip, c, 1.6, 0.12)
+	Fx.sparks(host, K.up(end, 0.8), c, -d)
 
 func _arc(tip: Vector3, start: Vector3, d: Vector3, dmg: float, reach: float) -> void:
 	var host := _host()

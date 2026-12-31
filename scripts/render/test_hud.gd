@@ -25,7 +25,6 @@ const GUNS: Dictionary = {
 	"dual_mac10s": preload("res://assets/ui/hud/gun_dual_mac10s.png"),
 	"mp5": preload("res://assets/ui/hud/gun_mp5.png"),
 	"battleaxe": preload("res://assets/ui/hud/gun_battleaxe.png"),
-	"energy_blade": preload("res://assets/ui/hud/gun_energy_blade.png"),
 }
 
 const MARGIN: int = 20
@@ -356,9 +355,10 @@ func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_build()
 	_weapon_label.text = display_name.to_upper()
 	var id: String = Models.model_id(weapon_id)
-	_gun.texture = GUNS[id] if GUNS.has(id) else load("res://assets/ui/hud/gun_%s.png" % id)
-	# Custom colours need the model itself.
-	var painted: bool = not Models.Paint.chosen("weapon").is_empty()
+	var icon := "res://assets/ui/hud/gun_%s.png" % id
+	_gun.texture = GUNS[id] if GUNS.has(id) else (load(icon) if ResourceLoader.exists(icon) else null)
+	# Custom colours need the model itself. So does a gun with no flat icon.
+	var painted: bool = not Models.Paint.chosen("weapon").is_empty() or _gun.texture == null
 	if painted and _gun_live == null:
 		_gun_live = preload("res://scripts/render/hud/item_view.gd").new(Vector2i(248, 132), true)
 		_gun_live.set("zoom", 1.22)

@@ -41,10 +41,12 @@ func _ready() -> void:
 	monitoring = true
 	collision_mask |= 16
 	_look = ShotFx.gun(gun)
-	if gun == "confetti_cannon" or gun == "banana":
+	if gun == "confetti_cannon" or gun == "banana" or gun == "kunai":
 		$Mesh.visible = false
 	if gun == "banana":
 		_banana()
+	if gun == "kunai":
+		_kunai()
 	_material = ShotFx.bolt_material(gun, 1 if homing else (2 if pierce > 0 else 0))
 	_material.set_shader_parameter("glow", bolt_glow * 1.3)
 	$Mesh.material_override = _material
@@ -67,6 +69,8 @@ func _physics_process(delta: float) -> void:
 	lift = maxf(lift - lift_fall * step, LOWEST - global_position.y)
 	if gun == "banana":
 		_spin_banana()
+	elif gun == "kunai":
+		_spin_kunai()
 	else:
 		_draw_bolt()
 	if gun == "confetti_cannon" and randf() < 0.6:
@@ -94,6 +98,26 @@ func _banana() -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	body.material_override = mat
 	add_child(body)
+
+func _kunai() -> void:
+	var body := MeshInstance3D.new()
+	body.name = "Kunai"
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.04, 0.012, 0.28)
+	body.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.74, 0.78)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	body.material_override = mat
+	add_child(body)
+
+func _spin_kunai() -> void:
+	var body := get_node_or_null("Kunai") as Node3D
+	if body == null:
+		return
+	body.position = Vector3(0.0, lift, 0.0)
+	body.look_at(global_position + direction, Vector3.UP)
+	body.rotate_object_local(Vector3.FORWARD, _travelled * 0.08)
 
 func _spin_banana() -> void:
 	var body := get_node_or_null("Banana") as Node3D

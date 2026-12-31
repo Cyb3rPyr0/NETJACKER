@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Ion Cannon"
+description = "Slow orb that stuns."
+brief = true
+damage = 1.6
+magazine_size = 4
+chamber_bonus = 0
+fire_interval = 0.7
+reload_time = 1.7
+bullet_speed = 420.0
+bullet_range = 700.0
+knockback = 40.0

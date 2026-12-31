@@ -147,6 +147,8 @@ var _prompt_left: float = 0.0
 ## True while the interact button belongs to a stand, so it does not also pick up what lies beside it.
 var stand_in_reach: bool = false
 var _on_main_menu: bool = false
+## True while a boss test fight is on. Death and the lounge button return to the menu.
+var _boss_test: bool = false
 var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
@@ -179,6 +181,7 @@ func _ready() -> void:
 	add_child(_menu)
 	_menu.start_requested.connect(_on_menu_start)
 	_menu.test_requested.connect(_on_menu_test)
+	_menu.boss_test_requested.connect(_on_menu_boss)
 	_menu.tutorial_requested.connect(play_cutscene)
 	_menu.quit_requested.connect(_on_menu_quit)
 	_touch = TouchControls.new()
@@ -239,6 +242,7 @@ func _ready() -> void:
 
 func _show_main_menu() -> void:
 	Run.end_test()
+	_boss_test = false
 	_on_main_menu = true
 	_stop_cutscene()
 	_lesson = -1
@@ -285,6 +289,56 @@ func _on_menu_test() -> void:
 	Run.begin_test()
 	_on_menu_start()
 
+## Jumps straight to one boss. Pistol only, no chips, mods or cybernetics.
+func _on_menu_boss(biome: String) -> void:
+	Run.end_test()
+	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
+	_menu.call("hide_menu")
+	_on_main_menu = false
+	_boss_test = true
+	_in_lounge = false
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.visible = true
+	_pause.call("set_allow_pause", true)
+	_pause.set("in_lounge", false)
+	_player.set("safe", false)
+	_wing = ""
+	_drop_debris()
+	_biome = biome if FoeData.FLOORS.has(biome) else "forge"
+	EnvPanels.use_biome(_biome)
+	_run_seed = int(Time.get_unix_time_from_system())
+	Run.set_run_seed(_run_seed)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _run_seed
+	_layout = FloorGeneratorScript.generate(rng)
+	_floors_done = [_biome]
+	_read_layout()
+	Run.reset()
+	_player.call("revive")
+	$Player/Weapon.call("set_weapon", PISTOL)
+	$Player/Weapon.call("fill_magazine")
+	_player.set("_foe_owed", 0.0)
+	_play_floor_music()
+	$Hud.set_data_home(false)
+	_pause.set("run_seed", _run_seed)
+	$Hud.hide_summary()
+	_begin_floor(true, _enter_boss_room)
+
+func _enter_boss_room() -> void:
+	var boss: Vector2i = _layout.start_cell
+	for cell: Vector2i in _layout.cells:
+		if _kind_for(cell) == "boss":
+			boss = cell
+			break
+	_cell = boss
+	var from_dir := Vector2i(0, 1)
+	for dir in DOOR_DIRS:
+		if _has_room(boss + dir):
+			from_dir = dir
+			break
+	_enter_room(from_dir, false)
+
 func _on_menu_start() -> void:
 	if not Run.test_mode:
 		Run.end_test()
@@ -330,6 +384,9 @@ func _on_touch_changed(on: bool) -> void:
 
 func _on_pause_lounge() -> void:
 	if _on_main_menu or _in_lounge:
+		return
+	if _boss_test:
+		_show_main_menu()
 		return
 	_enter_lounge()
 
@@ -2398,6 +2455,9 @@ func _fell_at() -> String:
 	return "" if kind == "combat" else kind.to_upper()
 
 func _show_ending() -> void:
+	if _boss_test:
+		_show_main_menu()
+		return
 	if _ended.is_empty():
 		_pause.call("set_allow_pause", true)
 		_enter_lounge()

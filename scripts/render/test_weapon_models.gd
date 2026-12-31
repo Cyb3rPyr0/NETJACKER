@@ -17,7 +17,7 @@ const MODELS: Dictionary = {
 	"dual_mac10s": preload("res://assets/models/weapons/dual_mac10s.glb"),
 	"mp5": preload("res://assets/models/weapons/mp5.glb"),
 	"battleaxe": preload("res://assets/models/weapons/battleaxe.glb"),
-	"energy_blade": preload("res://assets/models/weapons/energy_blade.glb"),
+	"beam_saber": preload("res://assets/models/weapons/beam_saber.glb"),
 }
 
 ## aim / carry: grip offset. carry_turn: pitch, yaw, roll in degrees. chest: torso yaw in degrees,
@@ -90,8 +90,8 @@ const HOLDS: Dictionary = {
 		"carry": Vector3(-0.04, -0.29, 0.29), "carry_turn": Vector3(38.0, 12.0, 0.0), "chest_carry": -8.0,
 		"run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(50.0, -14.0, 0.0),
 	},
-	"energy_blade": {
-		"muzzle": Vector3(0.0, 0.0, -0.474), "back": 0.191, "blade": true,
+	"beam_saber": {
+		"muzzle": Vector3(0.0, 0.0, -1.05), "back": 0.16, "blade": true,
 		"aim": Vector3(-0.16, -0.24, 0.30), "chest_aim": 4.0,
 		"carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0,
 		"run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0),
@@ -142,6 +142,10 @@ static func _palette(id: String) -> Dictionary:
 		tones_out["yellowp"] = ["c89410", "e0b018", "f0c820", "ffe040"]
 		tones_out["dark"] = ["2a1c08", "3a2810", "4a3414", "5a4018"]
 		tones_out["metal"] = ["3a2810", "4a3414", "5a4018", "6a4c1c"]
+	if id == "beam_saber":
+		tones_out = tones_out.duplicate()
+		var blade := Paint.shot(Color("1fb8da"))
+		tones_out["cyan"] = Paint.flat(blade.to_html(false))
 	return tones_out
 
 ## Takes up the colours the player chose on every weapon under `root`.
