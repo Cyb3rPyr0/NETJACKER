@@ -106,6 +106,12 @@ const FITTINGS: Dictionary = {
 	"plant-coil": Vector3(1.7, 0.8, 1.2),
 	"plant-lamp": Vector3(0.7, 2.4, 0.4),
 	"plant-barrier": Vector3(2.0, 1.0, 0.3),
+	"plant-table": Vector3(2.5, 1.6, 1.2),
+	"plant-stock": Vector3(2.4, 2.6, 0.9),
+	"plant-reactor": Vector3(2.0, 5.6, 2.0),
+	"plant-wreck": Vector3(1.3, 1.3, 1.1),
+	"plant-wreck2": Vector3(1.8, 0.8, 1.2),
+	"plant-junk": Vector3(1.4, 0.5, 1.1),
 	"market-lamp": Vector3(1.4, 2.4, 1.4),
 	"market-barrier": Vector3(2.4, 1.0, 0.5),
 }

@@ -3,10 +3,13 @@ extends RefCounted
 
 const Kit := preload("res://scripts/render/cutscene/cutscene_kit.gd")
 const F := preload("res://scripts/render/cutscene/factory_kit.gd")
+const Pose := preload("res://scripts/render/cutscene/cutscene_rig.gd")
 const BAY := 4.0
-const WALLS: Array[String] = ["wall", "pods", "booth", "shutter", "board"]
+const WALLS: Array[String] = ["wall", "pods", "booth", "board", "pods", "wall", "shutter", "wall"]
+const GAPS: Array = [["head", "arms.L"], ["legs"], ["chest", "arms.R"], ["arms"], ["legs.L", "hands.R"], ["head"]]
 
 static var _made: Dictionary = {}
+static var _wreck_paint: ShaderMaterial
 
 ## Tall factory bays, with the camera-side wall kept low.
 static func walls(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
@@ -110,6 +113,7 @@ static func floor(root: Node3D, outline: PackedVector2Array, seed_value: int) ->
 	var drawn := MeshInstance3D.new()
 	drawn.mesh = k.commit()
 	drawn.material_override = Kit.paint()
+	drawn.layers = Kit.Toon.DRAW_LAYER
 	root.add_child(drawn)
 
 static func prop(stem: String) -> Node3D:
@@ -180,9 +184,56 @@ static func prop(stem: String) -> Node3D:
 			act.position = Vector3(0.18, 1.45, 0.0)
 			root.add_child(act)
 			_add(act, _lever(), Vector3.ZERO)
+		"wreck":
+			_wreck_on(root, ["arms.L", "feet.R"], "sit", 11, 0.0)
+		"wreck2":
+			_wreck_on(root, ["head", "arms.R"], "lie", 19, 0.0)
+		"junk":
+			_junk_on(root, 23)
+		"table":
+			_add(root, F.mesh("table"), Vector3.ZERO)
+			_wreck_on(root, ["head", "arms.R", "legs.L"], "lie", 29, 0.8)
+		"stock":
+			_add(root, F.mesh("shelf"), Vector3.ZERO)
+			_stock_on(root)
+		"reactor":
+			_add(root, F.mesh("reactor"), Vector3.ZERO)
 		_:
 			_add(root, F.mesh("crate"), Vector3.ZERO)
 	return root
+
+static func door_paint() -> ShaderMaterial:
+	return Kit.paint()
+
+## Discarded robots and loose parts along the walls, clear of doors and the fight floor.
+static func dress(parent: Node3D, outline: PackedVector2Array, doors: Array, theme: String, blocked: Array, middle: Vector2, seed_value: int) -> Array[Dictionary]:
+	var root := Node3D.new()
+	root.name = "EnvPlant"
+	parent.add_child(root)
+	var solid: Array[Dictionary] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 17 + 404
+	var clear: float = 6.2 if theme == "boss" else 3.4 if theme in ["fight", "plant", "challenge"] else 2.4
+	var step: float = 2.8 if theme == "boss" else 2.2
+	for i in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		var length: float = a.distance_to(b)
+		if length < 3.0:
+			continue
+		var dir: Vector2 = (b - a) / length
+		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
+		var yaw: float = atan2(-inward.x, -inward.y)
+		var along := 1.6
+		while along < length - 1.6:
+			var at: Vector2 = a + dir * along + inward * 1.35
+			along += step
+			if not _free(at, outline, doors, blocked, solid, middle, clear, 0.85):
+				continue
+			var pick: int = rng.randi_range(0, 2)
+			var kind := "wreck" if pick == 0 else "wreck2" if pick == 1 else "junk"
+			_stand_prop(root, kind, at, yaw + rng.randf_range(-0.35, 0.35), solid)
+	return solid
 
 static func door_wall(low: bool) -> ArrayMesh:
 	var key := "door-low" if low else "door"
@@ -233,6 +284,12 @@ static func _run(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, s
 		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
 		var id: String = "low_wall" if low else WALLS[(i + turn) % WALLS.size()]
 		_stand(root, F.mesh(id), at, inward, width / BAY)
+		if id == "pods" and not low:
+			var yaw := atan2(inward.x, inward.y)
+			var side := Vector2(inward.y, -inward.x)
+			for s in 2:
+				var p: Vector2 = at + side * (-0.85 + s * 1.7) + inward * 0.55
+				_hang(root, p, yaw, turn * 2 + s)
 		if not low:
 			var warm: bool = id in ["wall", "shutter", "board"]
 			lamps.append(_lamp(at, inward, Color(1.0, 0.65, 0.3) if warm else Color(0.35, 0.8, 1.0), 2.2 if warm else 2.0, 6.0))
@@ -242,6 +299,8 @@ static func _stand(root: Node3D, mesh: ArrayMesh, at: Vector2, inward: Vector2, 
 	drawn.mesh = mesh
 	var facing := Basis(Vector3.UP, atan2(inward.x, inward.y)) * Basis.from_scale(Vector3(stretch, 1.0, 1.0))
 	drawn.transform = Transform3D(facing, Vector3(at.x, 0.0, at.y))
+	drawn.layers = Kit.Toon.DRAW_LAYER
+	drawn.material_override = Kit.paint()
 	root.add_child(drawn)
 
 static func _lamp(at: Vector2, inward: Vector2, colour: Color, energy: float, reach: float) -> Dictionary:
@@ -401,3 +460,109 @@ static func _cell() -> ArrayMesh:
 	k.box(Vector3(0, 1.28, 0), Vector3(0.16, 0.1, 0.16), Kit.G_RED, 0.0)
 	_made.cell = k.commit()
 	return _made.cell
+
+static func wreck_paint() -> ShaderMaterial:
+	if _wreck_paint == null:
+		_wreck_paint = Pose.still_paint().duplicate()
+		_wreck_paint.set_shader_parameter("dusk", 1.0)
+		_wreck_paint.set_shader_parameter("gain", 1.0)
+		_wreck_paint.set_shader_parameter("lamp_on", 0.0)
+	return _wreck_paint
+
+static func _tool() -> SurfaceTool:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return s
+
+static func _wreck_mesh(missing: Array, pose: String, seed_value: int) -> ArrayMesh:
+	var key := "wreck-%s-%s-%d" % [pose, str(missing), seed_value]
+	if _made.has(key):
+		return _made[key]
+	var holder := Node3D.new()
+	var body := _tool()
+	var ink := _tool()
+	Pose.freeze(Pose.wreck(holder, missing, pose, seed_value), body, ink)
+	holder.free()
+	var mesh := Pose.still_mesh(body, ink)
+	mesh.surface_set_material(0, wreck_paint())
+	_made[key] = mesh
+	return mesh
+
+static func _junk_mesh(seed_value: int) -> ArrayMesh:
+	var key := "junk-%d" % seed_value
+	if _made.has(key):
+		return _made[key]
+	var body := _tool()
+	var ink := _tool()
+	var bits := [["head", Vector3(-0.45, 0.16, 0.1), Vector3(0.3, 0.5, 0.6)], ["arms.R", Vector3(0.2, 0.12, -0.2), Vector3(0, 0.4, 0.3)],
+		["legs.L", Vector3(0.35, 0.16, 0.15), Vector3(0.4, 0, 1.1)], ["chest", Vector3(-0.05, 0.12, 0.15), Vector3(-1.2, 0.3, 0)],
+		["hands.L", Vector3(0.55, 0.1, -0.2), Vector3(0, 1, 0.5)]]
+	for p: Array in bits:
+		Pose.loose_part("%s/frame/%s/1.00/1.00" % [str(p[0]).get_slice(".", 0), str(p[0]).get_slice(".", 1) if str(p[0]).contains(".") else ""], Transform3D(Basis.from_euler(p[2]).scaled(Vector3.ONE * 1.15), p[1]), body, ink)
+	var mesh := Pose.still_mesh(body, ink)
+	mesh.surface_set_material(0, wreck_paint())
+	_made[key] = mesh
+	return mesh
+
+static func _show_wreck(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float) -> void:
+	var drawn := MeshInstance3D.new()
+	drawn.mesh = mesh
+	drawn.position = at
+	drawn.rotation.y = yaw
+	drawn.layers = Kit.Toon.DRAW_LAYER
+	drawn.material_override = wreck_paint()
+	root.add_child(drawn)
+
+static func _wreck_on(root: Node3D, missing: Array, pose: String, seed_value: int, y: float) -> void:
+	_show_wreck(root, _wreck_mesh(missing, pose, seed_value), Vector3(0, y, 0), PI * 0.5 if pose == "lie" and y > 0.2 else 0.0)
+
+static func _junk_on(root: Node3D, seed_value: int) -> void:
+	_show_wreck(root, _junk_mesh(seed_value), Vector3.ZERO, 0.0)
+
+static func _stock_on(root: Node3D) -> void:
+	for i in 3:
+		_part_on(root, "head", Vector3(-0.75 + i * 0.75, 2.07, 0.05), Vector3(0, (i - 1) * 0.2, 0))
+		_part_on(root, "chest", Vector3(-0.75 + i * 0.75, 1.28, 0.05), Vector3.ZERO)
+		_part_on(root, "legs.L" if i % 2 else "legs.R", Vector3(-0.75 + i * 0.75, 0.42, 0.0), Vector3(PI / 2, 0, 0))
+
+static func _part_on(root: Node3D, key: String, at: Vector3, turn: Vector3) -> void:
+	var slot := key.get_slice(".", 0)
+	var side := key.get_slice(".", 1) if key.contains(".") else ""
+	var cache := "part-%s" % key
+	if not _made.has(cache):
+		var body := _tool()
+		var ink := _tool()
+		Pose.loose_part("%s/frame/%s/1.00/1.00" % [slot, side], Transform3D.IDENTITY, body, ink)
+		var mesh := Pose.still_mesh(body, ink)
+		mesh.surface_set_material(0, wreck_paint())
+		_made[cache] = mesh
+	_show_wreck(root, _made[cache], at, turn.y)
+
+static func _hang(root: Node3D, at: Vector2, yaw: float, n: int) -> void:
+	_show_wreck(root, _wreck_mesh(GAPS[n % GAPS.size()], "hang", 40 + n), Vector3(at.x, 0.75, at.y), yaw)
+
+static func _stand_prop(root: Node3D, kind: String, at: Vector2, yaw: float, solid: Array[Dictionary]) -> void:
+	var piece := prop("plant-" + kind)
+	piece.position = Vector3(at.x, 0.0, at.y)
+	piece.rotation.y = yaw
+	root.add_child(piece)
+	var size := Vector3(1.3, 1.2, 1.1) if kind != "junk" else Vector3(1.4, 0.5, 1.1)
+	EnvWalls.box(root, Vector3(at.x, size.y * 0.5, at.y), size, yaw)
+	solid.append({"at": Vector3(at.x, 0.0, at.y), "radius": 0.75})
+
+static func _free(at: Vector2, outline: PackedVector2Array, doors: Array, blocked: Array, solid: Array, middle: Vector2, clear: float, radius: float) -> bool:
+	if not Geometry2D.is_point_in_polygon(at, outline) or at.distance_to(middle) < clear:
+		return false
+	for door in doors:
+		if at.distance_to(door.position) < 2.6:
+			return false
+	for hole in blocked:
+		if at.distance_to(Vector2(hole.at.x, hole.at.z) if hole.at is Vector3 else hole.at) < float(hole.radius) + radius:
+			return false
+	for hole in solid:
+		if at.distance_to(Vector2(hole.at.x, hole.at.z)) < float(hole.radius) + radius:
+			return false
+	for fit in EnvBiome.fittings:
+		if at.distance_to(fit.at) < maxf(fit.size.x, fit.size.y) * 0.45 + radius:
+			return false
+	return true

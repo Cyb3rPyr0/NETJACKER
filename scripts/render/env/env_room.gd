@@ -61,11 +61,17 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
 		floor_lamps = ground.lamps.duplicate()
-		EnvEdge.build(parent, outline, doors, EnvFloor.drains)
-		var culverts: Array = []
-		for drain in EnvFloor.drains:
-			culverts.append({"position": drain.at + drain.out * EnvEdge.DEPTH, "culvert": true})
-		lamps = EnvWalls.build(parent, walls, ways + culverts, seed_value)
+		if biome == "plant":
+			# The plant keeps the tutorial factory walls and floor.
+			var Plant := preload("res://scripts/render/env/plant_kit.gd")
+			Plant.floor(parent.get_node("EnvFloor"), outline, seed_value)
+			lamps = Plant.walls(parent, walls, ways, seed_value)
+		else:
+			EnvEdge.build(parent, outline, doors, EnvFloor.drains)
+			var culverts: Array = []
+			for drain in EnvFloor.drains:
+				culverts.append({"position": drain.at + drain.out * EnvEdge.DEPTH, "culvert": true})
+			lamps = EnvWalls.build(parent, walls, ways + culverts, seed_value)
 		lamps.append_array(ground.lamps)
 	EnvBiome.Layout.holes = blocked.duplicate()
 	Tiles.Vault.clear()
@@ -75,10 +81,12 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	if EnvPanels.Later.has(biome):
 		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
+	if biome == "plant":
+		blocked.append_array(preload("res://scripts/render/env/plant_kit.gd").dress(parent, outline, doors, theme, blocked, middle, seed_value))
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
-	if EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
+	if biome != "plant" and EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
 		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
 		if EnvPanels.Later.arena != "":
 			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
@@ -139,7 +147,18 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		frame.material_override = paint
 		parent.add_child(frame)
 	panel.name = "EnvDoor%d" % index
-	panel.material_override = EnvPanels.door_material(paint if kind == "" else EnvDoors.leaf_material(kind))
+	if EnvDoors.biome == "plant":
+		var Plant := preload("res://scripts/render/env/plant_kit.gd")
+		panel.mesh = Plant.door_leaf()
+		panel.material_override = Plant.door_paint()
+		panel.layers = 2
+		if kind != "":
+			var plant_frame: MeshInstance3D = parent.get_node("EnvDoorFrame%d" % index)
+			plant_frame.mesh = Plant.door_frame()
+			plant_frame.material_override = Plant.door_paint()
+			plant_frame.layers = 2
+	else:
+		panel.material_override = EnvPanels.door_material(paint if kind == "" else EnvDoors.leaf_material(kind))
 	parent.add_child(panel)
 	EnvLights.extra(parent, Vector3(pos.x, 2.0, pos.y) + outward * 1.4, Color(0.8, 0.84, 0.95), 2.2, 4.2)
 	var body := StaticBody3D.new()
