@@ -15,6 +15,7 @@ const COLOURS: Dictionary = {
 	"boss": [Color("ff3a2a"), Color(1.0, 0.36, 0.26)],
 	"challenge": [Color("ff7a1a"), Color(1.0, 0.55, 0.25)],
 	"cache": [Color("4dff88"), Color(0.72, 1.0, 0.8)],
+	"factory": [Color("35d6ff"), Color(0.6, 0.85, 1.0)],
 	"undercity": [Color("c4a15a"), Color(0.86, 0.7, 0.4)],
 	"clinic": [Color("35d6ff"), Color(0.78, 0.92, 1.0)],
 	"vault": [Color("35d6ff"), Color(0.3, 0.62, 1.0)],
@@ -22,6 +23,9 @@ const COLOURS: Dictionary = {
 ## The mood of each floor. `baked` tints the light painted into walls, floors and props, and `edge` is how
 ## far it falls off toward the walls. `lamps` scales every lamp. Each light is [colour, energy].
 const MOODS: Dictionary = {
+	# The robot factory of the tutorial: cool work light.
+	"factory": {"baked": Vector3(0.84, 0.86, 0.92), "edge": 0.3, "ambient": [Color(0.28, 0.32, 0.4), 0.7],
+		"key": [Color(0.92, 0.95, 1.0), 0.5], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 1.2], "lamps": 1.1, "bloom": 0.45},
 	# The hideout: dusky violet with warm lamps and neon.
 	"lounge": {"baked": Vector3(0.94, 0.92, 1.04), "edge": 0.18, "ambient": [Color(0.28, 0.26, 0.38), 0.7],
 		"key": [Color(0.96, 0.93, 1.0), 0.55], "shade": 1.0, "fill": [Color(1.0, 0.82, 0.7), 1.9], "lamps": 0.8, "bloom": 0.45},
@@ -52,6 +56,8 @@ const RACK_GLOW := {"energy": 1.0, "reach": 3.8}
 const CAMP_GLOW := {"energy": 4.5, "reach": 10.0}
 ## Most extra glows from lava or machines in one room.
 const MOST_GLOWS := 6
+## The `room_light` last given to the shaders, so a cutscene can put it back.
+static var shown := Vector4(1, 1, 1, 0)
 
 ## A room off the hideout with light of its own.
 static func own_home(biome: String) -> bool:
@@ -65,7 +71,7 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 	var root := Node3D.new()
 	root.name = "EnvLights"
 	parent.add_child(root)
-	var mood: Dictionary = MOODS.get("lounge" if theme == "lounge" else biome, MOODS.lounge)
+	var mood: Dictionary = MOODS.get(theme if theme in ["lounge", "factory"] else biome, MOODS.lounge)
 	var tint: Color = colours(theme)[1]
 	if theme != "lounge" and EnvPanels.Later.has(biome):
 		mood = EnvPanels.Later.LOOKS[biome].MOOD
@@ -117,7 +123,8 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 		box = Rect2(outline[0], Vector2.ZERO)
 		for p in outline:
 			box = box.expand(p)
-	RenderingServer.global_shader_parameter_set("room_light", Vector4(baked.x, baked.y, baked.z, mood.edge))
+	shown = Vector4(baked.x, baked.y, baked.z, mood.edge)
+	RenderingServer.global_shader_parameter_set("room_light", shown)
 	RenderingServer.global_shader_parameter_set("room_box", Vector4(box.get_center().x, box.get_center().y, box.size.x * 0.5, box.size.y * 0.5))
 	var world := root.get_viewport().get_world_3d()
 	if world != null and world.environment != null:

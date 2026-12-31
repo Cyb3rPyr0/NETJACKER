@@ -111,6 +111,7 @@ func _build() -> void:
 	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(_said)
 	var bar := _row(page, 6, true)
+	bar.add_child(_button("RANDOMISE", _randomise, 20))
 	bar.add_child(_button("RESET", _reset, 20))
 	var done := _button("DONE", leave, 22)
 	bar.add_child(done)
@@ -255,6 +256,36 @@ func _put_on(build: Dictionary, sound: String) -> void:
 		cell.queue_redraw()
 	if _focus != null:
 		_describe(_focus)
+
+func _randomise() -> void:
+	if _stock.is_empty():
+		_fill_stock()
+	var build := {"chips": [], "cybernetics": []}
+	var weapons: Array = _stock.weapons.filter(func(e: Dictionary) -> bool: return _records().unlocked(e.data))
+	if not weapons.is_empty():
+		build.weapon = (weapons.pick_random() as Dictionary).data.resource_path
+	var by_slot: Dictionary = {}
+	for entry: Dictionary in _stock.parts:
+		if not _records().unlocked(entry.data):
+			continue
+		var slot := _slot(entry.data)
+		if not by_slot.has(slot):
+			by_slot[slot] = []
+		by_slot[slot].append(entry.data.resource_path)
+	for slot in by_slot:
+		if randf() < 0.75:
+			build.chips.append((by_slot[slot] as Array).pick_random())
+	var extras: Array = _stock.chips.filter(func(e: Dictionary) -> bool: return _records().unlocked(e.data))
+	extras.shuffle()
+	for i in mini(3, extras.size()):
+		var data: Resource = extras[i].data
+		var path: String = data.resource_path
+		if data is ChipData:
+			build.chips.append(path)
+		else:
+			build.cybernetics.append(path)
+	_put_on(build, "equip")
+	_said.text = "RANDOM GEAR"
 
 func _reset() -> void:
 	_put_on({}, "ui-back")

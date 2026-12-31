@@ -62,7 +62,7 @@ func set_price(cost: int, hearts: bool = false) -> void:
 		_tag.modulate = Art.PINK
 	else:
 		_price = cost
-		_afford(Run.scrap)
+		_afford(9999 if Run.test_mode else Run.scrap)
 
 func _afford(scrap: int) -> void:
 	_tag.modulate = Art.GOLD if scrap >= _price else SHORT
@@ -85,7 +85,7 @@ func _process(delta: float) -> void:
 		return
 	_bob += delta * 2.4
 	if _price >= 0:
-		_afford(Run.scrap)
+		_afford(9999 if Run.test_mode else Run.scrap)
 	_item.position.y = ITEM_HEIGHT + sin(_bob) * 0.05
 
 ## Sends the pedestal down its hatch. The item that was taken vanishes; the other goes down too.

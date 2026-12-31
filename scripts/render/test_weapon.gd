@@ -269,7 +269,7 @@ func _swing(aim: Vector2) -> void:
 		ammo -= 1
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult
 	ammo_changed.emit(ammo, _capacity())
-	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach)
+	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach, ShotFx.Paint.shot(Color(0, 0, 0, 0)))
 	_sound()
 	shot_fired.emit()
 

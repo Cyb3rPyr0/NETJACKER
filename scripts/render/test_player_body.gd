@@ -31,6 +31,11 @@ var rig: Rig
 var spider: Spider
 ## Holds the limbs on a vending machine body while one is worn.
 var cabinet: Cabinet
+## Spinning lamp shown while the siren hat is worn.
+var _siren: Node3D
+## Energy under the hover legs, and the bob that rides on it.
+var _hover: Node3D
+var _hover_t := 0.0
 var _face_left: float = 0.0
 var _face_yaw: float = 0.0
 
@@ -84,9 +89,13 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	rotation.y = _yaw
 	if cabinet != null:
 		cabinet.release()
+	var legs := rig.fitted("legs") if rig != null else ""
+	var planted := legs in ["spider_legs", "tank_treads", "hover_legs"]
 	if spider != null:
 		_play("idle", 1.0)
 		spider.release()
+	elif planted:
+		_play("idle", 1.0)
 	elif not dashing:
 		if speed > RUN_MIN_SPEED:
 			_play("run", speed / RUN_CLIP_SPEED)
@@ -99,6 +108,13 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	if cabinet != null:
 		cabinet.advance(delta, 0.0 if spider != null else speed, spider != null)
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing and spider == null)
+	var rise := rig.lift if rig != null else 0.0
+	if legs == "hover_legs":
+		_hover_t += delta
+		rise += 0.1 + 0.035 * sin(_hover_t * 3.2)
+	position.y = rise * 1.15
+	_spin_siren(delta)
+	_bob_hover()
 	_trail.advance(delta, dashing, _hold.model())
 
 ## Swaps one robot part. See robot/robot_rig.gd.
@@ -122,8 +138,90 @@ func fit_part(slot: String, id: String, side: String = "") -> bool:
 		cabinet = null
 		_hold.wide = 0.0
 		_hold.strut = null
+	_hold.reach = 0.22 if rig.fitted("arms") == "long_arms" else 0.0
+	position.y = rig.lift * 1.15
 	_trail.rebind(rig.bodies())
+	_fit_siren()
+	_fit_hover()
 	return true
+
+## A red lamp that turns, so the siren reads as a light and not just a hat.
+func _fit_siren() -> void:
+	var want := rig != null and rig.fitted("hat") == "siren"
+	if want and _siren == null:
+		_siren = Node3D.new()
+		var lamp := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.16, 0.03, 0.04)
+		lamp.mesh = box
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Color(1.0, 0.15, 0.12)
+		glow.emission_enabled = true
+		glow.emission = Color(1.0, 0.12, 0.08)
+		glow.emission_energy_multiplier = 2.4
+		lamp.material_override = glow
+		_siren.add_child(lamp)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.2, 0.15)
+		light.light_energy = 1.6
+		light.omni_range = 1.4
+		_siren.add_child(light)
+		_skeleton.add_child(_siren)
+	elif not want and _siren != null:
+		_siren.queue_free()
+		_siren = null
+
+## Cyan energy under the hover collar, so the body reads as floating.
+func _fit_hover() -> void:
+	var want := rig != null and rig.fitted("legs") == "hover_legs"
+	if want and _hover == null:
+		_hover = Node3D.new()
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Color(0.25, 0.9, 1.0, 0.85)
+		glow.emission_enabled = true
+		glow.emission = Color(0.2, 0.85, 1.0)
+		glow.emission_energy_multiplier = 2.2
+		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		for i in 3:
+			var ring := MeshInstance3D.new()
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = 0.16 + i * 0.05
+			mesh.bottom_radius = 0.1 + i * 0.04
+			mesh.height = 0.03
+			ring.mesh = mesh
+			ring.material_override = glow
+			ring.position = Vector3(0.0, -0.18 - i * 0.07, 0.0)
+			_hover.add_child(ring)
+		var beam := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.05
+		cone.bottom_radius = 0.2
+		cone.height = 0.28
+		beam.mesh = cone
+		beam.material_override = glow
+		beam.position = Vector3(0.0, -0.32, 0.0)
+		_hover.add_child(beam)
+		_skeleton.add_child(_hover)
+	elif not want and _hover != null:
+		_hover.queue_free()
+		_hover = null
+
+func _bob_hover() -> void:
+	if _hover == null:
+		return
+	var hips := _skeleton.get_bone_global_pose(_skeleton.find_bone("hips"))
+	_hover.transform = hips
+	var pulse := 1.0 + 0.08 * sin(_hover_t * 6.0)
+	_hover.scale = Vector3(pulse, 1.0, pulse)
+
+func _spin_siren(delta: float) -> void:
+	if _siren == null:
+		return
+	var head := _skeleton.get_bone_global_pose(_skeleton.find_bone("head"))
+	_siren.transform = head * Transform3D(Basis(Vector3.UP, _siren.rotation.y + delta * 8.0), Vector3(0.0, 0.2, 0.0))
+
 
 ## Takes up the colours the player chose.
 func repaint() -> void:
@@ -219,6 +317,10 @@ func face(direction: Vector2) -> void:
 	if direction != Vector2.ZERO:
 		_target_yaw = _yaw_of(direction)
 
+func spend_vest() -> void:
+	if rig != null:
+		rig.spend_vest()
+
 func set_tint(color: Color) -> void:
 	if rig != null:
 		rig.set_tint(Vector3(color.r, color.g, color.b))
@@ -234,7 +336,7 @@ func reset() -> void:
 	_dead = false
 	_fall = 0.0
 	rotation = Vector3(0.0, _yaw, 0.0)
-	position.y = 0.0
+	position.y = (rig.lift * 1.15) if rig != null else 0.0
 	if spider != null:
 		spider.reset()
 	_trail.clear()

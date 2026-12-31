@@ -20,10 +20,16 @@ const OPENING := 0.14
 const HOLD := 0.4
 const RIGID: Array[String] = ["hips", "spine", "chest", "clav.L", "clav.R"]
 const MOVED: Dictionary = {
-	"upper.L": Vector3(SHOULDER, 0, 0), "upper.R": Vector3(-SHOULDER, 0, 0),
 	"neck": Vector3(0, NECK, 0),
 	"thigh.L": Vector3(HIP, 0, 0), "thigh.R": Vector3(-HIP, 0, 0),
 }
+## Shoulders sit in the cabinet sockets, including the clearance the arms need.
+const SOCKET: Dictionary = {
+	"upper.L": Vector3(SHOULDER + 0.08, 0, 0),
+	"upper.R": Vector3(-(SHOULDER + 0.2), 0, 0),
+}
+const LEGS: Array[String] = ["thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R", "toe.L", "toe.R"]
+const ARM_BONES: Array[String] = ["upper.L", "fore.L", "hand.L", "upper.R", "fore.R", "hand.R"]
 
 var strut: MeshInstance3D
 var _skeleton: Skeleton3D
@@ -39,6 +45,8 @@ var _open := 0.0
 var _open_left := 0.0
 var _wind := 0.0
 var _bounce := 0.0
+## Arm pose from standing still, so a walk does not swing the arms out of the sockets.
+var _hang: Dictionary = {}
 
 func _init(skeleton: Skeleton3D) -> void:
 	_skeleton = skeleton
@@ -130,6 +138,14 @@ func advance(delta: float, speed: float, crawls: bool) -> void:
 	_walk = move_toward(_walk, clampf(speed / 5.0, 0.0, 1.0), delta * 6.0)
 	_kick = move_toward(_kick, 0.0, delta * 3.2)
 	_swing(delta)
+	if speed < 0.2:
+		for b in ARM_BONES:
+			_hang[b] = _skeleton.get_bone_pose_rotation(_skeleton.find_bone(b))
+	elif not _hang.is_empty():
+		for b in ARM_BONES:
+			var bone := _skeleton.find_bone(b)
+			var hung: Quaternion = _hang[b]
+			_skeleton.set_bone_pose_rotation(bone, hung.slerp(_skeleton.get_bone_pose_rotation(bone), 0.2))
 	for b in RIGID:
 		var bone := _skeleton.find_bone(b)
 		_clean[bone] = _skeleton.get_bone_pose(bone)
@@ -145,6 +161,9 @@ func advance(delta: float, speed: float, crawls: bool) -> void:
 			var lean := 0.1 * _wind - 0.32 * _kick * _kick + 0.06 * sin((1.0 - _kick) * 14.0) * _kick
 			rest.basis = Basis(Vector3.RIGHT, lean) * Basis(Vector3.BACK, sin(_time * 40.0) * 0.05 * _wind) * rest.basis
 			rest.origin.y += sin((1.0 - _kick) * PI * 1.6) * 0.08 * _kick
+		if b == "chest" and not crawls:
+			# Lift the cabinet so a walking knee stays under it.
+			rest.origin.y += 0.1
 		_skeleton.set_bone_pose(bone, rest)
 	var frame := _skeleton.get_bone_global_pose(_skeleton.find_bone("chest")).basis
 	for b: String in MOVED:
@@ -153,4 +172,24 @@ func advance(delta: float, speed: float, crawls: bool) -> void:
 		var parent := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(bone))
 		var at := _skeleton.get_bone_global_pose(bone).origin + frame * (MOVED[b] as Vector3)
 		_skeleton.set_bone_pose_position(bone, parent.affine_inverse() * at)
+	# Keep each shoulder in its socket. The walk clip must not slide the arm off the cabinet.
+	var chest := _skeleton.find_bone("chest")
+	var chest_rest := _skeleton.get_bone_global_rest(chest)
+	var chest_now := _skeleton.get_bone_global_pose(chest)
+	for b: String in SOCKET:
+		var bone := _skeleton.find_bone(b)
+		_clean[bone] = _skeleton.get_bone_pose(bone)
+		var local: Vector3 = chest_rest.affine_inverse() * (_skeleton.get_bone_global_rest(bone).origin + (SOCKET[b] as Vector3))
+		var parent := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(bone))
+		_skeleton.set_bone_pose_position(bone, parent.affine_inverse() * (chest_now * local))
+	# A short stride keeps the knees under the cabinet instead of through it.
+	if not crawls and _walk > 0.02:
+		for b in LEGS:
+			var bone := _skeleton.find_bone(b)
+			# Thighs are already saved before they move out. Saving again would keep that move and the legs would walk off.
+			if not _clean.has(bone):
+				_clean[bone] = _skeleton.get_bone_pose(bone)
+			var rest := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			var swung := _skeleton.get_bone_pose_rotation(bone)
+			_skeleton.set_bone_pose_rotation(bone, rest.slerp(swung, 0.38))
 	_follow()

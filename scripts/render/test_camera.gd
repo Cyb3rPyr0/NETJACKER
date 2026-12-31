@@ -62,6 +62,17 @@ func frame_rise(at: Vector3, into_room: Vector3, seconds: float) -> void:
 	_frame_point = at + inward.normalized() * 1.6 + Vector3(0.0, 1.6, 0.0)
 	_frame_left = seconds
 
+## Lets a cutscene drive the view. Handing it back snaps to the player.
+func cinema(on: bool) -> void:
+	set_physics_process(not on)
+	_watch = 0.0
+	_watch_left = 0.0
+	_frame_weight = 0.0
+	_frame_left = 0.0
+	_jolt = 0.0
+	if not on:
+		_snap()
+
 func _snap() -> void:
 	if _target == null:
 		return

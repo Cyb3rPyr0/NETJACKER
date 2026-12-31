@@ -125,7 +125,7 @@ func _shoot_down() -> void:
 			continue
 		if global_position.distance_to(shot.global_position) <= 0.28:
 			_hit = true
-			ShotFx.sparks(get_parent(), shot.global_position, direction)
+			ShotFx.sparks(get_parent(), shot.global_position, direction, ShotFx.gun_colours(gun))
 			Sfx.cue(get_parent(), "shot-pop", -8.0, 1.0, 0.1)
 			shot.queue_free()
 			queue_free()

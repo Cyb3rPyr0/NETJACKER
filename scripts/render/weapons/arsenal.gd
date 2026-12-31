@@ -106,7 +106,7 @@ func _power() -> float:
 	return k * (1.25 if player.health <= 2 else 1.0)
 
 func _colour() -> Color:
-	return LOOKS[id][0]
+	return LOOKS[id][0] if id == "confetti_cannon" else Glow.Paint.shot(LOOKS[id][0])
 
 func _sound() -> void:
 	var l: Array = LOOKS[id]
@@ -350,13 +350,17 @@ func _spray(tip: Vector3, d: Vector3, dmg: float, reach: float) -> void:
 	var l := maxf(K.reach(player, at, d, reach) , 0.8)
 	var p = Fx.Bits.pool(host)
 	var full: bool = Fx.Bits.Graphics.full_effects
+	var dyed := Glow.Paint.dyed()
+	var mist := Color(c.lightened(0.5), 0.7) if dyed else Color(0.75, 0.92, 1.0, 0.7)
 	for i in (5 if full else 3):
 		var v := d.rotated(Vector3.UP, randf_range(-0.22, 0.22)) * randf_range(0.8, 1.1) * l * 3.0 + Vector3.UP * randf_range(-0.8, 0.6)
 		if fire_:
 			var col := Color(1.0, 0.85, 0.35) if i == 0 else (c if i < 3 else Color(0.95, 0.25, 0.05))
+			if dyed:
+				col = c.lightened(0.45) if i == 0 else (c if i < 3 else c.darkened(0.25))
 			p.emit(Fx.Bits.MOTE if i == 0 else Fx.Bits.PUFF, tip, v, randf_range(0.35, 0.5), randf_range(0.8, 1.3), col, -1.5, 2.2)
 		else:
-			p.emit(Fx.Bits.PUFF if i % 2 == 0 else Fx.Bits.MOTE, tip, v, randf_range(0.4, 0.55), randf_range(0.7, 1.1), Color(0.75, 0.92, 1.0, 0.7) if i % 2 == 0 else c, 0.5, 2.2)
+			p.emit(Fx.Bits.PUFF if i % 2 == 0 else Fx.Bits.MOTE, tip, v, randf_range(0.4, 0.55), randf_range(0.7, 1.1), mist if i % 2 == 0 else c, 0.5, 2.2)
 	p.emit(Fx.Bits.SPARK, tip, d.rotated(Vector3.UP, randf_range(-0.3, 0.3)) * 14.0, 0.3, 0.08, c.lightened(0.5), 2.0, 2.0)
 	for n in K.cone(K.foes(player), at, d, reach, 0.3):
 		var o := K.off(at, n.global_position)
@@ -492,7 +496,7 @@ func _melee(aim: Vector2, d: Vector3, dmg: float, reach: float) -> void:
 			Fx.dust(host, spot, r * 0.7, 6)
 			Fx.chunks(host, K.up(spot, 0.3), Color(0.35, 0.33, 0.33), 7, 6.0, 0.3)
 			Fx.sound(host, "slam", false, -6.0, 0.12, 1.0)
-			Fx.shock(host, spot, Color(1.0, 0.85, 0.5), r * 1.3, 0.5, {"delay": 0.08})
+			Fx.shock(host, spot, c.lightened(0.4) if Glow.Paint.dyed() else Color(1.0, 0.85, 0.5), r * 1.3, 0.5, {"delay": 0.08})
 			Fx.Sfx.cue(host, "shockwave", -6.0)
 			Fx.jolt(player, 0.14)
 			return

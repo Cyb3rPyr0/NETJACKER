@@ -21,7 +21,7 @@ static func play(host: Node, stream: AudioStream, player_name: String = "Sfx") -
 	var player := AudioStreamPlayer.new()
 	player.name = player_name
 	player.stream = stream
-	player.bus = "Master"
+	player.bus = "Sfx"
 	player.process_mode = Node.PROCESS_MODE_ALWAYS
 	host.add_child(player)
 	player.finished.connect(player.queue_free)
@@ -60,7 +60,7 @@ static func cue(host: Node, id: String, db: float = -6.0, pitch: float = 1.0, va
 	var player := AudioStreamPlayer.new()
 	player.name = "Sfx_" + id
 	player.stream = stream
-	player.bus = "Master"
+	player.bus = "Sfx"
 	player.volume_db = db + LIFT
 	player.pitch_scale = pitch * randf_range(1.0 - vary, 1.0 + vary)
 	player.process_mode = Node.PROCESS_MODE_ALWAYS

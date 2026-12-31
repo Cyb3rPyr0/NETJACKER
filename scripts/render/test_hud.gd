@@ -311,11 +311,11 @@ func set_data_home(home: bool) -> void:
 
 func _on_data() -> void:
 	_build()
-	var now := str(Run.records.data if _data_home else Run.data)
+	var now := "INF" if Run.test_mode else str(Run.records.data if _data_home else Run.data)
 	if _data_label.text != "" and _data_label.text != now:
 		_pop(_data_label)
 	_data_label.text = now
-	var coin := str(Run.records.netcoin if _data_home else Run.netcoin)
+	var coin := "INF" if Run.test_mode else str(Run.records.netcoin if _data_home else Run.netcoin)
 	if _coin_label.text != "" and _coin_label.text != coin:
 		_pop(_coin_label)
 	_coin_label.text = coin
@@ -706,7 +706,7 @@ func _refresh() -> void:
 		_ammo_label.text = "RELOAD" if _reloading else "%d/%d" % [_ammo, _mag]
 	_ammo_label.add_theme_font_size_override("font_size", 18 if _mag <= 0 or _reloading else 26)
 	_ammo_label.add_theme_color_override("font_color", Art.GOLD if _reloading else (Art.PINK if _mag > 1 and _ammo <= maxi(int(_mag * 0.25), 1) else Art.CYAN))
-	_scrap_label.text = str(_scrap)
+	_scrap_label.text = "INF" if Run.test_mode else str(_scrap)
 	_ability_label.text = "PULSE READY" if _ability_ready else "PULSE %d%%" % int(_ability_progress * 100.0)
 	_ability_label.add_theme_color_override("font_color", Art.CYAN if _ability_ready else Art.DIM)
 	_ability_bar.fill = "cyan" if _ability_ready else "dim"

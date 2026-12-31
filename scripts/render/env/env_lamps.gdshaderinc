@@ -43,6 +43,8 @@ vec3 lamps(vec3 lp_p, vec3 lp_n) {
 		vec3 lp_top = lamp_layer(lp_uv, 1.0);
 		lp_sum = mix(lp_top * 0.5, mix(lp_low, lp_top * 0.5, lp_high), lp_up);
 		lp_sum *= 1.0 - 0.6 * clamp(-lp_n.y, 0.0, 1.0);
+		// live_col0.w dims the baked lamps, for cutscenes.
+		lp_sum *= 1.0 - live_col0.w;
 	}
 	if (lamp_live > 0) lp_sum += live_lamp(live_at0, live_col0, lp_p, lp_n);
 	if (lamp_live > 1) lp_sum += live_lamp(live_at1, live_col1, lp_p, lp_n);

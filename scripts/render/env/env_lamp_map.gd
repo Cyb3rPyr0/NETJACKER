@@ -37,6 +37,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("lamp_box", Vector4(0, 0, 1, 0))
 	RenderingServer.global_shader_parameter_set("lamp_live", 0)
+	RenderingServer.global_shader_parameter_set("live_col0", Vector4.ZERO)
 
 func bake(level: int) -> void:
 	if level == _level and not _stale:
@@ -102,6 +103,13 @@ func bake(level: int) -> void:
 	else:
 		_map.update(image)
 	RenderingServer.global_shader_parameter_set("lamp_box", Vector4(box.position.x, box.position.y, 1.0 / side, _space()))
+
+## Hands the lamps to a cutscene, which then drives the moving lights itself.
+func hold(on: bool) -> void:
+	set_process(not on)
+	_shown = 0
+	RenderingServer.global_shader_parameter_set("lamp_live", 0)
+	RenderingServer.global_shader_parameter_set("live_col0", Vector4(0, 0, 0, 1.0 if on else 0.0))
 
 func _process(_delta: float) -> void:
 	var found: Array = []

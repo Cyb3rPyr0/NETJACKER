@@ -5,6 +5,7 @@ const BOLT: Shader = preload("res://scripts/render/test_bolt.gdshader")
 const BULLET: Shader = preload("res://scripts/render/test_bullet.gdshader")
 const GLOW: Shader = preload("res://scripts/render/foes/shot_glow.gdshader")
 const Bits := preload("res://scripts/render/foes/foe_bits.gd")
+const Paint := preload("res://scripts/render/paint.gd")
 const DRAW_LAYER: int = 2
 enum { PLASMA, GOO, NEON, POP, FLAME, RIBBON, DATA, HELIX, JET, POOL, WHIRL }
 ## Look of each gun's bullets: kind, body colour, width, length, muzzle size.
@@ -58,7 +59,12 @@ var _speed: PackedVector3Array = []
 var _size: PackedFloat32Array = []
 
 static func gun(id: String) -> Array:
-	return GUNS.get(id, GUNS["pistol"])
+	var look: Array = GUNS.get(id, GUNS["pistol"])
+	if id == "confetti_cannon" or not Paint.dyed():
+		return look
+	look = look.duplicate()
+	look[1] = Paint.shot(look[1])
+	return look
 
 static func gun_colours(id: String) -> Array[Color]:
 	var body: Color = gun(id)[1]
@@ -175,6 +181,7 @@ static func bolt_material(id := "pistol", twist := 0) -> ShaderMaterial:
 	var m := _drawn(BULLET, gun_colours(id))
 	m.set_shader_parameter("kind", gun(id)[0])
 	m.set_shader_parameter("twist", twist)
+	m.set_shader_parameter("twist_color", Paint.shot(Color(0.8, 0.5, 1.0)).lerp(Color.WHITE, 0.35) if Paint.dyed() else Color(0.8, 0.5, 1.0))
 	return m
 
 static func _drawn(shader: Shader, colours: Array[Color]) -> ShaderMaterial:

@@ -148,7 +148,8 @@ func _build() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	head.add_child(Art.icon(Art.DATA if _assembly else Art.NETCOIN, 36))
-	_purse = Art.slant("%d DATA" % Run.records.data if _assembly else "%d NETCOIN" % Run.records.netcoin, 28, Art.VIOLET if _assembly else Art.MINT)
+	var purse := "INF" if Run.test_mode else str(Run.records.data if _assembly else Run.records.netcoin)
+	_purse = Art.slant(("%s DATA" if _assembly else "%s NETCOIN") % purse, 28, Art.VIOLET if _assembly else Art.MINT)
 	_purse.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(_purse)
 	var tabs := _row(page, 0)
@@ -163,6 +164,7 @@ func _build() -> void:
 		grab = _build_weapons()
 	var bar := _row(page, 6, true)
 	if _colours:
+		bar.add_child(_button("RANDOMISE", _random_paint, 20))
 		bar.add_child(_button("DEFAULT", _paint.bind(""), 20))
 		bar.add_child(_button("RESET ALL", _reset_paint, 20))
 	var done := _button("DONE", leave, 22)
@@ -605,6 +607,16 @@ func _slide(v: float, i: int) -> void:
 	Run.records.set_paint(_what(), _channel, Color.from_hsv(_hsv.x, _hsv.y, _hsv.z).to_html(false), false)
 	_unsaved = 0.4
 	_redraw()
+	_changed()
+
+func _random_paint() -> void:
+	for channel in Paint.CHANNELS[_what()]:
+		var hex := Color.from_hsv(randf(), randf_range(0.35, 1.0), randf_range(0.45, 1.0)).to_html(false)
+		Run.records.set_paint(_what(), channel, hex, false)
+	Run.records.save()
+	Sfx.cue(self, "paint", -9.0, 1.0, 0.1)
+	_unsaved = 0.0
+	_read_colour()
 	_changed()
 
 func _reset_paint() -> void:
