@@ -332,7 +332,7 @@ static func _challenge_size(kind: String) -> Vector2:
 	elif kind == "furnace":
 		size = EnvBiome._forge_size(kind) * 1.15
 	else:
-		size = (EnvBiome.FITTINGS[kind] if _own.is_empty() else Props.Later.FITTINGS["%s-%s" % [_biome, kind]]) * 1.15
+		size = (EnvBiome.FITTINGS[kind] if _own.is_empty() else Props.Later.FITTINGS["%s-%s" % [_biome, kind]]) * (1.0 if _biome == "plant" else 1.15)
 	return Vector2(size.x, size.z)
 
 ## Stands one piece unless it would crowd the doorway or the way in from it.
@@ -366,7 +366,7 @@ static func _pad(at: Vector2, span: Vector2i, tile: int) -> void:
 
 static func _put(kind: String, at: Vector2, yaw: float) -> void:
 	var file := "%s-%s" % [_stem(), kind]
-	var grow: float = GROW.get(kind, 1.0)
+	var grow: float = 1.0 if _biome == "plant" else GROW.get(kind, 1.0)
 	var base: Vector3 = SIZES.get(kind, HEAPS.get(_biome, _own.get("heap", Vector3.ONE)) if kind == "shop-heap" else Vector3(0.5, 2.3, 0.5))
 	if _biome == "forge" and FORGE_PIECES.has(kind):
 		file = FORGE_PIECES[kind][0]
@@ -410,6 +410,8 @@ static func _light(at: Vector2, height: float, kind: Dictionary) -> void:
 ## Flat floor markings, just above the floor.
 static func _inlay(kind: String, at: Vector2, grow: float = 1.0) -> void:
 	var id := "%s-%s" % [_stem(), kind]
+	if _biome == "plant":
+		return
 	if not _inlays.has(id):
 		var paint := ShaderMaterial.new()
 		paint.shader = INLAY

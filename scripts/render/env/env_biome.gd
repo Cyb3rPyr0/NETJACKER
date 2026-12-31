@@ -488,8 +488,9 @@ static func _panel_paint(root: Node3D) -> void:
 static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary], biome: String) -> void:
 	if Props.Later.FITTINGS.has(kind):
 		var piece: Node3D = Props.later(kind)
-		var full: Vector3 = Props.Later.FITTINGS[kind] * 1.15
-		piece.scale = Vector3.ONE * 1.15
+		var grow: float = 1.0 if kind.begins_with("plant-") else 1.15
+		var full: Vector3 = Props.Later.FITTINGS[kind] * grow
+		piece.scale = Vector3.ONE * grow
 		piece.position = at
 		piece.rotation.y = deg_to_rad(yaw)
 		root.add_child(piece)

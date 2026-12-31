@@ -7,6 +7,7 @@ const FLOORS: Dictionary = {
 	"station": preload("res://scripts/render/env/themes/station.gd"),
 	"dojo": preload("res://scripts/render/env/themes/dojo.gd"),
 	"market": preload("res://scripts/render/env/themes/market.gd"),
+	"plant": preload("res://scripts/render/env/themes/plant.gd"),
 }
 ## The hideout and the rooms off it share this kit but are not floors of a run.
 const HOMES: Dictionary = {
@@ -94,6 +95,17 @@ const FITTINGS: Dictionary = {
 	"market-table": Vector3(1.9, 0.9, 1.9),
 	"market-scooter": Vector3(2.4, 1.2, 0.8),
 	"market-junk": Vector3(2.3, 1.2, 1.2),
+	"plant-rack": Vector3(2.4, 2.6, 0.8),
+	"plant-rack2": Vector3(2.4, 2.6, 0.8),
+	"plant-bench": Vector3(2.4, 2.2, 1.1),
+	"plant-arm": Vector3(2.6, 5.0, 1.6),
+	"plant-belt": Vector3(2.6, 3.5, 3.2),
+	"plant-frame": Vector3(1.7, 1.1, 0.9),
+	"plant-tank": Vector3(2.6, 3.4, 1.4),
+	"plant-console": Vector3(1.7, 2.1, 0.8),
+	"plant-coil": Vector3(1.7, 0.8, 1.2),
+	"plant-lamp": Vector3(0.7, 2.4, 0.4),
+	"plant-barrier": Vector3(2.0, 1.0, 0.3),
 	"market-lamp": Vector3(1.4, 2.4, 1.4),
 	"market-barrier": Vector3(2.4, 1.0, 0.5),
 }
@@ -150,6 +162,16 @@ const PROPS: Dictionary = {
 	"market-steamer": {"solid": Vector3(0.7, 1.2, 0.6), "health": 2.0, "bits": ["cardboard", "rust", "steel"]},
 	"market-stools": {"solid": Vector3(0.9, 0.8, 0.5), "health": 2.0, "bits": ["red", "blue", "yellow"]},
 	"market-gas": {"solid": Vector3(0.65, 1.2, 0.65), "health": 2.0, "bits": ["red", "black", "yellow"], "blast": true, "fire": true},
+	"plant-crate": {"solid": Vector3(1.1, 0.98, 1.0), "health": 2.0, "bits": ["blue", "dark", "steel"]},
+	"plant-crates": {"solid": Vector3(1.1, 1.6, 1.0), "health": 3.0, "bits": ["blue", "white", "steel"]},
+	"plant-bins": {"solid": Vector3(1.9, 0.9, 1.2), "health": 3.0, "bits": ["yellow", "dark", "black"]},
+	"plant-parts": {"solid": Vector3(1.7, 0.8, 1.2), "health": 2.0, "bits": ["steel", "grey", "yellow"]},
+	"plant-heads": {"solid": Vector3(0.84, 0.62, 0.7), "health": 3.0, "bits": ["white", "yellow", "teal"]},
+	"plant-canister": {"solid": Vector3(2.6, 3.4, 1.4), "health": 2.0, "bits": ["white", "teal", "steel"]},
+	"plant-spool": {"solid": Vector3(1.1, 1.1, 0.7), "health": 2.0, "bits": ["red", "dark", "yellow"]},
+	"plant-screen": {"solid": Vector3(1.7, 2.1, 0.8), "health": 2.0, "bits": ["grey", "screen", "dark"]},
+	"plant-case": {"solid": Vector3(0.84, 0.62, 0.7), "health": 2.0, "bits": ["white", "yellow", "teal"]},
+	"plant-cell": {"solid": Vector3(0.55, 1.35, 0.55), "health": 2.0, "bits": ["white", "yellow", "red"], "blast": true, "fire": true},
 }
 
 ## The later floor a model belongs to, or nothing.

@@ -60,6 +60,8 @@ const FLOORS: Dictionary = {
 	"casino": {"foes": ["casino-dealer", "casino-slots", "casino-bouncer", "casino-chips"], "boss": "casino-house", "chief": "casino-bouncer"},
 	"station": {"foes": ["drone", "station-crawler", "station-orb", "station-rig"], "boss": "station-overseer", "chief": "station-rig"},
 	"dojo": {"foes": ["dojo-ronin", "dojo-archer", "dojo-shinobi", "dojo-koi"], "boss": "dojo-shogun", "chief": "dojo-ronin"},
+	# Temporary stand-in until the plant gets its own mechanical enemies.
+	"plant": {"foes": ["spider", "drone", "laser", "forge-hauler", "forge-hammer", "forge-welder"], "boss": "forge-titan", "chief": "forge-hammer"},
 }
 const OLD_COST: Dictionary = {"spider": 0.8, "drone": 1.0, "laser": 1.6}
 const BUDGET := 5.0

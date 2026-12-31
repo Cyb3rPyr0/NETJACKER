@@ -103,6 +103,8 @@ static func info(kind: String) -> Dictionary:
 
 ## A model of one of the later floors, in that floor's colours.
 static func later(stem: String) -> Node3D:
+	if stem.begins_with("plant-"):
+		return preload("res://scripts/render/env/plant_kit.gd").prop(stem)
 	var model: Node3D = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % stem).instantiate() as Node3D
 	var floor_id: String = Later.floor_of(stem)
 	for node in model.find_children("*", "MeshInstance3D", true, false):

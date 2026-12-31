@@ -52,6 +52,12 @@ const ROOMS: Dictionary = {
 		"walls": [["alcove", "n", 0.0], ["armour", "n", 3.8], ["taiko", "n", 6.4], ["swords", "e", -5.0], ["spears", "e", 5.0], ["fence", "s", 6.0]],
 		"open": [["tree", 9.4, -9.4, 0.0], ["toro", 6.4, -6.4, 0.0], ["toro", 6.4, 6.4, 0.0]],
 	},
+	"plant": {
+		"name": "LINE FAULT", "verb": "PULL", "use": "PULL THE LEVER", "act": "pull", "sound": "crusher-lift",
+		"colour": Color("35d6ff"), "light": Color(0.4, 0.85, 1.0),
+		"walls": [["console", "n", 0.0], ["rack", "n", 5.2], ["frame", "e", -4.2], ["arm", "e", 4.4], ["belt", "s", 5.0]],
+		"open": [["boss-pillar", 8.2, -6.4, 0.0], ["tank", 8.0, 6.2, 0.0]],
+	},
 	"market": {
 		"name": "FIGHT CLUB", "verb": "PLAY", "use": "PRESS START", "act": "press", "sound": "party-pop",
 		"colour": Color("ff3aa8"), "light": Color(1.0, 0.4, 0.75),
