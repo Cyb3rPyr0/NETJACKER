@@ -2,15 +2,15 @@ extends CanvasLayer
 ## Title screen. START RUN opens the lounge.
 
 signal start_requested
+signal test_requested
 signal tutorial_requested
 signal quit_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Backdrop := preload("res://scripts/render/hud/menu_backdrop.gd")
-const Keybinds := preload("res://scripts/render/test_keybinds.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
-const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
+const SettingsMenu := preload("res://scripts/render/hud/settings_menu.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 var _backdrop: Backdrop
@@ -18,15 +18,8 @@ var _logo: TextureRect
 var _start: Button
 var _menu_wrap: Control
 var _items: VBoxContainer
-var _options_wrap: Control
-var _volume: HSlider
-var _volume_value: Label
-var _graphics: GraphicsPanel
-var _graphics_button: Button
-var _back: Button
+var _settings: SettingsMenu
 var _options_open: bool = false
-var _binds: Keybinds
-var _binds_button: Button
 var _stats: StatsPanel
 var _stats_button: Button
 var _last := preload("res://scripts/render/hud/last_run.gd").new()
@@ -60,35 +53,23 @@ func _ready() -> void:
 	col.add_child(_items)
 	_start = _button("START RUN", func() -> void: start_requested.emit(), "left")
 	_items.add_child(_start)
+	_items.add_child(_button("TEST MODE", func() -> void: test_requested.emit(), "left"))
 	_stats_button = _button("STATS", func() -> void:
 		_menu_wrap.visible = false
 		_stats.open(false), "left")
 	_items.add_child(_stats_button)
 	_items.add_child(_button("TUTORIAL", func() -> void: tutorial_requested.emit(), "left"))
-	_items.add_child(_button("OPTIONS", _show_options, "left"))
+	_items.add_child(_button("SETTINGS", _show_options, "left"))
 	_items.add_child(_button("QUIT", func() -> void: quit_requested.emit(), "left"))
 	_menu_wrap.add_child(_last)
-	_options_wrap = _build_options()
-	add_child(_options_wrap)
-	_options_wrap.visible = false
+	_settings = SettingsMenu.new()
+	add_child(_settings)
+	_settings.closed.connect(_close_options)
 	_stats = StatsPanel.new()
 	add_child(_stats)
 	_stats.closed.connect(func() -> void:
 		_menu_wrap.visible = true
 		_stats_button.grab_focus())
-	_binds = Keybinds.new()
-	add_child(_binds)
-	_binds.closed.connect(func() -> void:
-		_options_wrap.visible = true
-		_binds_button.grab_focus()
-	)
-
-	_graphics = GraphicsPanel.new()
-	add_child(_graphics)
-	_graphics.closed.connect(func() -> void:
-		_options_wrap.visible = true
-		_graphics_button.grab_focus()
-	)
 
 func show_menu() -> void:
 	visible = true
@@ -124,13 +105,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _options_open:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		if _graphics.visible:
-			_graphics.close()
-		elif _binds.visible:
-			_binds.close()
-		else:
+		if not _settings.back():
 			_close_options()
-			_start.grab_focus()
 		get_viewport().set_input_as_handled()
 
 func _button(text: String, callback: Callable, mark: String = "sides") -> Button:
@@ -145,79 +121,15 @@ func _button(text: String, callback: Callable, mark: String = "sides") -> Button
 func _show_options() -> void:
 	_options_open = true
 	_menu_wrap.visible = false
-	_options_wrap.visible = true
-	_sync_options()
-	_volume.grab_focus()
+	_settings.open()
 
 func _close_options() -> void:
 	_options_open = false
 	_stats.visible = false
-	_graphics.visible = false
-	if _binds != null:
-		_binds.visible = false
-	if _options_wrap != null:
-		_options_wrap.visible = false
+	if _settings != null:
+		_settings.visible = false
 	if _menu_wrap != null:
 		_menu_wrap.visible = true
-
-func _build_options() -> Control:
-	var wrap := CenterContainer.new()
-	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
-	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(420, 0)
-	col.add_theme_constant_override("separation", 12)
-	wrap.add_child(col)
-	col.add_child(Art.title("OPTIONS"))
-	var volume_row := HBoxContainer.new()
-	col.add_child(volume_row)
-	var name_label := Art.section("VOLUME", 20)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	volume_row.add_child(name_label)
-	_volume_value = Art.slant("100%", 22)
-	_volume_value.custom_minimum_size.x = 80
-	_volume_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	volume_row.add_child(_volume_value)
-	_volume = HSlider.new()
-	_volume.min_value = 0.0
-	_volume.max_value = 100.0
-	_volume.step = 1.0
-	_volume.custom_minimum_size = Vector2(400, 34)
-	Art.slider(_volume)
-	_volume.value_changed.connect(_on_volume_changed)
-	col.add_child(_volume)
-	_graphics_button = _button("GRAPHICS", func() -> void:
-		_options_wrap.visible = false
-		_graphics.open()
-	)
-	col.add_child(_graphics_button)
-	_binds_button = _button("KEYBINDS", func() -> void:
-		_options_wrap.visible = false
-		_binds.open()
-	)
-	col.add_child(_binds_button)
-	_back = _button("BACK", func() -> void:
-		_close_options()
+	if _start != null:
 		_start.grab_focus()
-	)
-	col.add_child(_back)
-	return wrap
 
-func _sync_options() -> void:
-	var settings: Node = get_node_or_null("/root/GameSettings")
-	var volume: float = 1.0
-	if settings != null:
-		volume = float(settings.get("volume"))
-	_volume.set_value_no_signal(volume * 100.0)
-	_refresh_volume_label(volume)
-
-func _on_volume_changed(value: float) -> void:
-	var volume: float = clampf(value / 100.0, 0.0, 1.0)
-	_refresh_volume_label(volume)
-	Sfx.cue(self, "ui-hover", -6.0, 0.8 + volume * 0.5, 0.0, 0.08)
-	var settings: Node = get_node_or_null("/root/GameSettings")
-	if settings != null:
-		settings.call("set_volume", volume)
-
-func _refresh_volume_label(volume: float) -> void:
-	_volume_value.text = "%d%%" % int(round(volume * 100.0))

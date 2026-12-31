@@ -17,6 +17,8 @@ const PortalScript := preload("res://scripts/render/test_portal.gd")
 const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn")
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const CURSOR: Texture2D = preload("res://assets/ui/cursor.png")
+const CURSOR_HAND: Texture2D = preload("res://assets/ui/cursor_hand.png")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
 const FIGHT_MUSIC: Array[String] = ["boss", "miniboss", "challenge"]
 const Foe := preload("res://scripts/render/foes/foe.gd")
@@ -176,6 +178,7 @@ func _ready() -> void:
 	_menu.name = "MainMenu"
 	add_child(_menu)
 	_menu.start_requested.connect(_on_menu_start)
+	_menu.test_requested.connect(_on_menu_test)
 	_menu.tutorial_requested.connect(play_cutscene)
 	_menu.quit_requested.connect(_on_menu_quit)
 	_touch = TouchControls.new()
@@ -228,9 +231,13 @@ func _ready() -> void:
 	add_child(_loader)
 	Graphics.live.attach(self)
 	get_viewport().gui_focus_changed.connect(Sfx.hover)
+	get_tree().node_added.connect(_use_hand_cursor)
+	_mark_hand_cursors(self)
+	_set_cursor(true)
 	_show_main_menu()
 
 func _show_main_menu() -> void:
+	Run.end_test()
 	_on_main_menu = true
 	_stop_cutscene()
 	_lesson = -1
@@ -273,7 +280,13 @@ func _show_main_menu() -> void:
 	_music.call("play_menu")
 	_menu.call("show_menu")
 
+func _on_menu_test() -> void:
+	Run.begin_test()
+	_on_menu_start()
+
 func _on_menu_start() -> void:
+	if not Run.test_mode:
+		Run.end_test()
 	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
 	_menu.call("hide_menu")
 	_on_main_menu = false
@@ -286,7 +299,25 @@ func _on_menu_start() -> void:
 func _on_menu_quit() -> void:
 	get_tree().quit()
 
+func _set_cursor(on: bool) -> void:
+	if on:
+		Input.set_custom_mouse_cursor(CURSOR, Input.CURSOR_ARROW, Vector2(32, 0))
+		Input.set_custom_mouse_cursor(CURSOR_HAND, Input.CURSOR_POINTING_HAND, Vector2(14, 0))
+	else:
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_POINTING_HAND)
+
+func _use_hand_cursor(node: Node) -> void:
+	if node is BaseButton:
+		(node as Control).mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+func _mark_hand_cursors(node: Node) -> void:
+	_use_hand_cursor(node)
+	for child in node.get_children():
+		_mark_hand_cursors(child)
+
 func _on_touch_changed(on: bool) -> void:
+	_set_cursor(not on)
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
 	_popup.touch = on

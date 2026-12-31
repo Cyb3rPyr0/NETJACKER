@@ -1,5 +1,5 @@
 extends Node
-## Remembers volume, fullscreen, graphics and changed binds. Applied as soon as the game starts.
+## Remembers volume, music, effects, mute, fullscreen, graphics and changed binds. Applied as soon as the game starts.
 
 const PATH: String = "user://options.cfg"
 const SECTION: String = "options"
@@ -12,6 +12,9 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 var graphics := Graphics.new()
 var _fps: Label
 var volume: float = 1.0
+var music: float = 1.0
+var sfx: float = 1.0
+var muted: bool = false
 var fullscreen: bool = false
 
 
@@ -51,6 +54,9 @@ func load_and_apply() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		volume = clampf(float(cfg.get_value(SECTION, "volume", 1.0)), 0.0, 1.0)
+		music = clampf(float(cfg.get_value(SECTION, "music", 1.0)), 0.0, 1.0)
+		sfx = clampf(float(cfg.get_value(SECTION, "sfx", 1.0)), 0.0, 1.0)
+		muted = bool(cfg.get_value(SECTION, "muted", false))
 		fullscreen = bool(cfg.get_value(SECTION, "fullscreen", false))
 		graphics.load_from(cfg)
 		for action in KeyBinds.actions():
@@ -60,6 +66,9 @@ func load_and_apply() -> void:
 					KeyBinds.rebind(action, pad, bind)
 	else:
 		volume = 1.0
+		music = 1.0
+		sfx = 1.0
+		muted = false
 		fullscreen = false
 	apply()
 
@@ -67,6 +76,9 @@ func load_and_apply() -> void:
 func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value(SECTION, "volume", volume)
+	cfg.set_value(SECTION, "music", music)
+	cfg.set_value(SECTION, "sfx", sfx)
+	cfg.set_value(SECTION, "muted", muted)
 	cfg.set_value(SECTION, "fullscreen", fullscreen)
 	graphics.save_to(cfg)
 	for action in KeyBinds.actions():
@@ -82,10 +94,11 @@ func _bind_name(action: String, pad: bool) -> String:
 
 
 func apply() -> void:
-	var bus: int = AudioServer.get_bus_index("Master")
-	if bus >= 0:
-		var db: float = -80.0 if volume <= 0.001 else linear_to_db(volume)
-		AudioServer.set_bus_volume_db(bus, db)
+	_ensure_buses()
+	_set_bus("Master", volume)
+	_set_bus("Music", music)
+	_set_bus("Sfx", sfx)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), muted)
 	var mode: int = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
@@ -95,6 +108,41 @@ func set_volume(value: float) -> void:
 	volume = clampf(value, 0.0, 1.0)
 	apply()
 	save()
+
+
+func set_music(value: float) -> void:
+	music = clampf(value, 0.0, 1.0)
+	apply()
+	save()
+
+
+func set_sfx(value: float) -> void:
+	sfx = clampf(value, 0.0, 1.0)
+	apply()
+	save()
+
+
+func set_muted(on: bool) -> void:
+	muted = on
+	apply()
+	save()
+
+
+func _ensure_buses() -> void:
+	for bus_name in ["Music", "Sfx"]:
+		if AudioServer.get_bus_index(bus_name) >= 0:
+			continue
+		AudioServer.add_bus()
+		var index: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, bus_name)
+		AudioServer.set_bus_send(index, "Master")
+
+
+func _set_bus(bus_name: String, level: float) -> void:
+	var bus: int = AudioServer.get_bus_index(bus_name)
+	if bus < 0:
+		return
+	AudioServer.set_bus_volume_db(bus, -80.0 if level <= 0.001 else linear_to_db(level))
 
 
 func set_fullscreen(on: bool) -> void:

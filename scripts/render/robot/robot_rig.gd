@@ -15,11 +15,25 @@ const HALO: Array = [0.05, 0.08]
 
 ## Built meshes, shared by every rig: key -> {mesh, ink, halo, skin}.
 static var _built: Dictionary = {}
+## Long arms stretch both arm bones by this much, so the hands and the held gun sit further out.
+const LONG_ARMS := 1.9
+## Leg length. Strider is a bit longer. Stilts are taller. Meshes are modelled to match.
+const LEG_SCALE := {"strider_legs": 1.22, "stilts": 1.48}
+## These replace the legs. Feet stay fitted but hidden.
+const NO_FEET := ["spider_legs", "tank_treads", "hover_legs", "crab_legs"]
+## These heads bring their own face. Frame eyes stay fitted but hidden.
+const NO_EYES := ["traffic_light", "range_finder", "lantern_head", "lucky_skull"]
 
 var _skeleton: Skeleton3D
 ## Mount ("head", "legs.L", ...) -> {id, body, extra}.
 var _mounts: Dictionary = {}
 var _tint := Vector3.ONE
+var _arm_rests: Dictionary = {}
+var _arm_scale := 1.0
+var _leg_rests: Dictionary = {}
+var _leg_scale := 1.0
+## Extra height so stretched legs still meet the ground. Read by the body.
+var lift := 0.0
 
 func _init(skeleton: Skeleton3D, loadout: Dictionary = Parts.FRAME) -> void:
 	_skeleton = skeleton
@@ -37,6 +51,12 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 	if id == Spider.ID:
 		Spider.add_bones(_skeleton)
 		side = ""
+	if slot == "arms":
+		var other := "R" if side == "L" else "L"
+		var longer := id == "long_arms" or (side != "" and fitted("arms", other) == "long_arms")
+		_stretch_arms(LONG_ARMS if longer else 1.0)
+	if slot == "legs":
+		_stretch_legs(float(LEG_SCALE.get(id, 1.0)))
 	if slot in Parts.PAIRED:
 		sides = [side] if side != "" else ["L", "R"]
 	for s: String in sides:
@@ -44,18 +64,106 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 		if _mounts.has(mount) and _mounts[mount].id == id:
 			continue
 		_strip(mount)
-		_mounts[mount] = {"id": id, "meshes": [], "slot": slot, "key": "%s/%s/%s" % [slot, id, s]}
+		_mounts[mount] = {"id": id, "meshes": [], "slot": slot, "key": "%s/%s/%s/%.2f/%.2f" % [slot, id, s, _arm_scale, _leg_scale]}
 		if id != "":
 			_wear(mount, slot, id, s)
-	# Spider legs leave nowhere for feet. They come back with other legs.
-	var hidden := fitted("legs") == Spider.ID
+	# Spider legs, tank treads and hover leave nowhere for feet. They come back with other legs.
+	var hidden := fitted("legs") in NO_FEET or fitted("legs") == "stilts"
 	for s in ["L", "R"]:
 		for mesh: MeshInstance3D in _mounts.get("feet." + s, {}).get("meshes", []):
 			mesh.visible = not hidden
-	# A cabinet body replaces the chassis too.
+	# These chests replace the torso. The vest stays an overlay on it.
+	var bare := fitted("chest") in ["vending_machine", "drum_chest", "gyro_chest", "speaker_chest"]
 	for mesh: MeshInstance3D in _mounts.get("core", {}).get("meshes", []):
-		mesh.visible = fitted("chest") != "vending_machine"
+		mesh.visible = not bare
+	var blind := fitted("head") in NO_EYES
+	for mesh: MeshInstance3D in _mounts.get("eyes", {}).get("meshes", []):
+		mesh.visible = not blind
 	return true
+
+## Lengthens the forearm and hand bones. Long arm meshes are modelled to match.
+func _stretch_arms(scale: float) -> void:
+	if _arm_rests.is_empty():
+		for side in ["L", "R"]:
+			for piece in ["fore", "hand"]:
+				var bone := _skeleton.find_bone("%s.%s" % [piece, side])
+				_arm_rests["%s.%s" % [piece, side]] = _skeleton.get_bone_rest(bone)
+			_arm_rests["handpos." + side] = _skeleton.get_bone_global_rest(_skeleton.find_bone("hand." + side)).origin
+	if is_equal_approx(scale, _arm_scale):
+		return
+	for key: String in _arm_rests:
+		if key.begins_with("handpos"):
+			continue
+		var rest: Transform3D = _arm_rests[key]
+		rest.origin *= scale
+		var bone := _skeleton.find_bone(key)
+		_skeleton.set_bone_rest(bone, rest)
+		_skeleton.reset_bone_pose(bone)
+	_arm_scale = scale
+	_built.clear()
+	_rewear()
+
+## Lengthens thigh and shin. Strider and stilt meshes are modelled to match.
+func _stretch_legs(scale: float) -> void:
+	if _leg_rests.is_empty():
+		for side in ["L", "R"]:
+			for piece in ["shin", "foot"]:
+				var bone := _skeleton.find_bone("%s.%s" % [piece, side])
+				_leg_rests["%s.%s" % [piece, side]] = _skeleton.get_bone_rest(bone)
+		var thigh := _skeleton.get_bone_global_rest(_skeleton.find_bone("thigh.L")).origin
+		var foot := _skeleton.get_bone_global_rest(_skeleton.find_bone("foot.L")).origin
+		_leg_rests["drop"] = thigh.y - foot.y
+	if is_equal_approx(scale, _leg_scale):
+		return
+	for key: String in _leg_rests:
+		if key == "drop":
+			continue
+		var rest: Transform3D = _leg_rests[key]
+		rest.origin *= scale
+		var bone := _skeleton.find_bone(key)
+		_skeleton.set_bone_rest(bone, rest)
+		_skeleton.reset_bone_pose(bone)
+	_leg_scale = scale
+	lift = float(_leg_rests["drop"]) * (scale - 1.0)
+	_built.clear()
+	_rewear()
+
+## Rebuilds worn meshes after the arm bones change length.
+func _rewear() -> void:
+	var jobs: Array = []
+	for mount: String in _mounts:
+		var worn: Dictionary = _mounts[mount]
+		var side := ""
+		if mount.ends_with(".L") or mount.ends_with(".R"):
+			side = mount.right(1)
+		jobs.append([mount, worn.slot, worn.id, side])
+	for mount: String in _mounts.keys():
+		_strip(mount)
+	_mounts.clear()
+	for job: Array in jobs:
+		if str(job[2]) == "":
+			continue
+		_mounts[job[0]] = {"id": job[2], "meshes": [], "slot": job[1], "key": "%s/%s/%s/%.2f/%.2f" % [job[1], job[2], job[3], _arm_scale, _leg_scale]}
+		_wear(str(job[0]), str(job[1]), str(job[2]), str(job[3]))
+
+## Hands and fingers are modelled on the short arms, so they ride out with a long arm.
+func _hand_shift(bone_name: String) -> Vector3:
+	if _arm_scale == 1.0 or _arm_rests.is_empty():
+		return Vector3.ZERO
+	var finger := bone_name.length() > 3 and bone_name[0] == "f" and bone_name[1] >= "0" and bone_name[1] <= "3"
+	var thumb := bone_name.begins_with("tha.") or bone_name.begins_with("thb.")
+	if not (bone_name.begins_with("hand.") or finger or thumb):
+		return Vector3.ZERO
+	var side := bone_name.right(1)
+	var now: Vector3 = _skeleton.get_bone_global_rest(_skeleton.find_bone("hand." + side)).origin
+	return now - (_arm_rests["handpos." + side] as Vector3)
+
+## Hides the inflatable vest after its one hit is spent.
+func spend_vest() -> void:
+	if fitted("chest") != "inflatable_vest":
+		return
+	for mesh: MeshInstance3D in _mounts.get("chest", {}).get("meshes", []):
+		mesh.visible = false
 
 func fitted(slot: String, side: String = "L") -> String:
 	return _mounts.get("%s.%s" % [slot, side] if slot in Parts.PAIRED else slot, {}).get("id", "")
@@ -74,8 +182,9 @@ func set_tint(tint: Vector3) -> void:
 		if (mount.meshes as Array).is_empty():
 			continue
 		var body: MeshInstance3D = mount.meshes[0]
+		var dye := Vector3.ONE if str(mount.id) in ["chef_hat", "umbrella_hat", "slippers"] else tint
 		for i in body.get_surface_override_material_count():
-			(body.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("tint", tint)
+			(body.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("tint", dye)
 
 ## Takes up the colours the player chose.
 func repaint() -> void:
@@ -94,22 +203,25 @@ func _strip(mount: String) -> void:
 		mesh.queue_free()
 
 func _wear(mount: String, slot: String, id: String, side: String) -> void:
-	var key := "%s/%s/%s" % [slot, id, side]
+	var key := "%s/%s/%s/%.2f/%.2f" % [slot, id, side, _arm_scale, _leg_scale]
 	if not _built.has(key):
 		_built[key] = _build(slot, id, side)
 	var made: Dictionary = _built[key]
+	if made.mesh.get_surface_count() == 0:
+		return
 	var body := MeshInstance3D.new()
 	body.mesh = made.mesh
 	body.layers = Toon.DRAW_LAYER
 	var tones: Dictionary = Parts.tones(slot, id)
 	var paint := Toon.many(made.keys, 1.0, 0.0, tones)
-	paint.set_shader_parameter("tint", _tint)
+	paint.set_shader_parameter("tint", Vector3.ONE if id in ["chef_hat", "umbrella_hat", "slippers"] else _tint)
 	body.set_surface_override_material(0, paint)
 	Toon.mark(body)
 	var worn: Array = _mounts[mount].meshes
 	_attach(worn, body, made.skin, mount)
 	_attach(worn, _layer(made.ink, _ink()), made.skin, mount + "_ink")
-	if made.halo != null:
+	# The vest is cloth, not a lamp. A halo would wash the orange out.
+	if made.halo != null and id != "inflatable_vest":
 		_attach(worn, _layer(made.halo, _halo(str(tones.cyan[0]))), made.skin, mount + "_glow")
 
 static var _shared: Dictionary = {}
@@ -161,7 +273,11 @@ func _build(slot: String, id: String, side: String) -> Dictionary:
 		# Import turns the dot in "upper.L" into an underscore.
 		if bone_name.ends_with("_L") or bone_name.ends_with("_R"):
 			bone_name = bone_name.left(-2) + "." + bone_name.right(1)
-		if side != "" and not bone_name.ends_with("." + side):
+		# A chassis under the hips is shared. Wear it once, on the left leg.
+		if bone_name == "hips" and side != "":
+			if side != "L":
+				continue
+		elif side != "" and not bone_name.ends_with("." + side):
 			continue
 		var bone := _skeleton.find_bone(bone_name)
 		if bone < 0:
@@ -169,12 +285,13 @@ func _build(slot: String, id: String, side: String) -> Dictionary:
 			continue
 		var bind := skin.get_bind_count()
 		skin.add_named_bind(bone_name, _skeleton.get_bone_global_rest(bone).affine_inverse())
+		var shift := _hand_shift(bone_name)
 		for i in piece.mesh.get_surface_count():
 			var source := piece.mesh.surface_get_material(i)
 			var tone := source.resource_name
 			if not groups.has(tone):
 				groups[tone] = _empty()
-			_add(groups[tone], piece.mesh.surface_get_arrays(i), piece.transform, bind)
+			_add(groups[tone], piece.mesh.surface_get_arrays(i), piece.transform, bind, shift)
 	scene.free()
 	var mesh := ArrayMesh.new()
 	var ink := _empty()
@@ -192,6 +309,8 @@ func _build(slot: String, id: String, side: String) -> Dictionary:
 			keys.append(tone)
 		_join(whole, g)
 		_join(halo if tone in Toon.LIT else ink, g)
+	if (whole.v as Array).is_empty():
+		return {"mesh": mesh, "keys": keys, "skin": skin, "ink": null, "halo": null}
 	var arrays := _arrays(whole)
 	arrays[Mesh.ARRAY_TEX_UV] = picks
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -218,12 +337,12 @@ func _shells(g: Dictionary, look: Array) -> ArrayMesh:
 func _empty() -> Dictionary:
 	return {"v": [], "n": [], "b": [], "i": []}
 
-func _add(g: Dictionary, arrays: Array, at: Transform3D, bind: int) -> void:
+func _add(g: Dictionary, arrays: Array, at: Transform3D, bind: int, shift: Vector3 = Vector3.ZERO) -> void:
 	var base: int = g.v.size()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for k in points.size():
-		g.v.append(at * points[k])
+		g.v.append(at * points[k] + shift)
 		g.n.append((at.basis * normals[k]).normalized())
 		g.b.append(bind)
 	for k: int in arrays[Mesh.ARRAY_INDEX]:

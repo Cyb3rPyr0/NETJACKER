@@ -20,10 +20,10 @@ var _left: Dictionary = {}
 
 
 func _ready() -> void:
-	bus = "Master"
+	bus = "Music"
 	level = volume_db
 	_old = AudioStreamPlayer.new()
-	_old.bus = "Master"
+	_old.bus = "Music"
 	add_child(_old)
 	stop_music()
 

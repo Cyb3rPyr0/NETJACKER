@@ -15,6 +15,12 @@ var floor_name := ""
 var active := false
 
 func _init() -> void:
+	reload()
+
+func reload() -> void:
+	run.clear()
+	total.clear()
+	active = false
 	var cfg := ConfigFile.new()
 	cfg.load(PATH)
 	for key in COUNTS + RECORDS:
@@ -61,6 +67,8 @@ func finish(outcome: String = "") -> void:
 	save()
 
 func save() -> void:
+	if Run.test_mode:
+		return
 	var cfg := ConfigFile.new()
 	for key in total:
 		cfg.set_value("stats", key, total[key])

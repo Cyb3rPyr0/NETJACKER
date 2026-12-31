@@ -6,7 +6,7 @@ signal changed
 
 const PATH := "user://records.cfg"
 const RECENT := 10
-const SAVED := 50
+const SAVED := 10
 const SHOWN := 5
 const PISTOL := "res://data/weapons/pistol.tres"
 ## What the weapons bench sells, and its price in netcoin.
@@ -72,8 +72,29 @@ var fitted: Dictionary = {}
 var paint: Dictionary = {"body": {}, "weapon": {}}
 
 func _init() -> void:
+	reload()
+
+## Reads the saved progress again, dropping anything changed in memory.
+func reload() -> void:
+	runs.clear()
+	recent.clear()
+	saved.clear()
 	shown.resize(SHOWN)
 	shown.fill(0)
+	kills.clear()
+	mods.clear()
+	bought.clear()
+	owned_mods.clear()
+	fitted.clear()
+	paint = {"body": {}, "weapon": {}}
+	data = 0
+	netcoin = 0
+	met_data = false
+	met_netcoin = false
+	tutorial_done = false
+	loadout = PISTOL
+	_next = 1
+	drop_finds()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
@@ -209,6 +230,9 @@ func clear_pad(pad: int) -> void:
 		_store()
 
 func _store() -> void:
+	if Run.test_mode:
+		changed.emit()
+		return
 	for id in runs.keys():
 		if not recent.has(id) and not saved.has(id) and not shown.has(id):
 			runs.erase(id)
@@ -249,6 +273,8 @@ func drop_finds() -> void:
 	_run_mods.clear()
 
 func unlocked(data: Resource) -> bool:
+	if Run.test_mode:
+		return true
 	var path := data.resource_path
 	return path == PISTOL or kills.has(path) or mods.has(path) or owned_mods.has(path)
 
@@ -286,9 +312,10 @@ func owns(path: String) -> bool:
 
 ## Buys a weapon for good and makes it the one runs start with.
 func buy(path: String) -> bool:
-	if not BENCH.has(path) or owns(path) or netcoin < int(BENCH[path]):
+	if not BENCH.has(path) or owns(path) or (not Run.test_mode and netcoin < int(BENCH[path])):
 		return false
-	netcoin -= int(BENCH[path])
+	if not Run.test_mode:
+		netcoin -= int(BENCH[path])
 	bought.append(path)
 	loadout = path
 	_store()
@@ -308,9 +335,10 @@ func start_weapon() -> Resource:
 
 ## Buys a body mod for good and fits it.
 func buy_mod(path: String) -> bool:
-	if not MODS.has(path) or owned_mods.has(path) or data < int(MODS[path]):
+	if not MODS.has(path) or owned_mods.has(path) or (not Run.test_mode and data < int(MODS[path])):
 		return false
-	data -= int(MODS[path])
+	if not Run.test_mode:
+		data -= int(MODS[path])
 	owned_mods.append(path)
 	fitted[str(item(path).get("part_slot"))] = path
 	_store()

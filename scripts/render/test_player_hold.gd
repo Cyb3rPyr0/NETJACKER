@@ -67,6 +67,8 @@ var _poke: float = -1.0
 var wide: float = 0.0
 ## Telescoping rod that carries the support arm across the cabinet.
 var strut: Node3D
+## Extra metres the held weapon sits forward, for long arms.
+var reach: float = 0.0
 
 func _init(skeleton: Skeleton3D) -> void:
 	_skeleton = skeleton
@@ -238,19 +240,15 @@ func _solve() -> void:
 		_twist("chest", chest * 0.55)
 	_twist("head", clampf(yaw - chest, -1.1, 1.1))
 
-	if wide > 0.0:
-		# The cabinet is wider than the arms can clear, so the shoulders sit further out.
-		_shift_shoulder("R", -0.2)
-		if _pair:
-			_shift_shoulder("L", 0.2)
-		else:
-			# The free arm hangs outside the cabinet side.
-			_shift_shoulder("L", 0.08)
+	if wide > 0.0 and _pair:
+		# Two guns need the left shoulder as far out as the right.
+		_shift_shoulder("L", 0.12)
 	var middle: Vector3 = _shoulders()
 	var free: float = _run_weight if _hold.has("run") else 0.0
 	free = smoothstep(0.0, 1.0, free) * (1.0 - sweep_weight)
 	var turn: Vector3 = (_hold["carry_turn"] as Vector3).lerp(_hold.get("run_turn", Vector3.ZERO), free)
 	var place: Vector3 = (_hold["carry"] as Vector3).lerp(_hold.get("run", Vector3.ZERO), free)
+	place.z += reach
 	# A cabinet body holds every weapon in the right hand. The left arm stays clear of the case.
 	var one_handed: float = free if _hold.has("support") and wide <= 0.0 else 1.0
 	if _pair:
@@ -260,6 +258,7 @@ func _solve() -> void:
 	turn.x += swing.z * SWING_PITCH * one_handed
 	turn.y += rad_to_deg(shoulder_yaw) * lerpf(0.55, 0.2, one_handed)
 	var aim_at: Vector3 = _hold["aim"]
+	aim_at.z += reach
 	if wide > 0.0:
 		place = _outside(place)
 		aim_at = _outside(aim_at)
@@ -307,8 +306,9 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 		var kick: float = _kick if side == _firing else 0.0
 		var swing: Vector3 = swings[side] * SWING_ONE
 		var turn: Vector3 = _hold["carry_turn"]
-		var carry := Transform3D(Basis(Vector3.UP, chest) * _facing(turn.y * mirror.x, turn.x + swing.z * SWING_PITCH, 0.0), middle + Basis(Vector3.UP, chest) * ((_hold["carry"] as Vector3) * mirror + Vector3(-wide * mirror.x, 0.0, 0.0)) + swing)
+		var carry := Transform3D(Basis(Vector3.UP, chest) * _facing(turn.y * mirror.x, turn.x + swing.z * SWING_PITCH, 0.0), middle + Basis(Vector3.UP, chest) * ((_hold["carry"] as Vector3) * mirror + Vector3(-wide * mirror.x, 0.0, reach)) + swing)
 		var place: Vector3 = (_hold["aim"] as Vector3) * mirror + Vector3(0.0, 0.01, -KICK_BACK) * kick + thrust
+		place.z += reach
 		if _thrust > 0.0:
 			place += Vector3(0.0, 0.0, _thrust) * _poke_out() if side == _firing else Vector3(0.0, -0.06, -0.06) * _poke_out()
 		place.x += wide * 0.8 * mirror.x
@@ -425,11 +425,11 @@ func _sweep_pose(middle: Vector3, yaw: float, sweep_yaw: float, phase: float) ->
 		# A cabinet swing stays beside the case instead of cutting across the front.
 		var side_yaw := sweep_yaw * 0.28 - 0.55
 		var basis := Basis(Vector3.UP, yaw + side_yaw) * _facing(0.0, lerpf(14.0, -8.0, phase), -90.0 * _sweep_side)
-		return Transform3D(basis, middle + Vector3(-0.62 - wide, lerpf(-0.10, -0.24, phase), 0.46))
+		return Transform3D(basis, middle + Vector3(-0.62 - wide, lerpf(-0.10, -0.24, phase), 0.46 + reach))
 	var hands := Basis(Vector3.UP, yaw + sweep_yaw * 0.62)
 	var blade := Basis(Vector3.UP, yaw + sweep_yaw * 1.12)
 	var basis: Basis = blade * _facing(0.0, lerpf(14.0, -8.0, phase), -90.0 * _sweep_side)
-	return Transform3D(basis, middle + hands * Vector3(-wide * 0.6, lerpf(-0.10, -0.24, phase), 0.34 + wide * 0.5))
+	return Transform3D(basis, middle + hands * Vector3(-wide * 0.6, lerpf(-0.10, -0.24, phase), 0.34 + wide * 0.5 + reach))
 
 func _facing(yaw: float, pitch: float, roll: float) -> Basis:
 	return Basis(Vector3.UP, PI + deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.BACK, deg_to_rad(roll))

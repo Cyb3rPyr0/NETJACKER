@@ -27,6 +27,8 @@ var held: Dictionary = {}
 var offered: Dictionary = {}
 var stats := preload("res://scripts/autoload/run_stats.gd").new()
 var records := preload("res://scripts/autoload/run_records.gd").new()
+## Test mode unlocks the armoury, makes currency endless, and saves nothing.
+var test_mode := false
 
 
 func _ready() -> void:
@@ -61,6 +63,10 @@ func add_cybernetic(data: Resource) -> void:
 
 ## Spends scrap if the player can afford it. Returns whether it was spent.
 func spend_scrap(amount: int) -> bool:
+	if test_mode:
+		scrap = maxi(scrap, 9999)
+		scrap_changed.emit(scrap)
+		return true
 	if amount > scrap:
 		return false
 	scrap -= amount
@@ -149,18 +155,34 @@ func has_chip(id: String) -> bool:
 	return false
 
 
+func begin_test() -> void:
+	test_mode = true
+	records.data = 9999
+	records.netcoin = 9999
+	scrap = 9999
+	data = 9999
+	netcoin = 9999
+
+## Drops test mode and puts the saved progress back.
+func end_test() -> void:
+	if not test_mode:
+		return
+	test_mode = false
+	records.reload()
+	stats.reload()
+
 ## Clears everything for a fresh run.
 func reset() -> void:
 	stats.finish()
 	records.drop_finds()
-	scrap = 0
+	scrap = 9999 if test_mode else 0
 	scrap_earned = 0
 	keys = 0
 	cybernetics.clear()
 	chips.clear()
 	kills = 0
-	data = 0
-	netcoin = 0
+	data = 9999 if test_mode else 0
+	netcoin = 9999 if test_mode else 0
 	held.clear()
 	offered.clear()
 	data_changed.emit()
