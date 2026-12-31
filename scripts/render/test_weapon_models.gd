@@ -137,11 +137,11 @@ static func _palette(id: String) -> Dictionary:
 	if _tones.is_empty():
 		_tones = Toon.TONES.merged(Arsenal.TONES)
 	var tones_out := Paint.weapon(id, _tones)
-	if id == "banana":
+	if id == "banana" or id == "banana_skin":
 		tones_out = tones_out.duplicate()
-		tones_out["yellowp"] = ["c89410", "e0b018", "f0c820", "ffe040"]
+		tones_out["peel"] = ["8a6808", "c49a12", "e0b818", "f5d030"]
+		tones_out["pale"] = ["c8b878", "e0d090", "f0e4b0", "fff6d0"]
 		tones_out["dark"] = ["2a1c08", "3a2810", "4a3414", "5a4018"]
-		tones_out["metal"] = ["3a2810", "4a3414", "5a4018", "6a4c1c"]
 	if id == "beam_saber":
 		tones_out = tones_out.duplicate()
 		var blade := Paint.shot(Color("1fb8da"))
