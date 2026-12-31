@@ -60,9 +60,42 @@ func _settle() -> void:
 		return
 	done.append(key)
 	saved["wheels"] = done
-	var heart := randf() < 0.5
-	var at: Vector3 = (_part as Node3D).global_position
-	room.call("_spawn_pickup", at + Vector3(0.0, 0.0, 1.1), "health" if heart else "scrap", 1 if heart else 2)
+	_payout(room, heart_or_scrap())
+
+
+func heart_or_scrap() -> bool:
+	return randf() < 0.5
+
+
+## The wheel hops, then spits the prize onto the floor.
+func _payout(room: Node, heart: bool) -> void:
+	var model := _part.get_parent() as Node3D
+	var home := model.position
+	var Sfx := preload("res://scripts/render/test_sfx.gd")
+	Sfx.cue(room, "jackpot", -4.0, 1.0, 0.02)
+	var hop := model.create_tween()
+	hop.tween_property(model, "position:y", home.y + 0.7, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.tween_property(model, "position:y", home.y, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	hop.tween_callback(func() -> void:
+		Sfx.cue(room, "slam", -6.0, 1.05, 0.02)
+		_spit(room, heart))
+
+
+func _spit(room: Node, heart: bool) -> void:
+	var Sfx := preload("res://scripts/render/test_sfx.gd")
+	Sfx.cue(room, "spill", -5.0, 1.1, 0.03)
+	var mouth: Vector3 = (_part as Node3D).global_position + Vector3(0.0, -0.2, 0.45)
+	var land: Vector3 = mouth + Vector3(0.0, 0.0, 1.4)
+	var pickup: Node3D = room.call("_spawn_pickup", land, "health" if heart else "scrap", 1 if heart else 2)
+	if pickup == null:
+		return
+	var rest: Vector3 = pickup.global_position
+	pickup.global_position = mouth
+	var fly := pickup.create_tween()
+	fly.tween_property(pickup, "global_position", rest + Vector3(0.0, 1.15, 0.0), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fly.tween_property(pickup, "global_position", rest, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	fly.tween_callback(func() -> void:
+		Sfx.cue(room, "drop", -7.0, 0.9, 0.02))
 
 func _on_green() -> bool:
 	# Pointer sits at the top. Positive spin carries a wedge toward negative angle.

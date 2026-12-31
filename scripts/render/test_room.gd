@@ -2407,7 +2407,7 @@ func _flash(text: String) -> void:
 	_prompt_left = 1.4
 	$Hud.show_prompt(text)
 
-func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}, needs_interact: bool = false) -> void:
+func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}, needs_interact: bool = false) -> Area3D:
 	var pickup: Area3D = PickupScript.new() as Area3D
 	pickup.call("setup", kind, amount, needs_interact, item)
 	add_child(pickup)
@@ -2418,6 +2418,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
 	if kind in ["key", "container", "module"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
+	return pickup
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
 ## Searches outward for the nearest open floor, leaning toward the player.
