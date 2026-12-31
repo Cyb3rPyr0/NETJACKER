@@ -229,8 +229,8 @@ func _actions() -> void:
 		buttons["go"] = _button("BACK TO LOBBY", leave, 16, 220)
 		buttons["go"].custom_minimum_size = Vector2(220, 32)
 		buttons["go"].add_theme_color_override("font_color", Color(Art.DIM, 0.55))
-		stack.add_child(buttons["keep"])
 		stack.add_child(buttons["again"])
+		stack.add_child(buttons["keep"])
 		stack.add_child(buttons["go"])
 		var target: Button = buttons.get(_focus_key, buttons["again"])
 		if target == null or target.disabled:

@@ -7,7 +7,6 @@ const BreakFx := preload("res://scripts/render/test_break_fx.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 const BLAST_RADIUS: float = 2.6
-const SHAKE_TIME: float = 0.16
 ## What each prop sounds like it is made of. The rest go by their first colour.
 const STUFF: Dictionary = {
 	"glass": ["clinic-monitor", "market-tvs", "transit-sign", "casino-table"],
@@ -18,8 +17,6 @@ const STUFF: Dictionary = {
 	"soft": ["casino-gifts", "market-parcels", "station-sacks"],
 	"plastic": ["clinic-case", "clinic-cases", "clinic-bin", "clinic-totes", "vault-case", "transit-case", "transit-cases", "market-totes", "market-stools", "market-bin", "casino-cases"],
 }
-const KNOCKS: Dictionary = {"glass": "plastic", "ceramic": "plastic", "tech": "metal", "coins": "metal"}
-
 signal smashed(at: Vector3, oil: bool, acid: bool)
 
 var kind: String = "boxes-a"
@@ -29,7 +26,6 @@ var prop_id: String = ""
 var disguise: String = "boxes-a"
 
 var _look: Node3D
-var _shake: float = 0.0
 
 func setup(prop_kind: String, id: String) -> void:
 	kind = prop_kind
@@ -54,27 +50,14 @@ func _ready() -> void:
 	shape.shape = box
 	shape.position = Vector3(0.1 if kind == "boxes-c" else 0.0, size.y * 0.5, 0.0)
 	add_child(shape)
-	set_process(false)
 
 func _model() -> String:
 	return kind if Models.has(kind) else disguise
 
-func _process(delta: float) -> void:
-	_shake = maxf(_shake - delta, 0.0)
-	_look.rotation.z = sin(_shake * 70.0) * 0.07 * _shake / SHAKE_TIME
-	if _shake <= 0.0:
-		set_process(false)
-
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float = 0.0) -> void:
-	if health <= 0.0:
+	if health <= 0.0 or amount <= 0.0:
 		return
-	health -= amount
-	if health > 0.0:
-		_shake = SHAKE_TIME
-		var stuff := _stuff()
-		Sfx.cue(self, "prop-hit-" + str(KNOCKS.get(stuff, stuff)), -9.0, 1.0, 0.1)
-		set_process(true)
-		return
+	# Any hit breaks the prop.
 	health = 0.0
 	var at: Vector3 = global_position
 	var room: Node = get_parent()
