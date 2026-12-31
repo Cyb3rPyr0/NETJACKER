@@ -1,19 +1,24 @@
 extends Control
-## Behind the main menu: a night skyline, a running grid floor and the robot on a lit pad.
+## Behind the main menu: the inside of a network jack, with the robot seated in the socket.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
-const HORIZON := 0.64
 ## Where the robot stands, as a share of the screen.
-const SPOT := Vector2(0.73, 0.86)
+const SPOT := Vector2(0.70, 0.84)
 const VIEW := Vector2(520, 620)
 ## With a run to show beside it, the robot steps left and shrinks a little.
-const ASIDE := Vector2(0.62, 0.88)
+const ASIDE := Vector2(0.58, 0.86)
 const ASIDE_SIZE := 0.84
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const STEEL := Color(0.07, 0.09, 0.10)
+const WELL := Color(0.035, 0.045, 0.05)
+const COPPER := Color(0.78, 0.48, 0.22)
+const AMBER := Color(0.95, 0.74, 0.34)
+const MINT := Color(0.42, 0.90, 0.74)
+const RIM := Color(0.22, 0.28, 0.30)
 
 ## Dims the scene while a sub page is open.
 var dim := false:
@@ -49,7 +54,7 @@ func _ready() -> void:
 	_glow.fill = GradientTexture2D.FILL_RADIAL
 	_glow.fill_from = Vector2(0.5, 0.5)
 	_glow.fill_to = Vector2(1.0, 0.5)
-	for pair in [[_city, _draw_city], [_live, _draw_live], [_front, _draw_front]]:
+	for pair in [[_city, _draw_bay], [_live, _draw_live], [_front, _draw_front]]:
 		var layer: Control = pair[0]
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -149,126 +154,116 @@ func _process(delta: float) -> void:
 func _halo(on: Control, at: Vector2, r: Vector2, color: Color) -> void:
 	on.draw_texture_rect(_glow, Rect2(at - r, r * 2.0), false, color)
 
-func _draw_city() -> void:
+func _socket() -> Vector2:
+	return size * spot_at + Vector2(0, -size.y * 0.18 * _scale)
+
+func _draw_bay() -> void:
 	var w := size.x
 	var h := size.y
-	var line := h * HORIZON
-	var top := Color(0.02, 0.015, 0.07)
-	var low := Color(0.24, 0.04, 0.26)
-	_city.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, line), Vector2(0, line)]), PackedColorArray([top, top, low, Color(0.1, 0.03, 0.18)]))
-	_halo(_city, Vector2(w * spot_at.x, line), Vector2(w * 0.5, h * 0.6), Color(Art.PINK, 0.45))
-	# A sliced sun behind the robot.
-	var sun := Vector2(w * spot_at.x, line - h * 0.2)
-	var r := h * 0.3
-	var y := -r
-	var band := 0
-	while y < r and sun.y + y < line:
-		var tall := maxf(r * 0.2 - band * 5.0, 6.0) if y > -r * 0.2 else r * 0.8
-		var y2 := minf(y + tall, line - sun.y)
-		var shape := PackedVector2Array()
-		var cols := PackedColorArray()
-		for i in 13:
-			var yy := lerpf(y, y2, i / 12.0)
-			shape.append(sun + Vector2(sqrt(maxf(r * r - yy * yy, 0.0)), yy))
-			cols.append(Color(Color(1.0, 0.55, 0.3).lerp(Art.PINK, clampf(yy / r + 0.6, 0, 1)), 0.55))
-		for i in 13:
-			var yy := lerpf(y2, y, i / 12.0)
-			shape.append(sun + Vector2(-sqrt(maxf(r * r - yy * yy, 0.0)) - 0.5, yy))
-			cols.append(Color(Color(1.0, 0.55, 0.3).lerp(Art.PINK, clampf(yy / r + 0.6, 0, 1)), 0.55))
-		if y2 - y > 1.0:
-			_city.draw_polygon(shape, cols)
-		y = y2 + 6.0 + band * 2.0
-		band += 1
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for depth in 3:
-		var tone := Color(0.2, 0.07, 0.3).lerp(Color(0.04, 0.03, 0.1), depth / 2.0)
-		var x := -20.0
-		while x < w:
-			var wide := rng.randf_range(40, 110) * (0.7 + depth * 0.3)
-			var tall := rng.randf_range(60, 300) * (1.0 - depth * 0.25) * h / 720.0
-			# Keep the skyline low around the robot.
-			tall *= lerpf(0.35, 1.0, clampf(absf(x + wide * 0.5 - sun.x) / (r * 1.3), 0, 1))
-			var block := Rect2(x, line - tall, wide, tall)
-			_city.draw_rect(block, tone)
-			if rng.randf() < 0.4:
-				_city.draw_rect(Rect2(x + wide * 0.25, block.position.y - 18, wide * 0.5, 18), tone)
-				_city.draw_rect(Rect2(x + wide * 0.5, block.position.y - 50, 2, 34), tone)
-				_city.draw_circle(Vector2(x + wide * 0.5 + 1, block.position.y - 50), 2.5, Color(Art.PINK, 0.9))
-			if depth > 0:
-				var neon := Art.CYAN if rng.randf() < 0.5 else Art.PINK
-				if rng.randf() < 0.45:
-					_city.draw_rect(Rect2(x + 6, block.position.y + 10, 3, tall * 0.5), Color(neon, 0.7))
-				if rng.randf() < 0.3:
-					_city.draw_rect(Rect2(x, block.position.y, wide, 2), Color(neon, 0.6))
-				for wy in range(int(block.position.y) + 14, int(line) - 8, 14):
-					for wx in range(int(x) + 16, int(x + wide) - 10, 12):
-						if rng.randf() < 0.16:
-							_city.draw_rect(Rect2(wx, wy, 5, 6), Color([Art.CYAN, Art.PINK, Art.GOLD][rng.randi() % 3], rng.randf_range(0.15, 0.5)))
-			x += wide + rng.randf_range(-10, 14)
-	var ground := Color(0.03, 0.02, 0.08)
-	_city.draw_polygon(PackedVector2Array([Vector2(0, line), Vector2(w, line), Vector2(w, h), Vector2(0, h)]), PackedColorArray([Color(0.16, 0.04, 0.22), Color(0.16, 0.04, 0.22), ground, ground]))
-	var vanish := Vector2(w * spot_at.x, line)
-	for i in range(-24, 14):
-		_city.draw_polyline_colors(PackedVector2Array([vanish + Vector2(i * 18, 0), Vector2(vanish.x + i * 190, h)]), PackedColorArray([Color(Art.PINK, 0.1), Color(Art.PINK, 0.45)]), 2.0, true)
-	_city.draw_rect(Rect2(0, line - 1, w, 2), Color(Art.PINK, 0.8))
+	_city.draw_rect(Rect2(Vector2.ZERO, size), WELL)
+	# Housing plates with a seam every few tiles.
+	for y in range(0, int(h), 48):
+		var tone := STEEL.lerp(Color(0.11, 0.14, 0.15), 0.15 if (y / 48) % 2 == 0 else 0.0)
+		_city.draw_rect(Rect2(0, y, w, 48), tone)
+		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(RIM, 0.35), 1.0)
+	for x in range(0, int(w), 96):
+		_city.draw_line(Vector2(x, 0), Vector2(x, h), Color(RIM, 0.18), 1.0)
+	_draw_looms()
+	var hub := _socket()
+	var k := h / 720.0 * _scale
+	# Recessed well the robot stands in.
+	_city.draw_circle(hub + Vector2(0, 86 * k), 210 * k, Color(0.02, 0.025, 0.028))
+	_city.draw_arc(hub + Vector2(0, 86 * k), 210 * k, 0, TAU, 72, Color(RIM, 0.8), 10.0, true)
+	_city.draw_arc(hub + Vector2(0, 86 * k), 188 * k, 0, TAU, 72, Color(COPPER, 0.55), 4.0, true)
+	# Floor grating under the collar.
+	var floor_y := h * 0.78
+	_city.draw_rect(Rect2(0, floor_y, w, h - floor_y), Color(0.05, 0.06, 0.065))
+	for i in 18:
+		var y := floor_y + i * 10.0
+		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(RIM, 0.22), 1.0)
+	for x in range(0, int(w), 28):
+		_city.draw_line(Vector2(x, floor_y), Vector2(x, h), Color(0.02, 0.025, 0.03, 0.5), 2.0)
+	_halo(_city, hub, Vector2(280, 240) * k, Color(MINT, 0.12))
+
+func _draw_looms() -> void:
+	var w := size.x
+	var h := size.y
+	# Cable trunks bolted to the housing, left and right of the jack.
+	for side in [0, 1]:
+		var x := 18.0 if side == 0 else w - 34.0
+		_city.draw_rect(Rect2(x, 0, 16, h), Color(0.04, 0.05, 0.055))
+		_city.draw_rect(Rect2(x + 4, 0, 3, h), Color(COPPER, 0.35))
+		_city.draw_rect(Rect2(x + 9, 0, 3, h), Color(MINT, 0.18))
+		for y in range(36, int(h), 70):
+			_city.draw_rect(Rect2(x - 4, y, 24, 8), Color(0.16, 0.18, 0.19))
+			_city.draw_circle(Vector2(x + 8, y + 4), 2.2, Color(AMBER, 0.7))
 
 func _draw_live() -> void:
-	var w := size.x
 	var h := size.y
-	var line := h * HORIZON
 	var t := _time
-	for i in 9:
-		var k := fmod(i + t * 0.8, 9.0) / 9.0
-		var y := line + (h - line) * k * k
-		_live.draw_line(Vector2(0, y), Vector2(w, y), Color(Art.PINK, 0.1 + k * 0.4), 1.0 + k * 2.0)
-	# Traffic streaking between the towers.
-	for i in 7:
-		var way := 1.0 if i % 2 == 0 else -1.0
-		var k := fmod(t * (0.04 + i * 0.011) + i * 0.37, 1.3) - 0.15
-		var at := Vector2(w * (k if way > 0 else 1.0 - k), line * (0.3 + i * 0.09))
-		var color := Art.CYAN if i % 3 else Art.GOLD
-		Art.fade(_live, at, Vector2(-90.0 * way, 2.0), Color(color, 0.7))
-		_live.draw_rect(Rect2(at - Vector2(2, 1), Vector2(4, 4)), color)
-	var spot := size * spot_at
-	var k2 := h / 720.0 * _scale
-	# Turning rings behind the robot.
-	var hub := spot - Vector2(0, 250 * k2)
-	for i in 3:
-		var a := i * TAU / 3.0 + t * 0.3
-		_live.draw_arc(hub, 250 * k2, a, a + 1.4, 40, Color(Art.CYAN, 0.5), 3.0, true)
-		_live.draw_arc(hub, 268 * k2, -a * 0.8, -a * 0.8 + 0.5, 16, Color(Art.PINK, 0.6), 6.0, true)
-	_halo(_live, hub, Vector2(260, 300) * k2, Color(Art.CYAN, 0.22))
-	_live.draw_set_transform(spot, 0.0, Vector2(1, 0.22) * k2)
-	_live.draw_circle(Vector2(0, 60), 190, Color(0.05, 0.04, 0.12))
-	_live.draw_circle(Vector2.ZERO, 190, Color(0.1, 0.1, 0.22))
-	_live.draw_arc(Vector2.ZERO, 190, 0, TAU, 64, Art.CYAN, 8.0, true)
-	_live.draw_circle(Vector2.ZERO, 150, Color(Art.CYAN, 0.18 + sin(t * 2.0) * 0.05))
+	var hub := _socket()
+	var k := h / 720.0 * _scale
+	var seat := hub + Vector2(0, 86 * k)
+	# Collar ticks turning around the socket.
+	for i in 24:
+		var a := i * TAU / 24.0 + t * 0.18
+		var inner := 196 * k
+		var outer := 214 * k if i % 3 == 0 else 206 * k
+		var dir := Vector2(cos(a), sin(a))
+		_live.draw_line(seat + dir * inner, seat + dir * outer, Color(AMBER if i % 3 == 0 else RIM, 0.85), 2.0)
+	# Eight contacts. One lights in turn, like a handshake.
+	var lit := int(t * 2.4) % 8
 	for i in 8:
-		var a := i * TAU / 8.0 + t * 0.6
-		_live.draw_arc(Vector2.ZERO, 165, a, a + 0.45, 8, Art.PINK, 14.0, true)
-	var pulse := fmod(t * 0.5, 1.0)
-	_live.draw_arc(Vector2.ZERO, 190 + pulse * 140, 0, TAU, 64, Color(Art.CYAN, (1.0 - pulse) * 0.6), 6.0, true)
+		var a := -PI * 0.5 + i * TAU / 8.0
+		var at := seat + Vector2(cos(a), sin(a)) * 168 * k
+		var on := i == lit
+		_live.draw_rect(Rect2(at - Vector2(7, 4) * k, Vector2(14, 8) * k), Color(MINT if on else COPPER, 0.95 if on else 0.45))
+	# Contact ring under the robot's feet.
+	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
+	_live.draw_circle(Vector2.ZERO, 118, Color(0.04, 0.05, 0.055))
+	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(COPPER, 0.9), 6.0, true)
+	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(MINT, 0.35 + sin(t * 2.2) * 0.12), 3.0, true)
+	var pulse := fmod(t * 0.55, 1.0)
+	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(MINT, (1.0 - pulse) * 0.55), 4.0, true)
 	_live.draw_set_transform(Vector2.ZERO)
-	for i in 18:
-		var life := fmod(t * 0.25 + i * 0.173, 1.0)
-		var x := sin(i * 12.9898) * 170.0 * k2
-		_live.draw_rect(Rect2(spot + Vector2(x, -life * 380 * k2), Vector2(3, 3)), Color(Art.CYAN, sin(life * PI) * 0.8))
+	# Cable leaving the bottom of the jack.
+	var root := seat + Vector2(0, 198 * k)
+	var sway := sin(t * 0.7) * 10.0
+	var braid := PackedVector2Array([
+		root,
+		root + Vector2(18 + sway, 40),
+		root + Vector2(-8 + sway, 90),
+		root + Vector2(22, 150),
+		Vector2(root.x + 10, h + 8),
+	])
+	_live.draw_polyline(braid, Color(0.10, 0.11, 0.12), 18.0, true)
+	_live.draw_polyline(braid, Color(COPPER, 0.9), 4.0, true)
+	# Machine-vision scan across the housing.
+	var scan := fmod(t * 0.22, 1.0) * h
+	_live.draw_rect(Rect2(0, scan, size.x, 2), Color(MINT, 0.18))
+	_live.draw_rect(Rect2(0, scan + 2, size.x, 18), Color(MINT, 0.04))
+	# A few contact sparks rising off the collar.
+	for i in 10:
+		var life := fmod(t * 0.35 + i * 0.17, 1.0)
+		var x := sin(i * 9.7) * 150.0 * k
+		_live.draw_rect(Rect2(seat + Vector2(x, -life * 220 * k), Vector2(2, 2)), Color(AMBER, sin(life * PI) * 0.7))
 
 func _draw_front() -> void:
 	var w := size.x
 	var h := size.y
-	# Shade behind the menu so the words stay clear.
-	var dark := Color(Art.SHADE, 0.88)
-	_front.draw_rect(Rect2(0, 0, w * 0.3, h), dark)
-	Art.fade(_front, Vector2(w * 0.3, 0), Vector2(w * 0.25, h), dark)
+	# Dark plate behind the menu so the words stay clear.
+	var dark := Color(0.02, 0.025, 0.028, 0.90)
+	_front.draw_rect(Rect2(0, 0, w * 0.34, h), dark)
+	Art.fade(_front, Vector2(w * 0.34, 0), Vector2(w * 0.16, h), dark)
+	# Bolted edge of the control plate.
+	_front.draw_rect(Rect2(w * 0.34, 0, 3, h), Color(COPPER, 0.55))
+	for y in range(28, int(h), 64):
+		_front.draw_circle(Vector2(w * 0.34 + 1.5, y), 3.0, Color(AMBER, 0.8))
+	_front.draw_string(Art.FONT, Vector2(36, 34), "PORT 04   JACK OPEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(MINT, 0.85))
+	_front.draw_string(Art.FONT, Vector2(36, h - 22), "UNIT J4CK   WAITING FOR LINK", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(RIM.lightened(0.35), 0.9))
 	if spot_at == ASIDE:
-		var edge := w - 330.0
-		_front.draw_rect(Rect2(edge, 0, 330, h), Color(dark, 0.8))
-		Art.fade(_front, Vector2(edge, 0), Vector2(-140, h), Color(dark, 0.8))
-	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(Art.CYAN, 0.6), 3.0)
-	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, Art.PINK)
-	Art.slashes(_front, Vector2(48, h - 56), 16, 6, Art.CYAN)
-	Art.fade(_front, Vector2(150, h - 49), Vector2(260, 2), Color(Art.CYAN, 0.6))
+		var edge := w - 340.0
+		_front.draw_rect(Rect2(edge, 0, 340, h), Color(0.02, 0.025, 0.028, 0.78))
+		Art.fade(_front, Vector2(edge, 0), Vector2(-150, h), Color(0.02, 0.025, 0.028, 0.78))
 	if dim:
-		_front.draw_rect(Rect2(Vector2.ZERO, size), Color(Art.SHADE, 0.86))
+		_front.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.028, 0.86))

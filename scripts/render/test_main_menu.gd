@@ -8,7 +8,6 @@ signal tutorial_requested
 signal quit_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
-const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Backdrop := preload("res://scripts/render/hud/menu_backdrop.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const SettingsMenu := preload("res://scripts/render/hud/settings_menu.gd")
@@ -18,9 +17,13 @@ const FoeBoss := preload("res://scripts/render/foes/foe_boss.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
 ## Floor order for the boss list.
 const BOSS_FLOORS: Array[String] = ["forge", "market", "vault", "clinic", "undercity", "transit", "casino", "station", "dojo"]
+const COPPER := Color(0.86, 0.58, 0.28)
+const MINT := Color(0.45, 0.92, 0.76)
+const DIM := Color(0.62, 0.70, 0.70)
+const PALE := Color(0.93, 0.95, 0.92)
 
 var _backdrop: Backdrop
-var _logo: TextureRect
+var _logo: Control
 var _start: Button
 var _menu_wrap: Control
 var _items: VBoxContainer
@@ -46,32 +49,32 @@ func _ready() -> void:
 	_menu_wrap.visibility_changed.connect(func() -> void: _backdrop.dim = not _menu_wrap.visible)
 	var col := VBoxContainer.new()
 	col.anchor_bottom = 1.0
-	col.offset_left = 70
-	col.offset_right = 600
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 18)
+	col.offset_left = 48
+	col.offset_right = 500
+	col.offset_top = 58
+	col.offset_bottom = -48
+	col.alignment = BoxContainer.ALIGNMENT_BEGIN
+	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu_wrap.add_child(col)
-	_logo = Art.icon(Art.LOGO, 0)
-	_logo.custom_minimum_size = Vector2(530, 217)
-	_logo.pivot_offset = _logo.custom_minimum_size * 0.5
+	_logo = _title_plate()
 	col.add_child(_logo)
 	_items = VBoxContainer.new()
-	_items.add_theme_constant_override("separation", 6)
+	_items.add_theme_constant_override("separation", 2)
 	_items.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(_items)
-	_start = _button("START RUN", func() -> void: start_requested.emit(), "left")
+	_start = _button("START RUN", func() -> void: start_requested.emit())
 	_items.add_child(_start)
-	_items.add_child(_button("TEST MODE", func() -> void: test_requested.emit(), "left"))
-	_boss_button = _button("BOSS TEST", _show_bosses, "left")
+	_items.add_child(_button("TEST MODE", func() -> void: test_requested.emit()))
+	_boss_button = _button("BOSS TEST", _show_bosses)
 	_items.add_child(_boss_button)
 	_stats_button = _button("STATS", func() -> void:
 		_menu_wrap.visible = false
-		_stats.open(false), "left")
+		_stats.open(false))
 	_items.add_child(_stats_button)
-	_items.add_child(_button("TUTORIAL", func() -> void: tutorial_requested.emit(), "left"))
-	_items.add_child(_button("SETTINGS", _show_options, "left"))
-	_items.add_child(_button("QUIT", func() -> void: quit_requested.emit(), "left"))
+	_items.add_child(_button("TUTORIAL", func() -> void: tutorial_requested.emit()))
+	_items.add_child(_button("SETTINGS", _show_options))
+	_items.add_child(_button("QUIT", func() -> void: quit_requested.emit()))
 	_menu_wrap.add_child(_last)
 	_settings = SettingsMenu.new()
 	add_child(_settings)
@@ -92,10 +95,10 @@ func show_menu() -> void:
 	_last.fill(latest)
 	_close_options()
 	_start.grab_focus()
-	_logo.scale = Vector2.ONE * 1.25
+	_logo.scale = Vector2.ONE * 1.06
 	_logo.modulate.a = 0.0
 	var intro := create_tween().set_parallel()
-	intro.tween_property(_logo, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	intro.tween_property(_logo, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	intro.tween_property(_logo, "modulate:a", 1.0, 0.25)
 	var i := 0
 	for item: Control in _items.get_children():
@@ -127,14 +130,55 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_options()
 		get_viewport().set_input_as_handled()
 
-func _button(text: String, callback: Callable, mark: String = "sides") -> Button:
-	var button := HudButton.new(text, mark, 32 if mark == "left" else 24)
-	if mark == "left":
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.custom_minimum_size = Vector2(340, 52)
+func _button(text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(340, 38)
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", Art.FONT_BOLD)
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_color_override("font_color", DIM)
+	for state in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(state, PALE)
+	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		var box := StyleBoxFlat.new()
+		box.content_margin_left = 18
+		box.content_margin_right = 12
+		box.content_margin_top = 6
+		box.content_margin_bottom = 6
+		box.bg_color = Color(0.08, 0.11, 0.11, 0.0)
+		box.border_width_left = 0
+		if state in ["hover", "focus", "pressed", "hover_pressed"]:
+			box.bg_color = Color(0.10, 0.16, 0.15, 0.92)
+			box.border_width_left = 4
+			box.border_color = COPPER if state != "pressed" else MINT
+		button.add_theme_stylebox_override(state, box)
+	button.mouse_entered.connect(func() -> void:
+		if not button.disabled and not button.has_focus():
+			Sfx.cue(button, "ui-hover", -8.0, 1.0, 0.03, 0.05)
+			button.grab_focus())
 	button.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	button.pressed.connect(callback)
 	return button
+
+func _title_plate() -> Control:
+	var plate := Control.new()
+	plate.custom_minimum_size = Vector2(430, 118)
+	plate.pivot_offset = plate.custom_minimum_size * 0.5
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, plate.size)
+		plate.draw_rect(r, Color(0.08, 0.10, 0.10, 0.95))
+		plate.draw_rect(r, Color(COPPER, 0.85), false, 2.0)
+		plate.draw_rect(Rect2(0, 0, 8, plate.size.y), COPPER)
+		for p: Vector2 in [Vector2(18, 12), Vector2(plate.size.x - 18, 12), Vector2(18, plate.size.y - 12), Vector2(plate.size.x - 18, plate.size.y - 12)]:
+			plate.draw_circle(p, 3.0, Color(0.95, 0.74, 0.34))
+		plate.draw_string(Art.FONT, Vector2(24, 22), "SERIAL  J4CK-04", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MINT)
+		plate.draw_string(Art.FONT_BOLD, Vector2(22, 72), "NETJACKER", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color(0.96, 0.78, 0.38))
+		plate.draw_string(Art.FONT, Vector2(24, 108), "LINK THE UNIT TO THE NET", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.62, 0.70, 0.70)))
+	return plate
 
 func _boss_page() -> Control:
 	var wrap := CenterContainer.new()
@@ -142,20 +186,22 @@ func _boss_page() -> Control:
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.visible = false
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 4)
 	wrap.add_child(col)
-	col.add_child(Art.title("BOSS TEST"))
+	var head := Art.label("BOSS TEST", 36, COPPER, true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(head)
 	var first: Button = null
 	for biome in BOSS_FLOORS:
 		var boss_id: String = FoeData.FLOORS[biome].boss
 		var title: String = str(FoeBoss.BOSSES[boss_id].title)
 		var label := "%s  %s" % [EnvBiome.title(biome), title]
-		var button := _button(label, func() -> void: boss_test_requested.emit(biome), "left")
-		button.custom_minimum_size = Vector2(520, 40)
+		var button := _button(label, func() -> void: boss_test_requested.emit(biome))
+		button.custom_minimum_size = Vector2(520, 38)
 		col.add_child(button)
 		if first == null:
 			first = button
-	col.add_child(_button("BACK", _close_bosses, "left"))
+	col.add_child(_button("BACK", _close_bosses))
 	wrap.set_meta("first", first)
 	return wrap
 
@@ -193,4 +239,3 @@ func _close_options() -> void:
 		_menu_wrap.visible = true
 	if _start != null:
 		_start.grab_focus()
-
