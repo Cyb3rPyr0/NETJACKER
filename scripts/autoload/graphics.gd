@@ -1,5 +1,6 @@
 extends RefCounted
 ## Graphics options. Phones and tablets start on MEDIUM, with 2x anti-aliasing. Computers start on HIGH, with 4x.
+## The browser build starts on WEB: no anti-aliasing, no shadows, 75% scale, fewer lights.
 ## Only options the player changed are saved, so the rest follow the defaults.
 
 const SECTION := "graphics"
@@ -19,8 +20,11 @@ const OPTIONS: Dictionary = {
 	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
 	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
 }
+## Browser builds use the Compatibility renderer, so they start lighter than the local game.
+const WEB: Dictionary = {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": true, "effects": 1, "debris": true}
 const PRESETS: Dictionary = {
 	"LOW": {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": false, "effects": 0, "debris": false},
+	"WEB": WEB,
 	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
 	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
 }
@@ -41,6 +45,7 @@ static var shake := true
 static var live: RefCounted
 
 var mobile := false
+var web := false
 var values: Dictionary = {}
 var _world: Node
 ## Whether switching upscaling on lowered the render scale.
@@ -48,6 +53,7 @@ var _lowered := false
 
 func _init(on_mobile: Variant = null) -> void:
 	mobile = is_mobile() if on_mobile == null else bool(on_mobile)
+	web = OS.has_feature("web")
 	values = defaults()
 
 static func is_mobile() -> bool:
@@ -66,7 +72,10 @@ static func offered(key: String) -> bool:
 
 func defaults() -> Dictionary:
 	var d: Dictionary = OTHERS.duplicate()
-	d.merge(PRESETS["MEDIUM" if mobile else "HIGH"])
+	if web:
+		d.merge(WEB)
+	else:
+		d.merge(PRESETS["MEDIUM" if mobile else "HIGH"])
 	return d
 
 func load_from(cfg: ConfigFile) -> void:
@@ -160,7 +169,7 @@ const CAP_MOBILE := 1280.0 * 720.0
 func fit_scale() -> void:
 	var view := (Engine.get_main_loop() as SceneTree).root
 	var pixels := float(view.size.x * view.size.y)
-	var cap := CAP_MOBILE if mobile else CAP
+	var cap := CAP_MOBILE if mobile or web else CAP
 	var fit := sqrt(cap / pixels) if pixels > cap else 1.0
 	view.scaling_3d_scale = maxf(fit * values.scale / 100.0, 0.25)
 
