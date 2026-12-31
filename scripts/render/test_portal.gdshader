@@ -13,18 +13,24 @@ void fragment() {
 	if (fill < 0.02 || open < 0.02) {
 		discard;
 	}
-	float scan = 0.5 + 0.5 * sin(uv.y * 56.0 - TIME * 4.0);
-	float band = smoothstep(0.08, 0.0, abs(fract(uv.y * 3.0 - TIME * 0.22) - 0.5));
-	float grid = step(0.96, fract(uv.x * 14.0)) + step(0.97, fract(uv.y * 10.0 - TIME * 0.15));
-	vec3 deep = tone * 0.06;
-	vec3 cyan = tone;
-	vec3 amber = edge;
-	vec3 col = mix(deep, cyan, scan * 0.42 + band * 0.28);
-	col += cyan * grid * 0.18;
-	float rim = smoothstep(0.07, 0.0, min(side, min(uv.y, 1.0 - uv.y)));
-	col = mix(col, amber, rim);
-	float core = smoothstep(0.55, 0.0, length(uv - vec2(0.5)));
-	col = mix(col, cyan, core * 0.12 * pulse);
-	col *= 0.88 + 0.12 * pulse;
+	float t = TIME;
+	vec2 p = uv - vec2(0.5);
+	float scan = 0.5 + 0.5 * sin(uv.y * 70.0 - t * 5.0);
+	float flow = 0.5 + 0.5 * sin(length(p * vec2(1.4, 1.0)) * 18.0 - t * 2.4);
+	float wave = 0.5 + 0.5 * sin((uv.x * 3.0 + uv.y * 5.0) * 2.2 + sin(t + uv.y * 4.0) - t * 1.6);
+	float ring = smoothstep(0.035, 0.0, abs(fract(length(p) * 4.5 - t * 0.25) - 0.5) - 0.42);
+	float spark = step(0.978, fract(sin(dot(floor(uv * vec2(22.0, 16.0) + t * 0.4), vec2(12.9, 78.2))) * 43758.5));
+	vec3 deep = tone * 0.03;
+	vec3 col = mix(deep, tone, 0.22 + scan * 0.12 + flow * 0.28 + wave * 0.16);
+	col += tone * ring * 0.38;
+	col += mix(tone, vec3(1.0), 0.45) * spark * 0.7;
+	float edge_d = min(side, min(uv.y, 1.0 - uv.y));
+	float rim = smoothstep(0.07, 0.0, edge_d);
+	float lip = smoothstep(0.16, 0.05, edge_d) * (1.0 - rim);
+	col = mix(col, edge, rim);
+	col += edge * lip * (0.35 + 0.15 * pulse);
+	float centre = smoothstep(0.58, 0.12, length(p * vec2(1.05, 0.9)));
+	col *= mix(1.0, 0.58, centre);
+	col *= 0.92 + 0.08 * pulse;
 	ALBEDO = col;
 }
