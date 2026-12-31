@@ -1,468 +1,1190 @@
 extends Node3D
-## In-engine opening. A dark bay, the bare head wakes, a claw drops it on the belt,
-## and the frame is welded together before the player takes control.
+## The opening: J4ck's head wakes in the dark, is carried to an assembly line and built into a body.
+## It plays inside the factory with the real player, who hops off the line as the camera is handed back.
 
 signal finished
-signal skipped
 
+const Kit := preload("res://scripts/render/cutscene/cutscene_kit.gd")
+const Pose := preload("res://scripts/render/cutscene/cutscene_rig.gd")
+const Factory := preload("res://scripts/render/cutscene/factory.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const Fx := preload("res://scripts/render/foes/foe_fx.gd")
+const Bits := preload("res://scripts/render/foes/foe_bits.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Art := preload("res://scripts/render/hud/hud_art.gd")
+const HudKey := preload("res://scripts/render/hud/hud_key.gd")
+const Graphics := preload("res://scripts/autoload/graphics.gd")
+const SHAFT: Shader = preload("res://scripts/render/cutscene/cutscene_shaft.gdshader")
 
-## Fit order after the head is on the belt. Bone is where the camera and the weld look.
-const STEPS: Array[Dictionary] = [
-	{"slot": "core", "bone": "hips", "from": Vector3(-3.4, 0.2, 0.0)},
-	{"slot": "legs", "bone": "thigh.L", "from": Vector3(-2.2, 1.4, 1.6)},
-	{"slot": "feet", "bone": "foot.L", "from": Vector3(-1.4, 0.4, -1.5)},
-	{"slot": "chest", "bone": "chest", "from": Vector3(-0.4, 2.2, 0.0)},
-	{"slot": "arms", "bone": "upper.L", "from": Vector3(1.2, 1.8, 1.5)},
-	{"slot": "hands", "bone": "hand.L", "from": Vector3(2.0, 1.2, -1.4)},
-	{"slot": "eyes", "bone": "head", "from": Vector3(0.2, 2.4, 0.4)},
+const SIZE := 1.15
+const HEAD := Vector3(0, 1.495, 0.03)
+const EYES := Vector3(0, 1.492, 0.17)
+const DECK := Factory.DECK
+const REST := Factory.REST
+const LAND := Factory.LAND
+const DROP_X := -9.8
+const LOW := 0.62
+const GRIP := 0.46
+const AMBER := Color(1.0, 0.6, 0.25)
+const SPARK := Color(1.0, 0.72, 0.3)
+const WELD := Color(0.65, 0.85, 1.0)
+
+# Beats, in seconds.
+const T_ON := 1.3
+const T_CLAW := 6.9
+const T_GRAB := 8.3
+const T_LET := 10.3
+const T_LAND := 10.75
+const T_BUILD := 12.8
+const STEP := 2.6
+const T_CHARGE := T_BUILD + STEP * 5.0
+const T_WAKE := T_CHARGE + 2.6
+const T_GUN := T_WAKE + 1.5
+const T_TITLE := T_WAKE + 2.1
+const T_OUT := T_WAKE + 5.0
+const T_HOP := T_OUT + 0.7
+const T_DOWN := T_HOP + 0.6
+const T_END := T_OUT + 3.0
+
+## Each station: parts [mount, way in, spin, delay], and the two joints welded.
+const STATIONS: Array = [
+	{"name": "TORSO", "parts": [["core", Vector3(1.0, 0.0, 0.5), Vector3(0, 1.8, 0), -0.35], ["chest", Vector3(-0.9, 0.2, 0.8), Vector3(0, -1.2, 0.2), 0.0]], "weld": [Vector3(0.22, 1.12, 0.1), Vector3(-0.22, 1.12, 0.1)]},
+	{"name": "LEGS", "parts": [["legs.L", Vector3(0.8, 0.15, 0.4), Vector3(0, 0, 0.7), 0.0], ["legs.R", Vector3(-0.8, 0.15, 0.4), Vector3(0, 0, -0.7), 0.0]], "weld": [Vector3(0.18, 0.72, 0.1), Vector3(-0.18, 0.72, 0.1)]},
+	{"name": "FEET", "parts": [["feet.L", Vector3(0.5, 0.2, 0.7), Vector3(0, 2.0, 0), 0.0], ["feet.R", Vector3(-0.5, 0.2, 0.7), Vector3(0, -2.0, 0), 0.0]], "weld": [Vector3(0.22, 0.15, 0.08), Vector3(-0.22, 0.15, 0.08)]},
+	{"name": "ARMS", "parts": [["arms.L", Vector3(0.8, 0.3, 0.2), Vector3(1.5, 0, 0.4), 0.0], ["arms.R", Vector3(-0.8, 0.3, 0.2), Vector3(-1.5, 0, -0.4), 0.0]], "weld": [Vector3(0.3, 1.2, 0.06), Vector3(-0.3, 1.2, 0.06)]},
+	{"name": "HANDS", "parts": [["hands.L", Vector3(0.6, 0.0, 0.4), Vector3(2.5, 0, 0), 0.0], ["hands.R", Vector3(-0.6, 0.0, 0.4), Vector3(-2.5, 0, 0), 0.0]], "weld": [Vector3(0.7, 1.2, 0.04), Vector3(-0.7, 1.2, 0.04)]},
 ]
+const SEAT := 1.25
+const WELD_A := 1.55
+const WELD_B := 2.3
+## Glances in the dark: time, yaw, pitch.
+const GLANCES: Array = [[0.0, 0.0, 0.25], [2.5, 0.0, 0.0], [3.1, -1.05, 0.05], [4.3, 1.0, 0.12], [5.4, 0.35, -0.05], [5.9, 0.0, 0.0], [6.6, 0.0, -0.6], [8.3, 0.0, -0.2]]
 
-var room: Node3D
-var player: CharacterBody3D
-var body: Node3D
-var camera: Camera3D
+var t := 0.0
+var _room: Node3D
+var _music: Node
+var _home := Vector3.ZERO
+var _player: CharacterBody3D
+var _body: Node3D
+var _cam: Camera3D
+var _fov := 40.0
+var _near := 0.05
+var _me: Pose
+var _done := false
+var _cyan := Color(0.2, 0.8, 1.0)
 
-var _stop := false
-var _head: Node3D
-var _eyes: Node3D
+var _set: Node3D
+var _sky: Node3D
+var _fx: Node3D
+var _works: Node3D
+var _ride: Node3D
+var _mast: Node3D
+var _cradle: Node3D
+var _clamp: Node3D
 var _claw: Node3D
-var _belt: Node3D
-var _sparks: CPUParticles3D
-var _fade: ColorRect
-var _skip: Label
-var _title: Label
-var _arms: Array[Node3D] = []
-var _lamps: Array[OmniLight3D] = []
-var _look := Vector3.ZERO
-var _offset := Vector3(0.4, 1.6, 2.2)
-var _ambient := 0.7
-var _dimmed: Array = []
-var _scrap: Array[Node3D] = []
+var _fingers: Array[Node3D] = []
+var _trolley: Node3D
+var _tools: Array[Dictionary] = []
+var _charger: Node3D
+var _gaze: MeshInstance3D
+var _eye_glow: MeshInstance3D
+var _shafts: Array[MeshInstance3D] = []
+var _gun: Node3D
 
-func begin(host: Node3D) -> void:
-	room = host
-	player = host.get_node("Player") as CharacterBody3D
-	body = player.get_node("Body") as Node3D
-	camera = host.get_node("Camera") as Camera3D
-	_build_stage()
-	_build_scrap()
-	_build_overlay()
-	_dim_room()
-	body.call("bare")
-	player.process_mode = Node.PROCESS_MODE_DISABLED
-	player.visible = false
-	camera.call("cinema", true)
-	_run()
+var _map: Node
+var _key: DirectionalLight3D
+var _env: Environment
+var _key_was := 0.5
+var _amb_was := 0.6
+var _baked := false
+var _lights: Array = []
+var _burst := 0.0
+var _burst_at := Vector3.ZERO
+var _burst_col := SPARK
+
+var _cues: Array = []
+var _next := 0
+var _shake := 0.0
+var _flash := 0.0
+var _flash_col := Color.WHITE
+var _sounds: Array = []
+var _spark_due := 0.0
+var _poses: Dictionary = {}
+var _live := false
+
+var _head := Transform3D.IDENTITY
+var _look := Vector2.ZERO
+var _glance := Vector2.ZERO
+var _power := 0.0
+var _x := DROP_X
+var _lift := DECK
+var _step := 0.0
+
+var _ui: Control
+var _logo: TextureRect
+var _name: Label
+var _status: Label
+var _skip: Label
+var _typed := ""
+var _typed_at := 0.0
+var _bars := 1.0
+var _black := 1.0
+
+func begin(room: Node3D, music: Node) -> void:
+	_room = room
+	_music = music
+	_home = Factory.LINE
+	_works = room.get_node("EnvFactory")
+	global_position = _home
+	_player = room.get_node("Player")
+	_body = _player.get_node("Body")
+	_cam = room.get_node("Camera")
+	_fov = _cam.fov
+	_near = _cam.near
+	_cyan = Color(str(Parts.tones("eyes", "frame").cyan[0]))
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.global_position = _home
+	(_player.get("_floor_glow") as Node3D).visible = false
+	(_body.call("held") as Node3D).visible = false
+	_body.get("_hold").release()
+	_body.set("_yaw", 0.0)
+	_body.set("_target_yaw", 0.0)
+	_body.transform = Transform3D.IDENTITY
+	_me = Pose.new(_body.get("_skeleton"), _body.get("rig"))
+	_make_poses()
+	for id: String in _me.mounts:
+		_me.lamps(id, 0.0)
+		_me.show(id, id == "head" or id == "eyes")
+	_map = room.get_node_or_null("EnvLights/LampMap")
+	if _map != null:
+		_map.call("hold", true)
+	_key = room.get_node("KeyLight")
+	_key_was = _key.light_energy
+	_env = (room.get_node("WorldEnvironment") as WorldEnvironment).environment
+	_amb_was = _env.ambient_light_energy
+	_cam.call("cinema", true)
+	_cam.near = 0.05
+	_build_set()
+	_build_ui()
+	_script_cues()
+	_frame(0.0)
 
 func _process(delta: float) -> void:
-	if camera == null or not is_instance_valid(camera):
+	if _done or _me == null:
 		return
-	camera.call("cinema_look", _look, _offset)
-	if _belt != null:
-		for roller in _belt.get_children():
-			if roller is MeshInstance3D and str(roller.name).begins_with("Roll"):
-				roller.rotate_x(delta * 4.0)
-	for arm in _arms:
-		arm.rotation.y += delta * 0.4
-	if _head != null and is_instance_valid(_head) and _eyes != null:
-		var sway := sin(Time.get_ticks_msec() * 0.0018) * 0.35
-		_head.rotation.y = sway
-		_look_eyes(sway)
+	advance(delta)
+	if t >= T_END:
+		finish_now()
+		finished.emit()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+func advance(delta: float) -> void:
+	t += delta
+	while _next < _cues.size() and _cues[_next][0] <= t:
+		(_cues[_next][1] as Callable).call()
+		_next += 1
+	_frame(delta)
+
+func _input(event: InputEvent) -> void:
+	if _done or _me == null:
+		return
+	var skip := event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")
+	if event is InputEventScreenTouch and event.pressed and t > 0.5 and _skip.get_global_rect().grow(24.0).has_point(event.position):
+		skip = true
+	if skip:
 		get_viewport().set_input_as_handled()
-		skip()
-
-func skip() -> void:
-	if _stop:
-		return
-	_stop = true
-	skipped.emit()
+		for s in _sounds:
+			if is_instance_valid(s):
+				s.queue_free()
+		finish_now()
+		finished.emit()
 
 ## Leaves the finished frame standing where the tutorial starts.
 func finish_now() -> void:
-	_stop = true
-	_restore()
-
-func _run() -> void:
-	_fade.modulate.a = 1.0
-	_dark(true)
-	_look = room.get("_middle") + Vector3(0.0, 1.15, 0.2)
-	_offset = Vector3(0.15, 0.35, 1.7)
-	await _wait(0.7)
-	if _stop:
+	if _done or _me == null:
 		return
-	# The head is the only light. It turns on, then the eyes search the dark.
-	_head = _piece("head")
-	_head.position = room.get("_middle") + Vector3(0.0, 1.15, 0.15)
-	_head.rotation.y = 0.4
-	add_child(_head)
-	_eyes = _piece("eyes")
-	_head.add_child(_eyes)
-	_eyes.position = Vector3.ZERO
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(0.45, 0.9, 1.0)
-	lamp.light_energy = 0.0
-	lamp.omni_range = 4.5
-	_head.add_child(lamp)
-	Sfx.cue(self, "servo", -8.0, 0.8, 0.0)
-	var wake := create_tween()
-	wake.tween_property(lamp, "light_energy", 3.2, 0.45)
-	wake.parallel().tween_property(_fade, "modulate:a", 0.0, 1.1)
-	await _wait(0.9)
-	if _stop:
-		return
-	Sfx.cue(self, "lock-on", -10.0, 1.1, 0.0)
-	await _glance(Vector3(-0.7, 0.1, 0.2), 0.7)
-	await _glance(Vector3(0.8, -0.05, -0.15), 0.8)
-	await _glance(Vector3(0.05, 0.25, 0.4), 0.55)
-	if _stop:
-		return
-	# A claw takes the head and drops it on the belt.
-	Sfx.cue(self, "grab", -6.0, 0.9, 0.0)
-	_claw.visible = true
-	_claw.global_position = _head.global_position + Vector3(0.0, 2.4, 0.0)
-	var grab := create_tween()
-	grab.tween_property(_claw, "global_position", _head.global_position + Vector3(0.0, 0.28, 0.0), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await _wait(0.6)
-	if _stop:
-		return
-	_head.reparent(_claw)
-	_head.position = Vector3(0.0, -0.22, 0.0)
-	Sfx.cue(self, "hatch-open", -8.0, 0.8, 0.0)
-	var belt_at: Vector3 = room.get("_middle") + Vector3(-2.6, 0.42, 0.0)
-	var carry := create_tween()
-	carry.tween_property(_claw, "global_position", belt_at + Vector3(0.0, 1.5, 0.0), 1.1).set_trans(Tween.TRANS_SINE)
-	_offset = Vector3(1.6, 1.3, 2.6)
-	await _wait(1.15)
-	if _stop:
-		return
-	Sfx.cue(self, "drop", -7.0, 0.7, 0.0)
-	var drop := create_tween()
-	drop.tween_property(_claw, "global_position:y", belt_at.y + 0.55, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await _wait(0.3)
-	if _stop:
-		return
-	_head.reparent(self)
-	_head.global_position = belt_at
-	camera.call("jolt", 0.12)
-	Sfx.cue(self, "slam-light", -6.0, 0.8, 0.0)
-	var lift := create_tween()
-	lift.tween_property(_claw, "global_position:y", belt_at.y + 2.2, 0.4)
-	_dark(false)
-	await _wait(0.35)
-	if _stop:
-		return
-	# The belt carries the head to the stand while the rest of the line lights up.
-	Sfx.cue(self, "train-pass", -14.0, 1.4, 0.0, 0.4)
-	var ride := create_tween()
-	ride.tween_property(_head, "global_position", room.get("_middle") + Vector3(0.0, 0.42, 0.0), 1.6).set_trans(Tween.TRANS_SINE)
-	_offset = Vector3(2.2, 1.8, 3.4)
-	await _wait(1.7)
-	if _stop:
-		return
-	_head.queue_free()
-	_head = null
-	player.visible = true
-	player.global_position = room.get("_middle")
-	body.call("reveal_part", "head")
-	_weld("head")
-	await _wait(0.45)
-	for step in STEPS:
-		if _stop:
-			return
-		await _fit(step)
-	if _stop:
-		return
-	await _wake_up()
-	if _stop:
-		return
-	finished.emit()
-
-func _fit(step: Dictionary) -> void:
-	var slot := str(step.slot)
-	var piece := _piece(slot)
-	var start: Vector3 = room.get("_middle") + step.from
-	piece.position = start
-	add_child(piece)
-	Sfx.cue(self, "servo", -9.0, 1.0, 0.06)
-	var aim: Vector3 = body.call("bone_point", str(step.bone))
-	_look = aim
-	_offset = Vector3(1.1, 0.7, 2.0) if slot != "eyes" else Vector3(0.2, 0.25, 1.35)
-	var fly := create_tween()
-	fly.tween_property(piece, "global_position", player.global_position, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await _wait(0.72)
-	if _stop:
-		piece.queue_free()
-		return
-	piece.queue_free()
-	body.call("reveal_part", slot)
-	_weld(str(step.bone))
-	await _wait(0.38)
-
-func _wake_up() -> void:
-	_look = body.call("bone_point", "head")
-	_offset = Vector3(0.0, 0.4, 2.4)
-	Sfx.cue(self, "pulse-ready", -5.0, 0.9, 0.0)
-	for lamp in _lamps:
-		lamp.light_energy = 4.0
-	_title.modulate.a = 0.0
-	_title.visible = true
-	var show := create_tween()
-	show.tween_property(_title, "modulate:a", 1.0, 0.35)
-	await _wait(1.3)
-	if _stop:
-		return
-	# Pull back to the game camera so the tutorial starts in the same room.
-	var pull := create_tween()
-	pull.tween_method(_pull_back, 0.0, 1.0, 0.9)
-	await _wait(0.95)
-	_title.visible = false
-	_restore()
-
-## Unfinished frames, powered off and missing pieces, sit around the line.
-func _build_scrap() -> void:
-	var mid: Vector3 = room.get("_middle")
-	var poses: Array[Dictionary] = [
-		{"at": Vector3(-3.6, 0.0, 2.4), "turn": 0.6, "lie": 1.35, "hide": ["head", "eyes"]},
-		{"at": Vector3(3.4, 0.0, 2.2), "turn": -0.8, "lie": 0.0, "hide": ["arms", "hands"]},
-		{"at": Vector3(-4.2, 0.0, -2.2), "turn": 1.2, "lie": 1.5, "hide": ["legs", "feet", "chest"]},
-		{"at": Vector3(3.8, 0.0, -2.6), "turn": -2.2, "lie": 0.35, "hide": ["head", "eyes", "arms"]},
-		{"at": Vector3(0.4, 0.0, 3.6), "turn": 3.0, "lie": 1.2, "hide": ["chest", "hands"]},
-		{"at": Vector3(-1.2, 0.0, -3.8), "turn": 0.2, "lie": 0.0, "hide": ["feet", "head"]},
-	]
-	for pose in poses:
-		var frame := Node3D.new()
-		add_child(frame)
-		frame.position = mid + pose.at
-		frame.rotation = Vector3(float(pose.lie), float(pose.turn), 0.0)
-		for slot in Parts.SLOTS:
-			if slot == "hat" or (pose.hide as Array).has(slot):
-				continue
-			var piece := _piece(slot)
-			frame.add_child(piece)
-			_dead_paint(piece)
-		_scrap.append(frame)
-
-func _dead_paint(node: Node) -> void:
-	if node is MeshInstance3D:
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = Color(0.07, 0.075, 0.08)
-		paint.roughness = 0.7
-		paint.metallic = 0.6
-		(node as MeshInstance3D).material_override = paint
-	for child in node.get_children():
-		_dead_paint(child)
-
-func _dim_room() -> void:
-	_dimmed.clear()
-	for light in room.find_children("*", "Light3D", true, false):
-		if is_ancestor_of(light):
-			continue
-		_dimmed.append([light, (light as Light3D).light_energy])
-		(light as Light3D).light_energy = 0.0
-
-func _pull_back(weight: float) -> void:
-	var head: Vector3 = body.call("bone_point", "head")
-	_look = head.lerp(player.global_position + Vector3(0.0, 1.15, 0.0), weight)
-	_offset = Vector3(0.0, 0.4, 2.4).lerp(Vector3(0.0, 14.0, 12.0), weight)
-
-func _restore() -> void:
-	if body != null and is_instance_valid(body):
-		for slot in Parts.SLOTS:
-			if slot != "hat":
-				body.call("reveal_part", slot)
-		body.call("show_weapon")
-	if player != null and is_instance_valid(player):
-		player.visible = true
-		player.process_mode = Node.PROCESS_MODE_INHERIT
-	if camera != null and is_instance_valid(camera):
-		camera.call("cinema", false)
-	for pair in _dimmed:
-		var light: Light3D = pair[0]
-		if is_instance_valid(light):
-			light.light_energy = float(pair[1])
-	_dimmed.clear()
-	var world := room.get_node_or_null("WorldEnvironment") as WorldEnvironment if room != null else null
-	if world != null and world.environment != null:
-		world.environment.ambient_light_energy = _ambient
+	_done = true
+	_me.restore()
+	_body.transform = Transform3D.IDENTITY
+	_body.set("_yaw", 0.0)
+	_body.set("_target_yaw", 0.0)
+	var hold = _body.get("_hold")
+	hold._clean.clear()
+	hold._hang.clear()
+	hold._aim_left = 0.0
+	hold._aim_weight = 0.0
+	var anim: AnimationPlayer = _body.get("_anim")
+	anim.stop()
+	anim.play("idle")
+	_player.global_position = Factory.start()
+	_body.call("animate", 0.0, Vector2.ZERO, false)
+	(_body.call("held") as Node3D).visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	(_player.get("_floor_glow") as Node3D).visible = true
+	RenderingServer.global_shader_parameter_set("room_light", EnvLights.shown)
+	_key.light_energy = _key_was
+	_env.ambient_light_energy = _amb_was
+	if is_instance_valid(_works):
+		_works.call("park")
+		_works.call("dim", 1.0, 1.0, 1.0)
+	if is_instance_valid(_map):
+		_map.call("hold", false)
+	_cam.fov = _fov
+	_cam.near = _near
+	_cam.call("cinema", false)
+	visible = false
+	for c in get_children():
+		if c is CanvasLayer:
+			c.visible = false
 	queue_free()
 
-func _weld(bone: String) -> void:
-	var at: Vector3 = body.call("bone_point", bone)
-	_sparks.global_position = at
-	_sparks.restart()
-	Sfx.cue(self, "sizzle", -6.0, 1.0, 0.08)
-	Sfx.cue(self, "install", -8.0, 1.0, 0.04)
-	camera.call("jolt", 0.08)
-	_look = at
+# --- helpers ---
 
-func _glance(turn: Vector3, seconds: float) -> void:
-	if _head == null:
+func _k(a: float, b: float) -> float:
+	return clampf((t - a) / (b - a), 0.0, 1.0)
+
+func _s(a: float, b: float) -> float:
+	return smoothstep(a, b, t)
+
+func _out(k: float) -> float:
+	return 1.0 - pow(1.0 - k, 3.0)
+
+func _in(k: float) -> float:
+	return k * k * k
+
+func _w(p: Vector3) -> Vector3:
+	return _home + p
+
+func _cue(at: float, f: Callable) -> void:
+	_cues.append([at, f])
+
+func _snd(id: String, db := -6.0, pitch := 1.0) -> void:
+	var s := Sfx.cue(_room, id, db, pitch, 0.03, 0.03)
+	if s != null:
+		_sounds.append(s)
+		if _sounds.size() > 40:
+			_sounds = _sounds.filter(func(o): return is_instance_valid(o))
+
+func _say(at: float, id: String, db := -6.0, pitch := 1.0) -> void:
+	_cue(at, _snd.bind(id, db, pitch))
+
+func _knock(size: float) -> void:
+	if Graphics.shake:
+		_shake = maxf(_shake, size)
+
+func _flare(c: Color, a: float) -> void:
+	_flash_col = c
+	_flash = a
+
+func _light(at: Vector3, c: Color, energy: float, reach: float) -> void:
+	if energy > 0.01 and _lights.size() < 6:
+		_lights.append([_w(at), c.srgb_to_linear() * energy, reach])
+
+func _pop(at: Vector3, c: Color, k := 1.0) -> void:
+	_burst = k
+	_burst_at = at
+	_burst_col = c
+
+func _sparks(at: Vector3, n: int, speed := 4.0, dir := Vector3.ZERO, c := SPARK) -> void:
+	var p = Bits.pool(_fx)
+	for i in Bits.count(n):
+		var v := (Vector3(randf_range(-1, 1), randf_range(-0.2, 1.2), randf_range(-1, 1)) + dir * 1.5).normalized()
+		p.emit(Bits.SPARK, _w(at), v * speed * randf_range(0.4, 1.3), randf_range(0.3, 0.8), randf_range(0.018, 0.035), c if randf() < 0.7 else Color(1, 0.95, 0.8), 9.0, 1.2)
+
+## A soft cloud of steam.
+func _steam(at: Vector3, v: Vector3, size := 0.6, n := 4) -> void:
+	for i in Bits.count(n):
+		var j := Vector3(randf_range(-0.5, 0.5), randf_range(-0.2, 0.4), randf_range(-0.5, 0.5))
+		var life := randf_range(0.6, 1.0)
+		var m := Fx.glow(_fx, Fx.CLOUD, Color(0.7, 0.72, 0.78), size, at + j * 0.4, false, 0.5)
+		var paint := m.material_override as ShaderMaterial
+		var tw := m.create_tween().set_parallel()
+		tw.tween_property(m, "position", m.position + (v + j) * life * 0.6, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(m, "scale", Vector3.ONE * size * 2.4, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_method(func(k: float) -> void: paint.set_shader_parameter("power", k), 0.5, 0.0, life)
+		tw.chain().tween_callback(m.queue_free)
+
+func _station_x(i: int) -> float:
+	return -8.0 + i * 1.6
+
+## A point on the robot, from rest space, in set space.
+func _on(id: String, p: Vector3) -> Vector3:
+	return _me.sk.global_transform * _me.carried(id, p) - _home
+
+# --- the set ---
+
+func _shaft(parent: Node, c: Color, r0: float, r1: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 24:
+		for q: Vector2 in [Vector2(i, 0), Vector2(i + 1, 0), Vector2(i + 1, 1), Vector2(i, 0), Vector2(i + 1, 1), Vector2(i, 1)]:
+			var a := TAU * q.x / 24.0
+			var r := lerpf(r0, r1, q.y)
+			var d := Vector3(cos(a), sin(a), 0)
+			st.set_normal((d - Vector3(0, 0, (r1 - r0) * 0.3)).normalized())
+			st.set_uv(Vector2(q.x / 24.0, q.y))
+			st.add_vertex(d * r + Vector3(0, 0, q.y))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var paint := ShaderMaterial.new()
+	paint.shader = SHAFT
+	paint.set_shader_parameter("colour", c)
+	paint.set_shader_parameter("power", 0.0)
+	m.material_override = paint
+	m.layers = 2
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+func _aim_shaft(m: MeshInstance3D, from: Vector3, dir: Vector3, length: float, power: float) -> void:
+	m.visible = power > 0.005
+	if not m.visible:
 		return
-	var tween := create_tween()
-	tween.tween_property(_head, "rotation", turn, seconds).set_trans(Tween.TRANS_SINE)
-	await _wait(seconds)
+	var up := Vector3.UP if absf(dir.normalized().y) < 0.98 else Vector3.BACK
+	m.transform = Transform3D(Basis.looking_at(-dir, up).scaled_local(Vector3(1, 1, length)), from)
+	(m.material_override as ShaderMaterial).set_shader_parameter("power", power)
 
-func _look_eyes(sway: float) -> void:
-	if _eyes == null:
-		return
-	_eyes.rotation.y = sway * 0.4
+func _build_set() -> void:
+	_set = Node3D.new()
+	add_child(_set)
+	_sky = Node3D.new()
+	add_child(_sky)
+	_fx = Node3D.new()
+	add_child(_fx)
+	var ride := Node3D.new()
+	_set.add_child(ride)
+	_ride = ride
+	_mast = Kit.make(ride, "mast")
+	_cradle = Kit.make(ride, "cradle")
+	_clamp = Kit.make(ride, "clamp", Vector3(0, 0.92, -0.14))
 
-func _dark(on: bool) -> void:
-	for lamp in _lamps:
-		lamp.light_energy = 0.15 if on else 2.4
-	var world := room.get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if world != null and world.environment != null:
-		if on:
-			_ambient = world.environment.ambient_light_energy
-		world.environment.ambient_light_energy = 0.03 if on else 0.45
-	if not on:
-		_fade.modulate.a = 0.0
+	for i in 5:
+		Kit.make(_sky, "gantry", Vector3(-12 + i * 3, 0, 0))
+		var sh := _shaft(_sky, AMBER, 0.4, 1.7)
+		_shafts.append(sh)
+		_aim_shaft(sh, Vector3(-10.5 + i * 3, 3.95, -2.0), Vector3(0, -1, 0.45), 4.6, 0.0)
 
-func _piece(slot: String) -> Node3D:
-	var scene: PackedScene = load(Parts.path(slot, "frame")) as PackedScene
-	var node := scene.instantiate() as Node3D
-	node.scale = Vector3.ONE * 1.15
-	return node
+	_trolley = Node3D.new()
+	_sky.add_child(_trolley)
+	Kit.make(_trolley, "trolley")
+	for side in [1.0, -1.0]:
+		var root := Vector3(side * 1.3, -1.1, -0.7)
+		var hanger := Kit.make(_sky, "hanger", root)
+		hanger.scale.y = 0.9
+		var tool := {"hanger": hanger, "root": root, "a": Kit.make(_sky, "link_a"), "b": Kit.make(_sky, "link_b"), "grip": Kit.make(_sky, "grip"), "torch": Kit.make(_sky, "torch"), "side": side}
+		tool.glow = Fx.glow(_sky, Fx.FLARE, SPARK, 0.3, Vector3.ZERO, false)
+		tool.halo = Fx.glow(_sky, Fx.HALO, WELD, 1.0, Vector3.ZERO, false, 0.8)
+		tool.glow.visible = false
+		tool.halo.visible = false
+		_tools.append(tool)
 
-func _build_stage() -> void:
-	var mid: Vector3 = room.get("_middle")
-	_belt = Node3D.new()
-	_belt.name = "Belt"
-	add_child(_belt)
-	_belt.position = mid + Vector3(-1.3, 0.18, 0.0)
-	var bed := _box(Vector3(6.4, 0.12, 1.15), Color(0.08, 0.09, 0.11))
-	_belt.add_child(bed)
-	for i in 9:
-		var roller := MeshInstance3D.new()
-		roller.name = "Roll%d" % i
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.07
-		cyl.bottom_radius = 0.07
-		cyl.height = 1.05
-		roller.mesh = cyl
-		roller.rotation.z = PI * 0.5
-		roller.position = Vector3(-2.8 + i * 0.7, 0.08, 0.0)
-		roller.material_override = _paint(Color(0.18, 0.2, 0.24))
-		_belt.add_child(roller)
-	for side: float in [-0.62, 0.62]:
-		var rail := _box(Vector3(6.4, 0.08, 0.06), Color(0.35, 0.22, 0.08))
-		rail.position = Vector3(0.0, 0.1, side)
-		_belt.add_child(rail)
+	_charger = Kit.make(_sky, "charger")
+	_charger.visible = false
+
 	_claw = Node3D.new()
-	_claw.visible = false
-	add_child(_claw)
-	var jaw_l := _box(Vector3(0.08, 0.35, 0.08), Color(0.25, 0.27, 0.3))
-	jaw_l.position = Vector3(-0.16, -0.1, 0.0)
-	_claw.add_child(jaw_l)
-	var jaw_r := _box(Vector3(0.08, 0.35, 0.08), Color(0.25, 0.27, 0.3))
-	jaw_r.position = Vector3(0.16, -0.1, 0.0)
-	_claw.add_child(jaw_r)
-	var wrist := _box(Vector3(0.42, 0.1, 0.16), Color(0.16, 0.17, 0.2))
-	_claw.add_child(wrist)
-	for x: float in [-1.6, 1.6]:
-		var arm := Node3D.new()
-		arm.position = mid + Vector3(x, 0.0, -1.3)
-		add_child(arm)
-		var post := _box(Vector3(0.16, 2.2, 0.16), Color(0.12, 0.13, 0.16))
-		post.position.y = 1.1
-		arm.add_child(post)
-		var torch := _box(Vector3(0.7, 0.08, 0.08), Color(0.4, 0.28, 0.1))
-		torch.position = Vector3(0.3, 1.7, 0.4)
-		arm.add_child(torch)
-		_arms.append(arm)
-	for x: float in [-2.2, 0.0, 2.2]:
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.72, 0.4)
-		lamp.light_energy = 0.15
-		lamp.omni_range = 7.0
-		lamp.position = mid + Vector3(x, 3.2, 0.4)
-		add_child(lamp)
-		_lamps.append(lamp)
-	_sparks = CPUParticles3D.new()
-	_sparks.emitting = false
-	_sparks.one_shot = true
-	_sparks.amount = 28
-	_sparks.lifetime = 0.35
-	_sparks.explosiveness = 0.9
-	_sparks.direction = Vector3(0.0, 1.0, 0.0)
-	_sparks.spread = 70.0
-	_sparks.initial_velocity_min = 1.4
-	_sparks.initial_velocity_max = 3.2
-	_sparks.gravity = Vector3(0.0, -4.0, 0.0)
-	_sparks.scale_amount_min = 0.03
-	_sparks.scale_amount_max = 0.06
-	var spark := SphereMesh.new()
-	spark.radius = 0.03
-	spark.height = 0.06
-	_sparks.mesh = spark
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(1.0, 0.75, 0.3)
-	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.55, 0.15)
-	_sparks.material_override = glow
-	add_child(_sparks)
+	_sky.add_child(_claw)
+	var hub := Kit.make(_claw, "claw")
+	var own := Kit.paint().duplicate() as ShaderMaterial
+	own.set_shader_parameter("lamps_on", 1.0)
+	hub.set_surface_override_material(0, own)
+	_claw.scale = Vector3.ONE * 0.8
+	for i in 4:
+		var a := TAU * i / 4.0 + PI / 4.0
+		var hinge := Node3D.new()
+		hinge.position = Vector3(cos(a), 0, sin(a)) * 0.3 + Vector3(0, -0.1, 0)
+		hinge.rotation.y = -a
+		_claw.add_child(hinge)
+		_fingers.append(Kit.make(hinge, "finger"))
+	Fx.glow(_claw, Fx.HALO, Color(1, 0.2, 0.15), 0.9, Vector3(0, -0.3, 0), false, 0.5)
 
-func _build_overlay() -> void:
+	_gaze = _shaft(self, _cyan, 0.08, 1.1)
+	_eye_glow = Fx.glow(self, Fx.HALO, _cyan, 0.6, Vector3.ZERO, false)
+
+	_gun = preload("res://scripts/render/test_weapon_models.gd").build_held("pistol")
+	add_child(_gun)
+	_gun.visible = false
+
+func _make_poses() -> void:
+	# Held open for fitting.
+	_me.rest()
+	for s in ["L", "R"]:
+		_me.arm(s, Vector3(1, -0.45, 0), Vector3(1, -0.35, 0.12))
+		_me.leg(s, Vector3(0.1, -1, 0), Vector3(0.06, -1, -0.03))
+		_me.flat_foot(s)
+	_poses.fit = _me.grab_pose()
+	# Limp, before power.
+	_me.rest()
+	_me.drop(Vector3(0, -0.06, 0))
+	_me.turn("spine", Vector3(0.12, 0, 0))
+	_me.turn("chest", Vector3(0.15, 0, 0))
+	_me.turn("head", Vector3(0.55, 0, 0.1))
+	for s in ["L", "R"]:
+		_me.arm(s, Vector3(0.2, -1, 0.15), Vector3(0.1, -1, 0.35))
+		_me.leg(s, Vector3(0.12, -1, 0.3), Vector3(0.05, -1, -0.25))
+		_me.flat_foot(s)
+	_poses.limp = _me.grab_pose()
+	# Thrown open by the surge.
+	_me.rest()
+	_me.turn("spine", Vector3(-0.1, 0, 0))
+	_me.turn("chest", Vector3(-0.15, 0, 0))
+	_me.turn("head", Vector3(-0.3, 0, 0))
+	for s in ["L", "R"]:
+		_me.arm(s, Vector3(0.8, -0.6, -0.25), Vector3(0.7, -0.5, 0.3))
+		_me.fist(s, 1.0)
+		_me.leg(s, Vector3(0.22, -1, 0), Vector3(0.12, -1, 0))
+		_me.flat_foot(s)
+	_poses.surge = _me.grab_pose()
+	# Crouched, gathering.
+	_me.rest()
+	_me.drop(Vector3(0, -0.22, -0.04))
+	_me.turn("spine", Vector3(0.35, 0, 0))
+	_me.turn("chest", Vector3(0.2, 0, 0))
+	_me.turn("head", Vector3(-0.35, 0, 0))
+	for s in ["L", "R"]:
+		_me.arm(s, Vector3(0.45, -1, 0.3), Vector3(0.1, -0.5, 1))
+		_me.leg(s, Vector3(0.35, -0.75, 0.75), Vector3(0.1, -1, -0.45))
+		_me.flat_foot(s)
+		_me.fist(s, 1.0)
+	_poses.crouch = _me.grab_pose()
+	# Reaching for the gun.
+	_me.rest()
+	_me.turn("chest", Vector3(0, -0.25, 0))
+	_me.turn("head", Vector3(0, -0.5, 0))
+	_me.arm("R", Vector3(1, 0.1, 0.3), Vector3(1, 0.25, 0.35))
+	_me.arm("L", Vector3(0.3, -1, 0), Vector3(0.2, -1, 0.3))
+	_me.fist("L", 0.8)
+	for s in ["L", "R"]:
+		_me.leg(s, Vector3(0.15, -1, 0), Vector3(0.08, -1, 0))
+		_me.flat_foot(s)
+	_poses.reach = _me.grab_pose()
+	_me.blend(_poses.fit, _poses.fit, 0.0)
+
+# --- cues ---
+
+func _script_cues() -> void:
+	_say(0.2, "channel", -16.0, 0.5)
+	_say(T_ON - 0.5, "tick", -8.0, 0.7)
+	_say(T_ON, "rl-energy-in", -6.0, 0.8)
+	_say(T_ON + 0.25, "zap", -14.0, 1.3)
+	_say(T_ON + 0.6, "pulse-ready", -8.0, 0.8)
+	_cue(T_ON + 0.6, func(): _flare(_cyan, 0.12); _status.text = "OPTICS ONLINE")
+	for g: Array in GLANCES.slice(2, 7):
+		_say(g[0], "servo", -9.0, 1.25)
+		_say(g[0] - 0.12, "tick", -12.0, 1.4)
+	_cue(4.6, func(): _status.text = "NO SIGNAL")
+	_say(6.3, "chain", -8.0, 0.7)
+	_cue(6.5, func(): _status.text = "")
+	_say(T_CLAW - 0.3, "lock-on", -8.0, 0.7)
+	_say(T_CLAW, "crusher-lift", -6.0, 0.8)
+	_say(T_CLAW + 0.6, "reel", -7.0, 0.7)
+	_cue(T_GRAB, func():
+		_snd("grab", -3.0, 0.8); _snd("slam-light", -5.0, 0.9)
+		_knock(0.06); _sparks(_head.origin + Vector3(0, 0.1, 0), 14, 2.5))
+	_say(T_GRAB + 0.25, "crusher-lift", -6.0, 1.0)
+	_say(T_GRAB + 0.9, "pull", -9.0, 1.1)
+	_say(T_LET, "hatch-close", -7.0, 1.2)
+	_cue(T_LAND, func():
+		_snd("slam", -4.0, 1.1); _snd("install", -4.0)
+		_knock(0.1); _sparks(_head.origin - Vector3(0, 0.15, 0), 24, 4.0)
+		_steam(_head.origin - Vector3(0, 0.3, 0), Vector3(0, 0.5, 0.5), 0.5, 5))
+	for i in 5:
+		_cue(T_LAND + 0.35 + i * 0.28, func():
+			_snd("crusher-clang" if i == 0 else "slam-light", -9.0 if i == 0 else -6.0, 0.6 + i * 0.05)
+			_snd("hatch-close", -8.0, 0.6)
+			_knock(0.03))
+	_cue(T_LAND + 0.3, func(): _music.call("play_track", "forge-fight", 1.2))
+	_say(T_LAND + 0.6, "spin-up", -6.0, 0.6)
+	_say(T_LAND + 0.9, "push", -9.0, 0.8)
+	for i in STATIONS.size():
+		var a := T_BUILD + i * STEP
+		var st: Dictionary = STATIONS[i]
+		_cue(a, func(): _status.text = "FITTING  " + str(st.name))
+		_say(a, "servo", -8.0, 0.8)
+		_say(a + 0.05, "crusher-lift", -11.0, 1.3)
+		_say(a + 0.5, "rush", -8.0, 0.9 + i * 0.04)
+		for j in 2:
+			var part: Array = st.parts[j]
+			_cue(a + SEAT + part[3], func():
+				if j == 0 or part[3] != st.parts[0][3]:
+					_snd("install", -3.0, 0.9 + i * 0.03)
+					_snd("slam-light" if i % 2 else "slam", -5.0 if i % 2 else -9.0, 1.2)
+					_knock(0.06)
+				var p := _on("core", Vector3(0.15, 0.8, 0.1)) if i == 0 and j == 0 else _joint(i, j)
+				_sparks(p, 18, 4.5)
+				Fx.flash(_fx, _w(p), SPARK, 0.5, 0.18)
+				_pop(p + Vector3(0, 0.3, 0.8), SPARK, 0.7)
+				_me.mounts[part[0]].heat = 1.0)
+		_say(a + WELD_A, "shot-arc", -7.0)
+		_say(a + WELD_A + 0.05, "sizzle", -6.0)
+		_say(a + WELD_A + 0.4, "zap", -9.0, 1.1)
+		_say(a + WELD_A + 0.25, "foe-rivet", -9.0)
+		_say(a + WELD_A + 0.55, "foe-rivet", -9.0, 1.1)
+		_cue(a + WELD_B, func():
+			_snd("steam", -14.0, 1.3)
+			_snd("dodge-ready", -12.0, 0.9 + i * 0.06)
+			_steam(_joint(i, 0), Vector3(0.6, 0.8, 0.2), 0.3, 3))
+	_cue(T_CHARGE, func(): _status.text = "CHARGING CORE")
+	_say(T_CHARGE, "spin-down", -7.0, 0.7)
+	_say(T_CHARGE + 0.3, "crusher-lift", -6.0, 0.7)
+	_say(T_CHARGE + 0.9, "install", -5.0, 0.7)
+	_say(T_CHARGE + 1.0, "beam-long", -8.0, 0.8)
+	_say(T_CHARGE + 1.9, "rail-charge", -4.0)
+	for i in 8:
+		_cue(T_CHARGE + 1.0 + i * 0.2, func():
+			_snd("zap" if i % 2 else "plasma-zap", -9.0, 0.8 + i * 0.07)
+			_knock(0.02 + i * 0.006))
+	_cue(T_WAKE, func():
+		_status.text = ""
+		_snd("shockwave", -2.0); _snd("pulse", -3.0, 0.8); _snd("boss-intro", -4.0)
+		_knock(0.2); _flare(_cyan.lerp(Color.WHITE, 0.6), 0.7)
+		var c := Vector3(_x, DECK + 1.3, 0)
+		_pop(c + Vector3(0, 0.3, 0.8), _cyan, 2.5)
+		Fx.shock(_fx, _w(c), _cyan, 7.0, 0.7)
+		Fx.shock(_fx, _w(c), Color.WHITE, 4.5, 0.5, {"delay": 0.1})
+		Fx.flash(_fx, _w(c), _cyan, 2.6, 0.3)
+		for i in 7:
+			var to := Vector3(_x, 0.1, 0) + Fx.way(1.4 + i * 0.58) * randf_range(3.0, 5.0)
+			Fx.cut(_fx, _w(c), _w(to), _cyan, 0.8, 0.35, Fx.BOLT, false)
+		_sparks(c, 60, 9.0, Vector3.ZERO, _cyan)
+		for i in 8:
+			var d := Fx.way(i * TAU / 8.0)
+			_steam(Vector3(_x, 0.5, 0) + d, d * 6.0 + Vector3.UP * 0.5, 1.0, 1))
+	_say(T_WAKE + 0.7, "slam-light", -5.0, 0.8)
+	_say(T_WAKE + 1.0, "stance", -6.0)
+	_say(T_GUN - 0.4, "swing-hammer", -8.0, 1.3)
+	_cue(T_GUN, func():
+		_snd("catch", -3.0); _snd("equip", -4.0); _snd("reload-in", -5.0)
+		_knock(0.05)
+		_go_live())
+	_cue(T_TITLE, func():
+		_snd("reveal", -4.0); _snd("slam", -6.0, 0.8)
+		_flare(Art.PINK, 0.2); _knock(0.08))
+	_cue(T_OUT, func():
+		_snd("hatch-open", -6.0, 0.7); _snd("steam", -8.0, 0.8)
+		_music.call("play_floor", "forge", false))
+	_say(T_OUT + 0.3, "crusher-lift", -9.0, 0.6)
+	_cue(T_HOP - 0.05, func():
+		_snd("rush", -8.0, 1.0)
+		var anim: AnimationPlayer = _body.get("_anim")
+		anim.speed_scale = 1.0
+		anim.play("dash", 0.05))
+	_cue(T_DOWN, func():
+		_snd("slam-light", -5.0, 0.9)
+		_knock(0.05)
+		for i in 6:
+			var d := Fx.way(i * TAU / 6.0)
+			_steam(Vector3(0, 0.2, LAND.z - 1.2) + d * 0.4, d * 3.0, 0.5, 1))
+	_cues.sort_custom(func(a, b): return a[0] < b[0])
+
+func _joint(i: int, j: int) -> Vector3:
+	var st: Dictionary = STATIONS[i]
+	return _on("chest" if i == 0 else st.parts[j][0], st.weld[j])
+
+## From here the game's own animation drives the body.
+func _go_live() -> void:
+	_live = true
+	_me.rest()
+	var anim: AnimationPlayer = _body.get("_anim")
+	anim.stop()
+	anim.play("idle")
+	(_body.call("held") as Node3D).visible = true
+	_gun.visible = false
+
+# --- every frame ---
+
+func _frame(delta: float) -> void:
+	_lights.clear()
+	_shake = move_toward(_shake, 0.0, delta * maxf(0.25, _shake * 5.0))
+	_flash = move_toward(_flash, 0.0, delta * 2.2)
+	_burst = move_toward(_burst, 0.0, delta * 3.0)
+	_move_line()
+	_move_body(delta)
+	_move_claw()
+	_move_parts(delta)
+	_move_tools(delta)
+	_move_eyes()
+	_move_camera()
+	_light_up()
+	_draw_ui()
+
+func _move_line() -> void:
+	var x := DROP_X
+	for i in STATIONS.size():
+		var a := T_BUILD + i * STEP
+		var from := DROP_X if i == 0 else _station_x(i - 1)
+		if i == 0:
+			x = lerpf(DROP_X, _station_x(0), _s(T_LAND + 0.7, a + 0.4))
+		elif t >= a:
+			x = lerpf(from, _station_x(i), _s(a, a + 0.6))
+	if t >= T_CHARGE:
+		x = lerpf(_station_x(4), 0.0, _s(T_CHARGE, T_CHARGE + 0.8))
+	_x = x
+	_sky.position.y = _in(_k(T_OUT, T_OUT + 2.0)) * 16.0
+	_sky.visible = t < T_OUT + 2.0
+	# Hop off the belt, then walk on to where the lessons start.
+	var hop := _k(T_HOP, T_DOWN)
+	_lift = DECK * (1.0 - hop) + sin(hop * PI) * 0.7
+	_step = hop * (LAND.z - 1.2) + _s(T_DOWN, T_DOWN + 0.7) * 1.2
+	_works.call("run", x, x - DROP_X)
+	_ride.position = Vector3(x, DECK, 0)
+	_trolley.position = Vector3(x, 4.3, 0)
+	# The mast folds away once the frame stands.
+	var fold := _s(T_WAKE - 0.1, T_WAKE + 0.5)
+	_mast.position = Vector3(0, -fold * 2.4, -fold * 0.3)
+	_mast.visible = fold < 1.0
+	_clamp.visible = t > T_BUILD + 0.8 and fold < 0.5
+	_clamp.position.z = -0.14 - (1.0 - _s(T_BUILD + 0.8, T_BUILD + 1.0)) * 0.3 - fold * 0.6
+
+func _move_body(delta: float) -> void:
+	_body.position = Vector3(_x, _lift, _step)
+	if _live:
+		var yaw := lerpf(0.0, 0.35, _s(T_GUN, T_TITLE)) * (1.0 - _s(T_OUT + 0.1, T_HOP))
+		_body.set("_yaw", yaw)
+		_body.set("_target_yaw", yaw)
+		if t > T_GUN + 0.15 and t < T_OUT + 0.2:
+			_body.get("_hold").steady(0.35)
+		var moving := t > T_DOWN - 0.1 and t < T_DOWN + 0.6
+		_body.call("animate", delta, Vector2(0, 3.5) if moving else Vector2.ZERO, false)
+		return
+	var P := _poses
+	if t < T_CHARGE:
+		_me.blend(P.fit, P.fit, 0.0)
+		# Recoil as each part lands, and a look at the work.
+		var i := clampi(int((t - T_BUILD) / STEP), 0, 4)
+		var a := T_BUILD + i * STEP
+		var u := t - a
+		if t >= T_BUILD:
+			var hit := exp(-maxf(u - SEAT, 0.0) * 9.0) if u > SEAT else 0.0
+			_me.drop(Vector3(0, -0.03 * hit, 0))
+			_me.turn("chest", Vector3(-0.08 * hit, 0.06 * hit * (1 if i % 2 else -1), 0))
+			var watch := _s(a + 0.5, a + 0.9) * (1.0 - _s(a + 2.1, a + 2.5))
+			var looks := [Vector2(-0.3, 0.4), Vector2(0.25, 0.5), Vector2(-0.2, 0.6), Vector2(0.9, 0.15), Vector2(-0.9, 0.3)]
+			var l: Vector2 = looks[i] * watch
+			_me.turn("chest", Vector3(l.y * 0.25, l.x * 0.2, 0))
+			_me.turn("head", Vector3(l.y, l.x * 0.8, 0))
+			if i == 3:
+				var flex := sin(_k(a + 2.3, a + 2.6) * PI)
+				for s in ["L", "R"]:
+					_me.arm(s, Vector3(1, -0.45, 0), Vector3(1, -0.35, 0.12).lerp(Vector3(0.2, 1, 0.4), flex))
+			if i == 4:
+				var grip := absf(sin(_k(a + 1.9, a + 2.6) * PI * 2.0))
+				_me.fist("L", grip)
+				_me.fist("R", grip)
+	elif t < T_WAKE:
+		_me.blend(P.fit, P.limp, _s(T_CHARGE + 0.2, T_CHARGE + 0.9))
+		var buzz := _k(T_CHARGE + 1.0, T_WAKE)
+		_me.turn("chest", Vector3(sin(t * 70.0) * 0.03 * buzz, 0, sin(t * 53.0) * 0.03 * buzz))
+		_me.turn("head", Vector3(-0.3 * buzz * buzz, sin(t * 61.0) * 0.05 * buzz, 0))
+	elif t < T_WAKE + 0.6:
+		_me.blend(P.limp, P.surge, _out(_k(T_WAKE, T_WAKE + 0.15)))
+	elif t < T_WAKE + 1.05:
+		_me.blend(P.surge, P.crouch, _s(T_WAKE + 0.6, T_WAKE + 0.8))
+	else:
+		_me.blend(P.crouch, P.reach, _s(T_WAKE + 1.05, T_GUN - 0.1))
+	# The pistol, thrown in from the side.
+	var g := _k(T_GUN - 0.45, T_GUN)
+	_gun.visible = g > 0.0
+	if _gun.visible:
+		var hand := _me.sk.global_transform * _me.where("hand.R") - _home
+		_gun.position = (hand + Vector3(-3.5, 1.2, 0.5)).lerp(hand, g) + Vector3.UP * sin(g * PI) * 0.6
+		_gun.rotation = Vector3(g * TAU * 2.0, PI / 2, 0)
+		_gun.scale = Vector3.ONE * SIZE
+
+func _claw_at() -> Vector3:
+	var hold := REST + Vector3(0, GRIP, 0)
+	var over := Vector3(DROP_X, DECK + LOW + 1.5, 0)
+	if t < T_GRAB:
+		var k := _k(T_CLAW - 0.4, T_GRAB - 0.15)
+		return hold + Vector3(0, (1.0 - _out(k)) * 6.0, 0)
+	if t < T_LET:
+		var k := _s(T_GRAB + 0.25, T_LET - 0.1)
+		var up := _s(T_GRAB + 0.2, T_GRAB + 0.9)
+		var p := hold.lerp(over, k)
+		p.y = lerpf(hold.y, over.y, up) + sin(k * PI) * 0.7
+		return p
+	return over + Vector3(0, _in(_k(T_LET + 0.2, T_LET + 1.4)) * 8.0, 0)
+
+func _move_claw() -> void:
+	_claw.visible = t > T_CLAW - 0.5 and t < T_LET + 1.4
+	_claw.position = _claw_at()
+	var open := 0.6
+	if t > T_GRAB - 0.15:
+		open = lerpf(0.6, 0.0, _out(_k(T_GRAB - 0.12, T_GRAB)))
+	if t > T_LET - 0.05:
+		open = lerpf(0.0, 0.8, _out(_k(T_LET - 0.05, T_LET + 0.1)))
+	for f in _fingers:
+		f.rotation.z = open
+	_claw.rotation.y = sin(t * 2.0) * 0.1 * (1.0 - _k(T_GRAB - 0.5, T_GRAB))
+
+## Where the loose head is, and how it is turned.
+func _loose_head() -> Transform3D:
+	var want := Vector2.ZERO
+	var prev := Vector2.ZERO
+	var since := 0.0
+	for g: Array in GLANCES:
+		if t >= g[0]:
+			prev = want
+			want = Vector2(g[1], g[2])
+			since = t - g[0]
+	var eye_k := _out(clampf(since / 0.12, 0, 1))
+	var head_k := smoothstep(0.1, 0.6, since)
+	_glance = prev.lerp(want, eye_k)
+	_look = prev.lerp(want, head_k)
+	var at := REST
+	var roll := 0.0
+	var seat_y := DECK + HEAD.y * SIZE
+	if t >= T_GRAB and t < T_LET:
+		at = _claw_at() - Vector3(0, GRIP, 0)
+		var sw := sin((t - T_GRAB) * 7.0) * 0.12 * exp(-(t - T_GRAB))
+		roll = sw
+		_glance = Vector2(sin(t * 9.0) * 0.8, 0.2)
+		_look = Vector2(0, -0.2 * (1.0 - _k(T_GRAB, T_GRAB + 0.2)))
+	elif t >= T_LET:
+		var low := DECK + LOW
+		var from := DECK + LOW + 1.5 - GRIP
+		at = Vector3(_x, lerpf(from, low, pow(_k(T_LET, T_LAND), 2.0)), HEAD.z * SIZE * _k(T_LET, T_LAND))
+		if t >= T_LAND:
+			var b := t - T_LAND
+			at.y = low + absf(sin(b * 14.0)) * 0.06 * exp(-b * 8.0)
+			roll = sin(b * 20.0) * 0.1 * exp(-b * 7.0)
+			# Looks down the line, then at us.
+			var g2 := Vector2(1.1, 0.0) if t < T_BUILD - 0.7 else Vector2(0.2, 0.0)
+			var g1 := Vector2(0, 0) if t < T_BUILD - 0.7 else Vector2(1.1, 0.0)
+			var s2 := t - (T_LAND + 0.4) if t < T_BUILD - 0.7 else t - (T_BUILD - 0.7)
+			_glance = g1.lerp(g2, _out(clampf(s2 / 0.12, 0, 1)))
+			_look = g1.lerp(g2, smoothstep(0.1, 0.6, s2))
+			# Up out of the way, then down onto the neck.
+			var rise := _s(T_BUILD - 0.2, T_BUILD + 0.4)
+			var fall := _in(_k(T_BUILD + 0.95, T_BUILD + SEAT))
+			at.y = lerpf(lerpf(at.y, seat_y + 0.4, rise), seat_y, fall)
+			_look = _look.lerp(Vector2(0, 0.4 * rise), rise)
+			_glance = _glance.lerp(Vector2(0, 0.6), rise)
+	return Transform3D(Basis.from_euler(Vector3(_look.y, _look.x, roll)), at)
+
+func _move_parts(delta: float) -> void:
+	var inv := _me.sk.global_transform.affine_inverse()
+	var loose := t < T_BUILD + SEAT
+	var head_shift := Transform3D.IDENTITY
+	var hb := _me.bone("head")
+	var now := _me.sk.get_bone_global_pose(hb) * _me.sk.get_bone_global_rest(hb).affine_inverse()
+	if loose:
+		_head = _loose_head()
+		var want := inv * Transform3D(_head.basis.scaled(Vector3.ONE * SIZE), _w(_head.origin))
+		head_shift = want * (now * Transform3D(Basis(), HEAD)).affine_inverse()
+		_me.shift("head", head_shift)
+		_cradle.visible = true
+		_cradle.position = Vector3(0, (maxf(_head.origin.y, DECK + LOW) if t > T_LAND else DECK + LOW) - DECK - 0.16, 0)
+	else:
+		_me.seat("head")
+		var g := _me.sk.global_transform * now
+		_head = Transform3D(g.basis.orthonormalized(), g * HEAD - _home)
+		_glance = Vector2.ZERO
+		_look = Vector2.ZERO
+		var back := _s(T_BUILD + SEAT, T_BUILD + SEAT + 0.3)
+		_cradle.position = Vector3(0, HEAD.y * SIZE - 0.16 - back * 0.3, -back * 0.45)
+		_cradle.visible = back < 1.0
+	_head_shift = head_shift
+
+	for i in STATIONS.size():
+		var a := T_BUILD + i * STEP
+		var st: Dictionary = STATIONS[i]
+		for j in 2:
+			var part: Array = st.parts[j]
+			var id: String = part[0]
+			var e: Dictionary = _me.mounts[id]
+			var land: float = a + SEAT + part[3]
+			var on := t >= land - 0.75
+			_me.show(id, on)
+			if not on:
+				continue
+			var k := _k(land - 0.75, land)
+			if k < 1.0:
+				var c := _me.centre(id)
+				var way: Vector3 = part[1]
+				var side := 1.0 if j == 0 else -1.0
+				var src := _source(side) - c
+				var off: Vector3
+				var spin := 0.0
+				if k < 0.62:
+					var q := _out(k / 0.62)
+					off = src.lerp(way, q) + Vector3(0, sin(q * PI) * 0.4, 0)
+					spin = 1.0 - q * 0.85
+				else:
+					var q := _in((k - 0.62) / 0.38)
+					off = way * (1.0 - q)
+					spin = 0.15 * (1.0 - q)
+				var r := Basis.from_euler((part[2] as Vector3) * spin)
+				_me.shift(id, Transform3D(r, c + off - r * c))
+				e.off = off
+			elif e.has("off"):
+				e.erase("off")
+				_me.seat(id)
+			e.heat = move_toward(e.heat, 0.0, delta * 2.0)
+			_me.set_one(id, "heat", Vector3(1.0, 0.45, 0.12) * e.heat * 0.6)
+			# Lamps stay dark until the core charges, apart from a test flicker.
+			var test := 1.0 if t > a + WELD_B and t < a + WELD_B + 0.2 else 0.0
+			var lit := _k(T_CHARGE + 1.0 + i * 0.25, T_CHARGE + 1.15 + i * 0.25)
+			_me.lamps(id, maxf(test, lit))
+
+var _head_shift := Transform3D.IDENTITY
+
+## Where parts are picked up, in skeleton space.
+func _source(side: float) -> Vector3:
+	return Vector3(side * 1.3, 0.9, -0.8)
+
+func _move_tools(delta: float) -> void:
+	var i := clampi(int((t - T_BUILD) / STEP), 0, 4)
+	var a := T_BUILD + i * STEP
+	var u := t - a
+	var st: Dictionary = STATIONS[i]
+	var busy := t >= T_BUILD - 0.2 and t < T_CHARGE
+	if t < T_BUILD:
+		u = t - T_BUILD
+	_spark_due -= delta
+	var emit := _spark_due <= 0.0
+	if emit:
+		_spark_due = 0.03
+	for n in _tools.size():
+		var tool: Dictionary = _tools[n]
+		var side: float = tool.side
+		var root: Vector3 = _trolley.position + (tool.root as Vector3)
+		var idle := root + Vector3(side * 0.5, -1.0, -0.2 + sin(t * 1.5 + n) * 0.05)
+		if t > T_CHARGE:
+			var up := _s(T_CHARGE, T_CHARGE + 0.8)
+			root += Vector3(side * 0.4, 3.0, -1.0) * up
+			idle = idle.lerp(root + Vector3(side * 0.6, -0.8, -0.8), up)
+		tool.hanger.position = root
+		var goal := idle
+		var welding := false
+		var torch := false
+		if busy:
+			var part: Array = st.parts[n]
+			var id: String = part[0]
+			var land: float = SEAT + part[3]
+			var e: Dictionary = _me.mounts[id]
+			var c: Vector3 = _me.sk.global_transform * (_me.centre(id) + (e.get("off", Vector3.ZERO) as Vector3)) - _home
+			if u < land - 0.75:
+				c = _me.sk.global_transform * _source(side) - _home
+			var held := c + Vector3(side * 0.12, 0.05, -0.05)
+			var p := _joint(i, n) + Vector3(0, sin(u * 9.0) * 0.05, cos(u * 7.0) * 0.04)
+			var away := held + Vector3(side * 0.45, 0.3, -0.1)
+			if u < land:
+				goal = idle.lerp(held, smoothstep(land - 1.0, land - 0.75, u))
+			elif u < WELD_A:
+				var q := clampf((u - land) / (WELD_A - land), 0, 1)
+				goal = held.lerp(away, smoothstep(0, 0.5, q)).lerp(p, smoothstep(0.5, 1.0, q))
+				torch = q > 0.5
+			else:
+				torch = true
+				welding = u < WELD_B
+				goal = p.lerp(idle, smoothstep(WELD_B, STEP, u))
+		var glow: MeshInstance3D = tool.glow
+		glow.visible = welding
+		tool.halo.visible = welding
+		tool.torch.visible = torch
+		tool.grip.visible = not torch
+		if welding:
+			glow.position = goal
+			glow.scale = Vector3.ONE * randf_range(0.22, 0.4)
+			tool.halo.position = goal
+			tool.halo.scale = Vector3.ONE * randf_range(0.8, 1.3)
+			if emit:
+				_sparks(goal, 3, 3.2, Vector3(side * 0.8, 0.3, 0.6))
+			if n == 0:
+				_light(goal + Vector3(-0.3, 0.3, 0.9), WELD, randf_range(1.5, 3.5), 6.0)
+		_reach(tool, root, goal, torch)
+	# Charger.
+	_charger.visible = t > T_CHARGE + 0.2 and t < T_WAKE + 0.8
+	if _charger.visible:
+		var down := _out(_k(T_CHARGE + 0.3, T_CHARGE + 0.95)) * (1.0 - _in(_k(T_WAKE, T_WAKE + 0.7)))
+		_charger.position = Vector3(_x, DECK + 1.5 + (1.0 - down) * 4.0, 0)
+		if t > T_CHARGE + 1.0 and t < T_WAKE:
+			var k := _k(T_CHARGE + 1.0, T_WAKE)
+			_light(Vector3(_x, DECK + 1.6, 1.0), _cyan, (1.5 + k * 3.0) * randf_range(0.6, 1.2), 7.0)
+			if emit:
+				var p = Bits.pool(_fx)
+				var c := Vector3(_x, DECK + 1.3, 0.1)
+				for m in 2:
+					var d := Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)).normalized()
+					p.emit(Bits.SPARK, _w(c + d * 2.2), -d * 2.2 / 0.35, 0.35, 0.03, _cyan, 0.0, 0.0)
+				if randf() < 0.3:
+					var s := 1.0 if randf() < 0.5 else -1.0
+					var from := _charger.position + Vector3(s * 0.5, 0.05, 0)
+					Fx.cut(_fx, _w(from), _w(Vector3(_x + s * randf_range(0.15, 0.35), DECK + randf_range(0.5, 1.35), 0.1)), _cyan, 0.45, 0.12, Fx.BOLT, false)
+
+## Bends a two-link tool so its tip meets `goal`.
+func _reach(tool: Dictionary, root: Vector3, goal: Vector3, torch: bool) -> void:
+	var side: float = tool.side
+	var dir := (goal - (root + Vector3(side * 0.8, -0.8, -0.2))).normalized()
+	Factory.reach(tool.a, tool.b, tool.torch if torch else tool.grip, root, goal, Vector3(side, 0.8, -0.6), dir, torch)
+
+func _move_eyes() -> void:
+	var p := 0.0
+	if t > T_ON:
+		var u := t - T_ON
+		p = 1.0 if u > 0.6 else (0.8 if fmod(u * 9.0, 1.0) < 0.45 and u < 0.45 else 0.0)
+	if t > T_CHARGE + 0.3 and t < T_WAKE:
+		p = lerpf(1.0, 0.15, _s(T_CHARGE + 0.3, T_CHARGE + 0.8))
+		if t > T_WAKE - 0.5 and fmod(t * 13.0, 1.0) < 0.5:
+			p = 0.9
+	_power = p
+	_me.lamps("eyes", p)
+	# Blink now and then; wide when startled, narrow when set.
+	var open := 1.0
+	for b in [2.3, 4.15, 5.75, T_LAND + 0.3, T_BUILD + 2.7, T_BUILD + 7.9]:
+		open = minf(open, clampf(absf(t - b) / 0.08, 0.1, 1.0))
+	if t > T_CLAW and t < T_LAND:
+		open = 1.35
+	if t > T_GUN and t < T_OUT:
+		open = 0.75
+	open *= lerpf(0.15, 1.0, _out(_k(T_ON + 0.5, T_ON + 0.8))) if t > T_ON + 0.5 else 0.5
+	var lead := (_glance - _look)
+	var o := Vector3(clampf(lead.x * 0.05, -0.028, 0.028), clampf(-lead.y * 0.04, -0.015, 0.015), 0.004)
+	var sq := Basis.from_scale(Vector3(1.0 - absf(o.x) * 4.0, open, 1.0))
+	var local := Transform3D(sq, EYES + o - sq * EYES)
+	if t < T_BUILD + SEAT:
+		var hb := _me.bone("head")
+		var now := _me.sk.get_bone_global_pose(hb) * _me.sk.get_bone_global_rest(hb).affine_inverse()
+		_me.shift("eyes", _head_shift * now * local * now.affine_inverse())
+	elif t < T_END - 0.5:
+		_me.nudge("eyes", local)
+	else:
+		_me.seat("eyes")
+	var face := _head * Vector3(o.x, 0, 0.2)
+	var dark := 1.0 - _s(T_LAND + 0.3, T_LAND + 1.5)
+	var gaze := Basis.from_euler(Vector3(maxf(_glance.y * 0.8, -0.3) + 0.12, _glance.x, 0)) * Vector3.BACK
+	if t >= T_GRAB:
+		gaze = _head.basis * Vector3(0, -0.2, 1)
+	_aim_shaft(_gaze, face, gaze, 3.6, 0.3 * p * dark * (1.0 - 0.7 * _s(6.5, 7.0)))
+	var flare := 1.0 - _k(T_WAKE, T_WAKE + 1.2) if t >= T_WAKE else 0.0
+	_eye_glow.visible = p > 0.05
+	_eye_glow.position = face
+	_eye_glow.scale = Vector3.ONE * (0.55 + flare * 1.2)
+	(_eye_glow.material_override as ShaderMaterial).set_shader_parameter("power", p * (0.35 + 0.4 * dark + flare))
+	if dark > 0.0:
+		_light(face + gaze.normalized() * 1.2 + Vector3(0, 0.35, 0), _cyan, 2.4 * p * dark, 4.0)
+		_light(face + gaze.normalized() * 0.6 + Vector3(0, 0.2, 0), _cyan, 0.35 * p * dark, 1.8)
+
+func _light_up() -> void:
+	var bay := 0.0
+	for i in 5:
+		var a := T_LAND + 0.35 + i * 0.28
+		var on := 0.0
+		if t >= a:
+			on = 1.0 if t > a + 0.15 or fmod(t * 30.0, 1.0) < 0.5 else 0.2
+		bay += on / 5.0
+		var sh := _shafts[i]
+		sh.visible = on > 0.0
+		(sh.material_override as ShaderMaterial).set_shader_parameter("power", 0.16 * on * (1.0 - _k(T_OUT, T_OUT + 0.6)))
+	var home := _s(T_OUT, T_OUT + 2.0)
+	var dim := 1.0 - 0.55 * _s(T_CHARGE + 0.3, T_CHARGE + 1.0) * (1.0 - _k(T_WAKE, T_WAKE + 0.05))
+	var level := lerpf(0.03 + 0.6 * bay * dim, 1.0, home)
+	var was := EnvLights.shown
+	var cool := Vector3(0.8, 0.9, 1.15).lerp(Vector3.ONE, maxf(bay, home))
+	RenderingServer.global_shader_parameter_set("room_light", Vector4(was.x * level * cool.x, was.y * level * cool.y, was.z * level * cool.z, was.w))
+	_key.light_energy = _key_was * lerpf(0.8 * bay * dim, 1.0, home)
+	_env.ambient_light_energy = _amb_was * lerpf(0.05 + 0.7 * bay * dim, 1.0, home)
+	var bake := t > T_LAND + 1.5
+	if bake != _baked and _map != null:
+		_baked = bake
+		_map.call("baked", bake)
+	_me.set_all("dusk", lerpf(0.04 + 0.9 * bay * lerpf(dim, 1.0, 0.5), 1.0, home))
+	_works.call("dim", lerpf(0.03 + 0.5 * bay * dim, 1.0, home), lerpf(1.2, 1.0, bay), bay)
+	if _claw.visible and t < T_LAND + 0.5:
+		_light(_claw.position + Vector3(0.3, 0.5, 0.8), Color(1, 0.3, 0.2), 1.0 * _k(T_CLAW - 0.5, T_CLAW), 3.5)
+	if _burst > 0.0:
+		_light(_burst_at, _burst_col, 5.0 * _burst, 7.0)
+	var stage := bay * (1.0 - home)
+	if stage > 0.0:
+		var c := Vector3(_x, DECK, 0)
+		_light(c + Vector3(1.8, 3.0, 2.6), Color(1.0, 0.88, 0.78), 2.4 * stage * dim, 7.0)
+		_light(c + Vector3(-1.6, 2.4, -1.2), Color(1.0, 0.5, 0.2), 3.0 * stage, 5.0)
+		_light(c + Vector3(-2.2, 1.4, 2.0), _cyan, 1.6 * stage, 6.0)
+		_light(Vector3(-4, 3.5, -3.5), AMBER, 3.5 * stage * dim, 12.0)
+	for i in _lights.size():
+		var l: Array = _lights[i]
+		var at: Vector3 = l[0]
+		var c: Color = l[1]
+		RenderingServer.global_shader_parameter_set("live_at%d" % i, Vector4(at.x, at.y, at.z, l[2]))
+		RenderingServer.global_shader_parameter_set("live_col%d" % i, Vector4(c.r, c.g, c.b, 0))
+	RenderingServer.global_shader_parameter_set("lamp_live", _lights.size())
+
+# --- camera ---
+
+func _orbit(c: Vector3, yaw: float, pitch: float, dist: float) -> Vector3:
+	return c + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+
+func _move_camera() -> void:
+	var h := _head.origin
+	var c := Vector3(_x, DECK + 1.0, 0)
+	var at := h
+	var eye := h
+	var fov := 38.0
+	var roll := 0.0
+	if t < 3.1:
+		# Slow push toward the waking face.
+		var k := _s(0.0, 3.1)
+		eye = _orbit(REST, 0.25 - k * 0.15, 0.08, lerpf(2.3, 1.45, k))
+		at = REST
+	elif t < 4.3:
+		# Over the shoulder, following the gaze left.
+		var k := _k(3.1, 4.3)
+		eye = REST + Vector3(0.5 - k * 0.2, 0.3, 1.5)
+		at = REST + Vector3(-1.1, -0.05, -0.4)
+		fov = 45.0
+	elif t < 5.4:
+		var k := _k(4.3, 5.4)
+		eye = REST + Vector3(-0.6 + k * 0.2, 0.6, 1.6)
+		at = REST + Vector3(1.1, -0.3, -0.7)
+		fov = 45.0
+	elif t < T_CLAW + 0.3:
+		var k := _s(5.4, T_CLAW + 0.3)
+		eye = _orbit(REST, -0.3 + k * 0.3, lerpf(0.05, -0.12, k), lerpf(1.5, 1.9, k))
+		at = REST + Vector3(0, 0.25 * _s(6.5, T_CLAW + 0.3), 0)
+	elif t < T_GRAB + 0.3:
+		# Low and wide as the claw comes down.
+		var k := _k(T_CLAW + 0.3, T_GRAB + 0.3)
+		eye = REST + Vector3(1.2 - k * 0.4, -0.2, 2.8 - k * 0.5)
+		at = REST + Vector3(0, lerpf(0.9, 0.35, _out(k)), 0)
+		fov = 45.0
+		roll = -0.08
+	elif t < T_LAND + 0.5:
+		var k := _s(T_GRAB + 0.3, T_LAND + 0.3)
+		at = h + Vector3(0, 0.15, 0)
+		eye = _orbit(at, lerpf(0.5, 0.6, k), lerpf(0.05, 0.3, k), lerpf(3.0, 2.8, k))
+		fov = 42.0
+		roll = 0.06 * sin(k * PI)
+	elif t < T_BUILD:
+		# Wide reveal of the line waking up.
+		var k := _s(T_LAND + 0.5, T_BUILD)
+		at = Vector3(_x + lerpf(3.0, 1.0, k), 1.8, -0.5)
+		eye = Vector3(_x + lerpf(7.5, 4.0, k), lerpf(1.3, 2.2, k), lerpf(5.5, 4.5, k))
+		fov = 50.0
+	elif t < T_CHARGE:
+		var i := clampi(int((t - T_BUILD) / STEP), 0, 4)
+		var k := _k(T_BUILD + i * STEP, T_BUILD + (i + 1) * STEP)
+		var punch := 1.0 - 0.07 * exp(-maxf(k * STEP - SEAT, 0.0) * 6.0) * float(k * STEP > SEAT)
+		match i:
+			0:
+				at = c.lerp(h, 0.45) + Vector3(0, 0.1, 0)
+				eye = _orbit(at, lerpf(0.6, 0.2, k), 0.08, 3.5 * punch)
+			1:
+				at = c + Vector3(0, 0.0, 0)
+				eye = _orbit(at, lerpf(-0.45, -0.1, k), -0.05, 4.0 * punch)
+				fov = 42.0
+				roll = 0.05
+			2:
+				at = c + Vector3(0, lerpf(-0.55, -0.35, k), 0.1)
+				eye = _orbit(at, lerpf(0.8, 0.45, k), 0.12, 2.8 * punch)
+				fov = 45.0
+				roll = -0.05
+			3:
+				at = c + Vector3(0, 0.3, 0)
+				eye = _orbit(at, lerpf(-0.3, 0.25, k), 0.18, 4.0 * punch)
+				fov = 42.0
+			4:
+				at = c + Vector3(-0.4, 0.3, 0)
+				eye = _orbit(at, lerpf(-0.35, -0.7, k), 0.05, 2.9 * punch)
+				roll = 0.04
+	elif t < T_WAKE:
+		var k := _k(T_CHARGE, T_WAKE)
+		at = (c + Vector3(0, 0.4, 0)).lerp(h, k * 0.7)
+		eye = _orbit(at, lerpf(0.6, 0.1, k), lerpf(0.0, 0.05, k), lerpf(5.0, 2.4, k * k))
+		fov = lerpf(40.0, 46.0, k)
+	elif t < T_WAKE + 1.05:
+		var k := _out(_k(T_WAKE, T_WAKE + 1.05))
+		at = c
+		eye = _orbit(at, lerpf(0.1, 0.35, k), -0.1, lerpf(2.2, 5.0, k))
+		fov = 45.0
+	elif t < T_TITLE:
+		var k := _k(T_WAKE + 1.05, T_TITLE)
+		at = c + Vector3(-0.5, 0.25, 0)
+		eye = _orbit(at, lerpf(0.1, -0.2, k), 0.0, 3.8)
+		fov = 40.0
+	else:
+		# Hero shot, then up and back to the game's own view.
+		var k := _k(T_TITLE, T_OUT)
+		var hero_at := Vector3(_x, lerpf(DECK, 0.0, _s(T_HOP, T_DOWN)) + 1.0, _step)
+		var yaw := lerpf(-0.7, -0.4, _out(k))
+		var pitch := lerpf(-0.1, -0.03, k)
+		var dist := lerpf(3.7, 4.1, k)
+		var side := Vector3(cos(yaw), 0, -sin(yaw))
+		var o := _k(T_OUT, T_END)
+		var e := o * o * (3.0 - 2.0 * o)
+		e = e * e * (3.0 - 2.0 * e) * 0.5 + e * 0.5
+		var game: Vector3 = _cam.get("follow_offset")
+		var g_off := game - Vector3(0, 1.15, 0)
+		var g_aim := LAND + Vector3(0, 1.15, 0)
+		var g_pitch := asin(g_off.y / g_off.length())
+		at = (hero_at + side * 1.0).lerp(g_aim, e)
+		eye = _orbit(at, lerpf(yaw, 0.0, e), lerpf(pitch, g_pitch, e), lerpf(dist, g_off.length(), e * e * (1.5 - 0.5 * e)))
+		fov = lerpf(40.0, _fov, e)
+		roll = 0.04 * (1.0 - e)
+	eye.y = maxf(eye.y, 0.25)
+	var b := Basis.looking_at(at - eye, Vector3.UP) * Basis(Vector3.BACK, roll)
+	if _shake > 0.0:
+		eye += (b.x * sin(t * 83.0) + b.y * sin(t * 71.0 + 1.0)) * _shake
+		b = b * Basis(Vector3.BACK, sin(t * 57.0) * _shake * 0.15)
+	_cam.global_transform = Transform3D(b, _w(eye))
+	_cam.fov = fov
+
+# --- overlay ---
+
+func _build_ui() -> void:
 	var layer := CanvasLayer.new()
-	layer.layer = 45
+	layer.layer = 30
 	add_child(layer)
-	_fade = ColorRect.new()
-	_fade.color = Color(0.0, 0.0, 0.0, 1.0)
-	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_fade)
-	for top: bool in [true, false]:
-		var bar := ColorRect.new()
-		bar.color = Color(0.0, 0.0, 0.0, 1.0)
-		bar.anchor_left = 0.0
-		bar.anchor_right = 1.0
-		bar.anchor_top = 0.0 if top else 0.88
-		bar.anchor_bottom = 0.12 if top else 1.0
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layer.add_child(bar)
-	_title = Label.new()
-	_title.text = "NETJACKER"
-	_title.visible = false
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_title.add_theme_font_override("font", Art.FONT_SLANT)
-	_title.add_theme_font_size_override("font_size", 64)
-	_title.add_theme_color_override("font_color", Art.GOLD)
-	layer.add_child(_title)
-	_skip = Label.new()
-	_skip.text = "ESC  SKIP"
-	_skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_skip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_skip.offset_top = -36.0
-	_skip.add_theme_font_override("font", Art.FONT_BOLD)
-	_skip.add_theme_font_size_override("font_size", 16)
-	_skip.add_theme_color_override("font_color", Art.DIM)
-	layer.add_child(_skip)
+	_ui = Control.new()
+	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.draw.connect(_paint_ui)
+	layer.add_child(_ui)
+	_logo = Art.icon(Art.LOGO, 0)
+	_logo.size = Vector2(560, 229)
+	_logo.pivot_offset = _logo.size * 0.5
+	_logo.modulate.a = 0.0
+	_ui.add_child(_logo)
+	_name = Art.title("J4CK ONLINE", 34, Art.PALE)
+	_name.size = Vector2(560, 50)
+	_name.modulate.a = 0.0
+	_ui.add_child(_name)
+	_status = Art.slant("", 20, Art.CYAN)
+	_ui.add_child(_status)
+	_skip = Art.label("TAP TO SKIP" if HudKey.touch else "ESC  SKIP", 15, Art.DIM, true)
+	_skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_skip.size = Vector2(200, 24)
+	_ui.add_child(_skip)
 
-func _box(size: Vector3, colour: Color) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	node.mesh = mesh
-	node.material_override = _paint(colour)
-	return node
+func _draw_ui() -> void:
+	var v := _ui.size
+	var bar := v.y * 0.09
+	_black = 1.0 - _s(0.3, T_ON)
+	_bars = 1.0 - _s(T_OUT + 0.8, T_END - 0.3)
+	_status.position = Vector2(48, v.y - bar - 44)
+	if _status.text != _typed:
+		_typed = _status.text
+		_typed_at = t
+	_status.visible_ratio = clampf((t - _typed_at) / 0.3, 0.0, 1.0)
+	_skip.position = Vector2(v.x - 232, v.y - bar * 0.5 - 12)
+	_skip.modulate.a = 0.7 * _s(1.0, 2.0) * _bars
+	var k := _k(T_TITLE, T_TITLE + 0.35)
+	var gone := _s(T_OUT + 0.2, T_OUT + 0.9)
+	var mid := Vector2(v.x * 0.71, v.y * 0.45)
+	_logo.position = mid - _logo.size * 0.5 + Vector2(gone * 80.0, 0)
+	_logo.scale = Vector2.ONE * lerpf(1.8, 1.0, _out(k)) * (1.0 + 0.04 * _k(T_TITLE, T_OUT))
+	_logo.modulate.a = k * (1.0 - gone)
+	_name.position = mid + Vector2(-280 - 40.0 * (1.0 - _out(_k(T_TITLE + 0.3, T_TITLE + 0.7))), 110)
+	_name.modulate.a = _k(T_TITLE + 0.3, T_TITLE + 0.6) * (1.0 - gone)
+	_ui.queue_redraw()
 
-func _paint(colour: Color) -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = colour
-	paint.roughness = 0.55
-	paint.metallic = 0.7
-	return paint
-
-func _wait(seconds: float) -> void:
-	var left := seconds
-	while left > 0.0 and not _stop:
-		await get_tree().process_frame
-		left -= get_process_delta_time()
+func _paint_ui() -> void:
+	var v := _ui.size
+	var bar := v.y * 0.09 * _bars
+	var shade := _logo.modulate.a
+	if shade > 0.0:
+		Art.fade(_ui, Vector2(v.x, 0), Vector2(-v.x * 0.6, v.y), Color(Art.INK, 0.6 * shade))
+	if _flash > 0.0:
+		_ui.draw_rect(Rect2(Vector2.ZERO, v), Color(_flash_col, _flash))
+	if _black > 0.0:
+		_ui.draw_rect(Rect2(Vector2.ZERO, v), Color(0, 0, 0, _black))
+	_ui.draw_rect(Rect2(0, 0, v.x, bar), Color.BLACK)
+	_ui.draw_rect(Rect2(0, v.y - bar, v.x, bar), Color.BLACK)

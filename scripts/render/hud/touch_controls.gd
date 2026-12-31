@@ -25,6 +25,8 @@ const ECHO: int = 800
 const MENU_BUTTON: float = 68.0
 
 var touch: bool = false
+## True while a cutscene has the controls.
+var held: bool = false
 
 var _player: Node3D
 var _hud: CanvasLayer
@@ -116,7 +118,7 @@ func _notification(what: int) -> void:
 		_fingers.clear()
 
 func _playing() -> bool:
-	return touch and _player.visible and not get_tree().paused
+	return touch and not held and _player.visible and not get_tree().paused
 
 ## Touches in the menus also arrive as mouse events, so the mouse only counts while no finger is in use.
 func _is_other_input(event: InputEvent) -> bool:

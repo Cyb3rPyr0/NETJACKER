@@ -101,32 +101,6 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 	_hold.advance(delta, speed > RUN_MIN_SPEED and not dashing and spider == null)
 	_trail.advance(delta, dashing, _hold.model())
 
-## Hides every part so the assembly line can fit them one by one.
-func bare() -> void:
-	if rig != null:
-		rig.bare()
-	if _hold != null and _hold.model() != null:
-		_hold.model().visible = false
-
-## Shows one frame part the assembly just fitted.
-func reveal_part(slot: String) -> void:
-	if rig != null:
-		rig.reveal(slot)
-
-## Puts the held weapon back after the assembly.
-func show_weapon() -> void:
-	if _hold != null and _hold.model() != null:
-		_hold.model().visible = true
-
-## World point of a skeleton bone, or the body if the bone is missing.
-func bone_point(bone_name: String) -> Vector3:
-	if _skeleton == null:
-		return global_position + Vector3(0.0, 1.2, 0.0)
-	var bone := _skeleton.find_bone(bone_name)
-	if bone < 0:
-		return global_position + Vector3(0.0, 1.2, 0.0)
-	return _skeleton.to_global(_skeleton.get_bone_global_pose(bone).origin)
-
 ## Swaps one robot part. See robot/robot_rig.gd.
 func fit_part(slot: String, id: String, side: String = "") -> bool:
 	if rig == null or not rig.fit(slot, id, side):
