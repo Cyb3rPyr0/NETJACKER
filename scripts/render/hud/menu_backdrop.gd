@@ -13,12 +13,14 @@ const ASIDE := Vector2(0.62, 0.88)
 const ASIDE_SIZE := 0.84
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
-const STEEL := Color(0.07, 0.09, 0.10)
-const WELL := Color(0.035, 0.045, 0.05)
+## Same pink as the NETJACKER logo type.
+const LOGO_PINK := Color(239.0 / 255.0, 0.0, 145.0 / 255.0)
+const STEEL := Color(0.16, 0.04, 0.12)
+const WELL := Color(0.07, 0.015, 0.05)
 const COPPER := Color(0.78, 0.48, 0.22)
 const AMBER := Color(0.95, 0.74, 0.34)
 const MINT := Color(0.42, 0.90, 0.74)
-const RIM := Color(0.22, 0.28, 0.30)
+const RIM := Color(0.42, 0.10, 0.28)
 
 ## Dims the scene while a sub page is open.
 var dim := false:
@@ -161,29 +163,57 @@ func _draw_bay() -> void:
 	var w := size.x
 	var h := size.y
 	_city.draw_rect(Rect2(Vector2.ZERO, size), WELL)
-	# Housing plates with a seam every few tiles.
-	for y in range(0, int(h), 48):
-		var tone := STEEL.lerp(Color(0.11, 0.14, 0.15), 0.15 if (y / 48) % 2 == 0 else 0.0)
-		_city.draw_rect(Rect2(0, y, w, 48), tone)
-		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(RIM, 0.35), 1.0)
-	for x in range(0, int(w), 96):
-		_city.draw_line(Vector2(x, 0), Vector2(x, h), Color(RIM, 0.18), 1.0)
+	_draw_walls()
 	_draw_looms()
 	var hub := _socket()
 	var k := h / 720.0 * _scale
 	# Recessed well the robot stands in.
-	_city.draw_circle(hub + Vector2(0, 86 * k), 210 * k, Color(0.02, 0.025, 0.028))
-	_city.draw_arc(hub + Vector2(0, 86 * k), 210 * k, 0, TAU, 72, Color(RIM, 0.8), 10.0, true)
+	_city.draw_circle(hub + Vector2(0, 86 * k), 210 * k, Color(0.05, 0.01, 0.035))
+	_city.draw_arc(hub + Vector2(0, 86 * k), 210 * k, 0, TAU, 72, Color(LOGO_PINK, 0.7), 10.0, true)
 	_city.draw_arc(hub + Vector2(0, 86 * k), 188 * k, 0, TAU, 72, Color(COPPER, 0.55), 4.0, true)
 	# Floor grating under the collar.
 	var floor_y := h * 0.78
-	_city.draw_rect(Rect2(0, floor_y, w, h - floor_y), Color(0.05, 0.06, 0.065))
+	_city.draw_rect(Rect2(0, floor_y, w, h - floor_y), Color(0.08, 0.02, 0.055))
 	for i in 18:
 		var y := floor_y + i * 10.0
-		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(RIM, 0.22), 1.0)
+		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(LOGO_PINK, 0.18), 1.0)
 	for x in range(0, int(w), 28):
-		_city.draw_line(Vector2(x, floor_y), Vector2(x, h), Color(0.02, 0.025, 0.03, 0.5), 2.0)
-	_halo(_city, hub, Vector2(280, 240) * k, Color(MINT, 0.12))
+		_city.draw_line(Vector2(x, floor_y), Vector2(x, h), Color(0.04, 0.01, 0.03, 0.55), 2.0)
+	_halo(_city, hub, Vector2(280, 240) * k, Color(LOGO_PINK, 0.16))
+
+func _draw_walls() -> void:
+	var w := size.x
+	var h := size.y
+	var cols := 8
+	var rows := 6
+	var pw := w / float(cols)
+	var ph := h / float(rows)
+	for row in rows:
+		for col in cols:
+			var plate := Rect2(col * pw + 3.0, row * ph + 3.0, pw - 6.0, ph - 6.0)
+			var lift := 0.04 if (row + col) % 2 == 0 else 0.0
+			_city.draw_rect(plate, STEEL.lerp(LOGO_PINK, 0.10 + lift))
+			_city.draw_rect(plate, Color(LOGO_PINK, 0.28), false, 1.5)
+			_city.draw_rect(plate.grow(-5.0), Color(WELL, 0.35), false, 1.0)
+			for corner: Vector2 in [plate.position + Vector2(7, 7), Vector2(plate.end.x - 7, plate.position.y + 7), Vector2(plate.position.x + 7, plate.end.y - 7), plate.end - Vector2(7, 7)]:
+				_city.draw_circle(corner, 2.2, Color(LOGO_PINK, 0.7))
+			# Alternate plates carry a vent, a conduit stub, or a status lamp.
+			var kind := (row * 3 + col) % 4
+			if kind == 0:
+				for i in 5:
+					var vy := plate.position.y + 16.0 + i * 7.0
+					_city.draw_line(Vector2(plate.position.x + 16, vy), Vector2(plate.end.x - 16, vy), Color(LOGO_PINK, 0.22), 2.0)
+			elif kind == 1:
+				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 8), Color(0.05, 0.01, 0.04))
+				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 2), Color(LOGO_PINK, 0.55))
+			elif kind == 2:
+				_city.draw_circle(plate.get_center(), 7.0, Color(0.04, 0.01, 0.03))
+				_city.draw_arc(plate.get_center(), 7.0, 0, TAU, 16, Color(LOGO_PINK, 0.65), 1.5, true)
+				_city.draw_circle(plate.get_center(), 2.4, Color(LOGO_PINK, 0.9))
+	# Horizontal cable trays across the housing.
+	for y in [h * 0.18, h * 0.46, h * 0.72]:
+		_city.draw_rect(Rect2(0, y, w, 7), Color(0.06, 0.015, 0.045))
+		_city.draw_rect(Rect2(0, y + 2, w, 2), Color(LOGO_PINK, 0.45))
 
 func _draw_looms() -> void:
 	var w := size.x
@@ -191,12 +221,12 @@ func _draw_looms() -> void:
 	# Cable trunks bolted to the housing, left and right of the jack.
 	for side in [0, 1]:
 		var x := 18.0 if side == 0 else w - 34.0
-		_city.draw_rect(Rect2(x, 0, 16, h), Color(0.04, 0.05, 0.055))
-		_city.draw_rect(Rect2(x + 4, 0, 3, h), Color(COPPER, 0.35))
-		_city.draw_rect(Rect2(x + 9, 0, 3, h), Color(MINT, 0.18))
+		_city.draw_rect(Rect2(x, 0, 16, h), Color(0.05, 0.01, 0.035))
+		_city.draw_rect(Rect2(x + 4, 0, 3, h), Color(COPPER, 0.4))
+		_city.draw_rect(Rect2(x + 9, 0, 3, h), Color(LOGO_PINK, 0.45))
 		for y in range(36, int(h), 70):
-			_city.draw_rect(Rect2(x - 4, y, 24, 8), Color(0.16, 0.18, 0.19))
-			_city.draw_circle(Vector2(x + 8, y + 4), 2.2, Color(AMBER, 0.7))
+			_city.draw_rect(Rect2(x - 4, y, 24, 8), Color(0.18, 0.04, 0.12))
+			_city.draw_circle(Vector2(x + 8, y + 4), 2.2, Color(LOGO_PINK, 0.9))
 
 func _draw_live() -> void:
 	var h := size.y
@@ -240,8 +270,8 @@ func _draw_live() -> void:
 	_live.draw_polyline(braid, Color(COPPER, 0.9), 4.0, true)
 	# Machine-vision scan across the housing.
 	var scan := fmod(t * 0.22, 1.0) * h
-	_live.draw_rect(Rect2(0, scan, size.x, 2), Color(MINT, 0.18))
-	_live.draw_rect(Rect2(0, scan + 2, size.x, 18), Color(MINT, 0.04))
+	_live.draw_rect(Rect2(0, scan, size.x, 2), Color(LOGO_PINK, 0.22))
+	_live.draw_rect(Rect2(0, scan + 2, size.x, 18), Color(LOGO_PINK, 0.05))
 	# A few contact sparks rising off the collar.
 	for i in 10:
 		var life := fmod(t * 0.35 + i * 0.17, 1.0)
