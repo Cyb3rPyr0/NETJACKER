@@ -27,6 +27,8 @@ var _detail_text: Label
 var _cells: Array[Control] = []
 var _active: VBoxContainer
 var _pad: PanelContainer
+var _hover_name: Label
+var _hover_text: Label
 var _worn: Dictionary = {}
 var _past := false
 var _painted := 0
@@ -203,7 +205,7 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
 		_detail(chips[-1] if not chips.is_empty() else owned[0])
-	_pad.offset_bottom = -(52.0 + 18.0 * maxf(owned.size(), 1))
+	_pad.offset_bottom = -168.0
 	_show_active(owned)
 
 ## Active chips and pulse cybernetics, pinned to the bottom of the sheet.
@@ -222,11 +224,46 @@ func _show_active(owned: Array[Resource]) -> void:
 	var head := Art.section("ACTIVE", 17)
 	head.custom_minimum_size.y = 26
 	_active.add_child(head)
+	_hover_name = Art.slant("", 15, Art.GOLD)
+	_hover_text = _wrapped("")
+	_hover_text.custom_minimum_size = Vector2(360, 36)
+	_active.add_child(_hover_name)
+	_active.add_child(_hover_text)
 	if owned.is_empty():
 		_active.add_child(Art.label("No chips or pulse cybernetics.", 14, Art.DIM))
 		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	_active.add_child(row)
 	for item in owned:
-		_active.add_child(Art.label(str(item.get("display_name")).to_upper(), 14, Art.PALE, true))
+		row.add_child(_active_icon(item))
+	_hover(owned[0])
+
+func _active_icon(item: Resource) -> Button:
+	var cell := Button.new()
+	cell.flat = true
+	cell.custom_minimum_size = Vector2(42, 42)
+	cell.mouse_filter = Control.MOUSE_FILTER_STOP
+	for state in ["normal", "hover", "pressed", "focus"]:
+		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var icon := ItemView.new(Vector2i(63, 63), true)
+	icon.show_item(item)
+	icon.position = Vector2.ZERO
+	icon.size = Vector2(42, 42)
+	cell.add_child(icon)
+	_icons["active:" + item.resource_path] = icon
+	cell.mouse_entered.connect(_hover.bind(item))
+	cell.focus_entered.connect(_hover.bind(item))
+	cell.draw.connect(func() -> void:
+		Art.ring(cell, Art.cut(Rect2(1, 1, 40, 40), 8), Color(Art.CYAN, 0.55), 1.5))
+	return cell
+
+func _hover(item: Resource) -> void:
+	if _hover_name == null or item == null:
+		return
+	_hover_name.text = str(item.get("display_name")).to_upper()
+	_hover_text.text = str(item.get("description"))
 
 func _empty_slot(text: String) -> Control:
 	var cell := Control.new()
