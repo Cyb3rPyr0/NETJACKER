@@ -393,14 +393,15 @@ func _mod_cell(row: Control, path: String) -> void:
 			if not _baking:
 				_bake.call_deferred()
 	if not touch:
-		cell.focus_entered.connect(_pick.bind(path))
-		cell.mouse_entered.connect(cell.grab_focus)
+		cell.focus_entered.connect(func() -> void:
+			# A pointer selects on click. Hover must not steal the part about to be bought.
+			if not _mouse:
+				_pick(path))
 	cell.pressed.connect(func() -> void:
-		# Pressing the chosen part fits or removes it. Buying with a pointer takes the button below.
-		if path == _focus and (_owned(path) or not (_mouse or touch)):
-			_use_mod(path)
-		else:
-			_pick(path))
+		_pick(path)
+		# Pressing the chosen owned part again fits or removes it. Buying with a pointer takes the button below.
+		if _owned(path) and not _mouse and not touch:
+			_use_mod(path))
 	row.add_child(cell)
 	_cells[path] = cell
 
