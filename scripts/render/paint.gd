@@ -67,3 +67,23 @@ static func weapon(id: String, tones: Dictionary) -> Dictionary:
 		for key in LIT:
 			out[key] = flat(mine.light)
 	return out
+
+static var _shot_hex := ""
+static var _shot := Color.WHITE
+
+## True once the player has picked a light colour for weapons.
+static func dyed() -> bool:
+	return chosen("weapon").has("light")
+
+## The colour of what a weapon fires: the light picked at the weapons bench, or the weapon's own.
+static func shot(own: Color) -> Color:
+	var hex := str(chosen("weapon").get("light", ""))
+	if hex == "":
+		return own
+	if hex != _shot_hex:
+		_shot_hex = hex
+		_shot = Color(hex)
+		# Shots must stay visible, however dark the pick.
+		if _shot.v < 0.7:
+			_shot = Color.from_hsv(_shot.h, _shot.s, 0.7)
+	return _shot

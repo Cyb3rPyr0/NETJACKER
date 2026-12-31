@@ -89,7 +89,7 @@ func _build() -> void:
 	var look: Array = LOOKS.get(kind, ["", 1.0, Color.WHITE])
 	if kind == "snack":
 		look = [SNACKS[snack][0], SNACK_SIZE, SNACKS[snack][1]]
-	colour = look[2]
+	colour = look[2] if kind == "snack" else Glow.Paint.shot(look[2])
 	if look[0] != "":
 		_model = Kit.make(_look, look[0], colour, look[1])
 	match kind:
@@ -100,7 +100,7 @@ func _build() -> void:
 			_look.add_child(_model)
 			Glow.glow(_model, Glow.PLASMA, colour, 2.6)
 			Fx.glow(_model, Fx.HALO, colour, 3.2)
-			Fx.bit(_model, "ball", Vector3.ONE * 0.6, Color(1.0, 0.85, 1.0))
+			Fx.bit(_model, "ball", Vector3.ONE * 0.6, colour.lightened(0.8) if Glow.Paint.dyed() else Color(1.0, 0.85, 1.0))
 			_tail = Glow.trail(_look, Glow.HELIX, colour, 1.4, 3.0)
 		"snack":
 			if K.alive(target):
@@ -115,7 +115,7 @@ func _build() -> void:
 			_flight = clampf(K.off(_start, goal).length() / speed, 0.3, 0.9)
 			Glow.glow(_look, Glow.PLASMA, colour, 0.9)
 		"harpoon":
-			_rope = Fx.beam(self, Fx.TETHER, Color(0.85, 0.7, 0.4), 0.4, 1.0, Vector3.ZERO, true)
+			_rope = Fx.beam(self, Fx.TETHER, Glow.Paint.shot(Color(0.85, 0.7, 0.4)), 0.4, 1.0, Vector3.ZERO, true)
 			_rope.top_level = true
 			_rope.visible = false
 		_:

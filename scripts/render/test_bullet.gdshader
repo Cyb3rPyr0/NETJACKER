@@ -5,6 +5,7 @@ render_mode world_vertex_coords, unshaded, blend_premul_alpha, cull_disabled, de
 
 uniform vec3 core_color : source_color = vec3(0.9, 1.0, 1.0);
 uniform vec3 body_color : source_color = vec3(0.12, 0.72, 0.86);
+uniform vec3 twist_color : source_color = vec3(0.8, 0.5, 1.0);
 uniform vec3 ink_color : source_color = vec3(0.012, 0.012, 0.031);
 // 0 pistol, 1 smg, 2 rifle, 3 heavy, 4 pellet.
 uniform int kind = 0;
@@ -93,7 +94,7 @@ void fragment() {
 	}
 	if (twist == 1 && back > 0.1) {
 		float s = sin(back * 8.0 - t * 40.0) * r * 1.8 * k;
-		if (min(abs(x - s), abs(x + s)) < 0.022) { solid = k; c = vec3(0.8, 0.5, 1.0) * solid; }
+		if (min(abs(x - s), abs(x + s)) < 0.022) { solid = k; c = twist_color * solid; }
 	}
 	if (twist == 2 && back > 0.1 && back < 0.6) {
 		float v = abs(ax - fract(back * 4.0) * 0.25 - r);
