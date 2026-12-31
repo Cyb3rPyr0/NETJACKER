@@ -88,7 +88,7 @@ func open(assembly := false) -> void:
 	_focus = str(Run.records.fitted.get("hat", DEFAULT + "hat")) if assembly else Run.records.loadout
 	_said = ""
 	_guns = [load(Records.PISTOL)]
-	for w in POOL.weapons:
+	for w in POOL.all_weapons():
 		if w != null and not _guns.has(w):
 			_guns.append(w)
 	_gun_at = maxi(_guns.find(Run.records.start_weapon()), 0)

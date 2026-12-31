@@ -52,6 +52,7 @@ const HOLDS: Dictionary = {
 	"halberd": {"muzzle": Vector3(0.0, 0.0, -1.15), "support": Vector3(0.0, 0.0, -0.28), "back": 0.28, "blade": true, "aim": Vector3(-0.16, -0.2, 0.08), "chest_aim": -50.0, "carry": Vector3(-0.16, -0.26, 0.14), "carry_turn": Vector3(18.0, 16.0, 0.0), "chest_carry": -30.0},
 	"kunai": {"muzzle": Vector3(0.0, 0.0, -0.32), "back": 0.1, "aim": Vector3(-0.16, -0.04, 0.4), "chest_aim": 12.0, "carry": Vector3(-0.2, -0.22, 0.26), "carry_turn": Vector3(-10.0, 8.0, 0.0), "chest_carry": 0.0},
 	"machete": {"muzzle": Vector3(0.0, 0.02, -0.55), "back": 0.14, "blade": true, "aim": Vector3(-0.16, -0.24, 0.3), "chest_aim": 4.0, "carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0, "run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0)},
+	"energy_blade": {"muzzle": Vector3(0.0, 0.0, -1.05), "back": 0.16, "blade": true, "aim": Vector3(-0.16, -0.24, 0.30), "chest_aim": 4.0, "carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0, "run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0)},
 }
 
 const TONES: Dictionary = {

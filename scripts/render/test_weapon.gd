@@ -28,11 +28,11 @@ const SOUNDS: Dictionary = {
 	"mac10": ["shot-smg", -9.0, 1.0], "dual_mac10s": ["shot-dual-smg", -10.0, 1.0], "mp5": ["shot-mp5", -8.0, 1.0],
 	"revolver": ["shot-revolver", -4.0, 1.0], "desert_eagle": ["shot-eagle", -4.0, 1.0],
 	"shotgun": ["shot-shotgun", -3.0, 1.0],
-	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "beam_saber": ["swing-energy", -6.0, 1.0],
+	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "beam_saber": ["swing-energy", -6.0, 1.0], "energy_blade": ["swing-energy", -6.0, 1.0],
 	"machete": ["swing-katana", -5.0, 0.9], "halberd": ["thrust-spear", -6.0, 1.0], "kunai": ["throw-chakram", -7.0, 1.15],
 	"carbine": ["shot-rifle", -5.0, 1.05], "sawed_off": ["shot-shotgun", -3.0, 1.1],
 }
-const HITS: Dictionary = {"battleaxe": "hit-axe", "beam_saber": "hit-energy", "machete": "hit-blade", "halberd": "hit-spear"}
+const HITS: Dictionary = {"battleaxe": "hit-axe", "beam_saber": "hit-energy", "energy_blade": "hit-energy", "machete": "hit-blade", "halberd": "hit-spear"}
 ## Reload sounds of their own: rl-<name>-out as it starts and rl-<name>-in as it ends.
 const RELOADS: Dictionary = {
 	"railgun": "energy", "arc_caster": "energy", "plasma_cannon": "energy", "smart_smg": "energy",
@@ -272,7 +272,7 @@ func _swing(aim: Vector2) -> void:
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult
 	ammo_changed.emit(ammo, _capacity())
 	var tint := Color(0, 0, 0, 0)
-	if _weapon_id() == "beam_saber":
+	if _weapon_id() == "beam_saber" or _weapon_id() == "energy_blade":
 		tint = ShotFx.Paint.shot(Color("1fb8da"))
 		tint.a = 1.0
 	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach, tint)
