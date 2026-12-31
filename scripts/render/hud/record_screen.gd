@@ -193,7 +193,6 @@ func _bare(size_of: Vector2) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = size_of
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
