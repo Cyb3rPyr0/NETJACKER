@@ -18,14 +18,16 @@ var _focus_key := ""
 func _records() -> Records:
 	return Run.records
 
-## End of a run. Closing it goes back to the lobby.
+## End of a run. The default way on is a new run. Closing it goes back to the lobby.
+signal again
+
 func open_summary(record: Dictionary) -> void:
 	_ending = true
 	_pick = int(record.id)
 	_pad = -1
 	_choosing = false
 	_sure = false
-	_focus_key = "go"
+	_focus_key = "again"
 	_open(1.0)
 	_build()
 
@@ -209,38 +211,57 @@ func _actions() -> void:
 			pads.add_child(b)
 			buttons["pad%d" % i] = b
 		_focus_key = "pad%d" % (on if on >= 0 else maxi(r.free_pad(), 0))
-	var bar := _row(_side, 6, true)
 	if _ending:
-		buttons["keep"] = _button("SAVED TO ARCHIVE" if kept else "SAVE RUN", _toggle_keep, 22)
+		# New run is the big lit choice. Lobby is the quiet way out.
+		var stack := _col(_side, 2)
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		buttons["keep"] = _button("SAVED TO ARCHIVE" if kept else "SAVE RUN", _toggle_keep, 16)
+		buttons["keep"].custom_minimum_size = Vector2(220, 32)
 		buttons["keep"].disabled = kept or blocked
+		buttons["keep"].add_theme_color_override("font_color", Color(Art.DIM, 0.7))
 		if kept:
 			buttons["keep"].add_theme_color_override("font_disabled_color", GOOD)
-		buttons["go"] = _button("BACK TO LOBBY", leave, 26)
-		bar.add_child(buttons["keep"])
-		bar.add_child(buttons["go"])
-	else:
-		if _pad >= 0:
-			if on == _pad:
-				buttons["show"] = _small("TAKE OFF SHOW", _clear_pad)
-			else:
-				buttons["show"] = _small("SHOW HERE", _show.bind(_pad))
-				buttons["show"].disabled = blocked
+		buttons["again"] = _button("START NEW RUN", _start_again, 30, 420)
+		buttons["again"].custom_minimum_size = Vector2(420, 58 if touch else 52)
+		buttons["again"].add_theme_color_override("font_color", Art.GOLD)
+		buttons["again"].add_theme_color_override("font_hover_color", Art.PALE)
+		buttons["again"].add_theme_color_override("font_focus_color", Art.PALE)
+		buttons["go"] = _button("BACK TO LOBBY", leave, 16, 220)
+		buttons["go"].custom_minimum_size = Vector2(220, 32)
+		buttons["go"].add_theme_color_override("font_color", Color(Art.DIM, 0.55))
+		stack.add_child(buttons["keep"])
+		stack.add_child(buttons["again"])
+		stack.add_child(buttons["go"])
+		var target: Button = buttons.get(_focus_key, buttons["again"])
+		if target == null or target.disabled:
+			target = buttons["again"]
+		_focus_key = ""
+		if not target.has_focus():
+			target.grab_focus()
+		return
+	var bar := _row(_side, 6, true)
+	if _pad >= 0:
+		if on == _pad:
+			buttons["show"] = _small("TAKE OFF SHOW", _clear_pad)
 		else:
-			buttons["show"] = _small("CANCEL" if _choosing else ("MOVE" if on >= 0 else "SHOWCASE"), _choose)
+			buttons["show"] = _small("SHOW HERE", _show.bind(_pad))
 			buttons["show"].disabled = blocked
-		bar.add_child(buttons["show"])
-		if on >= 0 and _pad < 0 and not _choosing:
-			buttons["hide"] = _small("HIDE", _hide)
-			bar.add_child(buttons["hide"])
-		var gone := kept and not r.recent.has(_pick)
-		buttons["keep"] = _small(("DELETE?" if _sure else ("REMOVE" if kept else "SAVE")), _toggle_keep)
-		buttons["keep"].disabled = blocked
-		if _sure and gone:
-			buttons["keep"].add_theme_color_override("font_focus_color", Art.PINK)
-			buttons["keep"].add_theme_color_override("font_hover_color", Art.PINK)
-		bar.add_child(buttons["keep"])
-		buttons["go"] = _small("BACK", leave)
-		bar.add_child(buttons["go"])
+	else:
+		buttons["show"] = _small("CANCEL" if _choosing else ("MOVE" if on >= 0 else "SHOWCASE"), _choose)
+		buttons["show"].disabled = blocked
+	bar.add_child(buttons["show"])
+	if on >= 0 and _pad < 0 and not _choosing:
+		buttons["hide"] = _small("HIDE", _hide)
+		bar.add_child(buttons["hide"])
+	var gone := kept and not r.recent.has(_pick)
+	buttons["keep"] = _small(("DELETE?" if _sure else ("REMOVE" if kept else "SAVE")), _toggle_keep)
+	buttons["keep"].disabled = blocked
+	if _sure and gone:
+		buttons["keep"].add_theme_color_override("font_focus_color", Art.PINK)
+		buttons["keep"].add_theme_color_override("font_hover_color", Art.PINK)
+	bar.add_child(buttons["keep"])
+	buttons["go"] = _small("BACK", leave)
+	bar.add_child(buttons["go"])
 	var target: Button = buttons.get(_focus_key)
 	if target == null or target.disabled:
 		target = buttons["go"] if _ending else _entries.get(_pick, buttons["go"])
@@ -255,6 +276,10 @@ func _small(text: String, callback: Callable) -> Button:
 	b.pressed.connect(func() -> void: Sfx.play(self, Sfx.MENU, "MenuSfx"))
 	b.pressed.connect(callback)
 	return b
+
+func _start_again() -> void:
+	again.emit()
+	leave()
 
 func _toggle_keep() -> void:
 	var r := _records()

@@ -205,6 +205,7 @@ func _ready() -> void:
 	_archive.name = "Archive"
 	add_child(_archive)
 	_archive.closed.connect(_on_archive_closed)
+	_archive.again.connect(_on_archive_again)
 	_armoury = ArmouryScreen.new()
 	_armoury.name = "Armoury"
 	_armoury.player = _player
@@ -1920,6 +1921,10 @@ func _update_stands() -> void:
 			best = stand
 	var pressed: bool = Input.is_action_just_pressed("interact")
 	stand_in_reach = not best.is_empty()
+	for stand in _stands:
+		var shown: Node = stand.get("node")
+		if shown != null and is_instance_valid(shown) and shown.has_method("set_ready"):
+			shown.call("set_ready", stand == best and not bool(shown.get("sold")))
 	_touch.clear_offer()
 	_sync_reroll()
 	if str(best.get("kind", "")) != "merchant":
@@ -2396,11 +2401,41 @@ func _show_ending() -> void:
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
 	_archive.open_summary(_ended)
 
+var _again := false
+
+func _on_archive_again() -> void:
+	_again = true
+
 func _on_archive_closed() -> void:
 	_on_popup_closed()
+	if _again and not _ended.is_empty() and not _on_main_menu:
+		_again = false
+		_restart_run()
+		return
+	_again = false
 	if not _ended.is_empty() and not _on_main_menu:
 		_pause.call("set_allow_pause", true)
 		_enter_lounge()
+
+## Skip the lobby. After a death the next thing is another run.
+func _restart_run() -> void:
+	_ended = {}
+	_death_left = -1.0
+	_locked = false
+	_layout = null
+	_state.clear()
+	_drop_debris()
+	_cleared.clear()
+	_visited.clear()
+	_kinds.clear()
+	Run.reset()
+	_player.call("revive")
+	_wear({})
+	_player.set("foe_extra", 0.0)
+	_player.set("_foe_owed", 0.0)
+	$Hud.hide_summary()
+	_pause.call("set_allow_pause", true)
+	_start_floor(true)
 
 
 func _flash(text: String) -> void:
