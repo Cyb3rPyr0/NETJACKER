@@ -63,11 +63,11 @@ const SOFT_BANG: float = -7.0
 ## The lock turns for this long before the door moves.
 const UNLOCK_TIME: float = 0.34
 const UNLOCK_RANGE: float = 1.6
-const GUIDE_REACH: float = 1.4
-const GUIDE_WIDTH: float = 1.2
+const GUIDE_REACH: float = 1.8
+const GUIDE_WIDTH: float = 1.6
 const GUIDE_SPEED: float = 4.5
 ## How far inside a door's point the player has stepped into its threshold. Walls stop feet 0.82 m inside it.
-const DOOR_STEP: float = 0.35
+const DOOR_STEP: float = 0.55
 ## An open door hangs this far up, clear of the doorway.
 const DOOR_LIFT: float = 2.12
 const BOSS_REACH: float = 7.0
@@ -311,7 +311,7 @@ func _on_menu_boss(biome: String) -> void:
 	Run.set_run_seed(_run_seed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed
-	_layout = FloorGeneratorScript.generate(rng)
+	_layout = FloorGeneratorScript.generate(rng, true)
 	_floors_done = [_biome]
 	_read_layout()
 	Run.reset()
@@ -536,7 +536,7 @@ func _start_floor(load_first: bool = false) -> void:
 	Run.set_run_seed(_run_seed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed
-	_layout = FloorGeneratorScript.generate(rng)
+	_layout = FloorGeneratorScript.generate(rng, true)
 	var pick := RandomNumberGenerator.new()
 	pick.seed = _run_seed + 17
 	var biomes: Array[String] = _all_floors()
@@ -629,7 +629,7 @@ func _next_floor(load_first: bool = false) -> void:
 	_floors_done.append(_biome)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed + _floors_done.size() * 7919
-	_layout = FloorGeneratorScript.generate(rng)
+	_layout = FloorGeneratorScript.generate(rng, false)
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
 	_play_floor_music()
@@ -649,7 +649,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_wipe_content()
 	EnvRoom.clear(self)
 	_doors.clear()
-	_grace = 0.45
+	_grace = 1.0
 	var spec: Dictionary = _room_spec(_cell)
 	var built: Dictionary = Factory.build(self) if _lesson >= 0 else EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_blocked.assign(built.blocked)
@@ -663,8 +663,10 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 		_player.global_position = _middle
 	else:
 		var inward: Vector3 = -entry.outward
-		_player.global_position = entry.at + inward * 1.8
+		_player.global_position = entry.at + inward * 2.4
 		_player.global_position.y = 0.0
+	$Camera.call("_snap")
+	_player.set("safe", true)
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
 	if not _visited.has(_cell):
@@ -780,7 +782,7 @@ func _seed_for(cell: Vector2i) -> int:
 	return 1
 
 func _room_has_fight() -> bool:
-	if _cell == _layout.start_cell:
+	if _lesson >= 0:
 		return false
 	var kind: String = _kind_for(_cell)
 	return not kind in ["item", "shop", "cache", "curse", "challenge"]
@@ -929,6 +931,7 @@ func _spawn_boss() -> void:
 	adopt_enemy(enemy)
 	enemy.connect("health_changed", _on_boss_health)
 	$Hud.call("name_boss", enemy.get("title"))
+	_flash(str(enemy.get("title")).to_upper())
 	if not BossIntro.SHOWS.has(id):
 		Sfx.later(self, 0.3, "boss-intro", -3.0)
 	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
@@ -1063,6 +1066,8 @@ func _physics_process(delta: float) -> void:
 	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
+	if _grace <= 0.0 and not _in_lounge and bool(_player.get("safe")):
+		_player.set("safe", false)
 	if _locked and _enemies_down() and (_challenge == null or _challenge.call("step", delta)):
 		_locked = false
 		_cleared[_cell] = true
@@ -2418,6 +2423,8 @@ func _end_run(won: bool, extracted: bool = false) -> void:
 	var coin := Run.netcoin
 	if coin > 0:
 		title += "\nNETCOIN %s %d" % ["KEPT" if safe else "LOST", coin]
+	if Run.stats.active and float(Run.stats.run.get("shots", 0.0)) <= 0.0:
+		title += "\nNO SHOTS OR SWINGS"
 	$Hud.show_summary(title)
 	if not Run.stats.active:
 		return

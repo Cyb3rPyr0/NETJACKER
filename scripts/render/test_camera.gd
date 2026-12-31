@@ -107,7 +107,7 @@ func _snap() -> void:
 	if _watch > 0.0:
 		var w := smoothstep(0.0, 1.0, _watch)
 		focus += ((_watch_at - focus) * 0.3).limit_length(4.0) * w
-		offset *= 1.0 + 0.25 * w
+		offset *= 1.0 + 0.5 * w
 	if _frame_weight > 0.0:
 		var eased: float = _frame_weight * _frame_weight * (3.0 - 2.0 * _frame_weight)
 		focus = focus.lerp(_frame_point, eased)

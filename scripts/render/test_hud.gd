@@ -44,6 +44,7 @@ var _dodge_max: int = 1
 var _dodge_progress: float = 1.0
 var _ammo: int = 7
 var _mag: int = 7
+var _melee_reach: float = 0.0
 var _reloading: bool = false
 var _reload_duration: float = 1.0
 var _reload_elapsed: float = 0.0
@@ -257,10 +258,11 @@ func show_summary(text: String) -> void:
 		row.queue_free()
 	for line in text.split("\n").slice(1):
 		var gap := line.rfind(" ")
-		var what := Art.label(line.left(gap) if gap > 0 else line, 20, Art.DIM, true)
+		var numbered := gap > 0 and line.substr(gap + 1).is_valid_int()
+		var what := Art.label(line.left(gap) if numbered else line, 20, Art.DIM, true)
 		what.custom_minimum_size.x = 200
 		_summary_rows.add_child(what)
-		var figure := Art.slant(line.substr(gap + 1) if gap > 0 else "", 24)
+		var figure := Art.slant(line.substr(gap + 1) if numbered else "", 24)
 		figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		figure.custom_minimum_size.x = 90
 		_summary_rows.add_child(figure)
@@ -355,6 +357,10 @@ func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_build()
 	_weapon_label.text = display_name.to_upper()
 	var id: String = Models.model_id(weapon_id)
+	var data: Resource = load("res://data/weapons/%s.tres" % id)
+	_melee_reach = 0.0
+	if data != null and bool(data.get("melee")):
+		_melee_reach = preload("res://scripts/render/world_scale.gd").metres(float(data.get("bullet_range")))
 	var icon := "res://assets/ui/hud/gun_%s.png" % id
 	_gun.texture = GUNS[id] if GUNS.has(id) else (load(icon) if ResourceLoader.exists(icon) else null)
 	# Custom colours need the model itself. So does a gun with no flat icon.
@@ -717,7 +723,7 @@ func _refresh() -> void:
 	_ammo_row.visible = _mag > 0
 	_ammo_row.show_rounds(_ammo, _mag)
 	if _mag <= 0:
-		_ammo_label.text = "MELEE"
+		_ammo_label.text = "MELEE  %.1fm" % _melee_reach
 	else:
 		_ammo_label.text = "RELOAD" if _reloading else "%d/%d" % [_ammo, _mag]
 	_ammo_label.add_theme_font_size_override("font_size", 18 if _mag <= 0 or _reloading else 26)
