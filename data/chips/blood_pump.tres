@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "blood_pump"
+display_name = "Blood Pump"
+description = "Every 8 kills restores half a heart. Walk slower."
+kill_heal_every = 8
+speed_multiplier = 0.9

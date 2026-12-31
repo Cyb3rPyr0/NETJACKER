@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "echo_pulse"
+display_name = "Echo Pulse"
+description = "Pulse jumps to a nearby enemy and hits harder, but recharges slower."
+buff_text = "Pulse chains and hits harder"
+debuff_text = "Pulse recharge increased"
+ability_cooldown_multiplier = 1.2
+ability_radius_multiplier = 1.0
+ability_damage_multiplier = 1.15
+chain_pulse = true

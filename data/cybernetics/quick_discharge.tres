@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "quick_discharge"
+display_name = "Quick Discharge"
+description = "Pulse recharges sooner, over a smaller area."
+buff_text = "Pulse recharge reduced"
+debuff_text = "Pulse radius reduced"
+ability_cooldown_multiplier = 0.78
+ability_radius_multiplier = 0.82
+ability_damage_multiplier = 1.0

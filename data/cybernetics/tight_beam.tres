@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "tight_beam"
+display_name = "Tight Beam"
+description = "Pulse hits harder in a smaller blast."
+buff_text = "Pulse damage increased"
+debuff_text = "Pulse radius reduced"
+ability_cooldown_multiplier = 1.0
+ability_radius_multiplier = 0.7
+ability_damage_multiplier = 1.4

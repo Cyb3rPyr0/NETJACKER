@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "heavy_capacitor"
+display_name = "Heavy Capacitor"
+description = "Pulse hits harder, but recharges slower."
+buff_text = "Pulse damage increased"
+debuff_text = "Pulse recharge increased"
+ability_cooldown_multiplier = 1.2
+ability_radius_multiplier = 1.0
+ability_damage_multiplier = 1.45
