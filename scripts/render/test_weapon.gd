@@ -326,12 +326,16 @@ func _start_reload() -> void:
 	elif id == "shotgun":
 		out = "reload-shell"
 	Sfx.cue(self, out, -6.0)
-	if id == "banana":
+	if id == "banana" and ammo <= 0:
 		var peel: Area3D = load("res://scripts/render/weapons/banana_peel.gd").new()
 		var room: Node = _player.get_parent()
 		room.add_child(peel)
 		var aim: Vector2 = _player.get("aim_direction") as Vector2
-		peel.global_position = (_player as Node3D).global_position + Vector3(aim.x, 0.0, aim.y) * 0.7
+		if aim == Vector2.ZERO:
+			aim = Vector2.RIGHT
+		var from: Vector3 = (_player as Node3D).global_position + Vector3(aim.x, 0.55, aim.y) * 0.35
+		var to: Vector3 = (_player as Node3D).global_position + Vector3(aim.x, 0.0, aim.y) * 0.9
+		peel.fling(from, to)
 	reload_started.emit(_reload_left)
 
 func _sound() -> void:
