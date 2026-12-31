@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemPool" load_steps=43 format=3]
+[gd_resource type="Resource" script_class="ItemPool" load_steps=51 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/item_pool.gd" id="1_pool"]
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="2_weapon"]
@@ -42,8 +42,16 @@
 [ext_resource type="Resource" path="res://data/weapons/chakram.tres" id="n_chakram"]
 [ext_resource type="Resource" path="res://data/weapons/riot_shield.tres" id="n_riot_shield"]
 [ext_resource type="Resource" path="res://data/weapons/rubber_chicken.tres" id="n_rubber_chicken"]
+[ext_resource type="Resource" path="res://data/weapons/banana.tres" id="n_banana"]
+[ext_resource type="Resource" path="res://data/weapons/marksman_rifle.tres" id="n_marksman_rifle"]
+[ext_resource type="Resource" path="res://data/weapons/bolt_rifle.tres" id="n_bolt_rifle"]
+[ext_resource type="Resource" path="res://data/weapons/nail_gun.tres" id="n_nail_gun"]
+[ext_resource type="Resource" path="res://data/weapons/tesla_rifle.tres" id="n_tesla_rifle"]
+[ext_resource type="Resource" path="res://data/weapons/mine_layer.tres" id="n_mine_layer"]
+[ext_resource type="Resource" path="res://data/weapons/frying_pan.tres" id="n_frying_pan"]
+[ext_resource type="Resource" path="res://data/weapons/rubber_mallet.tres" id="n_rubber_mallet"]
 
 [resource]
 script = ExtResource("1_pool")
-weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("7_rifle"), ExtResource("8_mac10"), ExtResource("9_ak47"), ExtResource("10_shotgun"), ExtResource("11_katana"), ExtResource("12_revolver"), ExtResource("13_desert_eagle"), ExtResource("14_dual_pistols"), ExtResource("15_dual_mac10s"), ExtResource("16_mp5"), ExtResource("17_battleaxe"), ExtResource("18_energy_blade"), ExtResource("n_railgun"), ExtResource("n_minigun"), ExtResource("n_double_barrel"), ExtResource("n_burst_rifle"), ExtResource("n_grenade_launcher"), ExtResource("n_rocket_launcher"), ExtResource("n_flamethrower"), ExtResource("n_arc_caster"), ExtResource("n_disc_launcher"), ExtResource("n_cryo_sprayer"), ExtResource("n_smart_smg"), ExtResource("n_crossbow"), ExtResource("n_plasma_cannon"), ExtResource("n_harpoon_gun"), ExtResource("n_toaster"), ExtResource("n_confetti_cannon"), ExtResource("n_twin_daggers"), ExtResource("n_shock_baton"), ExtResource("n_rocket_hammer"), ExtResource("n_chainsaw"), ExtResource("n_spear"), ExtResource("n_nunchaku"), ExtResource("n_monowire_whip"), ExtResource("n_power_fists"), ExtResource("n_chakram"), ExtResource("n_riot_shield"), ExtResource("n_rubber_chicken")])
+weapons = Array[ExtResource("2_weapon")]([ExtResource("3_pistol"), ExtResource("7_rifle"), ExtResource("8_mac10"), ExtResource("9_ak47"), ExtResource("10_shotgun"), ExtResource("11_katana"), ExtResource("12_revolver"), ExtResource("13_desert_eagle"), ExtResource("14_dual_pistols"), ExtResource("15_dual_mac10s"), ExtResource("16_mp5"), ExtResource("17_battleaxe"), ExtResource("18_energy_blade"), ExtResource("n_railgun"), ExtResource("n_minigun"), ExtResource("n_double_barrel"), ExtResource("n_burst_rifle"), ExtResource("n_grenade_launcher"), ExtResource("n_rocket_launcher"), ExtResource("n_flamethrower"), ExtResource("n_arc_caster"), ExtResource("n_disc_launcher"), ExtResource("n_cryo_sprayer"), ExtResource("n_smart_smg"), ExtResource("n_crossbow"), ExtResource("n_plasma_cannon"), ExtResource("n_harpoon_gun"), ExtResource("n_toaster"), ExtResource("n_confetti_cannon"), ExtResource("n_twin_daggers"), ExtResource("n_shock_baton"), ExtResource("n_rocket_hammer"), ExtResource("n_chainsaw"), ExtResource("n_spear"), ExtResource("n_nunchaku"), ExtResource("n_monowire_whip"), ExtResource("n_power_fists"), ExtResource("n_chakram"), ExtResource("n_riot_shield"), ExtResource("n_rubber_chicken"), ExtResource("n_banana"), ExtResource("n_marksman_rifle"), ExtResource("n_bolt_rifle"), ExtResource("n_nail_gun"), ExtResource("n_tesla_rifle"), ExtResource("n_mine_layer"), ExtResource("n_frying_pan"), ExtResource("n_rubber_mallet")])
 cybernetics = Array[Resource]([])

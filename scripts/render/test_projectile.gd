@@ -41,8 +41,10 @@ func _ready() -> void:
 	monitoring = true
 	collision_mask |= 16
 	_look = ShotFx.gun(gun)
-	if gun == "confetti_cannon":
+	if gun == "confetti_cannon" or gun == "banana":
 		$Mesh.visible = false
+	if gun == "banana":
+		_banana()
 	_material = ShotFx.bolt_material(gun, 1 if homing else (2 if pierce > 0 else 0))
 	_material.set_shader_parameter("glow", bolt_glow * 1.3)
 	$Mesh.material_override = _material
@@ -63,7 +65,10 @@ func _physics_process(delta: float) -> void:
 	global_position += direction * step
 	_travelled += step * Scale.PIXELS_PER_METRE
 	lift = maxf(lift - lift_fall * step, LOWEST - global_position.y)
-	_draw_bolt()
+	if gun == "banana":
+		_spin_banana()
+	else:
+		_draw_bolt()
 	if gun == "confetti_cannon" and randf() < 0.6:
 		var c: Color = Kit.PARTY[randi() % Kit.PARTY.size()]
 		ShotFx.Bits.pool(get_parent()).emit(ShotFx.Bits.CHUNK, global_position + Vector3(0.0, lift, 0.0), direction * 6.0 + Vector3.UP * 2.0, 0.5, 0.2, c, 7.0, 3.0)
@@ -75,6 +80,28 @@ func _physics_process(delta: float) -> void:
 	if _travelled >= max_range:
 		ShotFx.fizzle(get_parent(), global_position + Vector3(0.0, lift, 0.0), direction, _look[1])
 		queue_free()
+
+func _banana() -> void:
+	var body := MeshInstance3D.new()
+	body.name = "Banana"
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.09
+	mesh.height = 0.28
+	body.mesh = mesh
+	body.scale = Vector3(0.7, 0.7, 1.6)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.96, 0.8, 0.12)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	body.material_override = mat
+	add_child(body)
+
+func _spin_banana() -> void:
+	var body := get_node_or_null("Banana") as Node3D
+	if body == null:
+		return
+	body.position = Vector3(0.0, lift, 0.0)
+	body.rotation.y += 0.35
+	body.look_at(global_position + direction, Vector3.UP)
 
 func _draw_bolt() -> void:
 	var length: float = _look[3]

@@ -214,7 +214,7 @@ func bullets(aim: Vector2) -> void:
 		shot.set("max_range", float(weapon.get("bullet_range")))
 		shot.set("damage", float(weapon.get("damage")) * damage_mult)
 		shot.set("homing", bool(_player.get("homing_shots")) or _weapon_id() == "smart_smg")
-		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) else 0)
+		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) or _weapon_id() == "nail_gun" else 0)
 		shot.set("knockback", float(weapon.get("knockback")))
 		room.add_child(shot)
 		shot.global_position = start
@@ -284,6 +284,10 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
+	if _weapon_id() == "frying_pan" and body.is_in_group("enemy"):
+		var st: Node = load("res://scripts/render/weapons/arsenal_kit.gd").status(body)
+		if st != null:
+			st.stun(0.9, Color(0.75, 0.78, 0.82))
 	Sfx.cue(self, HITS.get(_weapon_id(), "hit-blade"), -6.0, 1.0, 0.08)
 
 
@@ -316,6 +320,12 @@ func _start_reload() -> void:
 	elif id == "shotgun":
 		out = "reload-shell"
 	Sfx.cue(self, out, -6.0)
+	if id == "banana":
+		var peel: Area3D = load("res://scripts/render/weapons/banana_peel.gd").new()
+		var room: Node = _player.get_parent()
+		room.add_child(peel)
+		var aim: Vector2 = _player.get("aim_direction") as Vector2
+		peel.global_position = (_player as Node3D).global_position + Vector3(aim.x, 0.0, aim.y) * 0.7
 	reload_started.emit(_reload_left)
 
 func _sound() -> void:

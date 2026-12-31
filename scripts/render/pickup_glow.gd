@@ -78,6 +78,8 @@ static func _colour(kind: String, id: String) -> Color:
 static func _energy(id: String) -> Color:
 	if id == "confetti_cannon":
 		return Arsenal.LOOKS[id][0]
+	if id == "banana":
+		return Color(0.96, 0.8, 0.12)
 	if Arsenal.LOOKS.has(id):
 		return Paint.shot(Arsenal.LOOKS[id][0])
 	if ShotFx.GUNS.has(id):

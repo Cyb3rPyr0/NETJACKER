@@ -136,7 +136,13 @@ static func _palette(id: String) -> Dictionary:
 		return Paint.weapon(id, Toon.TONES)
 	if _tones.is_empty():
 		_tones = Toon.TONES.merged(Arsenal.TONES)
-	return Paint.weapon(id, _tones)
+	var tones_out := Paint.weapon(id, _tones)
+	if id == "banana":
+		tones_out = tones_out.duplicate()
+		tones_out["yellowp"] = ["c89410", "e0b018", "f0c820", "ffe040"]
+		tones_out["dark"] = ["2a1c08", "3a2810", "4a3414", "5a4018"]
+		tones_out["metal"] = ["3a2810", "4a3414", "5a4018", "6a4c1c"]
+	return tones_out
 
 ## Takes up the colours the player chose on every weapon under `root`.
 static func repaint(root: Node) -> void:

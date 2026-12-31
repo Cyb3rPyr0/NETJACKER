@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Bolt-Action Rifle"
+description = "One round. Long range. Hard hit."
+damage = 5.0
+magazine_size = 1
+chamber_bonus = 0
+fire_interval = 1.15
+reload_time = 1.9
+bullet_speed = 1500.0
+bullet_range = 1500.0
+knockback = 220.0

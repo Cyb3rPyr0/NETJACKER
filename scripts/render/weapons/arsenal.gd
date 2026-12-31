@@ -37,6 +37,8 @@ const LOOKS := {
 	"chakram": [Color(0.35, 0.95, 0.5), "throw-chakram", -6.0, 1.0],
 	"riot_shield": [Color(0.3, 0.8, 1.0), "swing-shield", -6.0, 1.0],
 	"rubber_chicken": [Color(1.0, 0.9, 0.3), "swing-chicken", -9.0, 1.0],
+	"tesla_rifle": [Color(0.55, 0.75, 1.0), "shot-arc", -6.0, 1.05],
+	"mine_layer": [Color(1.0, 0.4, 0.15), "shot-grenade", -5.0, 0.9],
 }
 const HITS: Dictionary = {"spear": "hit-spear", "nunchaku": "hit-nunchaku", "monowire_whip": "hit-whip"}
 const LOOPS: Array[String] = ["flamethrower", "cryo_sprayer", "chainsaw"]
@@ -321,6 +323,17 @@ func _shoot(tip: Vector3, start: Vector3, d: Vector3, far: float, dmg: float, re
 		"toaster":
 			_launch("toast", tip, start, d, dmg, reach, {"radius": 0.3})
 			Fx.flash(host, tip, c, 1.4, 0.12)
+		"tesla_rifle":
+			_arc(tip, start, d, dmg, reach)
+		"mine_layer":
+			var mine: Area3D = load("res://scripts/render/weapons/floor_mine.gd").new()
+			mine.set("damage", dmg)
+			mine.set("push", _data().knockback)
+			host.add_child(mine)
+			var drop := start + d * 1.4
+			drop.y = 0.0
+			mine.global_position = drop
+			Fx.flash(host, tip, c, 1.2, 0.1)
 
 ## Where a grenade lands: at the cursor, or on the enemy ahead when aiming by touch.
 func _lob_goal(d: Vector3, far: float, reach: float) -> Vector3:
