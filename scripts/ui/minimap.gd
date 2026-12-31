@@ -1,7 +1,7 @@
 class_name Minimap
 extends Control
-## Top-right floor map. Visited rooms are filled squares. Rooms linked to the
-## current room show as empty outlines. No panel behind the squares.
+## Top-right floor map. Visited rooms are filled squares. Rooms the player has
+## seen beside a visited room stay as empty outlines. No panel behind the squares.
 
 const AMBER: Color = Color(1.0, 0.72, 0.22, 1)
 const CYAN: Color = Color(0.15, 0.95, 0.90, 1)
@@ -33,7 +33,8 @@ func _ready() -> void:
 
 
 ## Shows visited rooms on the floor grid. `floor_cells` sets the real positions.
-## Unvisited rooms are not drawn. `kinds` is cell -> "shop", "boss", "item" or "room".
+## Unvisited rooms stay drawn once they have been seen beside a visited room.
+## `kinds` is cell -> "shop", "boss", "item" or "room".
 func show_rooms(visited: Array, kinds: Dictionary, current: Vector2i, floor_cells: Array = []) -> void:
 	_visited.clear()
 	_floor_cells.clear()
@@ -76,9 +77,7 @@ func _draw() -> void:
 			_draw_reward_mark(rect)
 		elif kind == "shop":
 			_draw_shop_icon(rect)
-	for next: Vector2i in _neighbors(_current):
-		if _visited.has(next):
-			continue
+	for next: Vector2i in _seen_outlines():
 		var rect: Rect2 = _cell_rect(next, bounds)
 		draw_rect(rect, CYAN, false, 1.5)
 		_draw_links(next, bounds)
@@ -105,7 +104,23 @@ func _linked(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	return _floor_cells.has(from_cell) and _floor_cells.has(to_cell)
 
 func _on_map(cell: Vector2i) -> bool:
-	return _visited.has(cell) or _neighbors(_current).has(cell)
+	return _visited.has(cell) or _seen_outlines().has(cell)
+
+
+## Unvisited rooms that touch a room the player has already entered.
+func _seen_outlines() -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var marked: Dictionary = {}
+	var sources: Array = _visited.keys()
+	if sources.is_empty():
+		sources = [_current]
+	for cell: Variant in sources:
+		for next: Vector2i in _neighbors(cell):
+			if _visited.has(next) or marked.has(next):
+				continue
+			marked[next] = true
+			found.append(next)
+	return found
 
 func _neighbors(cell: Vector2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []

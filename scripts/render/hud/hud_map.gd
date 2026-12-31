@@ -32,7 +32,7 @@ func _draw() -> void:
 		return
 	var bounds: Rect2i = _layout_bounds()
 	var unseen: Array[Vector2i] = []
-	for next in (_floor_cells.keys() if whole else _neighbors(_current)):
+	for next in (_floor_cells.keys() if whole else _seen_outlines()):
 		if not _visited.has(next):
 			unseen.append(next)
 	for cell in _visited.keys() + unseen:
