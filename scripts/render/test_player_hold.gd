@@ -49,6 +49,7 @@ var _clean: Dictionary = {}
 var _touched: Array[int] = []
 var _left_arm: Array[int] = []
 var _fingers: Dictionary = {}
+var _left_fingers: Dictionary = {}
 ## Slow average of where each hand hangs, so the clip's arm swing can be told from its pose.
 var _hang: Dictionary = {}
 var _pair: bool = false
@@ -95,10 +96,11 @@ func equip(weapon_id: String) -> void:
 	_aim_weight = 0.0
 	_aim_left = 0.0
 	_fingers.clear()
+	_left_fingers.clear()
 	_add_fingers("R", FIST_GRIP if _blade else TRIGGER_GRIP)
 	if _pair:
 		_add_fingers("L", TRIGGER_GRIP)
-	elif _hold.has("support"):
+	elif _hold.has("support") and wide <= 0.0:
 		_add_fingers("L", FIST_GRIP if _blade else SUPPORT_GRIP)
 	if _hold.has("thrust") and not _hold.has("support"):
 		_add_fingers("R", FIST_GRIP)
@@ -236,12 +238,21 @@ func _solve() -> void:
 		_twist("chest", chest * 0.55)
 	_twist("head", clampf(yaw - chest, -1.1, 1.1))
 
+	if wide > 0.0:
+		# The cabinet is wider than the arms can clear, so the shoulders sit further out.
+		_shift_shoulder("R", -0.2)
+		if _pair:
+			_shift_shoulder("L", 0.2)
+		else:
+			# The free arm hangs outside the cabinet side.
+			_shift_shoulder("L", 0.08)
 	var middle: Vector3 = _shoulders()
 	var free: float = _run_weight if _hold.has("run") else 0.0
 	free = smoothstep(0.0, 1.0, free) * (1.0 - sweep_weight)
 	var turn: Vector3 = (_hold["carry_turn"] as Vector3).lerp(_hold.get("run_turn", Vector3.ZERO), free)
 	var place: Vector3 = (_hold["carry"] as Vector3).lerp(_hold.get("run", Vector3.ZERO), free)
-	var one_handed: float = free if _hold.has("support") else 1.0
+	# A cabinet body holds every weapon in the right hand. The left arm stays clear of the case.
+	var one_handed: float = free if _hold.has("support") and wide <= 0.0 else 1.0
 	if _pair:
 		_hold_pair(middle, yaw, chest, eased, {"R": swing, "L": left_swing}, thrust)
 		return
@@ -253,6 +264,11 @@ func _solve() -> void:
 		place = _outside(place)
 		aim_at = _outside(aim_at)
 		turn.y *= 0.5
+		# One hand keeps the weapon out past the right face, barrel forward.
+		place.x -= wide * 0.35
+		aim_at.x -= wide * 0.45
+		aim_at.z = maxf(aim_at.z, 0.34)
+		place.z = maxf(place.z, 0.28)
 	var carry := Transform3D(_facing(turn.y, turn.x, turn.z), middle + Basis(Vector3.UP, shoulder_yaw * 0.4) * place + swing)
 	var aim_turn := Basis(Vector3.UP, yaw)
 	var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust + poke
@@ -261,9 +277,11 @@ func _solve() -> void:
 	if sweep_weight > 0.0:
 		weapon = weapon.interpolate_with(_sweep_pose(middle, yaw, sweep_yaw, phase), sweep_weight)
 	weapon = _place_hand("R", weapon, Basis(Vector3.UP, chest))
+	if wide > 0.0:
+		weapon = _clear_case("R", weapon, Basis(Vector3.UP, chest))
 	if strut != null:
 		strut.visible = false
-	if _hold.has("support") and free < 1.0:
+	if _hold.has("support") and free < 1.0 and wide <= 0.0:
 		var mount := _origin("upper.L")
 		if strut != null and free < 0.5:
 			var need: Vector3 = weapon * (_hold["support"] as Vector3) - mount
@@ -275,6 +293,8 @@ func _solve() -> void:
 			_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone).slerp(_clean[bone], free))
 	_lift_free_arm(one_handed)
 	for bone in _fingers:
+		if wide > 0.0 and not _pair and _left_fingers.has(bone):
+			continue
 		_skeleton.set_bone_pose_rotation(bone, _fingers[bone])
 	_model.transform = weapon
 	muzzle = weapon * Transform3D(Basis.IDENTITY, _hold["muzzle"])
@@ -294,6 +314,8 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 		place.x += wide * 0.8 * mirror.x
 		var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * kick, 0.0), middle + aim_turn * place)
 		var gun: Transform3D = _place_hand(side, carry.interpolate_with(held, eased), Basis(Vector3.UP, chest))
+		if wide > 0.0:
+			gun = _clear_case(side, gun, Basis(Vector3.UP, chest), _model.get_node(side) as Node3D)
 		(_model.get_node(side) as Node3D).transform = gun
 		if side == _firing:
 			muzzle = gun * Transform3D(Basis.IDENTITY, _hold["muzzle"])
@@ -303,6 +325,75 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 ## Moves a grip out past the side and front of a cabinet body.
 func _outside(at: Vector3) -> Vector3:
 	return Vector3(at.x - wide * (0.75 if _hold.has("support") else 1.0), at.y, maxf(at.z, 0.3))
+
+## Slides a held weapon until it no longer cuts into the cabinet.
+func _clear_case(side: String, weapon: Transform3D, chest: Basis, piece: Node3D = null) -> Transform3D:
+	var held := piece if piece != null else _model
+	if held == null:
+		return weapon
+	var case := _case_box()
+	if case.size == Vector3.ZERO:
+		return weapon
+	var out := -1.0 if side == "R" else 1.0
+	for _i in 24:
+		held.transform = weapon
+		if not _hits(held, case) and not _covers_front(held, case):
+			break
+		var before := weapon.origin
+		weapon.origin += Vector3(out * 0.03, 0.0, 0.015)
+		# A blade swung across the case is turned to point forward, beside it.
+		if _blade:
+			weapon.basis = Basis(Vector3.UP, out * 0.18) * weapon.basis
+		weapon = _place_hand(side, weapon, chest)
+		if weapon.origin.distance_to(before) < 0.004:
+			_shift_shoulder(side, out * 0.04)
+	held.transform = weapon
+	return weapon
+
+func _case_box() -> AABB:
+	var box := AABB()
+	var first := true
+	for mesh in _skeleton.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		if not str(mi.name).begins_with("chest"):
+			continue
+		var local: AABB = _skeleton.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		box = local if first else box.merge(local)
+		first = false
+	return box
+
+## A gun held in front of the glass still reads as cutting through the cabinet.
+func _covers_front(held: Node3D, case: AABB) -> bool:
+	var front := case.position.z + case.size.z
+	for mesh in held.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		var local: AABB = _skeleton.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		var overlaps_face := local.position.x < case.end.x + 0.08 and local.end.x > case.position.x - 0.08
+		overlaps_face = overlaps_face and local.position.y < case.end.y and local.end.y > case.position.y
+		if overlaps_face and local.end.z > case.position.z and local.position.z < front + 0.35:
+			return true
+	return false
+
+func _hits(held: Node3D, case: AABB) -> bool:
+	var grown := case.grow(0.012)
+	for mesh in held.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		var local: AABB = _skeleton.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		if grown.intersects(local):
+			return true
+	return false
+
+func _shift_shoulder(side: String, dx: float) -> void:
+	var bone := _bone("upper." + side)
+	var parent := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(bone))
+	var at := _skeleton.get_bone_global_pose(bone).origin + Vector3(dx, 0.0, 0.0)
+	_skeleton.set_bone_pose_position(bone, parent.affine_inverse() * at)
 
 func _move_bone(bone_name: String, to: Vector3) -> void:
 	var bone := _bone(bone_name)
@@ -329,9 +420,14 @@ func _lift_free_arm(weight: float) -> void:
 		_set_global_basis(_bone("upper.L"), Basis(Vector3.BACK, lift) * _skeleton.get_bone_global_pose(_bone("upper.L")).basis)
 
 func _sweep_pose(middle: Vector3, yaw: float, sweep_yaw: float, phase: float) -> Transform3D:
+	# The edge is the blade's underside, so roll it to lead the cut.
+	if wide > 0.0:
+		# A cabinet swing stays beside the case instead of cutting across the front.
+		var side_yaw := sweep_yaw * 0.28 - 0.55
+		var basis := Basis(Vector3.UP, yaw + side_yaw) * _facing(0.0, lerpf(14.0, -8.0, phase), -90.0 * _sweep_side)
+		return Transform3D(basis, middle + Vector3(-0.62 - wide, lerpf(-0.10, -0.24, phase), 0.46))
 	var hands := Basis(Vector3.UP, yaw + sweep_yaw * 0.62)
 	var blade := Basis(Vector3.UP, yaw + sweep_yaw * 1.12)
-	# The edge is the blade's underside, so roll it to lead the cut.
 	var basis: Basis = blade * _facing(0.0, lerpf(14.0, -8.0, phase), -90.0 * _sweep_side)
 	return Transform3D(basis, middle + hands * Vector3(-wide * 0.6, lerpf(-0.10, -0.24, phase), 0.34 + wide * 0.5))
 
@@ -423,6 +519,8 @@ func _curl(bone_name: String, axis: Vector3, degrees: float) -> void:
 	var parent: Basis = _skeleton.get_bone_global_rest(_skeleton.get_bone_parent(bone)).basis
 	var rest: Basis = _skeleton.get_bone_global_rest(bone).basis
 	_fingers[bone] = (parent.inverse() * Basis(axis, deg_to_rad(degrees)) * rest).get_rotation_quaternion()
+	if bone_name.ends_with(".L"):
+		_left_fingers[bone] = true
 
 func _shoulders() -> Vector3:
 	return (_origin("upper.L") + _origin("upper.R")) * 0.5
