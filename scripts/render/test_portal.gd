@@ -11,6 +11,10 @@ const FILL: float = 1.05
 const SLOT: float = 0.35
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 
+## Portal colours by destination: the face, then the rim. The workshop is green, a colour no other portal uses.
+const NEXT_FLOOR: Array[Color] = [Color(0.18, 0.84, 0.96), Color(0.96, 0.76, 0.24)]
+const WORKSHOP: Array[Color] = [Color(0.22, 0.95, 0.48), Color(0.82, 1.0, 0.86)]
+
 signal opened
 
 var ready_to_leave: bool = false

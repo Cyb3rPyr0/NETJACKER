@@ -176,6 +176,7 @@ func _ready() -> void:
 	_menu.name = "MainMenu"
 	add_child(_menu)
 	_menu.start_requested.connect(_on_menu_start)
+	_menu.tutorial_requested.connect(play_cutscene)
 	_menu.quit_requested.connect(_on_menu_quit)
 	_touch = TouchControls.new()
 	_touch.name = "Touch"
@@ -227,6 +228,12 @@ func _ready() -> void:
 
 func _show_main_menu() -> void:
 	_on_main_menu = true
+	_stop_cutscene()
+	_lesson = -1
+	if _tutorial != null:
+		_tutorial.visible = false
+	if $Camera.has_method("cinema"):
+		$Camera.call("cinema", false)
 	_in_lounge = false
 	_death_left = -1.0
 	_popup.close()
@@ -941,6 +948,11 @@ func _has_room(cell: Vector2i) -> bool:
 func _physics_process(delta: float) -> void:
 	if _player == null or _on_main_menu or _loader.busy:
 		return
+	if _cutscene != null:
+		return
+	if _lesson >= 0:
+		_tutorial_physics(delta)
+		return
 	if _death_left >= 0.0:
 		_death_left -= delta
 		if _death_left <= 0.0:
@@ -1086,6 +1098,9 @@ func _on_player_health(health: int, _max_health: int) -> void:
 func _on_died() -> void:
 	if _on_main_menu:
 		return
+	if _lesson >= 0 or _cutscene != null:
+		_end_tutorial(false)
+		return
 	if _floor_clear_left >= 0.0 or not _ended.is_empty():
 		return
 	_end_run(false)
@@ -1093,6 +1108,8 @@ func _on_died() -> void:
 	_death_left = 1.8
 
 func _on_room_cleared() -> void:
+	if _lesson >= 0:
+		return
 	FoeFx.clear(get_tree())
 	var kind: String = _kind_for(_cell)
 	var saved: Dictionary = _room_state()
@@ -2074,6 +2091,8 @@ func _take_choice(stand: Dictionary) -> void:
 	_reveal(choice)
 
 func on_item_taken(item: Dictionary) -> void:
+	if _lesson >= 0:
+		_lesson_count = 1
 	# Swapping back to a weapon already held this run needs no second reveal.
 	if not bool(item.get("dropped", false)):
 		_reveal(item)
@@ -2109,12 +2128,12 @@ func _raise_portal(instant: bool) -> void:
 	var at := _portal_spot(onward)
 	if onward:
 		_portal = _make_portal("ExitPortal", at + Vector3.RIGHT * PORTAL_GAP, instant, false)
-		_portal.call("label", "NEXT FLOOR", "CONTINUE\nWITH YOUR GEAR", Color(0.18, 0.84, 0.96), Color(0.96, 0.76, 0.24))
+		_portal.call("label", "NEXT FLOOR", "CONTINUE\nWITH YOUR GEAR", PortalScript.NEXT_FLOOR[0], PortalScript.NEXT_FLOOR[1])
 		_home = _make_portal("HomePortal", at + Vector3.LEFT * PORTAL_GAP, instant, true)
 	else:
 		_portal = _make_portal("ExitPortal", at, instant, false)
 		_home = _portal
-	_home.call("label", "WORKSHOP", _home_note(), Color(0.72, 0.42, 1.0), Color(0.95, 0.85, 1.0))
+	_home.call("label", "WORKSHOP", _home_note(), PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])
 	_portal.connect("opened", _on_portal_opened)
 	if instant:
 		_on_portal_opened()
@@ -2450,3 +2469,347 @@ func _refresh_map() -> void:
 	var visited: Array = _visited.keys()
 	var shown: bool = not _in_lounge and not _locked
 	$Hud.set_minimap(visited, _kinds, _cell, cells, shown, (_player.get("parts") as Dictionary).has("map"))
+
+# Tutorial. A short guided run through every mechanic, then a workshop portal.
+
+const TutorialCard := preload("res://scripts/render/hud/tutorial_card.gd")
+const HudKey := preload("res://scripts/render/hud/hud_key.gd")
+## Each step: title, words, the input it asks for, and what finishes it.
+const LESSONS: Array[Dictionary] = [
+	{"title": "MOVE", "text": "Move with WASD or the left stick. Walk to the glowing ring.", "action": "move_up", "goal": "ring"},
+	{"title": "SHOOT", "text": "Aim with the mouse or right stick and shoot the training dummy.", "action": "shoot", "goal": "dummy"},
+	{"title": "DODGE", "text": "Dodge to dash and avoid hits. A dodge comes back after a few seconds.", "action": "dodge", "goal": "dodge"},
+	{"title": "RELOAD", "text": "Your gun reloads by itself when empty. Reload early whenever you like.", "action": "reload", "goal": "reload"},
+	{"title": "ABILITY", "text": "Your ability blasts every enemy close to you. It recharges on its own. Body mods can change it.", "action": "ability", "goal": "pulse"},
+	{"title": "HEARTS AND SHIELD", "text": "Hits cost hearts. A shield blocks one hit and does not come back. Pick up the heart.", "action": "", "goal": "heart"},
+	{"title": "SCRAP AND KEYS", "text": "Scrap buys from shops. A key opens a locked room. Pick up the scrap and the key.", "action": "", "goal": "loot"},
+	{"title": "BREAKABLES", "text": "Shoot crates and barrels. Barrels explode, so stand back. Break one.", "action": "shoot", "goal": "break"},
+	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons or body mods. Take one. A new weapon replaces the one you hold.", "action": "interact", "goal": "item"},
+	{"title": "FIGHT", "text": "Enemies lock the doors until every one is dead. Clear the room.", "action": "shoot", "goal": "fight"},
+	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data and challenge rooms drop Netcoin. Both are kept only if you get back to the workshop.", "action": "", "goal": "coins"},
+	{"title": "THE PORTAL", "text": "Walk into the green portal to finish the tutorial.", "action": "", "goal": "portal"},
+]
+var _tutorial: CanvasLayer
+var _lesson := -1
+var _lesson_goal := ""
+var _lesson_mark := Vector3.ZERO
+var _lesson_count := 0
+var _lesson_wait := 0.0
+var _lesson_dummy: Node3D
+var _lesson_bits: Array[Node] = []
+var _lesson_from_menu := false
+
+var _cutscene: Node3D
+
+## Starts the tutorial. Menu-only for now, and it returns to the menu when it ends.
+func start_tutorial(from_menu: bool) -> void:
+	_stage_tutorial(from_menu)
+	_begin_lessons()
+
+## Plays the assembly in this room, then starts the tutorial without a reload.
+func play_cutscene() -> void:
+	_stage_tutorial(true)
+	$Hud.visible = false
+	_touch.visible = false
+	var body: Node3D = $Player/Body
+	body.call("bare")
+	_cutscene = preload("res://scripts/render/assembly_cutscene.gd").new()
+	_cutscene.name = "Cutscene"
+	add_child(_cutscene)
+	_cutscene.finished.connect(_on_cutscene_done)
+	_cutscene.skipped.connect(_on_cutscene_done)
+	_cutscene.call("begin", self)
+	_music.call("play_floor", "forge", true)
+
+func _on_cutscene_done() -> void:
+	_stop_cutscene()
+	_touch.visible = true
+	$Hud.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	_player.visible = true
+	_begin_lessons()
+
+func _stop_cutscene() -> void:
+	if _cutscene == null:
+		return
+	var show := _cutscene
+	_cutscene = null
+	if is_instance_valid(show):
+		show.call("finish_now")
+
+## Builds the empty tutorial room. The cutscene and the lessons share it.
+func _stage_tutorial(from_menu: bool) -> void:
+	_lesson_from_menu = from_menu
+	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
+	_menu.call("hide_menu")
+	_on_main_menu = false
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.visible = true
+	_pause.call("set_allow_pause", false)
+	_in_lounge = false
+	_wing = ""
+	_drop_debris()
+	_player.set("safe", false)
+	_player.set("foe_extra", 0.0)
+	Run.reset()
+	_player.call("revive")
+	_wear_start()
+	_run_seed = 7
+	Run.set_run_seed(_run_seed)
+	_biome = "forge"
+	_floors_done = ["forge"]
+	var layout := FloorLayout.new()
+	var cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, -1)]
+	var kinds: Array[String] = ["start", "combat"]
+	var seeds: Array[int] = [3, 11]
+	var shapes: Array[String] = ["wide", "wide"]
+	layout.cells = cells
+	layout.room_kinds = kinds
+	layout.room_seeds = seeds
+	layout.room_shapes = shapes
+	layout.start_cell = Vector2i(0, 0)
+	_layout = layout
+	_read_layout()
+	_cleared.clear()
+	_state.clear()
+	_visited.clear()
+	_cell = Vector2i(0, -1)
+	$Hud.set_data_home(false)
+	$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
+	_music.call("play_floor", "forge", false)
+	_enter_room(Vector2i(0, 1), false)
+	_clear_enemies()
+	_wipe_content()
+	_wipe_lesson()
+	_locked = false
+	for door in _doors:
+		door.open = 0.0
+	_player.global_position = _middle + Vector3(0, 0, 3.2)
+	_player.global_position.y = 0.0
+	if _tutorial == null:
+		_tutorial = TutorialCard.new()
+		_tutorial.name = "Tutorial"
+		add_child(_tutorial)
+		_tutorial.skip_requested.connect(_end_tutorial.bind(false))
+	_tutorial.total = LESSONS.size()
+	_tutorial.visible = false
+	_lesson = -1
+
+func _begin_lessons() -> void:
+	_tutorial.visible = true
+	_lesson = -1
+	_next_lesson()
+
+func _tutorial_physics(delta: float) -> void:
+	if _locked and _enemies_down():
+		_locked = false
+	_tick_tutorial(delta)
+	_move_doors(delta)
+	if _lesson_goal == "portal" and _portal != null and is_instance_valid(_portal) and bool(_portal.call("contains", _player.global_position)):
+		Sfx.cue(self, "portal-enter", -4.0, 1.0, 0.0)
+		_end_tutorial(true)
+
+## The starting pistol and whatever the assembly table has fitted.
+func _wear_start() -> void:
+	for chip in Records.items({"chips": Run.records.start_mods()}, "chips"):
+		_player.call("equip_chip", chip)
+	$Player/Weapon.call("set_weapon", Run.records.start_weapon())
+	$Player/Weapon.call("fill_magazine")
+
+func _next_lesson() -> void:
+	_lesson += 1
+	_lesson_wait = 0.0
+	if _lesson >= LESSONS.size():
+		_end_tutorial(true)
+		return
+	var lesson: Dictionary = LESSONS[_lesson]
+	_lesson_goal = str(lesson.goal)
+	_tutorial.call("show_step", _lesson, str(lesson.title), _lesson_words(lesson), str(lesson.action) if not HudKey.touch else "", HudKey.touch)
+	_begin_lesson(_lesson_goal)
+
+func _lesson_words(lesson: Dictionary) -> String:
+	if not HudKey.touch:
+		return str(lesson.text)
+	return str(lesson.text).replace("WASD or the left stick", "the left thumb stick").replace("the mouse or right stick", "the right thumb stick")
+
+func _lesson_spot(away: Vector3) -> Vector3:
+	var at := _middle + away
+	return at if debris_fits(at) else _middle
+
+func _keep_pickup() -> void:
+	if not _content.is_empty():
+		_lesson_bits.append(_content.back())
+
+func _begin_lesson(goal: String) -> void:
+	_lesson_count = 0
+	match goal:
+		"ring":
+			_lesson_mark = _lesson_spot(Vector3(0, 0, -4.0))
+			_lesson_bits.append(_mark(_lesson_mark, Color(0.2, 0.95, 1.0)))
+		"dummy":
+			_lesson_dummy = _dummy(_lesson_spot(Vector3(0, 0, -3.5)))
+		"dodge":
+			_lesson_count = int(_player.get("dodge_charges"))
+		"reload":
+			$Player/Weapon.set("ammo", 1)
+			$Player/Weapon.emit_signal("ammo_changed", 1, $Player/Weapon.call("_capacity"))
+		"pulse":
+			_player.set("_ability_charge", 99.0)
+			_player.set("ability_ready", true)
+			for x: float in [-1.6, 1.6]:
+				_dummy(_lesson_spot(Vector3(x, 0, -2.2)))
+		"heart":
+			_player.call("grant_shield")
+			_player.set("health", maxi(int(_player.get("health")) - 2, 1))
+			_player.emit_signal("health_changed", _player.get("health"), _player.get("max_health"))
+			_spawn_pickup(_lesson_spot(Vector3(2.5, 0, -1.0)), "health", 2)
+			_keep_pickup()
+		"loot":
+			_spawn_pickup(_lesson_spot(Vector3(-2.5, 0, -1.0)), "scrap", 3)
+			_keep_pickup()
+			_spawn_pickup(_lesson_spot(Vector3(-1.2, 0, -2.2)), "key", 1)
+			_keep_pickup()
+		"break":
+			_lesson_breakables()
+		"item":
+			_lesson_item()
+		"fight":
+			_locked = true
+			_slam_wait = SLAM_WAIT
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 4
+			var spots: Array[Vector3] = []
+			var old := {"spider": SPIDER_SCENE, "drone": DRONE_SCENE}
+			for id: String in ["spider", "drone"]:
+				_spawn_group(old[id], id.capitalize(), 1, _outline_for(_cell), rng, spots)
+			_music.call("play_floor", "forge", true)
+		"coins":
+			_spawn_pickup(_lesson_spot(Vector3(-1.5, 0, -2.0)), "data", 3)
+			_keep_pickup()
+			_spawn_pickup(_lesson_spot(Vector3(1.5, 0, -2.0)), "netcoin", 3)
+			_keep_pickup()
+		"portal":
+			_raise_lesson_portal()
+
+func _tick_tutorial(delta: float) -> void:
+	if _lesson < 0 or _tutorial == null or not _tutorial.visible:
+		return
+	if _popup != null and _popup.is_open():
+		return
+	if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_cancel"):
+		_end_tutorial(false)
+		return
+	var done := false
+	match _lesson_goal:
+		"ring":
+			done = _flat_distance(_lesson_mark) < 1.2
+		"dummy":
+			done = not is_instance_valid(_lesson_dummy) or float(_lesson_dummy.get("health")) <= 0.0
+		"dodge":
+			done = bool(_player.get("invulnerable"))
+		"reload":
+			done = int($Player/Weapon.get("ammo")) >= int($Player/Weapon.call("_capacity"))
+		"pulse":
+			if not bool(_player.get("ability_ready")):
+				_lesson_count = 1
+			done = _lesson_count == 1 and _enemies_down()
+		"heart":
+			done = _gone("health")
+		"loot":
+			done = Run.scrap >= 3 and Run.keys >= 1
+		"break":
+			done = _lesson_count >= 1
+		"item":
+			done = _lesson_count == 1 and not _popup.is_open()
+		"fight":
+			done = not _locked and _enemies_down()
+		"coins":
+			done = Run.data >= 3 and Run.netcoin >= 3
+		"portal":
+			done = false
+	_lesson_wait += delta
+	if done and _lesson_wait > 0.45:
+		_wipe_lesson()
+		_next_lesson()
+
+func _gone(kind: String) -> bool:
+	for node in _lesson_bits:
+		if is_instance_valid(node) and str(node.get("kind")) == kind and not bool(node.get("taken")):
+			return false
+	return true
+
+func _wipe_lesson() -> void:
+	for node in _lesson_bits:
+		if is_instance_valid(node):
+			node.queue_free()
+	_lesson_bits.clear()
+	_lesson_dummy = null
+
+## A still target that takes hits.
+func _dummy(at: Vector3) -> Node3D:
+	var dummy: Node3D = DRONE_SCENE.instantiate() as Node3D
+	add_child(dummy)
+	dummy.global_position = at
+	dummy.set("drag", 0.0)
+	dummy.set_physics_process(false)
+	dummy.set("health", 1.0)
+	if dummy.has_signal("died"):
+		dummy.died.connect(_on_enemy_died.bind(dummy))
+	_enemies.append(dummy)
+	_lesson_bits.append(dummy)
+	return dummy
+
+func _mark(at: Vector3, colour: Color) -> Node3D:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.8
+	mesh.outer_radius = 1.05
+	ring.mesh = mesh
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = colour
+	paint.emission_enabled = true
+	paint.emission = colour
+	ring.material_override = paint
+	add_child(ring)
+	ring.global_position = at + Vector3(0, 0.06, 0)
+	return ring
+
+func _lesson_breakables() -> void:
+	for i in 2:
+		var prop: StaticBody3D = BreakableScript.new() as StaticBody3D
+		prop.name = "LessonCrate%d" % i
+		prop.call("setup", "boxes-a", "lesson%d" % i)
+		add_child(prop)
+		prop.global_position = _lesson_spot(Vector3(-1.4 + i * 2.8, 0.0, -2.4))
+		prop.smashed.connect(func(_at: Vector3, _oil: bool, _acid: bool) -> void: _lesson_count += 1)
+		_lesson_bits.append(prop)
+
+func _lesson_item() -> void:
+	var choice: Dictionary = {"kind": "weapon", "display_name": "Shotgun", "data": load("res://data/weapons/shotgun.tres")}
+	var pool: Resource = load("res://data/items/floor_1_item_pool.tres")
+	for it in pool.list_items():
+		if it.data is WeaponData and it.data.resource_path.ends_with("shotgun.tres"):
+			choice = it
+	_spawn_item(_lesson_spot(Vector3(0, 0, -3.0)), choice)
+
+func _raise_lesson_portal() -> void:
+	_portal = _make_portal("ExitPortal", _lesson_spot(Vector3(0, 0, -4.5)), false, false)
+	_home = _portal
+	_portal.call("label", "WORKSHOP", "TUTORIAL DONE", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])
+	_portal.connect("opened", _on_portal_opened)
+
+func _end_tutorial(finished: bool) -> void:
+	_stop_cutscene()
+	if _tutorial != null:
+		_tutorial.visible = false
+	_wipe_lesson()
+	_drop_portal()
+	_clear_enemies()
+	if finished:
+		Run.records.finish_tutorial()
+	_lesson = -1
+	_locked = false
+	_touch.visible = true
+	_show_main_menu()

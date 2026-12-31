@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Title screen. START RUN opens the lounge.
 
 signal start_requested
+signal tutorial_requested
 signal quit_requested
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
@@ -63,6 +64,7 @@ func _ready() -> void:
 		_menu_wrap.visible = false
 		_stats.open(false), "left")
 	_items.add_child(_stats_button)
+	_items.add_child(_button("TUTORIAL", func() -> void: tutorial_requested.emit(), "left"))
 	_items.add_child(_button("OPTIONS", _show_options, "left"))
 	_items.add_child(_button("QUIT", func() -> void: quit_requested.emit(), "left"))
 	_menu_wrap.add_child(_last)

@@ -16,6 +16,10 @@ var _frame_left: float = 0.0
 var _watch_at := Vector3.ZERO
 var _watch_left := 0.0
 var _watch := 0.0
+## Assembly cutscene. The view leaves the player and tracks one point.
+var _cine := false
+var _cine_at := Vector3.ZERO
+var _cine_off := Vector3(0.0, 2.4, 3.2)
 
 func _ready() -> void:
 	_target = get_node(target_path) as Node3D
@@ -62,7 +66,28 @@ func frame_rise(at: Vector3, into_room: Vector3, seconds: float) -> void:
 	_frame_point = at + inward.normalized() * 1.6 + Vector3(0.0, 1.6, 0.0)
 	_frame_left = seconds
 
+## Tracks `at` from `offset` until `cinema` is turned off.
+func cinema(on: bool) -> void:
+	_cine = on
+	if on:
+		_watch = 0.0
+		_frame_weight = 0.0
+		_frame_left = 0.0
+	_snap()
+
+func cinema_look(at: Vector3, offset: Vector3) -> void:
+	_cine_at = at
+	_cine_off = offset
+	if _cine:
+		_snap()
+
 func _snap() -> void:
+	if _cine:
+		global_position = _cine_at + _cine_off
+		look_at(_cine_at, Vector3.UP)
+		if _jolt > 0.0:
+			global_position += basis.y * sin(_jolt * TAU * 2.0) * _jolt * _jolt * _jolt_size
+		return
 	if _target == null:
 		return
 	var focus: Vector3 = _target.global_position

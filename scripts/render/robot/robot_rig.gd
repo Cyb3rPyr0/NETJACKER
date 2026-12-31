@@ -60,6 +60,28 @@ func fit(slot: String, id: String, side: String = "") -> bool:
 func fitted(slot: String, side: String = "L") -> String:
 	return _mounts.get("%s.%s" % [slot, side] if slot in Parts.PAIRED else slot, {}).get("id", "")
 
+## Hides every fitted part, for the assembly line. Reveal one slot at a time.
+func bare() -> void:
+	for mount: Dictionary in _mounts.values():
+		for mesh: MeshInstance3D in mount.meshes:
+			mesh.visible = false
+
+## Shows one slot that `bare` hid. A pair shows both sides.
+func reveal(slot: String) -> void:
+	var sides: Array = ["L", "R"] if slot in Parts.PAIRED else [""]
+	for side: String in sides:
+		var mount: String = slot if side == "" else "%s.%s" % [slot, side]
+		for mesh: MeshInstance3D in _mounts.get(mount, {}).get("meshes", []):
+			mesh.visible = true
+	if slot == "feet" or slot == "legs":
+		var hidden := fitted("legs") == Spider.ID
+		for s in ["L", "R"]:
+			for mesh: MeshInstance3D in _mounts.get("feet." + s, {}).get("meshes", []):
+				mesh.visible = not hidden
+	if slot == "core" or slot == "chest":
+		for mesh: MeshInstance3D in _mounts.get("core", {}).get("meshes", []):
+			mesh.visible = fitted("chest") != "vending_machine"
+
 ## The solid meshes now worn.
 func bodies() -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []

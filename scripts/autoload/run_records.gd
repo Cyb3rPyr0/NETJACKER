@@ -60,6 +60,8 @@ var netcoin := 0
 ## Set once the player has been told what each currency is.
 var met_data := false
 var met_netcoin := false
+## Set once the tutorial has been played or skipped.
+var tutorial_done := false
 ## Weapons bought and the one each run starts with.
 var bought: Array[String] = []
 var loadout := PISTOL
@@ -99,6 +101,7 @@ func _init() -> void:
 	met_data = bool(cfg.get_value("bench", "met_data", false))
 	netcoin = maxi(int(cfg.get_value("bench", "netcoin", 0)), 0)
 	met_netcoin = bool(cfg.get_value("bench", "met_netcoin", false))
+	tutorial_done = bool(cfg.get_value("play", "tutorial_done", false))
 	for path in cfg.get_value("bench", "bought", []):
 		if BENCH.has(str(path)) and not bought.has(str(path)):
 			bought.append(str(path))
@@ -221,6 +224,7 @@ func _store() -> void:
 	cfg.set_value("bench", "met_data", met_data)
 	cfg.set_value("bench", "netcoin", netcoin)
 	cfg.set_value("bench", "met_netcoin", met_netcoin)
+	cfg.set_value("play", "tutorial_done", tutorial_done)
 	cfg.set_value("bench", "bought", Array(bought))
 	cfg.set_value("bench", "loadout", loadout)
 	cfg.set_value("assembly", "owned", Array(owned_mods))
@@ -267,6 +271,11 @@ static func challenge_coin(depth: int) -> int:
 func add_netcoin(amount: int) -> void:
 	netcoin += maxi(amount, 0)
 	_store()
+
+func finish_tutorial() -> void:
+	if not tutorial_done:
+		tutorial_done = true
+		_store()
 
 func meet_netcoin() -> void:
 	met_netcoin = true
