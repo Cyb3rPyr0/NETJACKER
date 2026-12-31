@@ -162,71 +162,94 @@ func _socket() -> Vector2:
 func _draw_bay() -> void:
 	var w := size.x
 	var h := size.y
-	_city.draw_rect(Rect2(Vector2.ZERO, size), WELL)
-	_draw_walls()
-	_draw_looms()
 	var hub := _socket()
 	var k := h / 720.0 * _scale
-	# Recessed well the robot stands in.
-	_city.draw_circle(hub + Vector2(0, 86 * k), 210 * k, Color(0.05, 0.01, 0.035))
-	_city.draw_arc(hub + Vector2(0, 86 * k), 210 * k, 0, TAU, 72, Color(LOGO_PINK, 0.7), 10.0, true)
-	_city.draw_arc(hub + Vector2(0, 86 * k), 188 * k, 0, TAU, 72, Color(COPPER, 0.55), 4.0, true)
-	# Floor grating under the collar.
-	var floor_y := h * 0.78
-	_city.draw_rect(Rect2(0, floor_y, w, h - floor_y), Color(0.08, 0.02, 0.055))
-	for i in 18:
-		var y := floor_y + i * 10.0
-		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(LOGO_PINK, 0.18), 1.0)
-	for x in range(0, int(w), 28):
-		_city.draw_line(Vector2(x, floor_y), Vector2(x, h), Color(0.04, 0.01, 0.03, 0.55), 2.0)
-	_halo(_city, hub, Vector2(280, 240) * k, Color(LOGO_PINK, 0.16))
+	var seat := hub + Vector2(0, 86 * k)
+	_city.draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.025, 0.06))
+	_draw_walls(seat, k)
+	_draw_looms()
+	_draw_floor(seat, k)
+	# Machined collar around the jack, kept behind the robot.
+	_city.draw_circle(seat, 228 * k, Color(0.02, 0.035, 0.08))
+	_city.draw_arc(seat, 228 * k, 0, TAU, 80, Color(0.10, 0.16, 0.28), 16.0, true)
+	_city.draw_arc(seat, 214 * k, 0, TAU, 80, Color(LOGO_PINK, 0.55), 3.0, true)
+	_city.draw_arc(seat, 196 * k, 0, TAU, 72, Color(0.06, 0.10, 0.18), 8.0, true)
+	for i in 12:
+		var a := i * TAU / 12.0
+		var dir := Vector2(cos(a), sin(a))
+		_city.draw_line(seat + dir * 200 * k, seat + dir * 226 * k, Color(LOGO_PINK, 0.35), 2.0)
+	_halo(_city, seat, Vector2(300, 250) * k, Color(LOGO_PINK, 0.20))
+	_halo(_city, size * spot_at, Vector2(180, 70) * k, Color(LOGO_PINK, 0.18))
 
-func _draw_walls() -> void:
+func _draw_walls(seat: Vector2, k: float) -> void:
 	var w := size.x
 	var h := size.y
-	var cols := 8
-	var rows := 6
-	var pw := w / float(cols)
-	var ph := h / float(rows)
-	for row in rows:
-		for col in cols:
-			var plate := Rect2(col * pw + 3.0, row * ph + 3.0, pw - 6.0, ph - 6.0)
-			var lift := 0.03 if (row + col) % 2 == 0 else 0.0
-			_city.draw_rect(plate, STEEL.lightened(lift))
-			_city.draw_rect(plate, Color(LOGO_PINK, 0.28), false, 1.5)
-			_city.draw_rect(plate.grow(-5.0), Color(0.04, 0.07, 0.13, 0.7), false, 1.0)
-			for corner: Vector2 in [plate.position + Vector2(7, 7), Vector2(plate.end.x - 7, plate.position.y + 7), Vector2(plate.position.x + 7, plate.end.y - 7), plate.end - Vector2(7, 7)]:
-				_city.draw_circle(corner, 2.2, Color(LOGO_PINK, 0.7))
-			# Alternate plates carry a vent, a conduit stub, or a status lamp.
-			var kind := (row * 3 + col) % 4
-			if kind == 0:
-				for i in 5:
-					var vy := plate.position.y + 16.0 + i * 7.0
-					_city.draw_line(Vector2(plate.position.x + 16, vy), Vector2(plate.end.x - 16, vy), Color(LOGO_PINK, 0.22), 2.0)
-			elif kind == 1:
-				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 8), Color(0.02, 0.04, 0.08))
-				_city.draw_rect(Rect2(plate.position.x + 14, plate.position.y + plate.size.y * 0.42, plate.size.x - 28, 2), Color(LOGO_PINK, 0.55))
-			elif kind == 2:
-				_city.draw_circle(plate.get_center(), 7.0, Color(0.02, 0.04, 0.08))
-				_city.draw_arc(plate.get_center(), 7.0, 0, TAU, 16, Color(LOGO_PINK, 0.65), 1.5, true)
-				_city.draw_circle(plate.get_center(), 2.4, Color(LOGO_PINK, 0.9))
-	# Horizontal cable trays across the housing.
-	for y in [h * 0.18, h * 0.46, h * 0.72]:
-		_city.draw_rect(Rect2(0, y, w, 7), Color(0.03, 0.05, 0.10))
-		_city.draw_rect(Rect2(0, y + 2, w, 2), Color(LOGO_PINK, 0.45))
+	# Deep blue vault, darker at the edges so the jack stays the bright point.
+	_city.draw_rect(Rect2(0, 0, w, h * 0.78), Color(0.025, 0.045, 0.10))
+	_halo(_city, seat, Vector2(w * 0.42, h * 0.55), Color(0.06, 0.10, 0.22, 0.9))
+	# Tall ribs either side of the socket.
+	for i in 7:
+		var x := w * 0.08 + i * w * 0.14
+		_city.draw_rect(Rect2(x, 0, 10, h * 0.76), Color(0.04, 0.07, 0.14))
+		_city.draw_rect(Rect2(x + 3, 0, 2, h * 0.76), Color(LOGO_PINK, 0.16))
+	# Recessed side bays with slit lamps.
+	for side in [0, 1]:
+		var x := 36.0 if side == 0 else w - 150.0
+		var bay := Rect2(x, h * 0.16, 114, h * 0.46)
+		_city.draw_rect(bay, Color(0.02, 0.04, 0.09))
+		_city.draw_rect(bay, Color(0.10, 0.16, 0.28), false, 2.0)
+		for i in 6:
+			var ly := bay.position.y + 18 + i * 42
+			_city.draw_rect(Rect2(bay.position.x + 16, ly, bay.size.x - 32, 6), Color(0.015, 0.03, 0.07))
+			_city.draw_rect(Rect2(bay.position.x + 16, ly + 2, bay.size.x - 32, 2), Color(LOGO_PINK, 0.7))
+	# Ceiling beam and hanging drops.
+	_city.draw_rect(Rect2(0, 0, w, 28), Color(0.02, 0.035, 0.08))
+	_city.draw_rect(Rect2(0, 26, w, 3), Color(LOGO_PINK, 0.4))
+	for i in 9:
+		var x := 70.0 + i * (w - 140.0) / 8.0
+		_city.draw_line(Vector2(x, 28), Vector2(x, 58), Color(0.08, 0.12, 0.22), 3.0)
+		_city.draw_circle(Vector2(x, 60), 3.0, Color(LOGO_PINK, 0.8))
+
+func _draw_floor(seat: Vector2, k: float) -> void:
+	var w := size.x
+	var h := size.y
+	var horizon := h * 0.70
+	# Dark blue deck falling away from the jack.
+	_city.draw_polygon(
+		PackedVector2Array([Vector2(0, horizon), Vector2(w, horizon), Vector2(w, h), Vector2(0, h)]),
+		PackedColorArray([Color(0.03, 0.055, 0.12), Color(0.03, 0.055, 0.12), Color(0.012, 0.022, 0.05), Color(0.012, 0.022, 0.05)]))
+	_city.draw_rect(Rect2(0, horizon - 2, w, 3), Color(LOGO_PINK, 0.55))
+	# Perspective seams running out from the socket.
+	for i in range(-10, 11):
+		var near := Vector2(seat.x + i * 18.0, horizon)
+		var far := Vector2(seat.x + i * 92.0, h + 8)
+		_city.draw_line(near, far, Color(0.08, 0.14, 0.26, 0.9), 2.0)
+	for i in 8:
+		var t := float(i) / 7.0
+		var y := horizon + (h - horizon) * t * t
+		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(LOGO_PINK, 0.08 + t * 0.16), 1.0 + t)
+	# Lit channels either side of the pad.
+	_city.draw_line(Vector2(seat.x - 150 * k, horizon + 8), Vector2(seat.x - 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
+	_city.draw_line(Vector2(seat.x + 150 * k, horizon + 8), Vector2(seat.x + 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
+	# Raised pad the robot stands on.
+	_city.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.32))
+	_city.draw_circle(Vector2(0, 8), 168 * k, Color(0.02, 0.04, 0.09))
+	_city.draw_arc(Vector2.ZERO, 156 * k, 0, TAU, 56, Color(0.10, 0.16, 0.28), 10.0, true)
+	_city.draw_arc(Vector2.ZERO, 146 * k, 0, TAU, 56, Color(LOGO_PINK, 0.75), 3.0, true)
+	_city.draw_set_transform(Vector2.ZERO)
 
 func _draw_looms() -> void:
 	var w := size.x
 	var h := size.y
 	# Cable trunks bolted to the housing, left and right of the jack.
 	for side in [0, 1]:
-		var x := 18.0 if side == 0 else w - 34.0
-		_city.draw_rect(Rect2(x, 0, 16, h), Color(0.03, 0.05, 0.10))
-		_city.draw_rect(Rect2(x + 4, 0, 3, h), Color(COPPER, 0.4))
-		_city.draw_rect(Rect2(x + 9, 0, 3, h), Color(LOGO_PINK, 0.45))
-		for y in range(36, int(h), 70):
-			_city.draw_rect(Rect2(x - 4, y, 24, 8), Color(0.08, 0.12, 0.22))
-			_city.draw_circle(Vector2(x + 8, y + 4), 2.2, Color(LOGO_PINK, 0.9))
+		var x := 14.0 if side == 0 else w - 28.0
+		_city.draw_rect(Rect2(x, 28, 14, h * 0.70), Color(0.02, 0.04, 0.09))
+		_city.draw_rect(Rect2(x + 3, 28, 2, h * 0.70), Color(COPPER, 0.45))
+		_city.draw_rect(Rect2(x + 8, 28, 2, h * 0.70), Color(LOGO_PINK, 0.4))
+		for y in range(48, int(h * 0.72), 64):
+			_city.draw_rect(Rect2(x - 3, y, 20, 7), Color(0.07, 0.11, 0.20))
+			_city.draw_circle(Vector2(x + 7, y + 3.5), 2.0, Color(LOGO_PINK, 0.9))
 
 func _draw_live() -> void:
 	var h := size.y
@@ -240,7 +263,7 @@ func _draw_live() -> void:
 		var inner := 196 * k
 		var outer := 214 * k if i % 3 == 0 else 206 * k
 		var dir := Vector2(cos(a), sin(a))
-		_live.draw_line(seat + dir * inner, seat + dir * outer, Color(AMBER if i % 3 == 0 else RIM, 0.85), 2.0)
+		_live.draw_line(seat + dir * inner, seat + dir * outer, Color(LOGO_PINK if i % 3 == 0 else Color(0.16, 0.24, 0.40), 0.85), 2.0)
 	# Eight contacts. One lights in turn, like a handshake.
 	var lit := int(t * 2.4) % 8
 	for i in 8:
@@ -250,11 +273,11 @@ func _draw_live() -> void:
 		_live.draw_rect(Rect2(at - Vector2(7, 4) * k, Vector2(14, 8) * k), Color(MINT if on else COPPER, 0.95 if on else 0.45))
 	# Contact ring under the robot's feet.
 	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
-	_live.draw_circle(Vector2.ZERO, 118, Color(0.04, 0.05, 0.055))
-	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(COPPER, 0.9), 6.0, true)
-	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(MINT, 0.35 + sin(t * 2.2) * 0.12), 3.0, true)
+	_live.draw_circle(Vector2.ZERO, 118, Color(0.02, 0.04, 0.09))
+	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(LOGO_PINK, 0.9), 5.0, true)
+	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(LOGO_PINK, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
 	var pulse := fmod(t * 0.55, 1.0)
-	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(MINT, (1.0 - pulse) * 0.55), 4.0, true)
+	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(LOGO_PINK, (1.0 - pulse) * 0.5), 3.0, true)
 	_live.draw_set_transform(Vector2.ZERO)
 	# Cable leaving the bottom of the jack.
 	var root := seat + Vector2(0, 198 * k)
@@ -276,7 +299,7 @@ func _draw_live() -> void:
 	for i in 10:
 		var life := fmod(t * 0.35 + i * 0.17, 1.0)
 		var x := sin(i * 9.7) * 150.0 * k
-		_live.draw_rect(Rect2(seat + Vector2(x, -life * 220 * k), Vector2(2, 2)), Color(AMBER, sin(life * PI) * 0.7))
+		_live.draw_rect(Rect2(seat + Vector2(x, -life * 220 * k), Vector2(2, 2)), Color(LOGO_PINK, sin(life * PI) * 0.7))
 
 func _draw_front() -> void:
 	var w := size.x
