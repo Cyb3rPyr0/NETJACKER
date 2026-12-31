@@ -63,10 +63,7 @@ const GROUPS: Dictionary = {
 		[["scanner"], ["clock"], true],
 		[["planter", "clock", "planter"], ["clock"], true],
 	],
-	"arena": [
-		[["unit", "crate"], ["unit"]], [["unit"], ["unit"]], [["power", "crate"], ["unit"]],
-		[["unit", 0.5, "unit"], ["unit"]], [["crate", "unit", "parcels"], ["unit"]],
-	],
+	"arena": [],
 	"store": ["cases", "trolley", "parcels", "crate", "news"],
 	"small": ["case", "bin", "sign"],
 	"arena_store": ["crate", "parcels", "cases"], "arena_small": ["case", "bin"],
@@ -91,7 +88,7 @@ const SPECIAL: Dictionary = {
 	"low": ["barrier", 9.5],
 	"shop": [["shop-shelf-small", 5.6, -6.55, 0.0], ["shop-heap", 7.4, -6.4, 0.0], ["shop-shelf", 9.55, -3.3, -90.0], ["shop-shelf", 9.55, 3.3, -90.0]],
 	"item": [["tickets2", 4.2, -9.5, 0.0], ["planter", 7.0, -7.4, 0.0], ["lockers", 9.55, -4.0, -90.0]],
-	"boss": [["unit", 16.0, -6.3, 0.0], ["unit", 6.4, -6.3, 0.0]],
+	"boss": [],
 	"lit": {"shop": [Vector2(8.2, 3.0)], "item": [Vector2(8.2, -4.0)], "boss": [Vector2(6.4, -5.0), Vector2(16.0, -5.0)]},
 	"props": {
 		"shop": [["parcels", -7.0, 6.3, 0.0], ["trolley", -5.5, 6.35, 0.0], ["cases", -4.1, 6.4, -0.1], ["case", -3.0, 6.5, 0.0], ["news", 3.4, 6.4, 0.0]],
