@@ -33,8 +33,8 @@ const HEART_SIZE: float = 44.0
 const HEARTS_PER_ROW: int = 8
 ## Messages sit above the weapon panel, which reaches the middle of the screen.
 const PROMPT_LIFT: int = 128
-## On a touch screen the item list hangs this far down the left side, below the scrap and keys.
-const TOUCH_LIST_DROP: float = 160.0
+## On a touch screen the item list hangs this far down the left side, below the scrap, keys, Data and Netcoin.
+const TOUCH_LIST_DROP: float = 204.0
 
 var _health: int = 6
 var _max_health: int = 6
@@ -593,10 +593,8 @@ func _build_vitals(root: Control) -> void:
 	var plate := Art.group()
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(plate)
-	var scrap := HBoxContainer.new()
-	scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scrap.add_theme_constant_override("separation", 8)
-	plate.add_child(scrap)
+	var purse := _column(plate, 4)
+	var scrap := _row(purse, 8)
 	scrap.add_child(Art.icon(Art.SCRAP, 38.0))
 	_scrap_label = Art.slant("0", 26, Art.GOLD)
 	_scrap_label.custom_minimum_size = Vector2(44, 0)
@@ -607,15 +605,16 @@ func _build_vitals(root: Control) -> void:
 	_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_key_label.custom_minimum_size = Vector2(36, 0)
 	scrap.add_child(_key_label)
-	scrap.add_child(Art.icon(Art.DATA, 38.0))
+	var coins := _row(purse, 8)
+	coins.add_child(Art.icon(Art.DATA, 38.0))
 	_data_label = Art.slant("", 26, Art.VIOLET)
 	_data_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_data_label.custom_minimum_size = Vector2(40, 0)
-	scrap.add_child(_data_label)
-	scrap.add_child(Art.icon(Art.NETCOIN, 38.0))
+	coins.add_child(_data_label)
+	coins.add_child(Art.icon(Art.NETCOIN, 38.0))
 	_coin_label = Art.slant("", 26, Art.MINT)
 	_coin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	scrap.add_child(_coin_label)
+	coins.add_child(_coin_label)
 	column.draw.connect(func() -> void: Art.backing(column, Rect2(-10, -10, column.size.x + 34, column.size.y + 18), 26.0, MARGIN))
 	_dock(root, column, Control.PRESET_TOP_LEFT)
 
