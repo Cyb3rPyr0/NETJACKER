@@ -300,7 +300,7 @@ func _set_cursor(on: bool) -> void:
 	# PC play uses the drawn cursor. Touch play hides it.
 	if on:
 		Input.set_custom_mouse_cursor(CURSOR, Input.CURSOR_ARROW, Vector2(2, 2))
-		Input.set_custom_mouse_cursor(CURSOR_HAND, Input.CURSOR_POINTING_HAND, Vector2(6, 2))
+		Input.set_custom_mouse_cursor(CURSOR_HAND, Input.CURSOR_POINTING_HAND, Vector2(12, 1))
 	else:
 		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
 		Input.set_custom_mouse_cursor(null, Input.CURSOR_POINTING_HAND)

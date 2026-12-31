@@ -3,8 +3,8 @@ extends CanvasLayer
 
 const GLOW: Texture2D = preload("res://assets/ui/cursor_glow.png")
 ## Glow sits on the body of each cursor, measured from its hotspot.
-const ARROW_AT := Vector2(26, 24)
-const HAND_AT := Vector2(22, 28)
+const ARROW_AT := Vector2(24, 21)
+const HAND_AT := Vector2(19, 41)
 
 var on := true
 var _art: Control
