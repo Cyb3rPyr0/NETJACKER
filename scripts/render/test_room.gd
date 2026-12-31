@@ -2153,7 +2153,13 @@ func on_item_taken(item: Dictionary) -> void:
 func _reveal(item: Dictionary) -> void:
 	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
 		return
-	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
+	var taken: Resource = item.get("data") as Resource
+	if taken is WeaponData:
+		Run.stats.add("weapons")
+	elif taken is ChipData and (taken as ChipData).part_slot != "":
+		Run.stats.add("body_mods")
+	else:
+		Run.stats.add("cybernetics")
 	if _layout != null:
 		_refresh_map()
 	_hush()
@@ -2587,9 +2593,9 @@ const LESSONS: Array[Dictionary] = [
 	{"title": "HEARTS AND SHIELD", "text": "Hits cost hearts. Lose them all and the run is over. A shield blocks one hit. Pick up the heart to heal.", "action": "", "goal": "heart"},
 	{"title": "SCRAP AND KEYS", "text": "Scrap buys gear and healing in shops. A key opens a locked room. Pick up both.", "action": "", "goal": "loot"},
 	{"title": "BREAKABLES", "text": "Crates can drop loot. Red barrels explode, so keep your distance. Break something.", "action": "shoot", "goal": "break"},
-	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons or body parts. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
+	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons or body mods. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
 	{"title": "FIGHT", "text": "Entering a room with enemies locks the doors until they are all destroyed. Clear the room.", "action": "", "goal": "fight"},
-	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data for body parts. Challenge rooms pay Netcoin for weapons. Take both, then escape to keep them.", "action": "", "goal": "coins"},
+	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data for body mods. Challenge rooms pay Netcoin for weapons. Take both, then escape to keep them.", "action": "", "goal": "coins"},
 	{"title": "PORTALS", "text": "After a boss, the green portal takes you home with your Data and Netcoin. The cyan one leads to the next floor. Step into the green portal.", "action": "", "goal": "portal"},
 ]
 var _tutorial: CanvasLayer
@@ -2969,7 +2975,7 @@ func _mark(at: Vector3, colour: Color, size: float) -> Node3D:
 	beat.tween_property(ring, "scale", Vector3(1, 0.3, 1), 0.5).set_trans(Tween.TRANS_SINE)
 	return ring
 
-## The same pair of pedestals an item room has: one weapon and one body part.
+## The same pair of pedestals an item room has: one weapon and one body mod.
 func _lesson_items() -> void:
 	var choices: Array = []
 	for want: String in ["res://data/weapons/shotgun.tres", "res://data/parts/bulwark_plating.tres"]:

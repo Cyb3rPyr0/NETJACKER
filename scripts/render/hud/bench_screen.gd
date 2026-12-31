@@ -310,7 +310,7 @@ func _use(path: String) -> void:
 # Body mods
 
 func _build_mods() -> Control:
-	_note(page, "Mods bought here are yours for good. Fit one part per slot and every run starts with them.", Art.DIM, 15)
+	_note(page, "Body mods bought here are yours for good. Fit one per slot and every run starts with them.", Art.DIM, 15)
 	var list := _scroll(page)
 	list.add_theme_constant_override("separation", 3)
 	var row: HBoxContainer

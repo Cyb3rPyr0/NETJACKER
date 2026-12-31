@@ -16,7 +16,7 @@ const FIGHT: Array = [
 ]
 const LOOT: Array = [
 	["scrap", "SCRAP EARNED"], ["spent", "SCRAP SPENT"], ["weapons", "WEAPONS TAKEN"],
-	["cybernetics", "CYBERNETICS TAKEN"], ["props", "PROPS SMASHED"],
+	["cybernetics", "CYBERNETICS TAKEN"], ["body_mods", "BODY MODS TAKEN"], ["props", "PROPS SMASHED"],
 ]
 
 var _run_tab: Button
