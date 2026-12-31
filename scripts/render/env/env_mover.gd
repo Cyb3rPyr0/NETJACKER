@@ -2,7 +2,7 @@ extends Node
 ## Keeps a part of a prop turning: "spin" about the upright, "roll" about the front axis.
 
 ## Casino wheel wedges, in degrees, that count as green under the top pointer.
-const GREEN: Array[Vector2] = [Vector2(-150.0, -90.0), Vector2(60.0, 90.0)]
+const GREEN: Array[Vector2] = [Vector2(60.0, 90.0)]
 ## Fast spin, in radians a second. Other props stay slow.
 const WHEEL_RATE := 14.0
 const BRAKE := 7.0
