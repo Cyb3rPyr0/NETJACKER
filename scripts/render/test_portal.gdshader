@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_opaque;
+// Portal face in the same drawn style as shots and blasts: hard colour bands, an ink edge, a hot core.
 
 uniform float fill = 0.0;
 uniform float pulse = 0.0;
@@ -14,26 +15,44 @@ void fragment() {
 		discard;
 	}
 	float t = TIME;
-	vec2 p = (uv - vec2(0.5)) * vec2(1.15, 1.0);
+	vec2 p = (uv - vec2(0.5)) * vec2(1.05, 1.0);
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	// Two counter-turning spirals, the portal's swirling energy.
-	float spin = a * 2.0 + r * 16.0 - t * 2.6;
-	float spin2 = -a * 3.0 + r * 11.0 + t * 1.8;
-	float arm = pow(0.5 + 0.5 * sin(spin), 3.0);
-	float arm2 = pow(0.5 + 0.5 * sin(spin2), 4.0);
-	float band = 0.5 + 0.5 * sin(r * 28.0 - t * 3.4 + a);
-	vec3 deep = tone * 0.025;
-	vec3 col = mix(deep, tone, 0.16 + arm * 0.62 + arm2 * 0.28 + band * 0.12);
-	col += mix(tone, vec3(1.0), 0.35) * arm * arm2 * 0.55;
-	float edge_d = min(side, min(uv.y, 1.0 - uv.y));
-	float rim = smoothstep(0.08, 0.0, edge_d);
-	float lip = smoothstep(0.2, 0.06, edge_d) * (1.0 - rim);
-	col = mix(col, edge, rim);
-	col += edge * lip * (0.28 + 0.16 * pulse);
-	// Keep the middle darker so the destination text stays readable.
-	float centre = smoothstep(0.5, 0.08, r);
-	col *= mix(1.0, 0.55, centre);
-	col *= 0.9 + 0.1 * pulse;
+	vec3 hot = mix(tone, vec3(1.0), 0.72);
+	vec3 mid = mix(tone, hot, 0.4);
+	vec3 ink = tone * 0.06;
+
+	// Flat body, then hard rings turning the other way, like a plasma shot stretched across the frame.
+	vec3 col = tone * 0.55;
+	float spin = a + t * 2.4;
+	float band = fract(spin / 6.2832 * 5.0 + r * 2.2);
+	if (band < 0.38) {
+		col = tone;
+	} else if (band < 0.5) {
+		col = mid;
+	}
+	float arc = step(0.42, fract((a - t * 3.2) / 6.2832 * 3.0));
+	float ring = 1.0 - step(0.045, abs(r - (0.34 + 0.02 * sin(t * 6.0))));
+	if (arc * ring > 0.5) {
+		col = hot;
+	}
+	float ring2 = 1.0 - step(0.03, abs(r - 0.52));
+	if (ring2 > 0.5) {
+		col = edge;
+	}
+	// Jagged burst at the rim, the same hard shards as a blast.
+	float shard = abs(fract(a / 6.2832 * 9.0 + t * 0.15) - 0.5);
+	float rim = min(side, min(uv.y, 1.0 - uv.y));
+	if (rim < 0.07 + shard * 0.05) {
+		col = edge;
+	}
+	if (rim < 0.018) {
+		col = ink;
+	}
+	// Darker middle so the destination text stays readable, still in flat bands.
+	if (r < 0.22) {
+		col = mix(col, tone * 0.28, 0.65);
+	}
+	col *= 0.92 + 0.08 * pulse;
 	ALBEDO = col;
 }
