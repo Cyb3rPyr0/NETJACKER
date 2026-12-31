@@ -494,7 +494,10 @@ static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Ve
 		piece.rotation.y = deg_to_rad(yaw)
 		root.add_child(piece)
 		fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(full.x, full.z)})
-		EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
+		var block: StaticBody3D = EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
+		if kind == "casino-wheel":
+			block.set_script(load("res://scripts/render/env/casino_wheel.gd"))
+			block.call("bind", piece)
 		solid.append({"at": at, "radius": maxf(full.x, full.z) * 0.45})
 		return
 	var packed: PackedScene = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % MODELS[kind])

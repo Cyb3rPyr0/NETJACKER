@@ -153,7 +153,7 @@ static func _solid(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2,
 	var mid: Vector2 = origin + dir * (start + end) * 0.5 - inward * SOLID_THICK * 0.5
 	box(root, Vector3(mid.x, (SOLID_HEIGHT + bottom) * 0.5, mid.y), Vector3(SOLID_THICK, SOLID_HEIGHT - bottom, end - start), atan2(dir.x, dir.y))
 
-static func box(root: Node3D, at: Vector3, size: Vector3, yaw: float) -> void:
+static func box(root: Node3D, at: Vector3, size: Vector3, yaw: float) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -163,3 +163,4 @@ static func box(root: Node3D, at: Vector3, size: Vector3, yaw: float) -> void:
 	body.position = at
 	body.rotation.y = yaw
 	root.add_child(body)
+	return body

@@ -1,9 +1,19 @@
 extends Node
 ## Keeps a part of a prop turning: "spin" about the upright, "roll" about the front axis.
 
+## Casino wheel wedges, in degrees, that count as green under the top pointer.
+const GREEN: Array[Vector2] = [Vector2(-150.0, -90.0), Vector2(60.0, 90.0)]
+## Fast spin, in radians a second. Other props stay slow.
+const WHEEL_RATE := 14.0
+const BRAKE := 7.0
+
 var _part: Node3D
 var _axis := Vector3.UP
 var _rate := 0.8
+var _wheel := false
+var _braking := false
+var _stopped := false
+var _paid := false
 
 static func attach(model: Node3D) -> void:
 	for part in ["spin", "roll"]:
@@ -14,8 +24,63 @@ static func attach(model: Node3D) -> void:
 		var mover: Node = load("res://scripts/render/env/env_mover.gd").new()
 		mover._part = node
 		mover._axis = Vector3.UP if part == "spin" else Vector3.BACK
-		mover._rate = randf_range(0.6, 1.0)
+		mover._wheel = part == "roll" and model.find_child("roll", true, false) != null and str(model.name).begins_with("casino-wheel")
+		mover._rate = WHEEL_RATE if mover._wheel else randf_range(0.6, 1.0)
+		mover.name = "WheelSpin" if mover._wheel else "Spin"
 		model.add_child(mover)
 
+## A shot starts the wheel slowing down. It pays once, if it stops on green.
+func brake() -> void:
+	if not _wheel or _braking or _stopped:
+		return
+	_braking = true
+
 func _process(delta: float) -> void:
+	if _stopped:
+		return
+	if _braking:
+		_rate = maxf(_rate - BRAKE * delta, 0.0)
+		if _rate <= 0.0:
+			_stopped = true
+			_settle()
+			return
 	_part.rotate_object_local(_axis, _rate * delta)
+
+func _settle() -> void:
+	if _paid or not _on_green():
+		return
+	_paid = true
+	var room := _room()
+	if room == null or not room.has_method("_spawn_pickup"):
+		return
+	var key := _key()
+	var saved: Dictionary = room.call("_room_state")
+	var done: Array = saved.get("wheels", [])
+	if done.has(key):
+		return
+	done.append(key)
+	saved["wheels"] = done
+	var heart := randf() < 0.5
+	var at: Vector3 = (_part as Node3D).global_position
+	room.call("_spawn_pickup", at + Vector3(0.0, 0.0, 1.1), "health" if heart else "scrap", 1 if heart else 2)
+
+func _on_green() -> bool:
+	# Pointer sits at the top. Positive spin carries a wedge toward negative angle.
+	var spin := rad_to_deg(_part.rotation.z)
+	var under := fposmod(spin + 180.0, 360.0) - 180.0
+	for span in GREEN:
+		if under >= span.x and under <= span.y:
+			return true
+	return false
+
+func _room() -> Node:
+	var node: Node = _part
+	while node != null:
+		if node.has_method("_spawn_pickup"):
+			return node
+		node = node.get_parent()
+	return null
+
+func _key() -> String:
+	var at: Vector3 = _part.global_position
+	return "%d:%d" % [roundi(at.x * 10.0), roundi(at.z * 10.0)]
