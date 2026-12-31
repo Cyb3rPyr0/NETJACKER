@@ -1,10 +1,11 @@
 extends CanvasLayer
 ## Soft glow that follows the PC cursor. The cursor pictures themselves have no glow.
 
-const GLOW: Texture2D = preload("res://assets/ui/cursor_glow.png")
-## Glow sits on the body of each cursor, measured from its hotspot.
-const ARROW_AT := Vector2(24, 21)
-const HAND_AT := Vector2(19, 41)
+const ARROW_GLOW: Texture2D = preload("res://assets/ui/cursor_glow.png")
+const HAND_GLOW: Texture2D = preload("res://assets/ui/cursor_hand_glow.png")
+## Glow image origin, measured from each cursor hotspot.
+const ARROW_AT := Vector2(-38, -38)
+const HAND_AT := Vector2(-48, -37)
 
 var on := true
 var _art: Control
@@ -30,5 +31,6 @@ func _paint() -> void:
 	if not on:
 		return
 	var hand := DisplayServer.cursor_get_shape() == DisplayServer.CURSOR_POINTING_HAND
+	var glow := HAND_GLOW if hand else ARROW_GLOW
 	var at := get_viewport().get_mouse_position() + (HAND_AT if hand else ARROW_AT)
-	_art.draw_texture(GLOW, at - GLOW.get_size() * 0.5)
+	_art.draw_texture(glow, at)
