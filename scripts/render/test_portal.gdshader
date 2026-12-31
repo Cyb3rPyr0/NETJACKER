@@ -14,23 +14,26 @@ void fragment() {
 		discard;
 	}
 	float t = TIME;
-	vec2 p = uv - vec2(0.5);
-	float scan = 0.5 + 0.5 * sin(uv.y * 70.0 - t * 5.0);
-	float flow = 0.5 + 0.5 * sin(length(p * vec2(1.4, 1.0)) * 18.0 - t * 2.4);
-	float wave = 0.5 + 0.5 * sin((uv.x * 3.0 + uv.y * 5.0) * 2.2 + sin(t + uv.y * 4.0) - t * 1.6);
-	float ring = smoothstep(0.035, 0.0, abs(fract(length(p) * 4.5 - t * 0.25) - 0.5) - 0.42);
-	float spark = step(0.978, fract(sin(dot(floor(uv * vec2(22.0, 16.0) + t * 0.4), vec2(12.9, 78.2))) * 43758.5));
-	vec3 deep = tone * 0.03;
-	vec3 col = mix(deep, tone, 0.22 + scan * 0.12 + flow * 0.28 + wave * 0.16);
-	col += tone * ring * 0.38;
-	col += mix(tone, vec3(1.0), 0.45) * spark * 0.7;
+	vec2 p = (uv - vec2(0.5)) * vec2(1.15, 1.0);
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	// Two counter-turning spirals, the portal's swirling energy.
+	float spin = a * 2.0 + r * 16.0 - t * 2.6;
+	float spin2 = -a * 3.0 + r * 11.0 + t * 1.8;
+	float arm = pow(0.5 + 0.5 * sin(spin), 3.0);
+	float arm2 = pow(0.5 + 0.5 * sin(spin2), 4.0);
+	float band = 0.5 + 0.5 * sin(r * 28.0 - t * 3.4 + a);
+	vec3 deep = tone * 0.025;
+	vec3 col = mix(deep, tone, 0.16 + arm * 0.62 + arm2 * 0.28 + band * 0.12);
+	col += mix(tone, vec3(1.0), 0.35) * arm * arm2 * 0.55;
 	float edge_d = min(side, min(uv.y, 1.0 - uv.y));
-	float rim = smoothstep(0.07, 0.0, edge_d);
-	float lip = smoothstep(0.16, 0.05, edge_d) * (1.0 - rim);
+	float rim = smoothstep(0.08, 0.0, edge_d);
+	float lip = smoothstep(0.2, 0.06, edge_d) * (1.0 - rim);
 	col = mix(col, edge, rim);
-	col += edge * lip * (0.35 + 0.15 * pulse);
-	float centre = smoothstep(0.58, 0.12, length(p * vec2(1.05, 0.9)));
-	col *= mix(1.0, 0.58, centre);
-	col *= 0.92 + 0.08 * pulse;
+	col += edge * lip * (0.28 + 0.16 * pulse);
+	// Keep the middle darker so the destination text stays readable.
+	float centre = smoothstep(0.5, 0.08, r);
+	col *= mix(1.0, 0.55, centre);
+	col *= 0.9 + 0.1 * pulse;
 	ALBEDO = col;
 }
