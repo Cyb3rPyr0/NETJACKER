@@ -19,7 +19,6 @@ const ORDER: Dictionary = {
 	"dual_mac10s": ["gun", "gunlight", "metal", "polymer", "dark"],
 	"dual_pistols": ["gun", "gunlight", "polymer", "metal", "dark"],
 	"beam_saber": ["metal", "gunlight", "dark", "cyan"],
-	"energy_blade": ["metal", "gunlight", "dark", "cyan"],
 	"carbine": ["gun", "gunlight", "polymer", "metal", "dark", "cyan"],
 	"sawed_off": ["gun", "polymer", "metal", "dark", "gunlight", "orange"],
 	"gauss_pistol": ["gun", "gunlight", "polymer", "metal", "dark", "cyan"],

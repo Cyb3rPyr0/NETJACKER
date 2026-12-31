@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_weapon")
-display_name = "Beam Saber"
+display_name = "Energy Blade"
 description = "A bright energy blade. Its colour follows your energy pick."
 brief = true
 melee = true

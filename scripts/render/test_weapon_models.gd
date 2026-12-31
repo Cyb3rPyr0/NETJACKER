@@ -142,7 +142,7 @@ static func _palette(id: String) -> Dictionary:
 		tones_out["peel"] = ["8a6808", "c49a12", "e0b818", "f5d030"]
 		tones_out["pale"] = ["c8b878", "e0d090", "f0e4b0", "fff6d0"]
 		tones_out["dark"] = ["2a1c08", "3a2810", "4a3414", "5a4018"]
-	if id == "beam_saber" or id == "energy_blade":
+	if id == "beam_saber":
 		tones_out = tones_out.duplicate()
 		var blade := Paint.shot(Color("1fb8da"))
 		tones_out["cyan"] = Paint.flat(blade.to_html(false))
