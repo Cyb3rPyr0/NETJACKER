@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "volt_cell"
-display_name = "Volt Cell"
+display_name = "Reflex Patch"
 description = "Dodge refreshes faster. Pulse recharges slower."
 dodge_refresh_multiplier = 0.75
 pulse_cooldown_multiplier = 1.2

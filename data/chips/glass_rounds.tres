@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "glass_rounds"
-display_name = "Glass Rounds"
+display_name = "Glass Cannon"
 description = "Guns hit harder. Magazine holds two less."
 gun_damage_multiplier = 1.25
 magazine_delta = -2

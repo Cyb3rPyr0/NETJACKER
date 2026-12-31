@@ -14,8 +14,8 @@ static func build(kind: String, item_id: String = "") -> Node3D:
 		return _weapon(item_id)
 	if kind in ["cyber", "chip"] and PartLook.has(item_id):
 		return PartLook.build(item_id, deg_to_rad(-35.0))
-	if kind in ["cyber", "chip"] and Pickups.CHIPS.has(item_id):
-		return Pickups.chip(item_id)
+	if kind in ["cyber", "chip"]:
+		return Pickups.chip(item_id if item_id != "" else "surge_coil")
 	if Pickups.MODELS.has(kind):
 		return Pickups.build(kind)
 	return Pickups.chip("surge_coil")

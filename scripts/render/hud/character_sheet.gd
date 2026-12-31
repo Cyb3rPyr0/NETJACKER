@@ -230,7 +230,7 @@ func _show_active(owned: Array[Resource]) -> void:
 	_active.add_child(_hover_name)
 	_active.add_child(_hover_text)
 	if owned.is_empty():
-		_active.add_child(Art.label("No chips or pulse cybernetics.", 14, Art.DIM))
+		_active.add_child(Art.label("No chips or Burst cybernetics.", 14, Art.DIM))
 		return
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 4)
@@ -346,11 +346,11 @@ func _numbers(box: Control, player: Dictionary) -> void:
 	var refresh := 3.0 * float(_v(player, "_dodge_refresh_mult"))
 	_fact(box, "DODGE RECHARGE", "%.1fS" % refresh, 3.0 - refresh)
 	var cooldown := float(_v(player, "cooldown"))
-	_fact(box, "PULSE RECHARGE", "%.1fS" % cooldown, 6.0 - cooldown)
+	_fact(box, "BURST RECHARGE", "%.1fS" % cooldown, 6.0 - cooldown)
 	var blast := float(_v(player, "_damage_mult"))
-	_fact(box, "PULSE DAMAGE", _num(2.0 * blast), blast - 1.0)
+	_fact(box, "BURST POWER", _num(2.0 * blast), blast - 1.0)
 	var reach := float(_v(player, "_radius_mult"))
-	_fact(box, "PULSE RANGE", _times(reach), reach - 1.0)
+	_fact(box, "BURST REACH", _times(reach), reach - 1.0)
 
 func _num(value: float) -> String:
 	return ("%.2f" % value).rstrip("0").rstrip(".")

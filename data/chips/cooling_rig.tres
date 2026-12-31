@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "cooling_rig"
-display_name = "Cooling Rig"
+display_name = "Cool Loop"
 description = "Guns fire faster. Pulse recharges slower."
 fire_interval_multiplier = 0.82
 pulse_cooldown_multiplier = 1.25

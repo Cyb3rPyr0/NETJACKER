@@ -16,13 +16,39 @@ var _frame_left: float = 0.0
 var _watch_at := Vector3.ZERO
 var _watch_left := 0.0
 var _watch := 0.0
+## Current camera distance, eased toward the zoom setting.
+var _zoom := 1.0
 
 func _ready() -> void:
 	_target = get_node(target_path) as Node3D
 	current = true
 	_snap()
 
+func _unhandled_input(event: InputEvent) -> void:
+	var wheel := event as InputEventMouseButton
+	if wheel == null or not wheel.pressed:
+		return
+	if wheel.button_index != MOUSE_BUTTON_WHEEL_UP and wheel.button_index != MOUSE_BUTTON_WHEEL_DOWN:
+		return
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings == null:
+		return
+	var gfx: RefCounted = settings.get("graphics")
+	var choices: Array = Graphics.OPTIONS.zoom[1]
+	var at: int = choices.find(gfx.values.zoom)
+	var next: int = clampi(at + (1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else -1), 0, choices.size() - 1)
+	if next == at:
+		return
+	gfx.values.zoom = choices[next]
+	settings.call("graphics_changed")
+	get_viewport().set_input_as_handled()
+
 func _physics_process(delta: float) -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	var want := 1.0
+	if settings != null:
+		want = float(settings.get("graphics").values.zoom) / 100.0
+	_zoom = lerpf(_zoom, want, 1.0 - exp(-delta * 10.0))
 	_jolt = maxf(_jolt - delta / JOLT_TIME, 0.0)
 	if _frame_left > 0.0:
 		_frame_left -= delta
@@ -77,7 +103,7 @@ func _snap() -> void:
 	if _target == null:
 		return
 	var focus: Vector3 = _target.global_position
-	var offset: Vector3 = follow_offset
+	var offset: Vector3 = follow_offset / maxf(_zoom, 0.5)
 	if _watch > 0.0:
 		var w := smoothstep(0.0, 1.0, _watch)
 		focus += ((_watch_at - focus) * 0.3).limit_length(4.0) * w

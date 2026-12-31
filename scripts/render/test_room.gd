@@ -2589,7 +2589,8 @@ const LESSONS: Array[Dictionary] = [
 	{"title": "SHOOT", "text": "Aim with the mouse or right stick and shoot down the training drone.", "touch": "Drag on the right side of the screen to aim and fire. Shoot down the training drone.", "action": "shoot", "goal": "dummy"},
 	{"title": "DODGE", "text": "Dodge to dash straight through attacks. Your dodge comes back after a few seconds.", "touch": "Tap DODGE to dash straight through attacks. Your dodge comes back after a few seconds.", "action": "dodge", "goal": "dodge"},
 	{"title": "RELOAD", "text": "Guns reload by themselves when empty. Reload now to top up early.", "touch": "Guns reload by themselves when empty. Tap RELOAD to top up early.", "action": "reload", "goal": "reload"},
-	{"title": "PULSE", "text": "Your pulse blasts every enemy close to you, then recharges. Get between the drones and fire it.", "touch": "Your pulse blasts every enemy close to you, then recharges. Get between the drones and tap PULSE.", "action": "ability", "goal": "pulse"},
+	{"title": "BURST", "text": "Burst is your ability. It blasts every enemy close to you, then recharges. Cybernetics can change Burst into something else. Get between the drones and fire it.", "touch": "Burst is your ability. It blasts every enemy close to you, then recharges. Cybernetics can change Burst. Get between the drones and tap BURST.", "action": "ability", "goal": "pulse"},
+	{"title": "OTHER BURSTS", "text": "Pick up Beam Cast. The Burst icon changes, and Burst becomes a laser in the direction you aim. Aim at the drone and fire.", "touch": "Pick up Beam Cast. The Burst icon changes. Aim at the drone and tap BURST.", "action": "interact", "goal": "burst"},
 	{"title": "HEARTS AND SHIELD", "text": "Hits cost hearts. Lose them all and the run is over. A shield blocks one hit. Pick up the heart to heal.", "action": "", "goal": "heart"},
 	{"title": "SCRAP AND KEYS", "text": "Scrap buys gear and healing in shops. A key opens a locked room. Pick up both.", "action": "", "goal": "loot"},
 	{"title": "BREAKABLES", "text": "Crates can drop loot. Red barrels explode, so keep your distance. Break something.", "action": "shoot", "goal": "break"},
@@ -2796,6 +2797,11 @@ func _begin_lesson(goal: String) -> void:
 			_lesson_count = 0
 			gun.set("ammo", 2)
 			gun.emit_signal("ammo_changed", 2, gun.call("_capacity"))
+		"burst":
+			var form: Resource = load("res://data/cybernetics/beam_cast.tres")
+			_spawn_pickup(_lesson_spot(Vector3(2.2, 0, 0.4), 3.2), "item", 1, {"kind": "cybernetic", "display_name": "Beam Cast", "description": str(form.get("description")), "data": form}, true)
+			_lesson_bits.append(_content.back())
+			_dummy(_lesson_spot(Vector3(-3.0, 0, -1.5), 4.0), 999.0)
 		"pulse":
 			_lesson_mark = _lesson_spot(Vector3(-3.5, 0, 0.5), 3.5)
 			_lesson_bits.append(_mark(_lesson_mark, Color(0.2, 0.95, 1.0), 0.9))
@@ -2888,6 +2894,23 @@ func _tick_tutorial(delta: float) -> void:
 			rest = 0.8
 		"reload":
 			done = _lesson_count == 1
+		"burst":
+			var taken: bool = _lesson_bits.all(func(n: Variant) -> bool: return not is_instance_valid(n) or bool(n.get("taken")))
+			var hit := false
+			for foe in _lesson_foes:
+				if is_instance_valid(foe) and float(foe.get("health")) < 999.0:
+					hit = true
+			if taken and hit:
+				for foe in _lesson_foes:
+					if is_instance_valid(foe) and float(foe.get("health")) > 0.0:
+						foe.call("take_damage", 9999.0, Vector2.RIGHT, 0.0)
+				done = true
+			elif taken and not bool(_player.get("ability_ready")) and _lesson_wait > 0.7:
+				_flash("AIM AT THE DRONE")
+				_ready_pulse()
+			elif taken and bool(_player.get("ability_ready")):
+				pass
+			rest = 0.9
 		"pulse":
 			if not bool(_player.get("ability_ready")):
 				for foe in _lesson_foes:

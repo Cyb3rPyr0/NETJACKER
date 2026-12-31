@@ -3,6 +3,9 @@ extends Node3D
 
 const Look := preload("res://scripts/render/test_item_look.gd")
 const Pickups := preload("res://scripts/render/test_pickup_models.gd")
+const Glow := preload("res://scripts/render/pickup_glow.gd")
+const Outline := preload("res://scripts/render/interact_outline.gd")
+const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 ## Height of the floating item, in metres. The plinth is 1.4 tall.
 const ITEM_HEIGHT: float = 2.05
 
@@ -15,6 +18,8 @@ var sold: bool = false
 var biome: String = "forge"
 
 var _item: Node3D
+var _glow: MeshInstance3D
+var _glow_lift: float = 0.0
 var _bob: float = 0.0
 var _lift := Node3D.new()
 var _price := -1
@@ -78,6 +83,16 @@ func setup(kind: String, text: String, weapon_id: String = "") -> void:
 			part.set("bobs", false)
 	_item.position = Vector3(0, ITEM_HEIGHT, 0)
 	_lift.add_child(_item)
+	var glow_kind: String = kind
+	if Parts.slot_of(weapon_id) != "":
+		glow_kind = "part"
+	elif ResourceLoader.exists("res://data/cybernetics/%s.tres" % weapon_id):
+		glow_kind = "cyber"
+	elif kind in ["chip", "cyber"]:
+		glow_kind = "chip"
+	_glow = Glow.new(glow_kind, _item, weapon_id)
+	_lift.add_child(_glow)
+	_glow_lift = _glow.position.y - ITEM_HEIGHT
 	_bob = randf() * TAU
 
 func _process(delta: float) -> void:
@@ -87,6 +102,9 @@ func _process(delta: float) -> void:
 	if _price >= 0:
 		_afford(9999 if Run.test_mode else Run.scrap)
 	_item.position.y = ITEM_HEIGHT + sin(_bob) * 0.05
+	if _glow != null:
+		_glow.position.y = _item.position.y + _glow_lift
+		_glow.scale.y = maxf(_glow.position.y - Glow.ABOVE_FLOOR, 0.01)
 
 ## Sends the pedestal down its hatch. The item that was taken vanishes; the other goes down too.
 func lower(hatch: Node3D, taken: bool, delay: float) -> void:
@@ -97,9 +115,17 @@ func lower(hatch: Node3D, taken: bool, delay: float) -> void:
 	var kept: Node3D = _item
 	if taken:
 		_item.visible = false
+		if _glow != null:
+			_glow.visible = false
 		kept = null
 	hatch.lower(_lift, kept, delay, taken)
 
 func mark_sold() -> void:
 	sold = true
 	visible = false
+
+
+## Glowing rim while the player is close enough to use this stand.
+func set_ready(on: bool) -> void:
+	if _item != null:
+		Outline.set_on(_item, on)

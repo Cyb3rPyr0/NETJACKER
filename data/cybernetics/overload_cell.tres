@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1_cyber")
 id = "overload_cell"
-display_name = "Overload Cell"
-description = "Pulse hits much harder. The blast is smaller and the recharge is longer."
-buff_text = "Pulse damage increased"
-debuff_text = "Smaller blast and slower recharge"
+display_name = "Stack Overflow"
+description = "Raises Burst power a lot. Burst reach is smaller and Burst recharge is longer."
+buff_text = "Burst power increased"
+debuff_text = "Smaller reach and slower recharge"
 ability_cooldown_multiplier = 1.25
 ability_radius_multiplier = 0.9
 ability_damage_multiplier = 1.55

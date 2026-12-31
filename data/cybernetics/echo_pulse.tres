@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1_cyber")
 id = "echo_pulse"
-display_name = "Echo Pulse"
-description = "Pulse jumps to a nearby enemy and hits harder, but recharges slower."
-buff_text = "Pulse chains and hits harder"
-debuff_text = "Pulse recharge increased"
+display_name = "Echo Thread"
+description = "Burst jumps to a nearby enemy and raises Burst power, but Burst recharge is slower."
+buff_text = "Burst chains and power increased"
+debuff_text = "Burst recharge increased"
 ability_cooldown_multiplier = 1.2
 ability_radius_multiplier = 1.0
 ability_damage_multiplier = 1.15

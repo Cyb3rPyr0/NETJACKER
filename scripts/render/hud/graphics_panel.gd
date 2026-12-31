@@ -9,7 +9,7 @@ const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
 const LEFT: Array[String] = ["preset", "aa", "scale", "fsr", "shadows", "lights", "glow"]
-const RIGHT: Array[String] = ["effects", "debris", "brightness", "fps", "vsync", "fullscreen", "show_fps", "shake"]
+const RIGHT: Array[String] = ["effects", "debris", "brightness", "fps", "vsync", "fullscreen", "show_fps", "shake", "zoom"]
 const NAMES: Dictionary = {"preset": "QUALITY", "fullscreen": "FULLSCREEN"}
 const HINTS: Dictionary = {
 	"preset": "Sets everything that costs performance at once.",
@@ -27,6 +27,7 @@ const HINTS: Dictionary = {
 	"fullscreen": "Fills the whole screen.",
 	"show_fps": "Shows frames per second at the top of the screen.",
 	"shake": "Shakes the screen on door slams and big moments.",
+	"zoom": "How close the camera sits. The scroll wheel also changes this.",
 }
 
 var _settings: Node

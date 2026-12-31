@@ -148,6 +148,18 @@ func add_chip(data: Resource) -> void:
 	cybernetics_changed.emit()
 
 
+## Drops a chip that a body slot has replaced. The part no longer counts as owned.
+func drop_chip(data: Resource) -> void:
+	if data == null:
+		return
+	for i in chips.size():
+		var owned: Resource = chips[i]
+		if owned == data or (owned != null and not owned.resource_path.is_empty() and owned.resource_path == data.resource_path):
+			chips.remove_at(i)
+			cybernetics_changed.emit()
+			return
+
+
 func has_chip(id: String) -> bool:
 	for owned: Resource in chips:
 		if owned != null and str(owned.get("id")) == id:

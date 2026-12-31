@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "pierce_rounds"
-display_name = "Pierce Rounds"
+display_name = "Pierce Flag"
 description = "Shots pass through one enemy. Damage is lower."
 gun_damage_multiplier = 0.85
 pierce = true

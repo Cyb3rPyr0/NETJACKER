@@ -12,7 +12,7 @@ const COLUMN := 330.0
 const FIGHT: Array = [
 	["kills", "ENEMIES KILLED"], ["elites", "ELITES KILLED"], ["bosses", "BOSSES KILLED"],
 	["rooms", "FIGHTS WON"], ["clean", "CLEAN CLEARS"], ["visited", "ROOMS VISITED"],
-	["shots", "SHOTS AND SWINGS"], ["dodges", "DODGES"], ["pulses", "PULSES USED"], ["damage", "HEARTS LOST"],
+	["shots", "SHOTS AND SWINGS"], ["dodges", "DODGES"], ["pulses", "BURSTS USED"], ["damage", "HEARTS LOST"],
 ]
 const LOOT: Array = [
 	["scrap", "SCRAP EARNED"], ["spent", "SCRAP SPENT"], ["weapons", "WEAPONS TAKEN"],

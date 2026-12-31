@@ -59,6 +59,8 @@ var _heart_box: GridContainer
 var _shield_label: Label
 var _scrap_label: Label
 var _ability_label: Label
+var _ability_icon: Control
+var _ability_form: String = ""
 var _ability_bar: HudBar
 var _gun: TextureRect
 var _gun_live: Control
@@ -141,6 +143,7 @@ func bind(player: Node, weapon: Node) -> void:
 	_dodge = int(player.get("dodge_charges"))
 	_dodge_max = int(player.get("dodge_max"))
 	_ammo = int(weapon.get("ammo"))
+	_show_burst_form()
 	_refresh()
 
 ## The map shows where the player is, so the room name is not drawn.
@@ -334,8 +337,15 @@ func _on_cybernetics() -> void:
 			names.append(str(item.get("display_name")).to_upper())
 	_status_label.text = "\n".join(names)
 	_status_panel.visible = not names.is_empty()
+	_show_burst_form()
+
+func _show_burst_form() -> void:
+	if _ability_icon == null or _player == null:
+		return
+	_ability_icon.call("set_form", str(_player.get("_burst_form")))
 
 func _on_ability(progress: float, ready: bool) -> void:
+	_show_burst_form()
 	if ready and not _ability_ready:
 		_pop(_ability_label, 1.2)
 	_ability_progress = progress
@@ -562,9 +572,15 @@ func _build_vitals(root: Control) -> void:
 	pulse.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(pulse)
 	var pulse_column := _column(pulse, 2)
-	_ability_label = Art.slant("PULSE READY", 15, Art.CYAN)
+	var burst_row := HBoxContainer.new()
+	burst_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	burst_row.add_theme_constant_override("separation", 6)
+	pulse_column.add_child(burst_row)
+	_ability_icon = load("res://scripts/render/hud/burst_icon.gd").new()
+	burst_row.add_child(_ability_icon)
+	_ability_label = Art.slant("BURST READY", 15, Art.CYAN)
 	_ability_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	pulse_column.add_child(_ability_label)
+	burst_row.add_child(_ability_label)
 	_ability_bar = HudBar.new(190.0)
 	pulse_column.add_child(_ability_bar)
 
@@ -707,7 +723,7 @@ func _refresh() -> void:
 	_ammo_label.add_theme_font_size_override("font_size", 18 if _mag <= 0 or _reloading else 26)
 	_ammo_label.add_theme_color_override("font_color", Art.GOLD if _reloading else (Art.PINK if _mag > 1 and _ammo <= maxi(int(_mag * 0.25), 1) else Art.CYAN))
 	_scrap_label.text = "INF" if Run.test_mode else str(_scrap)
-	_ability_label.text = "PULSE READY" if _ability_ready else "PULSE %d%%" % int(_ability_progress * 100.0)
+	_ability_label.text = "BURST READY" if _ability_ready else "BURST %d%%" % int(_ability_progress * 100.0)
 	_ability_label.add_theme_color_override("font_color", Art.CYAN if _ability_ready else Art.DIM)
 	_ability_bar.fill = "cyan" if _ability_ready else "dim"
 	_ability_bar.share = 1.0 if _ability_ready else _ability_progress

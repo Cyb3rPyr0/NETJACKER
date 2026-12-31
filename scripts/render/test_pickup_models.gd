@@ -176,11 +176,9 @@ static func _moving(kind: String, model: Node3D) -> Node3D:
 	return idle
 
 static func chip(id: String) -> Node3D:
-	var model: Node3D = (CHIPS[id] as PackedScene).instantiate() as Node3D
-	var tones: Dictionary = TONES.duplicate()
-	tones["gold"] = CHIP_GOLD
-	Toon.paint(model, BRIGHTEN, 0.002, tones)
-	return _tipped(model, CHIP_SIZE, CHIP_TILT)
+	var Look := preload("res://scripts/render/chip_look.gd")
+	var model: Node3D = Look.build(id)
+	return _tipped(model, 0.42, CHIP_TILT)
 
 ## The stand under a shop offer or an item-room choice.
 static func plinth(biome: String = "forge") -> Node3D:

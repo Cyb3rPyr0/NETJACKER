@@ -32,6 +32,9 @@ func _ready() -> void:
 	layer.add_child(_fps)
 	load_and_apply()
 	apply_graphics()
+	# Phones can be held either way, so the view grows with the screen.
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 
 
 func _process(_delta: float) -> void:

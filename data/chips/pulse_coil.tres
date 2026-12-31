@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "pulse_coil"
-display_name = "Pulse Coil"
+display_name = "Pulse Scheduler"
 description = "Pulse recharges faster. Guns hit softer."
 gun_damage_multiplier = 0.88
 pulse_cooldown_multiplier = 0.72

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "panic_servo"
-display_name = "Panic Servo"
+display_name = "Panic Handler"
 description = "Dodge refreshes faster. Guns hit softer."
 dodge_refresh_multiplier = 0.8
 gun_damage_multiplier = 0.88

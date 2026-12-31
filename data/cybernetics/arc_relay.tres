@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1_cyber")
 id = "arc_relay"
-display_name = "Arc Relay"
-description = "Pulse jumps to one nearby enemy. The blast itself is smaller."
-buff_text = "Pulse chains to a second target"
-debuff_text = "Pulse radius reduced"
+display_name = "Chain Call"
+description = "Burst jumps to one nearby enemy. Burst reach is smaller."
+buff_text = "Burst chains to a second target"
+debuff_text = "Burst reach reduced"
 ability_cooldown_multiplier = 1.0
 ability_radius_multiplier = 0.75
 ability_damage_multiplier = 1.0

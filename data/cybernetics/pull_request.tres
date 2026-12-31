@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "pull_request"
+display_name = "Pull Request"
+description = "Burst yanks nearby enemies toward you and damages them. Burst power raises the damage, and Burst reach widens the pull."
+buff_text = "Burst pulls enemies in"
+debuff_text = "Burst no longer blasts outward"
+ability_form = "pull"
