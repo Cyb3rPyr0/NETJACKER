@@ -6,10 +6,10 @@ const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 ## Where the robot stands, as a share of the screen.
-const SPOT := Vector2(0.70, 0.84)
+const SPOT := Vector2(0.73, 0.86)
 const VIEW := Vector2(520, 620)
 ## With a run to show beside it, the robot steps left and shrinks a little.
-const ASIDE := Vector2(0.58, 0.86)
+const ASIDE := Vector2(0.62, 0.88)
 const ASIDE_SIZE := 0.84
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
@@ -251,19 +251,17 @@ func _draw_live() -> void:
 func _draw_front() -> void:
 	var w := size.x
 	var h := size.y
-	# Dark plate behind the menu so the words stay clear.
-	var dark := Color(0.02, 0.025, 0.028, 0.90)
-	_front.draw_rect(Rect2(0, 0, w * 0.34, h), dark)
-	Art.fade(_front, Vector2(w * 0.34, 0), Vector2(w * 0.16, h), dark)
-	# Bolted edge of the control plate.
-	_front.draw_rect(Rect2(w * 0.34, 0, 3, h), Color(COPPER, 0.55))
-	for y in range(28, int(h), 64):
-		_front.draw_circle(Vector2(w * 0.34 + 1.5, y), 3.0, Color(AMBER, 0.8))
-	_front.draw_string(Art.FONT, Vector2(36, 34), "PORT 04   JACK OPEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(MINT, 0.85))
-	_front.draw_string(Art.FONT, Vector2(36, h - 22), "UNIT J4CK   WAITING FOR LINK", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(RIM.lightened(0.35), 0.9))
+	# Shade behind the menu so the words stay clear.
+	var dark := Color(Art.SHADE, 0.88)
+	_front.draw_rect(Rect2(0, 0, w * 0.3, h), dark)
+	Art.fade(_front, Vector2(w * 0.3, 0), Vector2(w * 0.25, h), dark)
 	if spot_at == ASIDE:
-		var edge := w - 340.0
-		_front.draw_rect(Rect2(edge, 0, 340, h), Color(0.02, 0.025, 0.028, 0.78))
-		Art.fade(_front, Vector2(edge, 0), Vector2(-150, h), Color(0.02, 0.025, 0.028, 0.78))
+		var edge := w - 330.0
+		_front.draw_rect(Rect2(edge, 0, 330, h), Color(dark, 0.8))
+		Art.fade(_front, Vector2(edge, 0), Vector2(-140, h), Color(dark, 0.8))
+	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(Art.CYAN, 0.6), 3.0)
+	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, Art.PINK)
+	Art.slashes(_front, Vector2(48, h - 56), 16, 6, Art.CYAN)
+	Art.fade(_front, Vector2(150, h - 49), Vector2(260, 2), Color(Art.CYAN, 0.6))
 	if dim:
-		_front.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.028, 0.86))
+		_front.draw_rect(Rect2(Vector2.ZERO, size), Color(Art.SHADE, 0.86))
