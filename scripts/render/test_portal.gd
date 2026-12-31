@@ -67,8 +67,8 @@ func label(title: String, under: String, tone: Color, edge: Color) -> void:
 	_mat.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b))
 	_mat.set_shader_parameter("edge", Vector3(edge.r, edge.g, edge.b))
 	for glow in _glows:
-		glow.albedo_color = edge
-		glow.emission = edge
+		glow.albedo_color = tone
+		glow.emission = tone
 	_sign(title, HEIGHT * 0.6, 0.0072, tone.lerp(Color.WHITE, 0.45))
 	_sign(under, HEIGHT * 0.38, 0.0058, Art.PALE)
 

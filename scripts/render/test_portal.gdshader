@@ -38,13 +38,13 @@ void fragment() {
 	}
 	float ring2 = 1.0 - step(0.03, abs(r - 0.52));
 	if (ring2 > 0.5) {
-		col = edge;
+		col = hot;
 	}
 	// Jagged burst at the rim, the same hard shards as a blast.
 	float shard = abs(fract(a / 6.2832 * 9.0 + t * 0.15) - 0.5);
 	float rim = min(side, min(uv.y, 1.0 - uv.y));
 	if (rim < 0.07 + shard * 0.05) {
-		col = edge;
+		col = hot;
 	}
 	if (rim < 0.018) {
 		col = ink;
