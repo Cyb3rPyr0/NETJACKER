@@ -116,31 +116,19 @@ static func later(stem: String) -> Node3D:
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, false, floor_id))
 	preload("res://scripts/render/env/env_mover.gd").attach(model)
 	if stem == "casino-wheel":
-		_wheel_paint(model)
+		_wheel_face(model)
 	return model
 
 
-## Red and black wedges, with one green spot. Slot 7 is green, 6 is red, 4 is black.
-static func _wheel_paint(model: Node3D) -> void:
+## Swap the broken prize face for a roulette wheel. The stand and pointer stay.
+static func _wheel_face(model: Node3D) -> void:
 	var roll := model.find_child("roll", true, false) as MeshInstance3D
-	if roll == null or roll.mesh == null:
+	if roll == null:
 		return
-	var mesh := roll.mesh.duplicate() as ArrayMesh
-	var arrays := mesh.surface_get_arrays(0)
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-	for i in verts.size():
-		var slot := int(round(uv2[i].x))
-		if slot in [4, 20]:
-			continue
-		var ang := rad_to_deg(atan2(verts[i].x, verts[i].y))
-		var wedge := int(floor(fposmod(ang + 180.0, 360.0) / 30.0))
-		uv2[i].x = 7.0 if wedge == 8 else (6.0 if wedge % 2 == 0 else 4.0)
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	mesh.clear_surfaces()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	roll.mesh = mesh
-	roll.set_surface_override_material(0, roll.get_surface_override_material(0))
+	var paint := roll.get_surface_override_material(0)
+	roll.mesh = preload("res://scripts/render/env/casino_wheel_mesh.gd").mesh()
+	if paint != null:
+		roll.set_surface_override_material(0, paint)
 
 static func build(kind: String) -> Node3D:
 	if Later.PROPS.has(kind):

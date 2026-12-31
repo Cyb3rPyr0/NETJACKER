@@ -1,8 +1,8 @@
 extends Node
 ## Keeps a part of a prop turning: "spin" about the upright, "roll" about the front axis.
 
-## Casino wheel wedges, in degrees, that count as green under the top pointer.
-const GREEN: Array[Vector2] = [Vector2(60.0, 90.0)]
+## The green zero sits at the top when the wheel is at rest. Half a pocket either side counts.
+const GREEN_HALF := 180.0 / 37.0
 ## Fast spin, in radians a second. Other props stay slow.
 const WHEEL_RATE := 14.0
 const BRAKE := 7.0
@@ -68,10 +68,7 @@ func _on_green() -> bool:
 	# Pointer sits at the top. Positive spin carries a wedge toward negative angle.
 	var spin := rad_to_deg(_part.rotation.z)
 	var under := fposmod(spin + 180.0, 360.0) - 180.0
-	for span in GREEN:
-		if under >= span.x and under <= span.y:
-			return true
-	return false
+	return absf(under) <= GREEN_HALF
 
 func _room() -> Node:
 	var node: Node = _part
