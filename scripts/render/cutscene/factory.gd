@@ -140,7 +140,7 @@ func _make() -> void:
 		for k in ["a", "b", "tip"]:
 			arm[k].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_arms.append(arm)
-	_glows.append(Fx.glow(self, Fx.HALO, CYAN, 4.0, REACTOR + Vector3(0, 1.9, 0.6), true, 0.5))
+	_glows.append(Fx.glow(self, Fx.HALO, CYAN, 4.0, REACTOR + Vector3(0, 1.9, 0.6), false, 0.5))
 	_process(0.0)
 
 func _show(mesh: Mesh) -> void:
@@ -172,7 +172,8 @@ func dim(dusk: float, gain: float, lit: float) -> void:
 		var c: Color = l.get_meta("c")
 		l.modulate = Color(c.r * lit, c.g * lit, c.b * lit, c.a)
 	for g in _glows:
-		g.visible = lit > 0.3
+		g.visible = lit > 0.02
+		((g as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("power", 0.5 * lit)
 
 func _process(delta: float) -> void:
 	_time += delta

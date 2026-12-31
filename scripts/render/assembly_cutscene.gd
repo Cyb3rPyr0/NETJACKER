@@ -37,7 +37,9 @@ const T_LET := 10.3
 const T_LAND := 10.75
 const T_BUILD := 12.8
 const STEP := 2.6
-const T_CHARGE := T_BUILD + STEP * 5.0
+## Once the arms are on, the fingers are tried out.
+const T_FLEX := T_BUILD + STEP * 3.0
+const T_CHARGE := T_FLEX + 1.2
 const T_WAKE := T_CHARGE + 2.6
 const T_GUN := T_WAKE + 1.5
 const T_TITLE := T_WAKE + 2.1
@@ -46,19 +48,37 @@ const T_HOP := T_OUT + 0.7
 const T_DOWN := T_HOP + 0.6
 const T_END := T_OUT + 3.0
 
-## Each station: parts [mount, way in, spin, delay], and the two joints welded.
+## Each station: parts [mount, way in, spin, delay, part already fitted to it], and the two joints welded.
 const STATIONS: Array = [
 	{"name": "TORSO", "parts": [["core", Vector3(1.0, 0.0, 0.5), Vector3(0, 1.8, 0), -0.35], ["chest", Vector3(-0.9, 0.2, 0.8), Vector3(0, -1.2, 0.2), 0.0]], "weld": [Vector3(0.22, 1.12, 0.1), Vector3(-0.22, 1.12, 0.1)]},
-	{"name": "LEGS", "parts": [["legs.L", Vector3(0.8, 0.15, 0.4), Vector3(0, 0, 0.7), 0.0], ["legs.R", Vector3(-0.8, 0.15, 0.4), Vector3(0, 0, -0.7), 0.0]], "weld": [Vector3(0.18, 0.72, 0.1), Vector3(-0.18, 0.72, 0.1)]},
-	{"name": "FEET", "parts": [["feet.L", Vector3(0.5, 0.2, 0.7), Vector3(0, 2.0, 0), 0.0], ["feet.R", Vector3(-0.5, 0.2, 0.7), Vector3(0, -2.0, 0), 0.0]], "weld": [Vector3(0.22, 0.15, 0.08), Vector3(-0.22, 0.15, 0.08)]},
-	{"name": "ARMS", "parts": [["arms.L", Vector3(0.8, 0.3, 0.2), Vector3(1.5, 0, 0.4), 0.0], ["arms.R", Vector3(-0.8, 0.3, 0.2), Vector3(-1.5, 0, -0.4), 0.0]], "weld": [Vector3(0.3, 1.2, 0.06), Vector3(-0.3, 1.2, 0.06)]},
-	{"name": "HANDS", "parts": [["hands.L", Vector3(0.6, 0.0, 0.4), Vector3(2.5, 0, 0), 0.0], ["hands.R", Vector3(-0.6, 0.0, 0.4), Vector3(-2.5, 0, 0), 0.0]], "weld": [Vector3(0.7, 1.2, 0.04), Vector3(-0.7, 1.2, 0.04)]},
+	{"name": "LEGS", "parts": [["legs.L", Vector3(0.8, 0.15, 0.4), Vector3(0, 0, 0.7), 0.0, "feet.L"], ["legs.R", Vector3(-0.8, 0.15, 0.4), Vector3(0, 0, -0.7), 0.0, "feet.R"]], "weld": [Vector3(0.18, 0.72, 0.1), Vector3(-0.18, 0.72, 0.1)]},
+	{"name": "ARMS", "parts": [["arms.L", Vector3(0.8, 0.3, 0.2), Vector3(1.5, 0, 0.4), 0.0, "hands.L"], ["arms.R", Vector3(-0.8, 0.3, 0.2), Vector3(-1.5, 0, -0.4), 0.0, "hands.R"]], "weld": [Vector3(0.3, 1.2, 0.06), Vector3(-0.3, 1.2, 0.06)]},
 ]
 const SEAT := 1.25
 const WELD_A := 1.55
 const WELD_B := 2.3
-## Glances in the dark: time, yaw, pitch.
-const GLANCES: Array = [[0.0, 0.0, 0.25], [2.5, 0.0, 0.0], [3.1, -1.05, 0.05], [4.3, 1.0, 0.12], [5.4, 0.35, -0.05], [5.9, 0.0, 0.0], [6.6, 0.0, -0.6], [8.3, 0.0, -0.2]]
+## Where the waking head turns: time, yaw, pitch, tilt, seconds taken.
+const GLANCES: Array = [
+	[0.0, 0.0, 0.25, 0.0, 0.3], [2.2, 0.0, 0.0, 0.0, 0.4], [2.75, -0.3, 0.02, -0.06, 0.22], [3.05, 0.32, -0.04, 0.08, 0.22],
+	[3.4, -0.12, 0.1, -0.14, 0.25], [3.8, -1.0, 0.05, -0.05, 0.3], [4.25, -1.15, 0.12, 0.06, 0.2], [4.7, 0.95, 0.12, 0.06, 0.35],
+	[5.15, 1.1, 0.02, -0.06, 0.2], [5.5, 0.3, -0.05, 0.1, 0.25], [5.8, -0.25, 0.05, -0.08, 0.2], [6.1, 0.05, 0.0, 0.12, 0.3],
+	[6.6, 0.0, -0.6, 0.0, 0.4],
+]
+## Where the eyes dart, off the way the head faces: time, right, up, openness.
+const DARTS: Array = [
+	[0.0, 0.0, 0.0, 1.0], [2.3, -1.0, 0.1, 1.25], [2.48, 1.0, -0.2, 1.25], [2.6, -0.7, 0.7, 1.1], [2.95, 1.0, 0.2, 1.3],
+	[3.25, -0.4, -1.0, 0.8], [3.36, 0.5, -0.9, 0.8], [3.55, -1.0, 0.0, 1.3], [4.0, 0.3, 0.5, 1.0], [4.12, -0.9, -0.4, 1.2],
+	[4.4, 0.2, 0.9, 0.85], [4.55, 1.0, 0.0, 1.3], [4.95, -0.6, -0.6, 1.0], [5.05, 0.9, 0.3, 1.2], [5.3, -0.2, 0.8, 0.9],
+	[5.42, -1.0, 0.1, 1.3], [5.68, -1.0, -0.3, 1.3], [5.95, 0.9, 0.5, 1.1], [6.08, -0.5, -0.5, 0.85], [6.2, 0.3, 0.2, 0.8],
+	[6.45, 0.0, 1.0, 1.4], [7.3, -0.8, 0.8, 1.4], [7.45, 0.8, 0.9, 1.4], [7.7, 0.0, 1.0, 1.4],
+]
+## The bay lights come on from here.
+const T_BAY := T_LAND + 0.5
+## A tube striking: seconds, brightness.
+const STRIKE: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.06, 0.55), Vector2(0.16, 0.15), Vector2(0.24, 0.75), Vector2(0.34, 0.4), Vector2(0.5, 0.85), Vector2(0.8, 1.0)]
+## The whole bay warming up behind the tubes.
+const WARM: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.1, 0.16), Vector2(0.25, 0.06), Vector2(0.38, 0.28), Vector2(0.52, 0.18), Vector2(0.85, 0.55), Vector2(1.45, 1.0)]
+const WAKE_EYES: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.08, 0.5), Vector2(0.2, 0.12), Vector2(0.3, 0.65), Vector2(0.45, 0.3), Vector2(0.75, 1.0)]
 
 var t := 0.0
 var _room: Node3D
@@ -96,7 +116,6 @@ var _key: DirectionalLight3D
 var _env: Environment
 var _key_was := 0.5
 var _amb_was := 0.6
-var _baked := false
 var _lights: Array = []
 var _burst := 0.0
 var _burst_at := Vector3.ZERO
@@ -116,6 +135,8 @@ var _head := Transform3D.IDENTITY
 var _look := Vector2.ZERO
 var _glance := Vector2.ZERO
 var _power := 0.0
+var _dart := Vector3(0, 0, 1)
+var _beam := Vector2.ZERO
 var _x := DROP_X
 var _lift := DECK
 var _step := 0.0
@@ -251,6 +272,15 @@ func _out(k: float) -> float:
 func _in(k: float) -> float:
 	return k * k * k
 
+## Eases through a list of (time, value) keys.
+func _curve(keys: Array[Vector2], u: float) -> float:
+	if u <= keys[0].x:
+		return keys[0].y
+	for i in range(1, keys.size()):
+		if u < keys[i].x:
+			return lerpf(keys[i - 1].y, keys[i].y, smoothstep(keys[i - 1].x, keys[i].x, u))
+	return keys[-1].y
+
 func _w(p: Vector3) -> Vector3:
 	return _home + p
 
@@ -304,7 +334,7 @@ func _steam(at: Vector3, v: Vector3, size := 0.6, n := 4) -> void:
 		tw.chain().tween_callback(m.queue_free)
 
 func _station_x(i: int) -> float:
-	return -8.0 + i * 1.6
+	return -8.0 + i * 3.2
 
 ## A point on the robot, from rest space, in set space.
 func _on(id: String, p: Vector3) -> Vector3:
@@ -461,80 +491,59 @@ func _make_poses() -> void:
 # --- cues ---
 
 func _script_cues() -> void:
-	_say(0.2, "channel", -16.0, 0.5)
-	_say(T_ON - 0.5, "tick", -8.0, 0.7)
-	_say(T_ON, "rl-energy-in", -6.0, 0.8)
-	_say(T_ON + 0.25, "zap", -14.0, 1.3)
-	_say(T_ON + 0.6, "pulse-ready", -8.0, 0.8)
+	_say(0.2, "channel", -18.0, 0.5)
+	_say(T_ON, "rl-energy-in", -10.0, 0.8)
+	_say(T_ON + 0.6, "pulse-ready", -12.0, 0.8)
 	_cue(T_ON + 0.6, func(): _flare(_cyan, 0.12); _status.text = "OPTICS ONLINE")
-	for g: Array in GLANCES.slice(2, 7):
-		_say(g[0], "servo", -9.0, 1.25)
-		_say(g[0] - 0.12, "tick", -12.0, 1.4)
-	_cue(4.6, func(): _status.text = "NO SIGNAL")
-	_say(6.3, "chain", -8.0, 0.7)
+	_cue(4.9, func(): _status.text = "NO SIGNAL")
+	_say(6.3, "chain", -12.0, 0.7)
 	_cue(6.5, func(): _status.text = "")
-	_say(T_CLAW - 0.3, "lock-on", -8.0, 0.7)
-	_say(T_CLAW, "crusher-lift", -6.0, 0.8)
-	_say(T_CLAW + 0.6, "reel", -7.0, 0.7)
+	_say(T_CLAW, "crusher-lift", -10.0, 0.8)
 	_cue(T_GRAB, func():
-		_snd("grab", -3.0, 0.8); _snd("slam-light", -5.0, 0.9)
+		_snd("grab", -7.0, 0.8); _snd("slam-light", -9.0, 0.9)
 		_knock(0.06); _sparks(_head.origin + Vector3(0, 0.1, 0), 14, 2.5))
-	_say(T_GRAB + 0.25, "crusher-lift", -6.0, 1.0)
-	_say(T_GRAB + 0.9, "pull", -9.0, 1.1)
-	_say(T_LET, "hatch-close", -7.0, 1.2)
+	_say(T_GRAB + 0.25, "crusher-lift", -11.0, 1.0)
 	_cue(T_LAND, func():
-		_snd("slam", -4.0, 1.1); _snd("install", -4.0)
+		_snd("slam", -8.0, 1.1); _snd("install", -10.0)
 		_knock(0.1); _sparks(_head.origin - Vector3(0, 0.15, 0), 24, 4.0)
 		_steam(_head.origin - Vector3(0, 0.3, 0), Vector3(0, 0.5, 0.5), 0.5, 5))
-	for i in 5:
-		_cue(T_LAND + 0.35 + i * 0.28, func():
-			_snd("crusher-clang" if i == 0 else "slam-light", -9.0 if i == 0 else -6.0, 0.6 + i * 0.05)
-			_snd("hatch-close", -8.0, 0.6)
-			_knock(0.03))
+	_cue(T_BAY, func():
+		_snd("crusher-clang", -13.0, 0.6)
+		_snd("zap", -18.0, 0.7))
 	_cue(T_LAND + 0.3, func(): _music.call("play_track", "forge-fight", 1.2))
-	_say(T_LAND + 0.6, "spin-up", -6.0, 0.6)
-	_say(T_LAND + 0.9, "push", -9.0, 0.8)
+	_say(T_BAY + 0.3, "spin-up", -11.0, 0.6)
 	for i in STATIONS.size():
 		var a := T_BUILD + i * STEP
 		var st: Dictionary = STATIONS[i]
 		_cue(a, func(): _status.text = "FITTING  " + str(st.name))
-		_say(a, "servo", -8.0, 0.8)
-		_say(a + 0.05, "crusher-lift", -11.0, 1.3)
-		_say(a + 0.5, "rush", -8.0, 0.9 + i * 0.04)
 		for j in 2:
 			var part: Array = st.parts[j]
 			_cue(a + SEAT + part[3], func():
 				if j == 0 or part[3] != st.parts[0][3]:
-					_snd("install", -3.0, 0.9 + i * 0.03)
-					_snd("slam-light" if i % 2 else "slam", -5.0 if i % 2 else -9.0, 1.2)
+					_snd("install", -9.0, 0.9 + i * 0.05)
+					_snd("slam-light" if i % 2 else "slam", -9.0 if i % 2 else -13.0, 1.2)
 					_knock(0.06)
 				var p := _on("core", Vector3(0.15, 0.8, 0.1)) if i == 0 and j == 0 else _joint(i, j)
 				_sparks(p, 18, 4.5)
 				Fx.flash(_fx, _w(p), SPARK, 0.5, 0.18)
 				_pop(p + Vector3(0, 0.3, 0.8), SPARK, 0.7)
 				_me.mounts[part[0]].heat = 1.0)
-		_say(a + WELD_A, "shot-arc", -7.0)
-		_say(a + WELD_A + 0.05, "sizzle", -6.0)
-		_say(a + WELD_A + 0.4, "zap", -9.0, 1.1)
-		_say(a + WELD_A + 0.25, "foe-rivet", -9.0)
-		_say(a + WELD_A + 0.55, "foe-rivet", -9.0, 1.1)
-		_cue(a + WELD_B, func():
-			_snd("steam", -14.0, 1.3)
-			_snd("dodge-ready", -12.0, 0.9 + i * 0.06)
-			_steam(_joint(i, 0), Vector3(0.6, 0.8, 0.2), 0.3, 3))
+		_say(a + WELD_A, "sizzle", -10.0)
+		_say(a + WELD_A + 0.4, "zap", -14.0, 1.1)
+		_cue(a + WELD_B, func(): _steam(_joint(i, 0), Vector3(0.6, 0.8, 0.2), 0.3, 3))
+	_cue(T_FLEX, func(): _status.text = "TESTING GRIP")
 	_cue(T_CHARGE, func(): _status.text = "CHARGING CORE")
-	_say(T_CHARGE, "spin-down", -7.0, 0.7)
-	_say(T_CHARGE + 0.3, "crusher-lift", -6.0, 0.7)
-	_say(T_CHARGE + 0.9, "install", -5.0, 0.7)
-	_say(T_CHARGE + 1.0, "beam-long", -8.0, 0.8)
-	_say(T_CHARGE + 1.9, "rail-charge", -4.0)
+	_say(T_CHARGE + 0.9, "install", -10.0, 0.7)
+	_say(T_CHARGE + 1.0, "beam-long", -12.0, 0.8)
+	_say(T_CHARGE + 1.9, "rail-charge", -8.0)
 	for i in 8:
 		_cue(T_CHARGE + 1.0 + i * 0.2, func():
-			_snd("zap" if i % 2 else "plasma-zap", -9.0, 0.8 + i * 0.07)
+			if i % 3 == 1:
+				_snd("zap", -14.0, 0.8 + i * 0.07)
 			_knock(0.02 + i * 0.006))
 	_cue(T_WAKE, func():
 		_status.text = ""
-		_snd("shockwave", -2.0); _snd("pulse", -3.0, 0.8); _snd("boss-intro", -4.0)
+		_snd("shockwave", -6.0); _snd("pulse", -8.0, 0.8)
 		_knock(0.2); _flare(_cyan.lerp(Color.WHITE, 0.6), 0.7)
 		var c := Vector3(_x, DECK + 1.3, 0)
 		_pop(c + Vector3(0, 0.3, 0.8), _cyan, 2.5)
@@ -548,27 +557,23 @@ func _script_cues() -> void:
 		for i in 8:
 			var d := Fx.way(i * TAU / 8.0)
 			_steam(Vector3(_x, 0.5, 0) + d, d * 6.0 + Vector3.UP * 0.5, 1.0, 1))
-	_say(T_WAKE + 0.7, "slam-light", -5.0, 0.8)
-	_say(T_WAKE + 1.0, "stance", -6.0)
-	_say(T_GUN - 0.4, "swing-hammer", -8.0, 1.3)
+	_say(T_WAKE + 0.7, "slam-light", -10.0, 0.8)
 	_cue(T_GUN, func():
-		_snd("catch", -3.0); _snd("equip", -4.0); _snd("reload-in", -5.0)
+		_snd("catch", -7.0); _snd("reload-in", -10.0)
 		_knock(0.05)
 		_go_live())
 	_cue(T_TITLE, func():
-		_snd("reveal", -4.0); _snd("slam", -6.0, 0.8)
+		_snd("reveal", -8.0); _snd("slam", -11.0, 0.8)
 		_flare(Art.PINK, 0.2); _knock(0.08))
 	_cue(T_OUT, func():
-		_snd("hatch-open", -6.0, 0.7); _snd("steam", -8.0, 0.8)
+		_snd("hatch-open", -11.0, 0.7)
 		_music.call("play_floor", "forge", false))
-	_say(T_OUT + 0.3, "crusher-lift", -9.0, 0.6)
 	_cue(T_HOP - 0.05, func():
-		_snd("rush", -8.0, 1.0)
 		var anim: AnimationPlayer = _body.get("_anim")
 		anim.speed_scale = 1.0
 		anim.play("dash", 0.05))
 	_cue(T_DOWN, func():
-		_snd("slam-light", -5.0, 0.9)
+		_snd("slam-light", -10.0, 0.9)
 		_knock(0.05)
 		for i in 6:
 			var d := Fx.way(i * TAU / 6.0)
@@ -616,7 +621,7 @@ func _move_line() -> void:
 		elif t >= a:
 			x = lerpf(from, _station_x(i), _s(a, a + 0.6))
 	if t >= T_CHARGE:
-		x = lerpf(_station_x(4), 0.0, _s(T_CHARGE, T_CHARGE + 0.8))
+		x = lerpf(_station_x(2), 0.0, _s(T_CHARGE, T_CHARGE + 0.8))
 	_x = x
 	_sky.position.y = _in(_k(T_OUT, T_OUT + 2.0)) * 16.0
 	_sky.visible = t < T_OUT + 2.0
@@ -649,7 +654,7 @@ func _move_body(delta: float) -> void:
 	if t < T_CHARGE:
 		_me.blend(P.fit, P.fit, 0.0)
 		# Recoil as each part lands, and a look at the work.
-		var i := clampi(int((t - T_BUILD) / STEP), 0, 4)
+		var i := clampi(int((t - T_BUILD) / STEP), 0, 2)
 		var a := T_BUILD + i * STEP
 		var u := t - a
 		if t >= T_BUILD:
@@ -657,18 +662,16 @@ func _move_body(delta: float) -> void:
 			_me.drop(Vector3(0, -0.03 * hit, 0))
 			_me.turn("chest", Vector3(-0.08 * hit, 0.06 * hit * (1 if i % 2 else -1), 0))
 			var watch := _s(a + 0.5, a + 0.9) * (1.0 - _s(a + 2.1, a + 2.5))
-			var looks := [Vector2(-0.3, 0.4), Vector2(0.25, 0.5), Vector2(-0.2, 0.6), Vector2(0.9, 0.15), Vector2(-0.9, 0.3)]
+			var looks := [Vector2(-0.3, 0.4), Vector2(0.25, 0.5), Vector2(0.9, 0.15)]
 			var l: Vector2 = looks[i] * watch
+			if t >= T_FLEX:
+				var show := _s(T_FLEX, T_FLEX + 0.25) * (1.0 - _s(T_CHARGE - 0.2, T_CHARGE))
+				l = Vector2(-0.8, 0.2) * show
+				for s in ["L", "R"]:
+					_me.arm(s, Vector3(1, -0.45, 0).lerp(Vector3(0.8, -0.5, 0.4), show), Vector3(1, -0.35, 0.12).lerp(Vector3(0.1, 0.8, 0.6), show))
+					_me.fist(s, absf(sin(_k(T_FLEX + 0.15, T_CHARGE - 0.1) * PI * 2.0)))
 			_me.turn("chest", Vector3(l.y * 0.25, l.x * 0.2, 0))
 			_me.turn("head", Vector3(l.y, l.x * 0.8, 0))
-			if i == 3:
-				var flex := sin(_k(a + 2.3, a + 2.6) * PI)
-				for s in ["L", "R"]:
-					_me.arm(s, Vector3(1, -0.45, 0), Vector3(1, -0.35, 0.12).lerp(Vector3(0.2, 1, 0.4), flex))
-			if i == 4:
-				var grip := absf(sin(_k(a + 1.9, a + 2.6) * PI * 2.0))
-				_me.fist("L", grip)
-				_me.fist("R", grip)
 	elif t < T_WAKE:
 		_me.blend(P.fit, P.limp, _s(T_CHARGE + 0.2, T_CHARGE + 0.9))
 		var buzz := _k(T_CHARGE + 1.0, T_WAKE)
@@ -717,20 +720,39 @@ func _move_claw() -> void:
 
 ## Where the loose head is, and how it is turned.
 func _loose_head() -> Transform3D:
-	var want := Vector2.ZERO
-	var prev := Vector2.ZERO
-	var since := 0.0
-	for g: Array in GLANCES:
-		if t >= g[0]:
-			prev = want
-			want = Vector2(g[1], g[2])
-			since = t - g[0]
-	var eye_k := _out(clampf(since / 0.12, 0, 1))
-	var head_k := smoothstep(0.1, 0.6, since)
-	_glance = prev.lerp(want, eye_k)
-	_look = prev.lerp(want, head_k)
+	# Each turn starts from wherever the last one had got to.
+	var pose := Vector3(GLANCES[0][1], GLANCES[0][2], GLANCES[0][3])
+	var from := pose
+	var to := pose
+	var began := 0.0
+	var took := 1.0
+	for g: Array in GLANCES.slice(1):
+		if t < g[0]:
+			break
+		from = from.lerp(to, smoothstep(0.0, took, g[0] - began))
+		to = Vector3(g[1], g[2], g[3])
+		began = g[0]
+		took = g[4]
+	var k := clampf((t - began) / took, 0.0, 1.0)
+	pose = from.lerp(to, smoothstep(0.0, 1.0, k))
+	# A little overshoot as it stops.
+	var settle := maxf(t - began - took * 0.6, 0.0)
+	pose += (to - from) * 0.07 * sin(settle * 22.0) * exp(-settle * 9.0)
+	_look = Vector2(pose.x, pose.y)
+	var was := Vector3(0, 0, 1)
+	_dart = was
+	var darted := 0.0
+	for d: Array in DARTS:
+		if t >= d[0]:
+			was = _dart
+			_dart = Vector3(d[1], d[2], d[3])
+			darted = t - d[0]
+	_dart = was.lerp(_dart, _out(clampf(darted / 0.07, 0.0, 1.0)))
+	_glance = _look + Vector2(_dart.x, -_dart.y) * 0.5
+	# The beam swings after the eyes without whipping about.
+	_beam = _look + Vector2(_dart.x, -_dart.y) * 0.25
 	var at := REST
-	var roll := 0.0
+	var roll := pose.z
 	var seat_y := DECK + HEAD.y * SIZE
 	if t >= T_GRAB and t < T_LET:
 		at = _claw_at() - Vector3(0, GRIP, 0)
@@ -740,8 +762,8 @@ func _loose_head() -> Transform3D:
 		_look = Vector2(0, -0.2 * (1.0 - _k(T_GRAB, T_GRAB + 0.2)))
 	elif t >= T_LET:
 		var low := DECK + LOW
-		var from := DECK + LOW + 1.5 - GRIP
-		at = Vector3(_x, lerpf(from, low, pow(_k(T_LET, T_LAND), 2.0)), HEAD.z * SIZE * _k(T_LET, T_LAND))
+		roll = 0.0
+		at = Vector3(_x, lerpf(low + 1.5 - GRIP, low, pow(_k(T_LET, T_LAND), 2.0)), HEAD.z * SIZE * _k(T_LET, T_LAND))
 		if t >= T_LAND:
 			var b := t - T_LAND
 			at.y = low + absf(sin(b * 14.0)) * 0.06 * exp(-b * 8.0)
@@ -793,7 +815,9 @@ func _move_parts(delta: float) -> void:
 			var e: Dictionary = _me.mounts[id]
 			var land: float = a + SEAT + part[3]
 			var on := t >= land - 0.75
+			var worn: String = part[4] if part.size() > 4 else ""
 			_me.show(id, on)
+			_me.show(worn, on)
 			if not on:
 				continue
 			var k := _k(land - 0.75, land)
@@ -813,17 +837,23 @@ func _move_parts(delta: float) -> void:
 					off = way * (1.0 - q)
 					spin = 0.15 * (1.0 - q)
 				var r := Basis.from_euler((part[2] as Vector3) * spin)
-				_me.shift(id, Transform3D(r, c + off - r * c))
+				var moved := Transform3D(r, c + off - r * c)
+				_me.shift(id, moved)
+				if worn != "":
+					_me.shift(worn, moved)
 				e.off = off
 			elif e.has("off"):
 				e.erase("off")
 				_me.seat(id)
+				if worn != "":
+					_me.seat(worn)
 			e.heat = move_toward(e.heat, 0.0, delta * 2.0)
 			_me.set_one(id, "heat", Vector3(1.0, 0.45, 0.12) * e.heat * 0.6)
 			# Lamps stay dark until the core charges, apart from a test flicker.
-			var test := 1.0 if t > a + WELD_B and t < a + WELD_B + 0.2 else 0.0
-			var lit := _k(T_CHARGE + 1.0 + i * 0.25, T_CHARGE + 1.15 + i * 0.25)
-			_me.lamps(id, maxf(test, lit))
+			var test := _s(a + WELD_B, a + WELD_B + 0.08) * (1.0 - _s(a + WELD_B + 0.15, a + WELD_B + 0.35))
+			var lit := maxf(test, _s(T_CHARGE + 1.0 + i * 0.4, T_CHARGE + 1.3 + i * 0.4))
+			_me.lamps(id, lit)
+			_me.lamps(worn, lit)
 
 var _head_shift := Transform3D.IDENTITY
 
@@ -832,11 +862,11 @@ func _source(side: float) -> Vector3:
 	return Vector3(side * 1.3, 0.9, -0.8)
 
 func _move_tools(delta: float) -> void:
-	var i := clampi(int((t - T_BUILD) / STEP), 0, 4)
+	var i := clampi(int((t - T_BUILD) / STEP), 0, 2)
 	var a := T_BUILD + i * STEP
 	var u := t - a
 	var st: Dictionary = STATIONS[i]
-	var busy := t >= T_BUILD - 0.2 and t < T_CHARGE
+	var busy := t >= T_BUILD - 0.2 and t < T_FLEX
 	if t < T_BUILD:
 		u = t - T_BUILD
 	_spark_due -= delta
@@ -848,8 +878,8 @@ func _move_tools(delta: float) -> void:
 		var side: float = tool.side
 		var root: Vector3 = _trolley.position + (tool.root as Vector3)
 		var idle := root + Vector3(side * 0.5, -1.0, -0.2 + sin(t * 1.5 + n) * 0.05)
-		if t > T_CHARGE:
-			var up := _s(T_CHARGE, T_CHARGE + 0.8)
+		if t > T_FLEX:
+			var up := _s(T_FLEX, T_FLEX + 0.8)
 			root += Vector3(side * 0.4, 3.0, -1.0) * up
 			idle = idle.lerp(root + Vector3(side * 0.6, -0.8, -0.8), up)
 		tool.hanger.position = root
@@ -918,28 +948,32 @@ func _reach(tool: Dictionary, root: Vector3, goal: Vector3, torch: bool) -> void
 	Factory.reach(tool.a, tool.b, tool.torch if torch else tool.grip, root, goal, Vector3(side, 0.8, -0.6), dir, torch)
 
 func _move_eyes() -> void:
-	var p := 0.0
-	if t > T_ON:
-		var u := t - T_ON
-		p = 1.0 if u > 0.6 else (0.8 if fmod(u * 9.0, 1.0) < 0.45 and u < 0.45 else 0.0)
+	var p := _curve(WAKE_EYES, t - T_ON)
 	if t > T_CHARGE + 0.3 and t < T_WAKE:
 		p = lerpf(1.0, 0.15, _s(T_CHARGE + 0.3, T_CHARGE + 0.8))
-		if t > T_WAKE - 0.5 and fmod(t * 13.0, 1.0) < 0.5:
-			p = 0.9
+		if t > T_WAKE - 0.5:
+			p = maxf(p, _curve(STRIKE, t - (T_WAKE - 0.5)))
 	_power = p
 	_me.lamps("eyes", p)
 	# Blink now and then; wide when startled, narrow when set.
 	var open := 1.0
-	for b in [2.3, 4.15, 5.75, T_LAND + 0.3, T_BUILD + 2.7, T_BUILD + 7.9]:
+	for b in [2.22, 3.72, 4.68, 6.02, T_LAND + 0.3, T_BUILD + 2.7, T_FLEX + 0.1]:
 		open = minf(open, clampf(absf(t - b) / 0.08, 0.1, 1.0))
-	if t > T_CLAW and t < T_LAND:
+	if t < T_GRAB:
+		open *= _dart.z
+	elif t < T_LAND:
 		open = 1.35
 	if t > T_GUN and t < T_OUT:
 		open = 0.75
-	open *= lerpf(0.15, 1.0, _out(_k(T_ON + 0.5, T_ON + 0.8))) if t > T_ON + 0.5 else 0.5
+	open *= lerpf(0.4, 1.0, _s(T_ON + 0.4, T_ON + 0.85))
 	var lead := (_glance - _look)
 	var o := Vector3(clampf(lead.x * 0.05, -0.028, 0.028), clampf(-lead.y * 0.04, -0.015, 0.015), 0.004)
 	var sq := Basis.from_scale(Vector3(1.0 - absf(o.x) * 4.0, open, 1.0))
+	if t < T_GRAB:
+		# Narrower eyes have room to dart about the visor.
+		var awake := _s(T_ON + 0.6, T_ON + 1.0)
+		o = Vector3(_dart.x * 0.03, _dart.y * 0.009, 0.004)
+		sq = Basis.from_scale(Vector3(lerpf(1.0, 0.72, awake) - absf(_dart.x) * 0.08, open, 1.0))
 	var local := Transform3D(sq, EYES + o - sq * EYES)
 	if t < T_BUILD + SEAT:
 		var hb := _me.bone("head")
@@ -949,14 +983,14 @@ func _move_eyes() -> void:
 		_me.nudge("eyes", local)
 	else:
 		_me.seat("eyes")
-	var face := _head * Vector3(o.x, 0, 0.2)
-	var dark := 1.0 - _s(T_LAND + 0.3, T_LAND + 1.5)
-	var gaze := Basis.from_euler(Vector3(maxf(_glance.y * 0.8, -0.3) + 0.12, _glance.x, 0)) * Vector3.BACK
+	var face := _head * Vector3(o.x, o.y, 0.2)
+	var dark := 1.0 - _s(T_BAY, T_BAY + 1.2)
+	var gaze := Basis.from_euler(Vector3(maxf(_beam.y * 0.8, -0.3) + 0.12, _beam.x, 0)) * Vector3.BACK
 	if t >= T_GRAB:
 		gaze = _head.basis * Vector3(0, -0.2, 1)
 	_aim_shaft(_gaze, face, gaze, 3.6, 0.3 * p * dark * (1.0 - 0.7 * _s(6.5, 7.0)))
 	var flare := 1.0 - _k(T_WAKE, T_WAKE + 1.2) if t >= T_WAKE else 0.0
-	_eye_glow.visible = p > 0.05
+	_eye_glow.visible = p > 0.01
 	_eye_glow.position = face
 	_eye_glow.scale = Vector3.ONE * (0.55 + flare * 1.2)
 	(_eye_glow.material_override as ShaderMaterial).set_shader_parameter("power", p * (0.35 + 0.4 * dark + flare))
@@ -965,15 +999,12 @@ func _move_eyes() -> void:
 		_light(face + gaze.normalized() * 0.6 + Vector3(0, 0.2, 0), _cyan, 0.35 * p * dark, 1.8)
 
 func _light_up() -> void:
-	var bay := 0.0
+	var bay := _curve(WARM, t - T_BAY)
 	for i in 5:
-		var a := T_LAND + 0.35 + i * 0.28
-		var on := 0.0
-		if t >= a:
-			on = 1.0 if t > a + 0.15 or fmod(t * 30.0, 1.0) < 0.5 else 0.2
-		bay += on / 5.0
+		# Each tube strikes in turn down the line.
+		var on := _curve(STRIKE, t - (T_BAY + i * 0.16))
 		var sh := _shafts[i]
-		sh.visible = on > 0.0
+		sh.visible = on > 0.005
 		(sh.material_override as ShaderMaterial).set_shader_parameter("power", 0.16 * on * (1.0 - _k(T_OUT, T_OUT + 0.6)))
 	var home := _s(T_OUT, T_OUT + 2.0)
 	var dim := 1.0 - 0.55 * _s(T_CHARGE + 0.3, T_CHARGE + 1.0) * (1.0 - _k(T_WAKE, T_WAKE + 0.05))
@@ -983,14 +1014,10 @@ func _light_up() -> void:
 	RenderingServer.global_shader_parameter_set("room_light", Vector4(was.x * level * cool.x, was.y * level * cool.y, was.z * level * cool.z, was.w))
 	_key.light_energy = _key_was * lerpf(0.8 * bay * dim, 1.0, home)
 	_env.ambient_light_energy = _amb_was * lerpf(0.05 + 0.7 * bay * dim, 1.0, home)
-	var bake := t > T_LAND + 1.5
-	if bake != _baked and _map != null:
-		_baked = bake
-		_map.call("baked", bake)
 	_me.set_all("dusk", lerpf(0.04 + 0.9 * bay * lerpf(dim, 1.0, 0.5), 1.0, home))
 	_works.call("dim", lerpf(0.03 + 0.5 * bay * dim, 1.0, home), lerpf(1.2, 1.0, bay), bay)
-	if _claw.visible and t < T_LAND + 0.5:
-		_light(_claw.position + Vector3(0.3, 0.5, 0.8), Color(1, 0.3, 0.2), 1.0 * _k(T_CLAW - 0.5, T_CLAW), 3.5)
+	if _claw.visible and t < T_BAY + 0.3:
+		_light(_claw.position + Vector3(0.3, 0.5, 0.8), Color(1, 0.3, 0.2), _k(T_CLAW - 0.5, T_CLAW) * (1.0 - _s(T_BAY - 0.2, T_BAY + 0.3)), 3.5)
 	if _burst > 0.0:
 		_light(_burst_at, _burst_col, 5.0 * _burst, 7.0)
 	var stage := bay * (1.0 - home)
@@ -999,13 +1026,17 @@ func _light_up() -> void:
 		_light(c + Vector3(1.8, 3.0, 2.6), Color(1.0, 0.88, 0.78), 2.4 * stage * dim, 7.0)
 		_light(c + Vector3(-1.6, 2.4, -1.2), Color(1.0, 0.5, 0.2), 3.0 * stage, 5.0)
 		_light(c + Vector3(-2.2, 1.4, 2.0), _cyan, 1.6 * stage, 6.0)
-		_light(Vector3(-4, 3.5, -3.5), AMBER, 3.5 * stage * dim, 12.0)
+		# Gives way to the eye lights while they fade, so it never pops in.
+		_light(Vector3(-4, 3.5, -3.5), AMBER, 3.5 * stage * dim * _s(T_BAY + 1.2, T_BAY + 2.0), 12.0)
+	var off := 1.0 - bay
+	if _lights.is_empty():
+		RenderingServer.global_shader_parameter_set("live_col0", Vector4(0, 0, 0, off))
 	for i in _lights.size():
 		var l: Array = _lights[i]
 		var at: Vector3 = l[0]
 		var c: Color = l[1]
 		RenderingServer.global_shader_parameter_set("live_at%d" % i, Vector4(at.x, at.y, at.z, l[2]))
-		RenderingServer.global_shader_parameter_set("live_col%d" % i, Vector4(c.r, c.g, c.b, 0))
+		RenderingServer.global_shader_parameter_set("live_col%d" % i, Vector4(c.r, c.g, c.b, off if i == 0 else 0.0))
 	RenderingServer.global_shader_parameter_set("lamp_live", _lights.size())
 
 # --- camera ---
@@ -1020,25 +1051,25 @@ func _move_camera() -> void:
 	var eye := h
 	var fov := 38.0
 	var roll := 0.0
-	if t < 3.1:
+	if t < 3.8:
 		# Slow push toward the waking face.
-		var k := _s(0.0, 3.1)
-		eye = _orbit(REST, 0.25 - k * 0.15, 0.08, lerpf(2.3, 1.45, k))
+		var k := _s(0.0, 3.8)
+		eye = _orbit(REST, 0.25 - k * 0.2, 0.08, lerpf(2.3, 1.4, k))
 		at = REST
-	elif t < 4.3:
+	elif t < 4.7:
 		# Over the shoulder, following the gaze left.
-		var k := _k(3.1, 4.3)
-		eye = REST + Vector3(0.5 - k * 0.2, 0.3, 1.5)
-		at = REST + Vector3(-1.1, -0.05, -0.4)
+		var k := _k(3.8, 4.7)
+		eye = REST + Vector3(0.4 - k * 0.15, 0.3, 1.5)
+		at = REST + Vector3(-0.9, -0.05, -0.4)
 		fov = 45.0
-	elif t < 5.4:
-		var k := _k(4.3, 5.4)
-		eye = REST + Vector3(-0.6 + k * 0.2, 0.6, 1.6)
-		at = REST + Vector3(1.1, -0.3, -0.7)
+	elif t < 5.5:
+		var k := _k(4.7, 5.5)
+		eye = REST + Vector3(-0.5 + k * 0.15, 0.6, 1.6)
+		at = REST + Vector3(0.9, -0.25, -0.7)
 		fov = 45.0
 	elif t < T_CLAW + 0.3:
-		var k := _s(5.4, T_CLAW + 0.3)
-		eye = _orbit(REST, -0.3 + k * 0.3, lerpf(0.05, -0.12, k), lerpf(1.5, 1.9, k))
+		var k := _s(5.5, T_CLAW + 0.3)
+		eye = _orbit(REST, -0.2 + k * 0.2, lerpf(0.05, -0.12, k), lerpf(1.45, 1.9, k))
 		at = REST + Vector3(0, 0.25 * _s(6.5, T_CLAW + 0.3), 0)
 	elif t < T_GRAB + 0.3:
 		# Low and wide as the claw comes down.
@@ -1059,8 +1090,8 @@ func _move_camera() -> void:
 		at = Vector3(_x + lerpf(3.0, 1.0, k), 1.8, -0.5)
 		eye = Vector3(_x + lerpf(7.5, 4.0, k), lerpf(1.3, 2.2, k), lerpf(5.5, 4.5, k))
 		fov = 50.0
-	elif t < T_CHARGE:
-		var i := clampi(int((t - T_BUILD) / STEP), 0, 4)
+	elif t < T_FLEX:
+		var i := clampi(int((t - T_BUILD) / STEP), 0, 2)
 		var k := _k(T_BUILD + i * STEP, T_BUILD + (i + 1) * STEP)
 		var punch := 1.0 - 0.07 * exp(-maxf(k * STEP - SEAT, 0.0) * 6.0) * float(k * STEP > SEAT)
 		match i:
@@ -1068,23 +1099,20 @@ func _move_camera() -> void:
 				at = c.lerp(h, 0.45) + Vector3(0, 0.1, 0)
 				eye = _orbit(at, lerpf(0.6, 0.2, k), 0.08, 3.5 * punch)
 			1:
-				at = c + Vector3(0, 0.0, 0)
-				eye = _orbit(at, lerpf(-0.45, -0.1, k), -0.05, 4.0 * punch)
-				fov = 42.0
+				at = c + Vector3(0, lerpf(-0.3, -0.1, k), 0)
+				eye = _orbit(at, lerpf(-0.6, -0.15, k), 0.02, 3.8 * punch)
+				fov = 44.0
 				roll = 0.05
 			2:
-				at = c + Vector3(0, lerpf(-0.55, -0.35, k), 0.1)
-				eye = _orbit(at, lerpf(0.8, 0.45, k), 0.12, 2.8 * punch)
-				fov = 45.0
-				roll = -0.05
-			3:
 				at = c + Vector3(0, 0.3, 0)
-				eye = _orbit(at, lerpf(-0.3, 0.25, k), 0.18, 4.0 * punch)
+				eye = _orbit(at, lerpf(-0.3, 0.25, k), 0.18, 4.2 * punch)
 				fov = 42.0
-			4:
-				at = c + Vector3(-0.4, 0.3, 0)
-				eye = _orbit(at, lerpf(-0.35, -0.7, k), 0.05, 2.9 * punch)
-				roll = 0.04
+	elif t < T_CHARGE:
+		# Close on one hand as it flexes.
+		var k := _k(T_FLEX, T_CHARGE)
+		at = c + Vector3(-0.3, 0.42, 0.2)
+		eye = _orbit(at, lerpf(-0.3, -0.5, k), 0.1, lerpf(2.1, 1.85, k))
+		roll = 0.04
 	elif t < T_WAKE:
 		var k := _k(T_CHARGE, T_WAKE)
 		at = (c + Vector3(0, 0.4, 0)).lerp(h, k * 0.7)
