@@ -1098,8 +1098,10 @@ func _on_player_health(health: int, _max_health: int) -> void:
 func _on_died() -> void:
 	if _on_main_menu:
 		return
-	if _lesson >= 0 or _cutscene != null:
-		_end_tutorial(false)
+	if _lesson >= 0:
+		_respawn_lesson()
+		return
+	if _cutscene != null:
 		return
 	if _floor_clear_left >= 0.0 or not _ended.is_empty():
 		return
@@ -2600,6 +2602,19 @@ func _begin_lessons() -> void:
 	_tutorial.visible = true
 	_lesson = -1
 	_next_lesson()
+
+## A death in the tutorial puts the player back at the start of the current lesson.
+func _respawn_lesson() -> void:
+	_player.call("revive")
+	_wear_start()
+	_player.global_position = _middle + Vector3(0, 0, 3.2)
+	_player.global_position.y = 0.0
+	_clear_enemies()
+	_wipe_lesson()
+	_locked = false
+	_lesson_wait = 0.0
+	_begin_lesson(_lesson_goal)
+	Sfx.cue(self, "recovered", -6.0, 1.0, 0.0)
 
 func _tutorial_physics(delta: float) -> void:
 	if _locked and _enemies_down():
