@@ -182,6 +182,7 @@ static func chevron(item: CanvasItem, at: Vector2, size: float, color: Color, wi
 ## Buttons are plain text. The one in focus or under the mouse lights up between open marks.
 ## `mark` is "sides", "left" for a left-aligned menu, "under" for a small value, or "" for none.
 static func bare_button(button: Button, font: FontFile, size: int, color: Color, lit: Color, mark: String = "sides") -> void:
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.mouse_entered.connect(func() -> void:
 		if not button.disabled and not button.has_focus():
 			preload("res://scripts/render/test_sfx.gd").cue(button, "ui-hover", -8.0, 1.0, 0.03, 0.05))

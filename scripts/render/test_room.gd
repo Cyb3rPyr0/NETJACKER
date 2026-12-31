@@ -18,6 +18,9 @@ const MenuScene: PackedScene = preload("res://scenes/render/test_main_menu.tscn"
 const Scale := preload("res://scripts/render/world_scale.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const MusicScript := preload("res://scripts/audio/location_music.gd")
+const CURSOR: Texture2D = preload("res://assets/ui/cursor.png")
+const CURSOR_HAND: Texture2D = preload("res://assets/ui/cursor_hand.png")
+const CursorGlow := preload("res://scripts/render/hud/cursor_glow.gd")
 const FIGHT_MUSIC: Array[String] = ["boss", "miniboss", "challenge"]
 const Foe := preload("res://scripts/render/foes/foe.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
@@ -141,6 +144,7 @@ var _notice: HubNotice
 var _intro: BossIntro
 var _menu: CanvasLayer
 var _touch: TouchControls
+var _glow: CanvasLayer
 var _prompt_left: float = 0.0
 ## True while the interact button belongs to a stand, so it does not also pick up what lies beside it.
 var stand_in_reach: bool = false
@@ -228,6 +232,12 @@ func _ready() -> void:
 	add_child(_loader)
 	Graphics.live.attach(self)
 	get_viewport().gui_focus_changed.connect(Sfx.hover)
+	_glow = CursorGlow.new()
+	_glow.name = "CursorGlow"
+	add_child(_glow)
+	get_tree().node_added.connect(_use_hand_cursor)
+	_mark_hand_cursors(self)
+	_set_cursor(true)
 	_show_main_menu()
 
 func _show_main_menu() -> void:
@@ -286,7 +296,28 @@ func _on_menu_start() -> void:
 func _on_menu_quit() -> void:
 	get_tree().quit()
 
+func _set_cursor(on: bool) -> void:
+	# PC play uses the drawn cursor. Touch play hides it.
+	if on:
+		Input.set_custom_mouse_cursor(CURSOR, Input.CURSOR_ARROW, Vector2(2, 2))
+		Input.set_custom_mouse_cursor(CURSOR_HAND, Input.CURSOR_POINTING_HAND, Vector2(6, 2))
+	else:
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_POINTING_HAND)
+	if _glow:
+		_glow.set_on(on)
+
+func _use_hand_cursor(node: Node) -> void:
+	if node is BaseButton:
+		(node as Control).mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+func _mark_hand_cursors(node: Node) -> void:
+	_use_hand_cursor(node)
+	for child in node.get_children():
+		_mark_hand_cursors(child)
+
 func _on_touch_changed(on: bool) -> void:
+	_set_cursor(not on)
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
 	_popup.touch = on
