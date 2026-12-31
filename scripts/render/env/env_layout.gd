@@ -206,9 +206,16 @@ static func _later_store() -> Array:
 	var big: Array = EnvFloor._shuffled(_groups().get("arena_store", _groups().store) if _arena else _groups().store, _rng)
 	var little: Array = EnvFloor._shuffled(_groups().get("arena_small", _groups().small) if _arena else _groups().small, _rng)
 	if _small:
-		return _flip(_line([_named(big[0]), _named(little[0])], 0.15))
+		var small := _line([_named(big[0]), _named(little[0])], 0.15)
+		if _arena and _biome == "transit":
+			for item in small:
+				item.yaw += _rng.randf_range(-0.08, 0.08)
+		return _flip(small)
 	var items := _line([_named(big[0]), _named(big[1]), _named(little[0])], 0.15)
 	if _arena:
+		if _biome == "transit":
+			for item in items:
+				item.yaw += _rng.randf_range(-0.08, 0.08)
 		return items
 	var front := _extent(items).end.y + 0.65
 	items.append(_item(_named(big[2]), -0.7, front, PI))
