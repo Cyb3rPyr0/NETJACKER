@@ -12,6 +12,7 @@ const CharacterSheet := preload("res://scripts/render/hud/character_sheet.gd")
 const ObjectivesPanel := preload("res://scripts/render/hud/objectives_panel.gd")
 const StatsPanel := preload("res://scripts/render/hud/stats_panel.gd")
 const GraphicsPanel := preload("res://scripts/render/hud/graphics_panel.gd")
+const Keybinds := preload("res://scripts/render/test_keybinds.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 
 ## One see-through strip behind the menu, from the top of the screen to the bottom.
@@ -41,6 +42,8 @@ var _stats: StatsPanel
 var _stats_button: Button
 var _graphics: GraphicsPanel
 var _graphics_button: Button
+var _binds: Keybinds
+var _binds_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -73,6 +76,8 @@ func _ready() -> void:
 	col.add_child(_stats_button)
 	_graphics_button = _button("GRAPHICS", _show_graphics)
 	col.add_child(_graphics_button)
+	_binds_button = _button("KEYBINDS", _show_keybinds)
+	col.add_child(_binds_button)
 	_lounge_button = _button("BACK TO WORKSHOP", _lounge)
 	col.add_child(_lounge_button)
 	_menu_button = _button("MAIN MENU", _menu)
@@ -99,6 +104,9 @@ func _ready() -> void:
 	_graphics = GraphicsPanel.new()
 	add_child(_graphics)
 	_graphics.closed.connect(_hide_graphics)
+	_binds = Keybinds.new()
+	add_child(_binds)
+	_binds.closed.connect(_hide_keybinds)
 
 func _panel(wrap: Control) -> PanelContainer:
 	var panel := Art.group()
@@ -127,6 +135,10 @@ func _button(text: String, callback: Callable) -> Button:
 func _unhandled_input(event: InputEvent) -> void:
 	if _graphics.visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		_graphics.close()
+		get_viewport().set_input_as_handled()
+		return
+	if _binds.visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		_binds.close()
 		get_viewport().set_input_as_handled()
 		return
 	if not allow_pause or not event.is_action_pressed("pause"):
@@ -168,6 +180,7 @@ func pause() -> void:
 	_set_wide(false)
 	_stats.visible = false
 	_graphics.visible = false
+	_binds.visible = false
 	if player != null:
 		_sheet.show_sheet(player)
 	_resume_button.grab_focus()
@@ -187,6 +200,7 @@ func resume() -> void:
 	visible = false
 	_stats.visible = false
 	_graphics.visible = false
+	_binds.visible = false
 	_sheet.hide_sheet()
 
 func _show_stats() -> void:
@@ -213,6 +227,16 @@ func _show_graphics() -> void:
 func _hide_graphics() -> void:
 	_hide_stats()
 	_graphics_button.grab_focus()
+
+func _show_keybinds() -> void:
+	_main_panel.visible = false
+	_sheet.hide_sheet()
+	_set_wide(true)
+	_binds.open()
+
+func _hide_keybinds() -> void:
+	_hide_stats()
+	_binds_button.grab_focus()
 
 ## The stats page needs the whole width.
 func _set_wide(wide: bool) -> void:

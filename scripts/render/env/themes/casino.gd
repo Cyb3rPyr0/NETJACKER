@@ -1,7 +1,7 @@
 extends RefCounted
-## Sci-fi casino: plum carpet, gold trim and neon, with a red carpet running between the doors.
+## Casino: plum carpet, gold trim and neon, with a red carpet running between the doors.
 
-const NAME := "SCI-FI CASINO"
+const NAME := "CASINO"
 const TONES: Dictionary = {
 	"glow_green": "ff4ab8", "glow_amber": "ffb840", "screen": "4a2a8a", "yellow": "c09a3e", "brass": "8a6a2a",
 	"cardboard": "5a3226", "rust": "6a1422", "iron": "3a3048", "cloth": "7a1e3a", "verdigris": "3a8a5a", "sewage": "174a36",
