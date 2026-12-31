@@ -12,6 +12,7 @@ const THEMES: Dictionary = {
 	"casino": {"tones": ["8a8098", "2a2234", "a098a8", "16121c", "b02038", "e8e0d0", "d0a040", "ff4ab8", "ffd070", "e8e0d0", "5a2e7a", "1f8a5a"], "wear": 0.2},
 	"station": {"tones": ["aaa69a", "303236", "80848a", "18191b", "c8682a", "b48e30", "9a6a3e", "ff4030", "ffb0a0", "b48e30", "66686a", "2a70a0"], "wear": 0.7},
 	"dojo": {"tones": ["8a8c94", "2c2e38", "b0b6bc", "1a1a1e", "b02e2a", "e0d8c8", "c09a3a", "ff5a40", "ffd0a0", "e0d8c8", "34467a", "2a90c0"], "wear": 0.3},
+	"plant": {"tones": ["9aa3aa", "2c343c", "8e99a2", "14181c", "2f7c78", "c4a034", "c0c8d0", "35d6ff", "d8f8ff", "c4a034", "7d868c", "1a6f88"], "wear": 0.45},
 }
 const SWAPS: Dictionary = {
 	"vault-firewall": {4: "b04a20", 7: "ff7020", 8: "ffd080", 11: "a03010"},
@@ -212,3 +213,7 @@ func _process(delta: float) -> void:
 			node.rotation.x = -0.5 * maxf(c, _kick)
 		elif p == "crane":
 			node.rotation.y = sin(_time * 0.8) * 0.4 + c * 0.5
+		elif p.begins_with("head") or p.begins_with("p2head"):
+			var i := int(p.trim_prefix("p2").trim_prefix("head"))
+			node.rotation.y = sin(_time * 1.5 + i * 0.7) * 0.28
+			node.rotation.x = sin(_time * 2.1 + i) * 0.1 + 0.15 * k

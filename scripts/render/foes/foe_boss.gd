@@ -22,6 +22,8 @@ const BOSSES: Dictionary = {
 		"p1": ["orbital", "legs", "homing"], "p2": ["flip", "cross_laser", "mines", "orbital", "homing"], "rage": "OVERSEER TAKES FLIGHT"},
 	"dojo-shogun": {"title": "SHOGUN", "hp": 60, "speed": 3.4, "r": 1.4, "move": "chase", "near": 3.5, "cool": 0.9,
 		"p1": ["combo", "iaido", "stance"], "p2": ["crescent", "leap", "echo", "combo", "iaido"], "rage": "THE SECOND BLADE"},
+	"plant-heap": {"title": "LINE HEAP", "hp": 60, "speed": 2.8, "r": 2.0, "move": "chase", "near": 4.5, "cool": 1.0,
+		"p1": ["rivets", "press", "weld"], "p2": ["chorus", "grab", "heap_stomp", "rivets", "press", "weld"], "rage": "EVERY HEAD COMES ONLINE"},
 }
 const Clinic := preload("res://scripts/render/foes/clinic_fx.gd")
 const WATER := Color(0.2, 0.55, 0.6)
@@ -198,6 +200,9 @@ func _turn() -> void:
 			create_tween().tween_property(_rig, "position:y", 0.6, 0.6)
 		"casino-house":
 			_rig.whirl = 3.0
+		"plant-heap":
+			_rig.whirl = 2.6
+			speed = 3.4
 		"undercity-leviathan":
 			for i in range(6, _segs.size()):
 				_segs[i].visible = false
@@ -1421,3 +1426,97 @@ func a_leap(_o: Dictionary) -> void:
 	thump(0.35)
 	wave(to, 13.0, 9.0, {"gaps": 4.0})
 	await wait(0.8)
+
+# --- Line Heap ---
+
+func a_rivets(_o: Dictionary) -> void:
+	await wind(0.55)
+	sfx("foe-rivet", -8.0, 0.2)
+	var n := 7 if phase == 2 else 5
+	fan(look(), n, 1.1, {"look": "rivet", "radius": 0.35, "speed": 13.0, "life": 2.4})
+	await wait(0.45)
+	sfx("servo", -10.0, 0.2)
+	fan(look(), n - 2, 0.7, {"look": "rivet", "radius": 0.32, "speed": 15.0, "life": 2.2})
+	await wait(0.7)
+
+func a_press(_o: Dictionary) -> void:
+	for n in (2 if phase == 2 else 1):
+		var way := look()
+		var at := global_position + way * 3.4
+		zone(at, way, {"radius": 2.6, "warn": 0.75, "live": 0.2, "damage": 1, "owner_foe": self})
+		lane(at, way, 8.0, 1.4, 0.8, {"live": 0.35, "glow": 0.6})
+		await wind(0.75, false)
+		Fx.sound(host, "crusher-clang", false, -6.0, 0.2)
+		thump(0.22)
+		Fx.shock(host, at, colour, 3.2, 0.35)
+		await wait(0.45)
+	await wait(0.35)
+
+func a_weld(_o: Dictionary) -> void:
+	var way := look()
+	lane(global_position, way, 12.0, 1.2, 0.7, {"harmless": true})
+	await wind(0.7, true, 0.2)
+	Fx.sound(host, "flame", false, -7.0, 0.15)
+	Fx.sound(host, "beam", false, -9.0, 0.15)
+	lane(global_position, aim, 12.0, 1.1, 0.0, {"live": 0.55, "glow": 0.85, "look": "beam"})
+	Fx.cut(host, global_position + Vector3.UP * 2.0, global_position + aim * 12.0 + Vector3.UP * 0.4, colour, 1.4)
+	await wait(0.7)
+
+func a_chorus(_o: Dictionary) -> void:
+	await wind(0.6)
+	Fx.sound(host, "boss-wind", false, -8.0, 0.2)
+	for i in 3:
+		sfx("foe-rivet", -8.0, 0.15)
+		ring(10, {"look": "rivet", "radius": 0.32, "speed": 9.0 + i, "life": 2.6}, i * 0.3)
+		await wait(0.35)
+	await wait(0.5)
+
+func a_grab(_o: Dictionary) -> void:
+	var way := look()
+	var reach := minf(dist() + 2.5, 14.0)
+	lane(global_position, way, reach, 1.6, 0.7, {"harmless": true})
+	await wind(0.7, false)
+	Fx.sound(host, "chain", false, -7.0)
+	var claw := Node3D.new()
+	add_child(claw)
+	claw.rotation.y = Fx.yaw(way)
+	Fx.bit(claw, "box", Vector3(1.1, 0.55, 0.7), Color("8e99a2"), Vector3.ZERO, false)
+	Fx.bit(claw, "box", Vector3(1.16, 0.16, 0.76), colour)
+	var cable := bar(colour, 0.12)
+	var top := global_position + Vector3.UP * 3.2
+	var gone := 0.0
+	var caught := false
+	while gone < reach:
+		gone += 26.0 * (await tick)
+		var p := global_position + way * gone
+		claw.global_position = p + Vector3.UP
+		stretch(cable, top, p + Vector3.UP)
+		if Fx.flat(player.global_position - p).length() < 1.2 + Fx.bulk(player) and not player.invulnerable and not player.dead:
+			caught = true
+			break
+	Fx.sound(host, "grab", false, -7.0)
+	Fx.flash(host, claw.global_position, colour, 3.5, 0.2)
+	if caught:
+		var left := 0.65
+		while left > 0.0 and dist() > radius + 1.0:
+			left -= await tick
+			var pull := -toward() * 13.0
+			player.shove(Vector2(pull.x, pull.z))
+			player.slow(0.0)
+			claw.global_position = player.global_position + Vector3.UP * 1.4
+			stretch(cable, top, claw.global_position)
+		Fx.hurt(player, 1, toward())
+		throw(toward(), 900.0)
+		thump(0.15)
+	claw.queue_free()
+	cable.queue_free()
+	await wait(0.55)
+
+func a_heap_stomp(_o: Dictionary) -> void:
+	zone(global_position, aim, {"radius": 5.2, "warn": 0.8, "live": 0.15, "harmless": true, "follow": self})
+	await wind(0.8, false)
+	Fx.sound(host, "quake", false, -6.0, 0.15)
+	thump(0.3)
+	wave(global_position, 11.0, 8.0, {"gaps": 3.0})
+	Fx.shock(host, global_position, colour, 5.5, 0.4)
+	await wait(0.7)

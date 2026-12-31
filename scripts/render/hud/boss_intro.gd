@@ -58,6 +58,10 @@ const SHOWS: Dictionary = {
 		"tint": "ff4a30", "second": "ffd0a0", "body": Rect2(0.04, 0.08, 0.44, 0.84), "yaw": 0.55, "pitch": 0.15,
 		"text": Vector2(0.94, 0.5), "align": 1.0, "wide": 0.46, "split": false, "tilt": -0.04,
 		"cues": [[0.1, "stance", -6.0, 0.8], [HIT - 0.08, "boss-slash", -4.0, 1.0], [HIT, "swing-katana", -6.0, 0.8]]},
+	"plant-heap": {"style": 7, "line": "Every spare head on the line. None of them signed off.",
+		"tint": "35d6ff", "second": "ffb040", "body": Rect2(0.06, 0.06, 0.5, 0.86), "yaw": 0.5, "pitch": 0.28,
+		"text": Vector2(0.56, 0.46), "align": 0.0, "wide": 0.4, "split": true, "tilt": -0.03,
+		"cues": [[0.1, "servo", -7.0, 0.8], [HIT, "crusher-clang", -5.0, 0.85], [HIT, "slam", -6.0, 0.9], [2.2, "foe-rivet", -9.0, 1.0]]},
 }
 const GLYPHS := "#%&@$?01<>/X"
 const REEL := "7$XQ#A"

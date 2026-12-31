@@ -17,7 +17,7 @@ const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeBoss := preload("res://scripts/render/foes/foe_boss.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
 ## Floor order for the boss list.
-const BOSS_FLOORS: Array[String] = ["forge", "market", "vault", "clinic", "undercity", "transit", "casino", "station", "dojo"]
+const BOSS_FLOORS: Array[String] = ["forge", "market", "vault", "clinic", "undercity", "transit", "casino", "station", "dojo", "plant"]
 
 var _backdrop: Backdrop
 var _logo: TextureRect
