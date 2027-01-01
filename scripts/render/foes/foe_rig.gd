@@ -224,13 +224,12 @@ func _flicker(delta: float) -> void:
 	for lamp: Array in _lamps:
 		(lamp[0] as ShaderMaterial).set_shader_parameter("self_light", lamp[1] if on else 0.04)
 
-## Shoulder and chest mounts wear the player's default head, eyes included.
+## Shoulder pads wear a larger player head, sunk in and facing sideways.
 func _wear_jack_faces() -> void:
 	# Offsets are neck-local. The head mesh is authored on the player rig, so parts are recentred before turning.
 	var spots := {
-		"head5": {"at": Vector3(-1.28, 0.17, 1.20), "yaw": -PI * 0.5},
-		"head6": {"at": Vector3(1.28, 0.17, 1.20), "yaw": PI * 0.5},
-		"head7": {"at": Vector3(0.0, 0.63, 0.73), "yaw": 0.0},
+		"head5": {"at": Vector3(-0.50, 0.18, 0.04), "yaw": -PI * 0.5},
+		"head6": {"at": Vector3(0.50, 0.18, 0.04), "yaw": PI * 0.5},
 	}
 	for mount: String in spots:
 		var neck: Node3D = _parts[mount]
@@ -239,11 +238,11 @@ func _wear_jack_faces() -> void:
 		face.position = spots[mount].at
 		face.rotation.y = spots[mount].yaw
 		neck.add_child(face)
-		_wear_part(face, "head", "frame", "jackhead_" + mount)
-		_wear_part(face, "eyes", "frame", "jackeyes_" + mount)
+		_wear_part(face, "head", "frame", "jackhead_" + mount, 1.85)
+		_wear_part(face, "eyes", "frame", "jackeyes_" + mount, 1.85)
 
 ## Builds one player part with the default frame colours and the player's toon paint.
-func _wear_part(into: Node3D, slot: String, id: String, label: String) -> void:
+func _wear_part(into: Node3D, slot: String, id: String, label: String, fit := 1.0) -> void:
 	var Parts = preload("res://scripts/render/robot/robot_parts.gd")
 	var scene: Node = (load(Parts.path(slot, id)) as PackedScene).instantiate()
 	var groups := {}
@@ -261,7 +260,7 @@ func _wear_part(into: Node3D, slot: String, id: String, label: String) -> void:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			for k in points.size():
-				g[0].append(piece.transform * points[k] - Vector3(0.0, 1.497, 0.028))
+				g[0].append((piece.transform * points[k] - Vector3(0.0, 1.497, 0.028)) * fit)
 				g[1].append((piece.transform.basis * normals[k]).normalized())
 			for k in arrays[Mesh.ARRAY_INDEX]:
 				g[2].append(base + int(k))
@@ -417,6 +416,8 @@ func _process(delta: float) -> void:
 			node.rotation.x = -0.5 * maxf(c, _kick)
 		elif p == "crane":
 			node.rotation.y = sin(_time * 0.8) * 0.4 + c * 0.5
+		elif p in ["head5", "head6"]:
+			pass
 		elif p.begins_with("head") or p.begins_with("p2head"):
 			var i := int(p.trim_prefix("p2").trim_prefix("head"))
 			node.rotation.y = sin(_time * 1.5 + i * 0.7) * 0.28
