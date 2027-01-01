@@ -1578,7 +1578,6 @@ func _spawn_malware(saved: Dictionary) -> void:
 	_content.append(pedestal)
 	_stands.append({"node": pedestal, "kind": "plug", "verb": "SPIN", "reach": 2.2})
 	_blocked.append({"at": _middle, "radius": 0.85})
-	_flash("MALWARE")
 	Sfx.cue(self, "curse", -5.0, 1.0, 0.0)
 
 func _malware_prizes() -> Array[Dictionary]:
