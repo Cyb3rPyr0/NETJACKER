@@ -89,7 +89,10 @@ func _make(id: String) -> void:
 	var outline := ShaderMaterial.new()
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
-	_paints[0].next_pass = outline
+	# Plant frames are built from many thin plates. The ink pass covers those faces,
+	# so the shaded body is drawn without it. Other enemies keep the outline.
+	if not _plant_enemy(id):
+		_paints[0].next_pass = outline
 	var model: Node3D
 	if _plant_enemy(id):
 		model = preload("res://scripts/render/foes/plant_parts.gd").build(id)
@@ -99,7 +102,7 @@ func _make(id: String) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
-		if not _plant_enemy(id):
+		if not _plant_enemy(id) or _kit_mesh(mesh):
 			mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
@@ -140,18 +143,26 @@ func _assembly_palette() -> PackedColorArray:
 	tones[11] = light.darkened(0.35)
 	return tones
 
-## Lit plant surfaces, kept so the lamps can cut in and out.
+func _kit_mesh(mesh: MeshInstance3D) -> bool:
+	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
+		return false
+	var mat := mesh.mesh.surface_get_material(0)
+	return mat != null and str(mat.resource_name) in ["kit", "kitglow"]
+
+## Player-head eyes, kept so they can go dark with the body lamps.
 func _collect_lamps(model: Node3D) -> void:
 	_lamps.clear()
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
+		if not str(mesh.name).begins_with("part_eyes"):
+			continue
 		for s in mesh.get_surface_override_material_count():
 			var paint := mesh.get_surface_override_material(s) as ShaderMaterial
 			if paint == null:
 				continue
 			var own = paint.get_shader_parameter("self_light")
 			if own != null and float(own) > 0.9:
-				_lamps.append([paint, float(own)])
+				_lamps.append(paint)
 
 ## Shambling gait, dragging side, lolling head, and a short spasm. Parts keep their normal look.
 func _plant_motion(step: float, c: float, k: float) -> void:
@@ -221,8 +232,11 @@ func _flicker(delta: float) -> void:
 		_spasm = randf_range(0.12, 0.28)
 	var beat := fmod(_time * 9.0 + float(kind.hash() % 7), 1.0)
 	var on := _spasm <= 0.0 and beat > 0.22 and beat < 0.86
-	for lamp: Array in _lamps:
-		(lamp[0] as ShaderMaterial).set_shader_parameter("self_light", lamp[1] if on else 0.04)
+	# Glow slots go dark, not just dim. The cyan paint alone would still read as lit.
+	_shade("glow_power", 1.0 if on else 0.0)
+	for paint: ShaderMaterial in _lamps:
+		paint.set_shader_parameter("self_light", 1.6 if on else 0.0)
+		paint.set_shader_parameter("tint", Color.WHITE if on else Color(0.04, 0.05, 0.06))
 
 ## Shoulder pads wear a larger player head, sunk in and facing sideways.
 func _wear_jack_faces() -> void:
