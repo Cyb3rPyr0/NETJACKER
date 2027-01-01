@@ -81,7 +81,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	if EnvPanels.Later.has(biome):
 		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
-	if biome == "plant":
+	if biome == "plant" and theme != "factory":
 		blocked.append_array(preload("res://scripts/render/env/plant_kit.gd").dress(parent, outline, doors, theme, blocked, middle, seed_value))
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):

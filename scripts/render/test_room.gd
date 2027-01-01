@@ -459,7 +459,7 @@ func _build_lounge(from: String = "") -> void:
 		doors.append({"position": Hub.WINGS[wing].at, "dir": Hub.WINGS[wing].dir, "wing": wing})
 	_player.global_position = Hub.SPAWN
 	_fit_lounge(outline)
-	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "lounge", "hub")
+	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "factory", "plant")
 	for i in built.doors.size():
 		var item: Dictionary = built.doors[i]
 		item.open = 0.0
