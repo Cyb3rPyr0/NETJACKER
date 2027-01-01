@@ -118,5 +118,8 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	bool pbr_lit = slot == 7 || slot == 8 || slot == 11;
-	pbr_finish(tone, pbr_lit, true, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
+	vec3 pbr_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	pbr_finish(tone, pbr_lit, true, true, pbr_at, pbr_n, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
+	NORMAL = pbr_bump(pbr_at, NORMAL);
 }

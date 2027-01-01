@@ -185,5 +185,8 @@ void fragment() {
 	SPECULAR = 0.0;
 	bool pbr_lit = slot == 28 || (slot >= 12 && slot <= 16);
 	vec3 pbr_base = slot == 28 ? lamp.rgb : (slot < 28 ? palette[slot].rgb : ALBEDO);
-	pbr_finish(pbr_base, pbr_lit, slot != 17 && slot != 29, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
+	vec3 pbr_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	pbr_finish(pbr_base, pbr_lit, slot != 17 && slot != 29, true, pbr_at, pbr_n, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
+	NORMAL = pbr_bump(pbr_at, NORMAL);
 }

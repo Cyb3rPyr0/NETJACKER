@@ -211,8 +211,7 @@ func _fit_solids() -> void:
 	_fit_node(tree.root)
 
 func _on_solid_added(node: Node) -> void:
-	if bool(values.get("pbr", false)):
-		_fit_node(node)
+	_fit_node(node)
 
 func _fit_node(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -224,6 +223,18 @@ func _fit_mesh(mesh: MeshInstance3D) -> void:
 	var on := bool(values.get("pbr", false))
 	if mesh.material_override != null:
 		_fit_material(mesh.material_override, on)
+	elif on and mesh.mesh != null and mesh.get_surface_override_material_count() == 0 and mesh.mesh.get_surface_count() > 0 and mesh.mesh.surface_get_material(0) == null:
+		var Maps := preload("res://scripts/render/pbr_maps.gd")
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color(0.55, 0.57, 0.62)
+		paint.metallic = 0.55
+		paint.roughness = 0.5
+		Maps.bind_solid(paint, true)
+		mesh.material_override = paint
+		mesh.set_meta("pbr_fallback", true)
+	elif not on and mesh.has_meta("pbr_fallback"):
+		mesh.material_override = null
+		mesh.remove_meta("pbr_fallback")
 	if mesh.mesh == null:
 		return
 	for i in mesh.mesh.get_surface_count():
@@ -233,8 +244,29 @@ func _fit_mesh(mesh: MeshInstance3D) -> void:
 		var own := mesh.mesh.surface_get_material(i)
 		if own != null:
 			_fit_material(own, on)
+		elif on and over == null and mesh.material_override == null:
+			var Maps := preload("res://scripts/render/pbr_maps.gd")
+			var paint := StandardMaterial3D.new()
+			var src := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+			paint.albedo_color = src.albedo_color if src != null else Color(0.55, 0.57, 0.62)
+			if src != null and src.albedo_texture != null:
+				paint.albedo_texture = src.albedo_texture
+			if src != null and src.normal_texture != null:
+				paint.normal_enabled = true
+				paint.normal_texture = src.normal_texture
+			Maps.bind_solid(paint, true)
+			mesh.set_surface_override_material(i, paint)
+			mesh.set_meta("pbr_fallback", true)
+		elif not on and mesh.has_meta("pbr_fallback") and over is StandardMaterial3D and (over as StandardMaterial3D).roughness_texture != null:
+			mesh.set_surface_override_material(i, null)
 
 func _fit_material(material: Material, on: bool) -> void:
+	var Maps := preload("res://scripts/render/pbr_maps.gd")
+	var shaded := material as ShaderMaterial
+	if shaded != null:
+		if shaded.shader != null and shaded.shader.code.contains("pbr_finish"):
+			Maps.bind(shaded, true)
+		return
 	var solid := material as StandardMaterial3D
 	if solid == null:
 		return
@@ -242,13 +274,28 @@ func _fit_material(material: Material, on: bool) -> void:
 		return
 	if on:
 		if not solid.has_meta("pbr_saved"):
-			solid.set_meta("pbr_saved", Vector3(solid.metallic, solid.roughness, solid.metallic_specular))
+			solid.set_meta("pbr_saved", {
+				"metallic": solid.metallic,
+				"roughness": solid.roughness,
+				"specular": solid.metallic_specular,
+				"albedo": solid.albedo_texture,
+				"normal": solid.normal_texture,
+				"rough_tex": solid.roughness_texture,
+				"metal_tex": solid.metallic_texture,
+				"normal_on": solid.normal_enabled,
+			})
 		solid.metallic = 0.55
 		solid.roughness = 0.5
 		solid.metallic_specular = 0.4
+		Maps.bind_solid(solid, solid.metallic >= 0.4)
 	elif solid.has_meta("pbr_saved"):
-		var saved: Vector3 = solid.get_meta("pbr_saved")
-		solid.metallic = saved.x
-		solid.roughness = saved.y
-		solid.metallic_specular = saved.z
+		var saved: Dictionary = solid.get_meta("pbr_saved")
+		solid.metallic = saved.metallic
+		solid.roughness = saved.roughness
+		solid.metallic_specular = saved.specular
+		solid.albedo_texture = saved.albedo
+		solid.normal_texture = saved.normal
+		solid.roughness_texture = saved.rough_tex
+		solid.metallic_texture = saved.metal_tex
+		solid.normal_enabled = saved.normal_on
 		solid.remove_meta("pbr_saved")
