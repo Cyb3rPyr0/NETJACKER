@@ -1017,6 +1017,10 @@ func _on_enemy_died(enemy: Node3D) -> void:
 		_player.call("note_kill")
 	if enemy.get("minion") == true:
 		return
+	if _kind_for(_cell) == "boss" and enemy.name == "Boss":
+		var boss_saved: Dictionary = _room_state()
+		boss_saved["boss_death"] = Vector3(enemy.global_position.x, 0.0, enemy.global_position.z)
+		_state[_cell] = boss_saved
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
@@ -2234,11 +2238,8 @@ func _finish_boss_payout() -> void:
 			if debris_fits(spot + way * 0.4) and debris_fits(spot):
 				break
 		_spawn_pickup(spot, "container", 1)
-	var core: Vector3 = _player.global_position + Vector3(0, 0, 1.4)
-	for way: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
-		core = _player.global_position + way * 1.4
-		if debris_fits(core + way * 0.4) and debris_fits(core):
-			break
+	# Leave the data where the boss fell. Walking over it picks it up.
+	var core: Vector3 = saved.get("boss_death", _middle)
 	_spawn_pickup(core, "data", Records.boss_data(_depth()))
 	_state[_cell] = saved
 	_spawn_boss_malware(saved)
