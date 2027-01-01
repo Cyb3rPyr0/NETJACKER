@@ -266,6 +266,10 @@ static func _boss(free: Array[Vector2i]) -> void:
 		if side == Vector2i(0, 1):
 			_put("boss-low", wall - way * 0.6, yaw)
 			continue
+		# The Transit gate reads as a carriage parked in front of the boss.
+		if _biome == "transit" and side.y < 0:
+			_light(wall - way * 3.6, 2.4, WIDE_GLOW)
+			continue
 		# The Forge keeps its blast furnace on the north wall and reactors on the sides.
 		_put("boss-reactor" if _biome == "forge" and side.x != 0 else "boss-gate", wall - way * 0.85, yaw)
 		_light(wall - way * 3.6, 2.4, WIDE_GLOW)

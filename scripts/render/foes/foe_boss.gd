@@ -1103,10 +1103,10 @@ func a_cargo(_o: Dictionary) -> void:
 	for i in 3:
 		var p := Vector3(clampf(player.global_position.x + (i - 1) * 7.0, -_span, _span), 0, randf_range(-1.5, 3.0))
 		lane(p - Vector3(0, 0, 1.5), Vector3.BACK, 3.0, 1.8, 1.0, {"drop": "container"})
-		_land_cargo(p)
+		_land_cargo(p, i == 0)
 	await wait(1.3)
 
-func _land_cargo(p: Vector3) -> void:
+func _land_cargo(p: Vector3, green: bool = false) -> void:
 	await wait(1.0)
 	thump(0.15)
 	var c := StaticBody3D.new()
@@ -1116,13 +1116,10 @@ func _land_cargo(p: Vector3) -> void:
 	s.shape = box
 	s.position.y = 1.1
 	c.add_child(s)
-	Fx.bit(c, "box", box.size, Color("b8602c"), Vector3.UP * 1.1, false)
-	for i in 6:
-		Fx.bit(c, "box", Vector3(1.9, 2.0, 0.12), Color("8a4420"), Vector3(0, 1.1, -1.25 + i * 0.5), false)
-	for x in [-0.9, 0.9]:
-		Fx.bit(c, "box", Vector3(0.08, 0.08, 3.05), Color("e0a020"), Vector3(x, 2.2, 0))
-	for i in 6:
-		Fx.bit(c, "box", Vector3(1.6, 0.06, 0.12), Color("8a4420"), Vector3(0, 2.22, -1.25 + i * 0.5), false)
+	var stem := "transit-cargo-green" if green else "transit-cargo"
+	var look: Node3D = preload("res://scripts/render/test_prop_models.gd").later(stem)
+	c.add_child(look)
+	c.rotation.y = randf_range(-0.08, 0.08)
 	Fx.add(host, c, p)
 	_props.append(c)
 
