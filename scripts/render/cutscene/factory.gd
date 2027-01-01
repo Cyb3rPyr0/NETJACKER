@@ -269,7 +269,8 @@ func _part(key: String, at: Vector3, turn := Vector3.ZERO, size := 1.15) -> void
 	var slot := key.get_slice(".", 0)
 	var side := key.get_slice(".", 1) if key.contains(".") else ""
 	var st := _block("f", at.x, at.z)
-	Pose.loose_part("%s/frame/%s" % [slot, side], Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * size), at), st[0], st[1])
+	# Rig keys include the frame id and the arm and leg scales.
+	Pose.loose_part("%s/frame/%s/1.00/1.00" % [slot, side], Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * size), at), st[0], st[1])
 
 func _lamp(at: Vector3, c: Color, energy: float, reach_: float) -> void:
 	_lamps.append([at, c, energy, reach_])
