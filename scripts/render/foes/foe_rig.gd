@@ -48,6 +48,9 @@ var _open := 1.0
 var _swing := 0.0
 var _whirl := 0.0
 var _size := 1.0
+## Plant enemies: lit surfaces that flicker, and the short-circuit left in this spasm.
+var _lamps: Array = []
+var _spasm := 0.0
 
 static func build(id: String) -> Node3D:
 	var body = load("res://scripts/render/foes/foe_rig.gd").new()
@@ -109,6 +112,8 @@ func _make(id: String) -> void:
 	stride_size = 1.0 / sqrt(_size)
 	if LavaSpots.SPOTS.has(id):
 		_add_lava(id)
+	if _plant_enemy(id):
+		_collect_lamps(model)
 	phase(1)
 
 ## Assembly-bench body colours, mapped onto the enemy palette slots.
@@ -134,6 +139,90 @@ func _assembly_palette() -> PackedColorArray:
 	tones[10] = primary.darkened(0.18)
 	tones[11] = light.darkened(0.35)
 	return tones
+
+## Lit plant surfaces, kept so the lamps can cut in and out.
+func _collect_lamps(model: Node3D) -> void:
+	_lamps.clear()
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		for s in mesh.get_surface_override_material_count():
+			var paint := mesh.get_surface_override_material(s) as ShaderMaterial
+			if paint == null:
+				continue
+			var own = paint.get_shader_parameter("self_light")
+			if own != null and float(own) > 0.9:
+				_lamps.append([paint, float(own)])
+
+## Shambling gait, dragging side, lolling head, and a short spasm. Parts keep their normal look.
+func _plant_motion(step: float, c: float, k: float) -> void:
+	if kind == "plant-head":
+		_plant_drift(c, k)
+		return
+	var drag := 1.0 if kind != "plant-blank" else -1.0
+	var pace := maxf(_walk, 0.35)
+	if _parts.has("hull"):
+		var hull: Node3D = _parts["hull"]
+		hull.rotation.x += 0.04 + 0.1 * absf(step) + 0.03 * sin(_time * 1.6)
+		hull.rotation.z += drag * (0.03 + 0.12 * sin(_stride)) * pace
+		hull.rotation.y += 0.07 * sin(_stride * 0.5) * _walk
+		hull.position.y -= 0.02 * absf(sin(_stride)) * _walk
+	if _parts.has("head0"):
+		var head: Node3D = _parts["head0"]
+		head.rotation.x += 0.05 + 0.16 * sin(_stride - 1.1) * pace
+		head.rotation.z = 0.18 * sin(_time * 1.15 + drag)
+		head.rotation.y += 0.14 * sin(_time * 0.75)
+	for side_name in ["leg_l", "leg_r"]:
+		if not _parts.has(side_name):
+			continue
+		var leg: Node3D = _parts[side_name]
+		var mine := 1.0 if side_name == "leg_l" else -1.0
+		if mine == drag:
+			leg.rotation.x *= 0.22
+			leg.position.y = float(_rest[side_name].y) + 0.012 * _walk
+			leg.position.z -= 0.03 * _walk
+		else:
+			leg.rotation.x *= 1.25
+	for side_name in ["arm_l", "arm_r"]:
+		if not _parts.has(side_name):
+			continue
+		var arm: Node3D = _parts[side_name]
+		var side := signf(float(_rest[side_name].x))
+		arm.rotation.x += 0.12 + 0.2 * sin(_time * 1.45 + side) + 0.08 * sin(_stride + side) * _walk
+		arm.rotation.z += side * (0.1 + 0.06 * c)
+	_plant_spasm()
+
+## The head drone lolls and drifts. A spasm knocks the float off beat.
+func _plant_drift(c: float, k: float) -> void:
+	if not _parts.has("hull"):
+		return
+	var hull: Node3D = _parts["hull"]
+	hull.position.y += 0.05 * sin(_time * 2.4) - 0.02 * c
+	hull.rotation.y += 0.28 * sin(_time * 1.25)
+	hull.rotation.z += 0.16 * sin(_time * 1.7)
+	hull.rotation.x += 0.08 * sin(_time * 1.05) + 0.12 * k
+	_plant_spasm()
+
+func _plant_spasm() -> void:
+	if _spasm <= 0.0:
+		return
+	var jerk := sin(_time * 70.0) * 0.14
+	if _parts.has("hull"):
+		(_parts["hull"] as Node3D).rotation.z += jerk
+	if _parts.has("head0"):
+		(_parts["head0"] as Node3D).rotation.y += jerk * 1.5
+	elif _parts.has("hull"):
+		(_parts["hull"] as Node3D).rotation.y += jerk * 1.2
+		(_parts["hull"] as Node3D).rotation.x += jerk * 0.4
+
+## Lights drop out in a broken rhythm, and stay out through a spasm.
+func _flicker(delta: float) -> void:
+	_spasm = maxf(_spasm - delta, 0.0)
+	if _spasm <= 0.0 and randf() < delta * 0.55:
+		_spasm = randf_range(0.12, 0.28)
+	var beat := fmod(_time * 9.0 + float(kind.hash() % 7), 1.0)
+	var on := _spasm <= 0.0 and beat > 0.22 and beat < 0.86
+	for lamp: Array in _lamps:
+		(lamp[0] as ShaderMaterial).set_shader_parameter("self_light", lamp[1] if on else 0.04)
 
 ## Shoulder and chest mounts wear the player's default head, eyes included.
 func _wear_jack_faces() -> void:
@@ -332,3 +421,6 @@ func _process(delta: float) -> void:
 			var i := int(p.trim_prefix("p2").trim_prefix("head"))
 			node.rotation.y = sin(_time * 1.5 + i * 0.7) * 0.28
 			node.rotation.x = sin(_time * 2.1 + i) * 0.1 + 0.15 * k
+	if _plant_enemy(kind):
+		_plant_motion(step, c, k)
+		_flicker(delta)

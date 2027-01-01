@@ -26,40 +26,32 @@ static func build(id: String) -> Node3D:
 	return root
 
 static func _reject(root: Node3D) -> void:
-	# Finished frame, head knocked crooked, right arm snapped at the elbow, pistol in the left hand.
-	_body(root, "frame", "frame", true, Vector3(0.16, 0.0, 0.55))
+	# Whole right arm gone. The left hand still holds the pistol.
+	_body(root, "frame", "frame", true, Vector3(0.1, 0.0, 0.22))
 	_hat(root, "hard_hat")
 	_arm(root, "L", "frame", "frame", true, true)
-	_arm(root, "R", "frame", "", false, true)
 	_leg(root, "L", "frame", "frame")
 	_leg(root, "R", "frame", "frame")
 	_gun(root)
 
 static func _blank(root: Node3D) -> void:
-	# Chest stays on so the arms meet the shoulders. Scanner head, no eyes, one hand gone, mismatched legs.
-	_body(root, "frame", "scanner_dome", false, Vector3(-0.06, 0.0, -0.28))
-	_arm(root, "L", "welder_arms", "", false, true)
+	# Left arm gone. Scanner head, claw on the right, mismatched legs.
+	_body(root, "frame", "scanner_dome", false, Vector3(-0.04, 0.0, -0.16))
 	_arm(root, "R", "frame", "claw_hands", true, true)
 	_leg(root, "L", "frame", "frame")
 	_leg(root, "R", "piston_legs", "weighted_boots")
 
 static func _head_drone(root: Node3D) -> void:
-	# Flying chest wearing the frame head. The arms stay out as pods. No legs.
-	var hull := _one(root, "chest", "frame", "chest")
+	# Only the original frame head, eyes included. No chest, arms, or legs.
+	var hull := _one(root, "head", "frame", "head")
 	hull.name = "hull"
-	_attach(root, root, "core", "frame", ["hips", "spine", "neck"], "")
-	var head := _pivot(root, "head0", Vector3(0.0, 1.357, 0.028))
-	_attach(root, head, "head", "frame", ["head"], "")
-	_attach(root, head, "eyes", "frame", ["head"], "")
-	_pod(root, "L")
-	_pod(root, "R")
-	root.position.y = 0.42
+	_attach(root, root, "eyes", "frame", ["head"], "")
+	root.position.y = 0.15
 
 static func _press(root: Node3D) -> void:
 	_body(root, "bulwark_plating", "frame", true, Vector3(0.0, 0.0, 0.0))
 	_hat(root, "hard_hat")
 	_arm(root, "L", "gorilla_arms", "frame", true, true)
-	_arm(root, "R", "gorilla_arms", "frame", true, true)
 	_leg(root, "L", "hydraulic_legs", "weighted_boots")
 	_leg(root, "R", "hydraulic_legs", "weighted_boots")
 	# Ram plate is the bulwark chest, flattened and seated on the front of the torso.
