@@ -176,28 +176,37 @@ func _draw_walls(seat: Vector2, k: float) -> void:
 	# Deep blue vault, darker at the edges so the jack stays the bright point.
 	_city.draw_rect(Rect2(0, 0, w, h * 0.78), Color(0.025, 0.045, 0.10))
 	_halo(_city, seat, Vector2(w * 0.42, h * 0.55), Color(0.06, 0.10, 0.22, 0.9))
+	# Panel seams across the vault.
+	for row in 5:
+		var y := h * 0.12 + row * h * 0.12
+		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(0.06, 0.10, 0.20, 0.85), 1.0)
+		_city.draw_line(Vector2(0, y + 2), Vector2(w, y + 2), Color(LOGO_PINK, 0.06), 1.0)
 	# Tall ribs either side of the socket.
 	for i in 7:
 		var x := w * 0.08 + i * w * 0.14
 		_city.draw_rect(Rect2(x, 0, 10, h * 0.76), Color(0.04, 0.07, 0.14))
 		_city.draw_rect(Rect2(x + 3, 0, 2, h * 0.76), Color(LOGO_PINK, 0.16))
+		for row in 5:
+			var y := h * 0.12 + row * h * 0.12
+			_city.draw_rect(Rect2(x + 2, y - 3, 6, 6), Color(0.08, 0.13, 0.24))
+			_city.draw_circle(Vector2(x + 5, y), 1.4, Color(LOGO_PINK, 0.45))
 	# Recessed side bays with slit lamps.
 	for side in [0, 1]:
 		var x := 36.0 if side == 0 else w - 150.0
 		var bay := Rect2(x, h * 0.16, 114, h * 0.46)
 		_city.draw_rect(bay, Color(0.02, 0.04, 0.09))
 		_city.draw_rect(bay, Color(0.10, 0.16, 0.28), false, 2.0)
+		_city.draw_rect(bay.grow(-6), Color(0.08, 0.12, 0.22), false, 1.0)
 		for i in 6:
 			var ly := bay.position.y + 18 + i * 42
 			_city.draw_rect(Rect2(bay.position.x + 16, ly, bay.size.x - 32, 6), Color(0.015, 0.03, 0.07))
 			_city.draw_rect(Rect2(bay.position.x + 16, ly + 2, bay.size.x - 32, 2), Color(LOGO_PINK, 0.7))
-	# Ceiling beam and hanging drops.
+	# Ceiling beam. The hanging lights are gone.
 	_city.draw_rect(Rect2(0, 0, w, 28), Color(0.02, 0.035, 0.08))
 	_city.draw_rect(Rect2(0, 26, w, 3), Color(LOGO_PINK, 0.4))
-	for i in 9:
-		var x := 70.0 + i * (w - 140.0) / 8.0
-		_city.draw_line(Vector2(x, 28), Vector2(x, 58), Color(0.08, 0.12, 0.22), 3.0)
-		_city.draw_circle(Vector2(x, 60), 3.0, Color(LOGO_PINK, 0.8))
+	for i in 16:
+		var x := 40.0 + i * (w - 80.0) / 15.0
+		_city.draw_circle(Vector2(x, 14), 1.6, Color(0.10, 0.16, 0.28))
 
 func _draw_floor(seat: Vector2, k: float) -> void:
 	var w := size.x
@@ -213,10 +222,24 @@ func _draw_floor(seat: Vector2, k: float) -> void:
 		var near := Vector2(seat.x + i * 18.0, horizon)
 		var far := Vector2(seat.x + i * 92.0, h + 8)
 		_city.draw_line(near, far, Color(0.08, 0.14, 0.26, 0.9), 2.0)
+	for i in range(-9, 11):
+		var near := Vector2(seat.x + i * 18.0 - 9.0, horizon)
+		var far := Vector2(seat.x + i * 92.0 - 46.0, h + 8)
+		_city.draw_line(near, far, Color(0.06, 0.10, 0.20, 0.55), 1.0)
 	for i in 8:
 		var t := float(i) / 7.0
 		var y := horizon + (h - horizon) * t * t
 		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(LOGO_PINK, 0.08 + t * 0.16), 1.0 + t)
+		if i < 7:
+			var mid := horizon + (h - horizon) * ((t + float(i + 1) / 7.0) * 0.5) * ((t + float(i + 1) / 7.0) * 0.5)
+			_city.draw_line(Vector2(0, mid), Vector2(w, mid), Color(0.07, 0.12, 0.22, 0.7), 1.0)
+	# Panel ticks where the near seams cross.
+	for i in range(-6, 7):
+		for row in 3:
+			var t := 0.35 + row * 0.22
+			var y := horizon + (h - horizon) * t * t
+			var x := seat.x + i * (18.0 + t * 74.0)
+			_city.draw_rect(Rect2(x - 2, y - 1, 4, 2), Color(LOGO_PINK, 0.18 + t * 0.12))
 	# Lit channels either side of the pad.
 	_city.draw_line(Vector2(seat.x - 150 * k, horizon + 8), Vector2(seat.x - 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
 	_city.draw_line(Vector2(seat.x + 150 * k, horizon + 8), Vector2(seat.x + 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
