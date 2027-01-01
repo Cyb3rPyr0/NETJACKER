@@ -225,3 +225,7 @@ live_col5={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+pbr_look={
+"type": "bool",
+"value": false
+}

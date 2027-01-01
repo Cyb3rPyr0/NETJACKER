@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Parts of an item pedestal's floor hatch. Vertex red picks a tone. Anything below the floor
 // only shows through the opening and darkens with depth.
 
@@ -35,6 +35,7 @@ float noise(vec2 p) {
 }
 
 #include "res://scripts/render/env/env_lamps.gdshaderinc"
+#include "res://scripts/render/pbr_look.gdshaderinc"
 
 void fragment() {
 	float below = centre.y - world_at.y;
@@ -62,4 +63,5 @@ void fragment() {
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	pbr_finish(slot == 5 ? glow.rgb : tones[slot].rgb, slot == 5, true, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 }

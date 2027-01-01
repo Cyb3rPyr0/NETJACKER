@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Grey panels in four flat steps with drawn ink. The vertex colour picks the paint.
 
 uniform vec4 tones[36] : source_color;
@@ -24,6 +24,7 @@ void vertex() {
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_look.gdshaderinc"
 
 void fragment() {
 	if (in_hatch(world_at)) {
@@ -40,4 +41,5 @@ void fragment() {
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	pbr_finish(paint == LAMP ? lamp.rgb : tones[paint * 4 + 1].rgb, paint == LAMP, true, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 }

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Damp sewer wood, iron and rope for the Undercity crates.
 // UV runs along the grain in metres. UV2 packs the spot on the board, its tint and a bevel flag.
 
@@ -48,6 +48,7 @@ float fbm(vec2 p) {
 
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_look.gdshaderinc"
 
 void fragment() {
 	vec2 g = UV;
@@ -134,4 +135,5 @@ void fragment() {
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	pbr_finish(tone, what == 6, what == 1, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 }

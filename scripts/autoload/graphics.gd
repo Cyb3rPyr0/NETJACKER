@@ -20,6 +20,7 @@ const OPTIONS: Dictionary = {
 	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
 	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
 	"zoom": ["CAMERA", [75, 85, 100, 115, 130], ["FAR", "WIDE", "NORMAL", "CLOSE", "NEAR"]],
+	"pbr": ["PBR LOOK", [false, true], ["OFF", "ON"]],
 }
 ## Browser builds use the Compatibility renderer, so they start lighter than the local game.
 const WEB: Dictionary = {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": true, "effects": 1, "debris": true}
@@ -29,7 +30,7 @@ const PRESETS: Dictionary = {
 	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
 	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
 }
-const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100}
+const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100, "pbr": false}
 const MSAA: Dictionary = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
 const UPSCALERS: Array[Viewport.Scaling3DMode] = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2]
 ## Render scale taken when upscaling is switched on at full resolution, where it would do nothing.
@@ -128,6 +129,8 @@ func attach(world: Node) -> void:
 func apply() -> void:
 	full_effects = values.effects == 1
 	shake = values.shake
+	RenderingServer.global_shader_parameter_set("pbr_look", bool(values.get("pbr", false)))
+	_fit_solids()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
@@ -197,3 +200,55 @@ func fit(node: Node) -> void:
 			if child is OmniLight3D:
 				child.visible = values.lights == 2 or (values.lights == 1 and i % 2 == 0)
 				i += 1
+
+## Plain materials that are not drawn by the room shaders.
+func _fit_solids() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	if not tree.node_added.is_connected(_on_solid_added):
+		tree.node_added.connect(_on_solid_added)
+	_fit_node(tree.root)
+
+func _on_solid_added(node: Node) -> void:
+	if bool(values.get("pbr", false)):
+		_fit_node(node)
+
+func _fit_node(node: Node) -> void:
+	if node is MeshInstance3D:
+		_fit_mesh(node as MeshInstance3D)
+	for child in node.get_children():
+		_fit_node(child)
+
+func _fit_mesh(mesh: MeshInstance3D) -> void:
+	var on := bool(values.get("pbr", false))
+	if mesh.material_override != null:
+		_fit_material(mesh.material_override, on)
+	if mesh.mesh == null:
+		return
+	for i in mesh.mesh.get_surface_count():
+		var over := mesh.get_surface_override_material(i)
+		if over != null:
+			_fit_material(over, on)
+		var own := mesh.mesh.surface_get_material(i)
+		if own != null:
+			_fit_material(own, on)
+
+func _fit_material(material: Material, on: bool) -> void:
+	var solid := material as StandardMaterial3D
+	if solid == null:
+		return
+	if solid.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or solid.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return
+	if on:
+		if not solid.has_meta("pbr_saved"):
+			solid.set_meta("pbr_saved", Vector3(solid.metallic, solid.roughness, solid.metallic_specular))
+		solid.metallic = 0.55
+		solid.roughness = 0.5
+		solid.metallic_specular = 0.4
+	elif solid.has_meta("pbr_saved"):
+		var saved: Vector3 = solid.get_meta("pbr_saved")
+		solid.metallic = saved.x
+		solid.roughness = saved.y
+		solid.metallic_specular = saved.z
+		solid.remove_meta("pbr_saved")

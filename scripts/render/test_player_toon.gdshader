@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Four flat colour steps picked by a key light fixed to the view, so the player keeps
 // the drawn look from every facing. Room lights still add on top.
 // With `many`, one surface holds every paint of a model: UV.x picks one from `tones`.
@@ -25,6 +25,7 @@ void vertex() {
 }
 
 #include "res://scripts/render/env/env_lamps.gdshaderinc"
+#include "res://scripts/render/pbr_look.gdshaderinc"
 
 void fragment() {
 	float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
@@ -49,4 +50,6 @@ void fragment() {
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	vec3 pbr_base = many ? tones[slot * 4 + 1] * dye : step_mid * dye;
+	pbr_finish(pbr_base, own > 0.9, true, room_lit, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 }

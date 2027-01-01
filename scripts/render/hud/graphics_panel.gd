@@ -8,7 +8,7 @@ const HudButton := preload("res://scripts/render/hud/hud_button.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 
-const LEFT: Array[String] = ["preset", "aa", "scale", "fsr", "shadows", "lights", "glow"]
+const LEFT: Array[String] = ["preset", "aa", "scale", "fsr", "shadows", "lights", "glow", "pbr"]
 const RIGHT: Array[String] = ["effects", "debris", "brightness", "fps", "vsync", "fullscreen", "show_fps", "shake", "zoom"]
 const NAMES: Dictionary = {"preset": "QUALITY", "fullscreen": "FULLSCREEN"}
 const HINTS: Dictionary = {
@@ -19,6 +19,7 @@ const HINTS: Dictionary = {
 	"shadows": "Shadows cast by the main light.",
 	"lights": "Light thrown by lamps in the walls and floor.",
 	"glow": "Soft bloom around bright things.",
+	"pbr": "Metal surfaces with real light. Off keeps the current drawn look.",
 	"effects": "Bubbles, embers, dust and the light from enemy shots.",
 	"debris": "Pieces of smashed props stay on the floor.",
 	"brightness": "How bright the world is drawn.",

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Clinic and Server vault floor tiles from a 4x4 atlas. Lit like env_panel.gdshader.
 // Vertex red scales brightness, green marks a lamp.
 
@@ -45,6 +45,7 @@ float guide_gap(vec2 p) {
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_look.gdshaderinc"
 
 void fragment() {
 	if (in_hatch(vec3(ground.x, 0.0, ground.y))) {
@@ -72,4 +73,5 @@ void fragment() {
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0, 1.0, 0.0)));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	pbr_finish(ALBEDO, COLOR.g > 0.5, false, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 }

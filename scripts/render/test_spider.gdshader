@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // The spider's dark metal. Lit from a fixed side of the room, rimmed so it reads against dark floors,
 // and warmed by its own furnace and lamps. UV2.x picks a palette colour, UV2.y marks bevelled edges.
 
@@ -30,6 +30,7 @@ void vertex() {
 }
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_look.gdshaderinc"
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -116,4 +117,6 @@ void fragment() {
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	bool pbr_lit = slot == 7 || slot == 8 || slot == 11;
+	pbr_finish(tone, pbr_lit, true, true, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 }
