@@ -5,12 +5,12 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
-## Where the robot stands, as a share of the screen. Closer to the camera, a little left of centre.
-const SPOT := Vector2(0.56, 0.80)
+## Where the robot stands, as a share of the screen. Closer to the camera, centred across the screen.
+const SPOT := Vector2(0.50, 0.80)
 const SPOT_SIZE := 1.12
 const VIEW := Vector2(520, 620)
-## With a run to show beside it, the robot steps left and stays close to the camera.
-const ASIDE := Vector2(0.46, 0.82)
+## With a run to show beside it, the robot stays on the horizontal centre and close to the camera.
+const ASIDE := Vector2(0.50, 0.82)
 const ASIDE_SIZE := 1.0
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
