@@ -42,6 +42,9 @@ const BULK_SIZE: float = 1.25
 var aim_direction: Vector2 = Vector2.RIGHT
 ## Aim set by the touch controls. Zero leaves the aim to the cursor.
 var touch_aim: Vector2 = Vector2.ZERO
+## True while the right stick owns aim, including after it is released until the mouse moves.
+var _pad_aiming: bool = false
+var _mouse_seen: Vector2 = Vector2.INF
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
@@ -285,14 +288,45 @@ func _paint_body(color: Color) -> void:
 	_body.set_tint(color)
 
 func _update_aim() -> void:
+	var stick: Vector2 = pad_aim()
+	if touch_aim == Vector2.ZERO and stick != Vector2.ZERO:
+		_pad_aiming = true
+		_mouse_seen = get_viewport().get_mouse_position()
+		aim_direction = stick.normalized()
+		return
+	if touch_aim == Vector2.ZERO and _pad_holds_aim():
+		return
 	var flat: Vector2 = cursor_offset(Weapon.FLIGHT_HEIGHT)
 	if flat.length() > 0.05:
 		aim_direction = flat.normalized()
+
+## Right-stick aim, or zero inside the deadzone.
+func pad_aim() -> Vector2:
+	return Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+
+## Mouse, R2, or a deflected right stick. Stick fire does not need R2.
+func wants_fire() -> bool:
+	return Input.is_action_pressed("shoot") or pad_aim() != Vector2.ZERO
+
+## Keep the last stick aim until the mouse moves.
+func _pad_holds_aim() -> bool:
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	if not _pad_aiming:
+		_mouse_seen = mouse
+		return false
+	if _mouse_seen != Vector2.INF and mouse.distance_squared_to(_mouse_seen) > 4.0:
+		_pad_aiming = false
+		_mouse_seen = mouse
+		return false
+	_mouse_seen = mouse
+	return true
 
 ## Where the cursor points at `height` above the floor, measured from the player. Zero when it points nowhere.
 func cursor_offset(height: float) -> Vector2:
 	if touch_aim != Vector2.ZERO:
 		return touch_aim * TOUCH_AIM_REACH
+	if _pad_aiming:
+		return aim_direction * TOUCH_AIM_REACH
 	if _camera == null:
 		_camera = get_viewport().get_camera_3d()
 	if _camera == null:

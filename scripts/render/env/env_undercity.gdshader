@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Undercity stone, grate and sewage. Paint comes from the vertex colour.
 
 uniform vec4 tones[36] : source_color;
@@ -89,6 +89,7 @@ void vertex() {
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_maps.gdshaderinc"
 
 void fragment() {
 	if (in_hatch(world_at)) {
@@ -197,6 +198,10 @@ void fragment() {
 		EMISSION *= mood(world_at);
 	}
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
+	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	vec3 pbr_mapped;
+	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), paint == LAMP || paint == WATER, paint == METAL ? 0 : 1, world_at.y < 0.2, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
+	if (dot(pbr_mapped, pbr_mapped) > 0.0) {
+		NORMAL = normalize(mat3(VIEW_MATRIX) * pbr_mapped);
+	}
 }
