@@ -55,8 +55,14 @@ static func build(id: String) -> Node3D:
 	return body
 
 static func glow_of(id: String) -> Color:
+	if _plant_enemy(id):
+		return preload("res://scripts/render/paint.gd").colour("body", "light")
 	var swaps: Dictionary = SWAPS.get(id, {})
 	return Color(swaps.get(7, THEMES[id.get_slice("-", 0)].tones[7]))
+
+## Haywire frames, the head drone and the press.
+static func _plant_enemy(id: String) -> bool:
+	return id in ["plant-reject", "plant-blank", "plant-head", "plant-press"]
 
 func _make(id: String) -> void:
 	kind = id
@@ -69,6 +75,8 @@ func _make(id: String) -> void:
 	var swaps: Dictionary = SWAPS.get(id, {})
 	for slot in swaps:
 		tones[slot] = Color(swaps[slot])
+	if _plant_enemy(id):
+		tones = _assembly_palette()
 	for i in 2:
 		var paint := ShaderMaterial.new()
 		paint.shader = SHADER
@@ -95,6 +103,31 @@ func _make(id: String) -> void:
 	if LavaSpots.SPOTS.has(id):
 		_add_lava(id)
 	phase(1)
+
+
+## Assembly-bench body colours, mapped onto the enemy palette slots.
+func _assembly_palette() -> PackedColorArray:
+	var Paint = preload("res://scripts/render/paint.gd")
+	var primary: Color = Paint.colour("body", "primary")
+	var secondary: Color = Paint.colour("body", "secondary")
+	var frame: Color = Paint.colour("body", "frame")
+	var joints: Color = Paint.colour("body", "joints")
+	var light: Color = Paint.colour("body", "light")
+	var tones := PackedColorArray()
+	tones.resize(12)
+	tones[0] = primary
+	tones[1] = frame
+	tones[2] = joints
+	tones[3] = frame.darkened(0.45)
+	tones[4] = secondary
+	tones[5] = joints
+	tones[6] = frame
+	tones[7] = light
+	tones[8] = light.lightened(0.35)
+	tones[9] = secondary
+	tones[10] = primary.darkened(0.18)
+	tones[11] = light.darkened(0.35)
+	return tones
 
 ## Shoulder and chest mounts wear the player's default head, eyes included.
 func _wear_jack_faces() -> void:

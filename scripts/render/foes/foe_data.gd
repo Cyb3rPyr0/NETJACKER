@@ -47,6 +47,11 @@ const FOES: Dictionary = {
 	"dojo-archer": {"hp": 4, "speed": 2.6, "r": 0.5, "move": "keep", "near": 8.0, "cost": 1.2, "cool": 2.2, "moves": [["arrow", 16, {}]]},
 	"dojo-shinobi": {"hp": 4, "speed": 3.8, "r": 0.5, "move": "circle", "near": 5.0, "cost": 1.3, "cool": 1.8, "moves": [["cloak", 14, {}]]},
 	"dojo-koi": {"hp": 4, "speed": 3.4, "r": 0.6, "move": "circle", "near": 5.5, "cost": 1.2, "cool": 1.8, "fly": true, "moves": [["fan", 12, {"n": 3, "spread": 0.6, "speed": 5.5, "look": "wisp", "curve": 0.5, "walk": true}]]},
+
+	"plant-reject": {"hp": 5, "speed": 2.8, "r": 0.5, "move": "keep", "near": 6.0, "cost": 1.2, "cool": 1.8, "moves": [["burst", 11, {"n": 3, "look": "orb", "speed": 9.0}]]},
+	"plant-blank": {"hp": 4, "speed": 3.6, "r": 0.48, "move": "chase", "cost": 1.2, "cool": 1.5, "moves": [["lunge", 6.0, {}]]},
+	"plant-head": {"hp": 3, "speed": 3.4, "r": 0.45, "move": "circle", "near": 5.5, "cost": 1.0, "cool": 1.6, "fly": true, "moves": [["burst", 10, {"n": 2, "look": "orb", "speed": 10.0}]]},
+	"plant-press": {"hp": 7, "speed": 2.0, "r": 0.7, "move": "chase", "cost": 1.7, "cool": 2.0, "heavy": true, "moves": [["slam", 4.0, {"reach": 5.2}]]},
 }
 
 ## Who fights on each floor. "spider", "drone" and "laser" are the older models.
@@ -60,8 +65,7 @@ const FLOORS: Dictionary = {
 	"casino": {"foes": ["casino-dealer", "casino-slots", "casino-bouncer", "casino-chips"], "boss": "casino-house", "chief": "casino-bouncer"},
 	"station": {"foes": ["drone", "station-crawler", "station-orb", "station-rig"], "boss": "station-overseer", "chief": "station-rig"},
 	"dojo": {"foes": ["dojo-ronin", "dojo-archer", "dojo-shinobi", "dojo-koi"], "boss": "dojo-shogun", "chief": "dojo-ronin"},
-	# Temporary stand-in foes until the plant gets its own mechanical enemies.
-	"plant": {"foes": ["spider", "drone", "laser", "forge-hauler", "forge-hammer", "forge-welder"], "boss": "plant-heap", "chief": "forge-hammer"},
+	"plant": {"foes": ["plant-reject", "plant-blank", "plant-head", "plant-press"], "boss": "plant-heap", "chief": "plant-press"},
 }
 const OLD_COST: Dictionary = {"spider": 0.8, "drone": 1.0, "laser": 1.6}
 const BUDGET := 5.0
