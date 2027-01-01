@@ -73,9 +73,6 @@ static func doors(room: String) -> Array:
 func build(room: Node3D) -> Array[Dictionary]:
 	var plan: Dictionary = ROOMS[which]
 	var stands: Array[Dictionary] = []
-	var door: Vector2 = plan.door
-	var inward := -Vector2(plan.dir)
-	_floor_text("WORKSHOP", door + inward * 2.6 + Vector2(0, 1.7), Art.GOLD, 0.007)
 	for item in plan.decor:
 		var model := _place(item[0], Vector2(item[1], item[2]), item[3])
 		_ghost(model, VIOLET if item[0] == "core" else COOL)

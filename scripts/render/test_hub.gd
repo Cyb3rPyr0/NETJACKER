@@ -77,14 +77,12 @@ var _time := 0.0
 
 ## Furnishes the room and returns its stations as stands.
 func build(room: Node3D) -> Array[Dictionary]:
-	_sign("FLOOR 1", Vector3(GATE.x, 2.9, GATE.y + 0.5), Art.GOLD, 0.011)
 	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 1.5), ROSE, 1.6, 4.5)
 	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 6.0), ROSE, 1.0, 4.5)
 	EnvLights.extra(room, SPAWN + Vector3.UP * 2.0, Color(0.85, 0.8, 1.0), 1.2, 4.5)
 	for wing: Dictionary in WINGS.values():
 		var at := Vector3(wing.at.x, 0.0, wing.at.y)
 		var inward := -Vector3(wing.dir.x, 0.0, wing.dir.y)
-		_sign(wing.title, at + inward * 0.6 + Vector3.UP * 3.0, wing.light, 0.01)
 		EnvLights.extra(room, at + inward * 1.6 + Vector3.UP * 2.0, wing.light, 1.8, 4.5)
 	var stands: Array[Dictionary] = []
 	for station in STATIONS:

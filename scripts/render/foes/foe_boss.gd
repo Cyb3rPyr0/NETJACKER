@@ -942,7 +942,6 @@ func a_mend(_o: Dictionary) -> void:
 		await wait(1.5)
 	else:
 		heal(max_health * 0.15)
-		label("+", green)
 		_rig.kick()
 		Fx.column(host, global_position, green, 7.0, 12.0, 0.7)
 		Clinic.burst(host, heart + Vector3.UP * 1.5, Clinic.CROSS, green, 6.0, 0.8)
@@ -1186,7 +1185,6 @@ func _spin(n: int) -> Array:
 	_rig.whirl = before
 	_rig.charge = 0.0
 	_rig.tint = Color(GAMES[picks[0]], 0.25)
-	label(" + ".join(picks).to_upper(), GAMES[picks[0]])
 	Fx.sound(host, "ding", false, -8.0)
 	Fx.flash(host, global_position + Vector3.UP * 3.0, GAMES[picks[0]], 8.0, 0.3)
 	Fx.shock(host, global_position, GAMES[picks[0]], 5.0, 0.4)
@@ -1225,7 +1223,6 @@ func g_chips() -> void:
 		await wait(0.09)
 
 func a_jackpot(_o: Dictionary) -> void:
-	label("JACKPOT", Color("ffc840"))
 	Fx.sound(host, "jackpot", false, -6.0)
 	await wind(0.6)
 	Fx.column(host, global_position, Color("ffc840"), 6.0, 14.0, 0.8)
@@ -1284,7 +1281,6 @@ func a_flip(_o: Dictionary) -> void:
 	await wind(0.5)
 	for i in 2:
 		var pull := i == 0
-		label("PULL" if pull else "PUSH", violet)
 		zone(global_position, aim, {"radius": 22.0, "warn": 0.5, "live": 2.0, "damage": 0, "push": -3.5 if pull else 3.5, "glow": 0.15, "churn": -2.0 if pull else 2.0, "colour": violet, "owner_foe": self})
 		await wait(0.5)
 		Fx.flash(host, _rig.global_position + Vector3.UP * 2.5, violet, 10.0, 0.3)
@@ -1383,7 +1379,6 @@ func a_stance(_o: Dictionary) -> void:
 	_parried = false
 	_rig.tint = Color(0.6, 0.85, 1.0, 0.35)
 	_rig.charge = 0.6
-	label("PARRY", Color(0.6, 0.85, 1.0))
 	Fx.sound(host, "stance", false, -7.0)
 	var guard := Fx.drawn(self, "orb", Fx.paint(Fx.WAVE, Fx.SHIELD, Color(0.6, 0.85, 1.0), true, 0.6), Vector3(5.5, 6.0, 5.5), Vector3.UP * 1.5)
 	Fx.flash(host, muzzle(), Color(0.6, 0.85, 1.0), 4.0, 0.3)
