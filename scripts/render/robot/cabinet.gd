@@ -8,8 +8,8 @@ const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const ID := "vending_machine"
 ## How far each limb moves out from its usual place, in model units.
 const SHOULDER := 0.24
-## Raises the head until it stands clear above the cabinet roof.
-const NECK := 0.54
+## Seats the head on the roof collar.
+const NECK := 0.419
 const HIP := 0.12
 ## Where snacks leave the dispenser, in model units.
 const SLOT := Vector3(-0.09, 0.77, 0.3)
@@ -21,7 +21,7 @@ const OPENING := 0.14
 const HOLD := 0.4
 const RIGID: Array[String] = ["hips", "spine", "chest", "clav.L", "clav.R"]
 const MOVED: Dictionary = {
-	"neck": Vector3(0, NECK, 0.16),
+	"neck": Vector3(0, NECK, 0.0),
 	"thigh.L": Vector3(HIP, 0, 0), "thigh.R": Vector3(-HIP, 0, 0),
 }
 ## Shoulder balls sit in the side sockets. Extra reach is not added here, or the arms leave the rings.
