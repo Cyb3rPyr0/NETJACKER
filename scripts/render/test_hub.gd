@@ -44,9 +44,6 @@ const REACH := 1.1
 const STATIONS: Array[Dictionary] = [
 	{"model": "weapons", "name": "Weapons Bench", "verb": "USE", "kind": "bench", "at": Vector2(-8.3, -10.2), "text": 1.95, "light": WARM},
 	{"model": "parts", "name": "Assembly Table", "verb": "USE", "kind": "assembly", "at": Vector2(-11.0, -4.0), "text": 1.95, "light": COOL},
-	{"model": "handler", "name": "Handler", "verb": "TALK", "at": Vector2(6.5, -7.7), "text": 2.3, "light": COOL},
-	{"model": "fixer", "name": "Fixer", "verb": "TALK", "at": Vector2(6.8, -0.8), "text": 2.3, "light": ROSE},
-	{"model": "scout", "name": "Scout", "verb": "TALK", "at": Vector2(-9.4, 2.0), "text": 2.3, "light": LIME},
 ]
 ## [model, x, z, turn in degrees].
 const DECOR: Array = [
