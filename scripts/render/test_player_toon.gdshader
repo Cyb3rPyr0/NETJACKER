@@ -27,7 +27,7 @@ void vertex() {
 }
 
 #include "res://scripts/render/env/env_lamps.gdshaderinc"
-#include "res://scripts/render/pbr_look.gdshaderinc"
+#include "res://scripts/render/pbr_maps.gdshaderinc"
 
 void fragment() {
 	float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
@@ -50,13 +50,16 @@ void fragment() {
 	if (room_lit) {
 		EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	}
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
-	vec3 pbr_base = many ? tones[slot * 4 + 1] * dye : step_mid * dye;
-	vec3 pbr_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bool lit_part = self_light > 1.0;
+	if (many) {
+		lit_part = shine[slot] < 0.0 || shine[slot] > 1.0;
+	}
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-	pbr_finish(pbr_base, own > 0.9, true, room_lit, pbr_at, pbr_n, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
-	NORMAL = pbr_bump(pbr_at, NORMAL);
+	vec3 pbr_mapped;
+	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), lit_part, 0, false, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
+	if (dot(pbr_mapped, pbr_mapped) > 0.0) {
+		NORMAL = normalize(mat3(VIEW_MATRIX) * pbr_mapped);
+	}
 	if (player_shine && own <= 0.9) {
 		METALLIC = 0.94;
 		ROUGHNESS = 0.30;

@@ -19,7 +19,7 @@ const HINTS: Dictionary = {
 	"shadows": "Shadows cast by the main light.",
 	"lights": "Light thrown by lamps in the walls and floor.",
 	"glow": "Soft bloom around bright things.",
-	"pbr": "Metal surfaces with real light. Off keeps the current drawn look.",
+	"pbr": "Reads normal, roughness and metal maps. Off keeps the current look.",
 	"effects": "Bubbles, embers, dust and the light from enemy shots.",
 	"debris": "Pieces of smashed props stay on the floor.",
 	"brightness": "How bright the world is drawn.",
