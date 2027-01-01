@@ -16,6 +16,8 @@ var cybernetics: Array[Resource] = []
 ## Keys found this run. A cache door spends one.
 var keys: int = 0
 var chips: Array[Resource] = []
+## Chip and body-mod ids taken this run. A replaced body mod stays in this list.
+var taken_chips: Dictionary = {}
 var kills: int = 0
 ## Data carried this run. It is kept only when the run ends through a portal home.
 var data: int = 0
@@ -118,7 +120,7 @@ func was_equipped(item: Resource) -> bool:
 	if item is WeaponData:
 		return held.has(item.resource_path)
 	if item is ChipData:
-		return has_chip((item as ChipData).id)
+		return taken_chips.has((item as ChipData).id) or has_chip((item as ChipData).id)
 	for owned: Resource in cybernetics:
 		if owned == item or (owned != null and owned.resource_path == item.resource_path):
 			return true
@@ -144,7 +146,16 @@ func add_chip(data: Resource) -> void:
 	for owned: Resource in chips:
 		if owned == data or (not owned.resource_path.is_empty() and owned.resource_path == data.resource_path):
 			return
+	# One body mod per robot slot. A new part replaces the one already fitted.
+	var slot: String = str(data.get("part_slot"))
+	if slot != "" and slot != "<null>":
+		for owned: Resource in chips.duplicate():
+			if owned != null and str(owned.get("part_slot")) == slot:
+				drop_chip(owned)
 	chips.append(data)
+	var id := str(data.get("id"))
+	if id != "":
+		taken_chips[id] = true
 	if stats.active:
 		records.note_mod(data)
 	cybernetics_changed.emit()
@@ -209,6 +220,7 @@ func reset() -> void:
 	keys = 0
 	cybernetics.clear()
 	chips.clear()
+	taken_chips.clear()
 	kills = 0
 	data = 9999 if test_mode else 0
 	netcoin = 9999 if test_mode else 0

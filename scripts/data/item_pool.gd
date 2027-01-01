@@ -103,7 +103,7 @@ func pick_part(rng: RandomNumberGenerator, skip: Resource = null) -> Resource:
 	var run: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Run")
 	var fresh: Array[Resource] = []
 	for part: Resource in _load_dir(PARTS_DIR):
-		if part != skip and (run == null or not run.has_chip(str(part.get("id")))):
+		if part != skip and (run == null or not run.was_equipped(part)):
 			fresh.append(part)
 	if run != null:
 		var unseen: Array[Resource] = fresh.filter(func(part: Resource) -> bool: return not run.offered.has(part.resource_path))
