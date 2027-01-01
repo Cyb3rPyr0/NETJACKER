@@ -14,6 +14,8 @@ const ASIDE_SIZE := 0.84
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
+const Plant := preload("res://scripts/render/env/plant_kit.gd")
+const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 ## Same pink as the NETJACKER logo type.
 const LOGO_PINK := Color(239.0 / 255.0, 0.0, 145.0 / 255.0)
 ## Floors a run can visit. The menu before any run uses the assembly plant.
@@ -42,6 +44,11 @@ var _worn := ""
 var _drop := 0.905
 ## Floor id whose walls and floor the menu is showing.
 var theme_id := "plant"
+var _room_view: SubViewport
+var _room_tex: TextureRect
+var _room_cam: Camera3D
+var _room_root: Node3D
+var _room_theme := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -67,6 +74,7 @@ func _ready() -> void:
 ## Shows the menu for one floor. Unknown ids fall back to the assembly plant.
 func set_floor_theme(id: String) -> void:
 	theme_id = id if FLOORS.has(id) else "plant"
+	_rebuild_room()
 	_city.queue_redraw()
 	_live.queue_redraw()
 	_front.queue_redraw()
@@ -86,8 +94,13 @@ static func theme_from_records() -> String:
 func wake(on: bool) -> void:
 	if on and _view == null:
 		_build_hero()
+	if on:
+		_ensure_room()
+		_rebuild_room()
 	if _view != null:
 		_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if _room_view != null:
+		_room_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	set_process(on)
 
 func _build_hero() -> void:
@@ -159,6 +172,7 @@ func _place() -> void:
 		_hero.size = VIEW * k
 		# The feet sit about 90% down the view.
 		_hero.position = size * spot_at - Vector2(_hero.size.x * 0.5, _hero.size.y * _drop)
+	_fit_room()
 	_city.queue_redraw()
 	_front.queue_redraw()
 
@@ -170,12 +184,6 @@ func _process(delta: float) -> void:
 		_aim_in = randf_range(5.0, 8.0)
 		_body.aim_weapon(Vector2(-1.0, 0.45))
 	_live.queue_redraw()
-
-func _halo(on: Control, at: Vector2, r: Vector2, color: Color) -> void:
-	on.draw_texture_rect(_glow, Rect2(at - r, r * 2.0), false, color)
-
-func _socket() -> Vector2:
-	return size * spot_at + Vector2(0, -size.y * 0.18 * _scale)
 
 func _look() -> Dictionary:
 	match theme_id:
@@ -200,174 +208,103 @@ func _look() -> Dictionary:
 		_:
 			return {"wall": Color(0.28, 0.32, 0.36), "plate": Color(0.46, 0.50, 0.54), "inner": Color(0.38, 0.43, 0.47), "edge": Color(0.62, 0.68, 0.72), "trim": Color(0.30, 0.46, 0.46), "accent": Color(0.78, 0.62, 0.16), "bolt": Color(0.22, 0.28, 0.32), "floor_a": Color(0.40, 0.44, 0.48), "floor_b": Color(0.34, 0.38, 0.42), "deck": Color(0.22, 0.26, 0.28), "beam": Color(0.18, 0.22, 0.24)}
 
+func _ensure_room() -> void:
+	if _room_view != null:
+		return
+	_room_view = SubViewport.new()
+	_room_view.own_world_3d = true
+	_room_view.transparent_bg = false
+	_room_view.handle_input_locally = false
+	Graphics.follow(_room_view, Graphics.VIEW_GROUP)
+	add_child(_room_view)
+	_room_cam = Camera3D.new()
+	_room_cam.fov = 46.0
+	_room_cam.position = Vector3(0.0, 3.15, 6.6)
+	_room_view.add_child(_room_cam)
+	_room_cam.look_at(Vector3(0.0, 0.85, -3.4))
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
+	sun.light_energy = 1.15
+	_room_view.add_child(sun)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0.0, 2.4, 3.2)
+	fill.light_energy = 2.4
+	fill.omni_range = 14.0
+	_room_view.add_child(fill)
+	var world := Environment.new()
+	world.background_mode = Environment.BG_COLOR
+	world.background_color = Color(0.015, 0.016, 0.02)
+	world.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world.ambient_light_color = Color(0.78, 0.80, 0.84)
+	world.ambient_light_energy = 1.25
+	world.tonemap_exposure = 1.15
+	var env := WorldEnvironment.new()
+	env.environment = world
+	_room_view.add_child(env)
+	_room_tex = TextureRect.new()
+	_room_tex.texture = _room_view.get_texture()
+	_room_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_room_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_room_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	_room_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_room_tex)
+	move_child(_room_tex, 0)
+	_fit_room()
+
+func _fit_room() -> void:
+	if _room_view == null or size.x < 2.0 or size.y < 2.0:
+		return
+	_room_view.size = Vector2i(int(size.x), int(size.y))
+
+## Builds the same wall panels and floor tiles the rooms of this floor use. No doors, so no door labels.
+func _rebuild_room() -> void:
+	if _room_view == null:
+		return
+	if _room_theme == theme_id and _room_root != null:
+		return
+	_room_theme = theme_id
+	if _room_root != null:
+		_room_root.free()
+	_room_root = Node3D.new()
+	_room_view.add_child(_room_root)
+	var biome := theme_id
+	var theme := "fight" if biome == "forge" else biome
+	EnvPanels.use_biome(biome)
+	EnvPanels.Later.arena = ""
+	EnvBiome.fittings.clear()
+	EnvFloor.drains.clear()
+	EnvPanels.set_lamps(EnvLights.colours(theme)[0])
+	var outline := EnvRoom.rectangle(16.0, 12.0)
+	var doors: Array = []
+	var seed_value := 11
+	var middle := Vector2.ZERO
+	var spots := {"middle": middle, "stash": Vector2(-6.0, -4.0)}
+	var walls := EnvEdge.outer(outline)
+	var ground: Dictionary = EnvFloor.build(_room_root, outline, doors, seed_value, theme, spots, biome)
+	var lamps: Array[Dictionary] = []
+	if biome == "plant":
+		Plant.floor(_room_root.get_node("EnvFloor"), outline, seed_value)
+		lamps = Plant.walls(_room_root, walls, doors, seed_value)
+	else:
+		EnvEdge.build(_room_root, outline, doors, EnvFloor.drains)
+		lamps = EnvWalls.build(_room_root, walls, doors, seed_value)
+		for lamp in ground.lamps:
+			lamps.append(lamp)
+		var floor_root: Node3D = _room_root.get_node("EnvFloor")
+		if EnvPanels.Later.has(biome):
+			EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
+			EnvPanels.Later.floor_build(floor_root, biome, theme, outline, [], seed_value)
+		elif Tiles.has(biome):
+			Tiles.Vault.clear()
+			if biome == "vault":
+				Tiles.Vault.plan(outline, doors, middle, true)
+			Tiles.build(floor_root, biome, theme, outline, doors, middle, ground.lamps, [], seed_value)
+	EnvLights.build(_room_root, lamps, theme, biome, outline)
+	EnvLights.bake(_room_root)
+
 func _draw_bay() -> void:
-	var w := size.x
-	var h := size.y
-	var hub := _socket()
-	var k := h / 720.0 * _scale
-	var seat := hub + Vector2(0, 86 * k)
-	var look := _look()
-	_city.draw_rect(Rect2(Vector2.ZERO, size), look.deck)
-	_draw_walls(seat, k, look)
-	_draw_sides(look)
-	_draw_floor(seat, k, look)
-	_halo(_city, size * spot_at, Vector2(180, 70) * k, Color(look.accent, 0.16))
-
-func _draw_walls(seat: Vector2, _k: float, look: Dictionary) -> void:
-	var w := size.x
-	var h := size.y
-	_city.draw_rect(Rect2(0, 0, w, h * 0.78), look.wall)
-	_halo(_city, seat, Vector2(w * 0.42, h * 0.55), Color(look.plate, 0.55))
-	# One plate per cell. The gap is the only seam, so no line is drawn twice.
-	var cols := 8
-	var rows := 4
-	var left := 36.0
-	var top := 42.0
-	var gap := 10.0
-	var cell_w := (w - left * 2.0) / float(cols)
-	var cell_h := (h * 0.68 - top) / float(rows)
-	for col in cols:
-		for row in rows:
-			var plate := Rect2(left + col * cell_w + gap * 0.5, top + row * cell_h + gap * 0.5, cell_w - gap, cell_h - gap)
-			_draw_wall_plate(plate, (col + row) % 2 == 0, look)
-	_city.draw_rect(Rect2(0, 0, w, 28), look.beam)
-	_city.draw_rect(Rect2(0, 26, w, 3), Color(look.accent, 0.7))
-	for i in 16:
-		var x := 40.0 + i * (w - 80.0) / 15.0
-		_city.draw_circle(Vector2(x, 14), 1.6, Color(look.bolt, 0.8))
-
-## A wall plate with an inset frame, corner bolts, and a detail that stays inside the frame.
-func _draw_wall_plate(plate: Rect2, marked: bool, look: Dictionary) -> void:
-	_city.draw_rect(plate, look.plate)
-	_city.draw_rect(plate, look.edge, false, 1.5)
-	var inner := plate.grow(-8)
-	if inner.size.x < 16.0 or inner.size.y < 16.0:
-		return
-	_city.draw_rect(inner, look.inner)
-	_city.draw_rect(inner, look.trim, false, 1.0)
-	for corner in [Vector2(6, 6), Vector2(plate.size.x - 6, 6), Vector2(6, plate.size.y - 6), Vector2(plate.size.x - 6, plate.size.y - 6)]:
-		_city.draw_circle(plate.position + corner, 1.8, look.bolt)
-		_city.draw_circle(plate.position + corner, 0.8, Color(look.accent, 0.85))
-	var pad := inner.grow(-8)
-	if pad.size.x < 10.0 or pad.size.y < 10.0:
-		return
-	match theme_id:
-		"clinic":
-			var mark := minf(pad.size.x, pad.size.y) * 0.22
-			_city.draw_rect(Rect2(pad.get_center() - Vector2(mark, mark) * 0.5, Vector2(mark, mark)), Color(look.accent, 0.85))
-			_city.draw_rect(Rect2(pad.get_center() - Vector2(mark, mark) * 0.5, Vector2(mark, mark)), Color(look.edge, 0.9), false, 1.0)
-		"vault":
-			for i in 4:
-				var slot := Rect2(pad.position.x, pad.position.y + 2.0 + i * (pad.size.y - 4.0) / 4.0, pad.size.x, 3.0)
-				_city.draw_rect(slot, Color(look.accent, 0.35 if marked else 0.18))
-		"casino":
-			var mid := pad.get_center()
-			var rw := pad.size.x * 0.22
-			var rh := pad.size.y * 0.28
-			_city.draw_colored_polygon(PackedVector2Array([
-				mid + Vector2(0, -rh), mid + Vector2(rw, 0), mid + Vector2(0, rh), mid + Vector2(-rw, 0)
-			]), Color(look.accent, 0.8))
-		"station":
-			var radius := minf(pad.size.x, pad.size.y) * 0.28
-			_city.draw_circle(pad.get_center(), radius, Color(0.04, 0.06, 0.10))
-			_city.draw_arc(pad.get_center(), radius, 0, TAU, 24, look.accent, 1.5, true)
-		"dojo":
-			_city.draw_rect(Rect2(pad.position.x, pad.position.y + 3.0, pad.size.x, 4.0), look.accent)
-			_city.draw_rect(Rect2(pad.position.x, pad.end.y - 7.0, pad.size.x, 4.0), Color(look.trim, 0.95))
-		"market":
-			_city.draw_rect(Rect2(pad.position.x, pad.position.y + 4.0, pad.size.x, 6.0), Color(look.accent if marked else look.bolt, 0.9))
-			_city.draw_rect(Rect2(pad.position.x, pad.end.y - 10.0, pad.size.x, 4.0), Color(look.bolt, 0.7))
-		"transit":
-			_city.draw_rect(Rect2(pad.position.x, pad.position.y + 3.0, pad.size.x, 8.0), Color(0.08, 0.10, 0.12))
-			_city.draw_rect(Rect2(pad.position.x + 4.0, pad.position.y + 5.0, pad.size.x * 0.45, 4.0), Color(look.accent, 0.9))
-		"undercity":
-			if marked:
-				_city.draw_rect(Rect2(pad.position.x + 4.0, pad.get_center().y - 3.0, pad.size.x - 8.0, 6.0), Color(look.bolt, 0.85))
-			else:
-				_city.draw_circle(pad.get_center(), 4.0, look.bolt)
-		"forge":
-			if marked:
-				for i in 3:
-					var vent := Rect2(pad.position.x, pad.position.y + 2.0 + i * 10.0, pad.size.x, 4.0)
-					if vent.end.y <= pad.end.y:
-						_city.draw_rect(vent, Color(look.accent, 0.55))
-			else:
-				_city.draw_rect(Rect2(pad.position.x, pad.get_center().y - 2.0, pad.size.x, 4.0), Color(look.accent, 0.7))
-		_:
-			if marked:
-				for i in 3:
-					var slot := Rect2(pad.position.x, pad.position.y + 2.0 + i * 10.0, pad.size.x, 4.0)
-					if slot.end.y <= pad.end.y:
-						_city.draw_rect(slot, Color(look.trim, 0.9))
-						_city.draw_rect(Rect2(slot.position.x, slot.position.y + 1.0, slot.size.x, 1.5), Color(look.accent, 0.8))
-			else:
-				_city.draw_rect(Rect2(pad.position.x, pad.get_center().y - 2.0, pad.size.x, 4.0), Color(look.accent, 0.75))
-
-func _draw_floor(seat: Vector2, k: float, look: Dictionary) -> void:
-	var w := size.x
-	var h := size.y
-	var horizon := h * 0.70
-	_city.draw_polygon(
-		PackedVector2Array([Vector2(0, horizon), Vector2(w, horizon), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([look.deck, look.deck, look.beam, look.beam]))
-	_city.draw_rect(Rect2(0, horizon - 2, w, 3), Color(look.accent, 0.7))
-	# Floor plates match the wall plates: inset frame, bolts, and a gap as the only seam.
-	for row in 6:
-		var t0 := float(row) / 6.0
-		var t1 := float(row + 1) / 6.0
-		var y0 := horizon + (h - horizon) * t0 * t0
-		var y1 := horizon + (h - horizon) * t1 * t1
-		var spread0 := 18.0 + t0 * 74.0
-		var spread1 := 18.0 + t1 * 74.0
-		var gap0 := 3.0 + t0 * 5.0
-		var gap1 := 3.0 + t1 * 5.0
-		for col in range(-8, 8):
-			var shade: Color = look.floor_a if (col + row) % 2 == 0 else look.floor_b
-			var tile := PackedVector2Array([
-				Vector2(seat.x + col * spread0 + gap0, y0 + 2.0),
-				Vector2(seat.x + (col + 1) * spread0 - gap0, y0 + 2.0),
-				Vector2(seat.x + (col + 1) * spread1 - gap1, y1 - 2.0),
-				Vector2(seat.x + col * spread1 + gap1, y1 - 2.0),
-			])
-			if tile[1].x - tile[0].x < 8.0 or tile[2].y - tile[0].y < 6.0:
-				continue
-			_city.draw_colored_polygon(tile, shade)
-			_city.draw_polyline(PackedVector2Array([tile[0], tile[1], tile[2], tile[3], tile[0]]), look.edge, 1.0, true)
-			if row >= 2:
-				var inset := PackedVector2Array([
-					tile[0].lerp(tile[1], 0.16).lerp(tile[3].lerp(tile[2], 0.16), 0.18),
-					tile[1].lerp(tile[0], 0.16).lerp(tile[2].lerp(tile[3], 0.16), 0.18),
-					tile[2].lerp(tile[3], 0.16).lerp(tile[1].lerp(tile[0], 0.16), 0.18),
-					tile[3].lerp(tile[2], 0.16).lerp(tile[0].lerp(tile[1], 0.16), 0.18),
-				])
-				_city.draw_polyline(PackedVector2Array([inset[0], inset[1], inset[2], inset[3], inset[0]]), look.trim, 1.0, true)
-				if row >= 4:
-					_city.draw_circle(inset[0], 1.3, Color(look.accent, 0.8))
-					_city.draw_circle(inset[1], 1.3, Color(look.accent, 0.8))
-					if theme_id == "clinic":
-						var mid := (inset[0] + inset[2]) * 0.5
-						_city.draw_rect(Rect2(mid.x - 3.0, mid.y - 3.0, 6.0, 6.0), Color(look.accent, 0.8))
-					elif theme_id == "casino" and row >= 5:
-						var mid2 := (inset[0] + inset[2]) * 0.5
-						_city.draw_colored_polygon(PackedVector2Array([
-							mid2 + Vector2(0, -4), mid2 + Vector2(5, 0), mid2 + Vector2(0, 4), mid2 + Vector2(-5, 0)
-						]), Color(look.accent, 0.7))
-	_city.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.32))
-	_city.draw_circle(Vector2(0, 8), 168 * k, Color(look.deck, 0.95))
-	_city.draw_arc(Vector2.ZERO, 156 * k, 0, TAU, 56, Color(look.edge, 0.9), 10.0, true)
-	_city.draw_arc(Vector2.ZERO, 146 * k, 0, TAU, 56, Color(look.accent, 0.85), 3.0, true)
-	_city.draw_set_transform(Vector2.ZERO)
-
-func _draw_sides(look: Dictionary) -> void:
-	var w := size.x
-	var h := size.y
-	for side in [0, 1]:
-		var x := 14.0 if side == 0 else w - 28.0
-		_city.draw_rect(Rect2(x, 28, 14, h * 0.70), look.beam)
-		_city.draw_rect(Rect2(x + 5, 32, 4, h * 0.70 - 8), Color(look.accent, 0.45))
-		for y in range(48, int(h * 0.72), 64):
-			_city.draw_rect(Rect2(x - 2, y, 18, 6), look.plate)
-			_city.draw_circle(Vector2(x + 7, y + 3.0), 1.8, look.accent)
+	# The room view draws the real walls and floor. This layer stays clear.
+	pass
 
 func _draw_live() -> void:
 	var t := _time
@@ -375,7 +312,6 @@ func _draw_live() -> void:
 	var look := _look()
 	# Circle under the robot's feet. The outer ring stays gone.
 	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
-	_live.draw_circle(Vector2.ZERO, 118, Color(look.deck))
 	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(look.accent, 0.95), 5.0, true)
 	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(look.accent, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
 	var pulse := fmod(t * 0.55, 1.0)
