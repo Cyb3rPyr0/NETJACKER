@@ -84,6 +84,7 @@ static func build(room: Node3D) -> Dictionary:
 	room.add_child(me)
 	me._make()
 	var none: Array[Dictionary] = []
+	none.append_array(EnvYard.build(room, shell, [], "factory", 4))
 	EnvLights.build(room, none, "factory", "forge", shell)
 	for l: Array in _built.lamps:
 		EnvLights.extra(room, LINE + l[0], l[1], l[2], l[3])

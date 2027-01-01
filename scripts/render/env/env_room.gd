@@ -94,6 +94,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
 		if EnvPanels.Later.arena != "":
 			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
+	lamps.append_array(EnvYard.build(parent, outline, ways, biome, seed_value))
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):
