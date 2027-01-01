@@ -29,6 +29,8 @@ var stats := preload("res://scripts/autoload/run_stats.gd").new()
 var records := preload("res://scripts/autoload/run_records.gd").new()
 ## Test mode unlocks the armoury, makes currency endless, and saves nothing.
 var test_mode := false
+## Boss and level picks. Currency stays normal. Nothing is written.
+var practice := false
 
 
 func _ready() -> void:
@@ -167,7 +169,22 @@ func has_chip(id: String) -> bool:
 	return false
 
 
+func begin_practice() -> void:
+	end_test()
+	practice = true
+
+
+## Drops a boss or level pick and puts the saved progress back.
+func end_practice() -> void:
+	if not practice:
+		return
+	practice = false
+	records.reload()
+	stats.reload()
+
+
 func begin_test() -> void:
+	practice = false
 	test_mode = true
 	records.data = 9999
 	records.netcoin = 9999

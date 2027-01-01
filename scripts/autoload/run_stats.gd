@@ -67,7 +67,7 @@ func finish(outcome: String = "") -> void:
 	save()
 
 func save() -> void:
-	if Run.test_mode:
+	if Run.test_mode or Run.practice:
 		return
 	var cfg := ConfigFile.new()
 	for key in total:

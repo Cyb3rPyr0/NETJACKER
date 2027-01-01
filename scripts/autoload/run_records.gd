@@ -154,6 +154,9 @@ func _known(list, most: int) -> Array[int]:
 
 ## Logs a finished run and returns it with its number. What the run found joins the catalog.
 func add(record: Dictionary) -> Dictionary:
+	if Run.practice:
+		drop_finds()
+		return record
 	record = record.duplicate(true)
 	var fresh: Array = []
 	for path in _run_kills:
@@ -230,7 +233,7 @@ func clear_pad(pad: int) -> void:
 		_store()
 
 func _store() -> void:
-	if Run.test_mode:
+	if Run.test_mode or Run.practice:
 		changed.emit()
 		return
 	for id in runs.keys():

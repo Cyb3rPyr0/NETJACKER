@@ -149,6 +149,8 @@ var stand_in_reach: bool = false
 var _on_main_menu: bool = false
 ## True while a boss test fight is on. Death and the lounge button return to the menu.
 var _boss_test: bool = false
+## True while a level pick is on. Death and the lounge button return to the menu.
+var _level_test: bool = false
 var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
@@ -182,6 +184,7 @@ func _ready() -> void:
 	_menu.start_requested.connect(_on_menu_start)
 	_menu.test_requested.connect(_on_menu_test)
 	_menu.boss_test_requested.connect(_on_menu_boss)
+	_menu.level_select_requested.connect(_on_menu_level)
 	_menu.tutorial_requested.connect(play_cutscene)
 	_menu.quit_requested.connect(_on_menu_quit)
 	_touch = TouchControls.new()
@@ -242,7 +245,9 @@ func _ready() -> void:
 
 func _show_main_menu() -> void:
 	Run.end_test()
+	Run.end_practice()
 	_boss_test = false
+	_level_test = false
 	_on_main_menu = true
 	_stop_cutscene()
 	_lesson = -1
@@ -289,9 +294,10 @@ func _on_menu_test() -> void:
 	Run.begin_test()
 	_on_menu_start()
 
-## Jumps straight to one boss. Pistol only, no chips, mods or cybernetics.
+## Jumps straight to one boss. Pistol only, no chips, mods or cybernetics. Saves nothing.
 func _on_menu_boss(biome: String) -> void:
-	Run.end_test()
+	Run.begin_practice()
+	_level_test = false
 	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
 	_menu.call("hide_menu")
 	_on_main_menu = false
@@ -324,6 +330,22 @@ func _on_menu_boss(biome: String) -> void:
 	_pause.set("run_seed", _run_seed)
 	$Hud.hide_summary()
 	_begin_floor(true, _enter_boss_room)
+
+## Starts one chosen floor. Saves nothing.
+func _on_menu_level(biome: String) -> void:
+	Run.begin_practice()
+	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
+	_menu.call("hide_menu")
+	_on_main_menu = false
+	_boss_test = false
+	_level_test = true
+	_in_lounge = true
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.visible = true
+	_pause.call("set_allow_pause", true)
+	_pause.set("in_lounge", false)
+	_start_floor(true, biome if FoeData.FLOORS.has(biome) else "forge")
 
 func _enter_boss_room() -> void:
 	var boss: Vector2i = _layout.start_cell
@@ -385,7 +407,7 @@ func _on_touch_changed(on: bool) -> void:
 func _on_pause_lounge() -> void:
 	if _on_main_menu or _in_lounge:
 		return
-	if _boss_test:
+	if _boss_test or _level_test:
 		_show_main_menu()
 		return
 	_enter_lounge()
@@ -524,7 +546,7 @@ func _repaint() -> void:
 	var gun: Resource = $Player/Weapon.get("weapon")
 	$Hud.call("_on_weapon", str(gun.get("display_name")), gun.resource_path.get_file().get_basename())
 
-func _start_floor(load_first: bool = false) -> void:
+func _start_floor(load_first: bool = false, forced: String = "") -> void:
 	# Nothing from the armoury leaves the lounge.
 	_wear({})
 	_player.set("safe", false)
@@ -540,12 +562,15 @@ func _start_floor(load_first: bool = false) -> void:
 	var pick := RandomNumberGenerator.new()
 	pick.seed = _run_seed + 17
 	var biomes: Array[String] = _all_floors()
-	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
+	_biome = forced if forced != "" and biomes.has(forced) else biomes[pick.randi_range(0, biomes.size() - 1)]
+	if forced != "":
+		EnvPanels.use_biome(_biome)
 	_floors_done = [_biome]
 	_read_layout()
 	_player.set("_foe_owed", 0.0)
 	_play_floor_music()
-	Run.stats.begin(EnvBiome.title(_biome))
+	if not Run.practice:
+		Run.stats.begin(EnvBiome.title(_biome))
 	Run.note_held($Player/Weapon.weapon)
 	$Hud.set_data_home(false)
 	_pause.set("run_seed", _run_seed)
@@ -2462,7 +2487,7 @@ func _fell_at() -> String:
 	return "" if kind == "combat" else kind.to_upper()
 
 func _show_ending() -> void:
-	if _boss_test:
+	if _boss_test or _level_test:
 		_show_main_menu()
 		return
 	if _ended.is_empty():

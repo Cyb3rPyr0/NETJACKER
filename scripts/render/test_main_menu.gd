@@ -4,6 +4,7 @@ extends CanvasLayer
 signal start_requested
 signal test_requested
 signal boss_test_requested(biome: String)
+signal level_select_requested(biome: String)
 signal tutorial_requested
 signal quit_requested
 
@@ -29,6 +30,9 @@ var _options_open: bool = false
 var _boss_pick: Control
 var _boss_open: bool = false
 var _boss_button: Button
+var _level_pick: Control
+var _level_open: bool = false
+var _level_button: Button
 var _stats: StatsPanel
 var _stats_button: Button
 var _last := preload("res://scripts/render/hud/last_run.gd").new()
@@ -64,8 +68,12 @@ func _ready() -> void:
 	_items.add_child(_start)
 	_items.add_child(_button("TUTORIAL", func() -> void: tutorial_requested.emit(), "left"))
 	_items.add_child(_button("TEST MODE", func() -> void: test_requested.emit(), "left"))
-	_boss_button = _button("BOSS TEST", _show_bosses, "left")
+	_boss_button = _button("[test] BOSS TEST", _show_bosses, "left")
+	_boss_button.custom_minimum_size = Vector2(460, 52)
 	_items.add_child(_boss_button)
+	_level_button = _button("[test] LEVEL SELECT", _show_levels, "left")
+	_level_button.custom_minimum_size = Vector2(460, 52)
+	_items.add_child(_level_button)
 	_stats_button = _button("STATS", func() -> void:
 		_menu_wrap.visible = false
 		_stats.open(false), "left")
@@ -83,6 +91,8 @@ func _ready() -> void:
 		_stats_button.grab_focus())
 	_boss_pick = _boss_page()
 	add_child(_boss_pick)
+	_level_pick = _level_page()
+	add_child(_level_pick)
 
 func show_menu() -> void:
 	visible = true
@@ -108,6 +118,7 @@ func show_menu() -> void:
 func hide_menu() -> void:
 	_close_options()
 	_close_bosses()
+	_close_levels()
 	_backdrop.wake(false)
 	visible = false
 
@@ -118,6 +129,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if visible and _boss_open and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		_close_bosses()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and _level_open and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		_close_levels()
 		get_viewport().set_input_as_handled()
 		return
 	if not visible or not _options_open:
@@ -176,6 +191,43 @@ func _close_bosses() -> void:
 	if _boss_button != null:
 		_boss_button.grab_focus()
 
+func _level_page() -> Control:
+	var wrap := CenterContainer.new()
+	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	wrap.add_child(col)
+	col.add_child(Art.title("LEVEL SELECT"))
+	var first: Button = null
+	for biome in BOSS_FLOORS:
+		var button := _button(EnvBiome.title(biome), func() -> void: level_select_requested.emit(biome), "left")
+		button.custom_minimum_size = Vector2(520, 40)
+		col.add_child(button)
+		if first == null:
+			first = button
+	col.add_child(_button("BACK", _close_levels, "left"))
+	wrap.set_meta("first", first)
+	return wrap
+
+func _show_levels() -> void:
+	_level_open = true
+	_menu_wrap.visible = false
+	_level_pick.visible = true
+	var first: Button = _level_pick.get_meta("first")
+	if first != null:
+		first.grab_focus()
+
+func _close_levels() -> void:
+	_level_open = false
+	if _level_pick != null:
+		_level_pick.visible = false
+	if _menu_wrap != null:
+		_menu_wrap.visible = true
+	if _level_button != null:
+		_level_button.grab_focus()
+
 func _show_options() -> void:
 	_options_open = true
 	_menu_wrap.visible = false
@@ -184,8 +236,11 @@ func _show_options() -> void:
 func _close_options() -> void:
 	_options_open = false
 	_boss_open = false
+	_level_open = false
 	if _boss_pick != null:
 		_boss_pick.visible = false
+	if _level_pick != null:
+		_level_pick.visible = false
 	_stats.visible = false
 	if _settings != null:
 		_settings.visible = false
