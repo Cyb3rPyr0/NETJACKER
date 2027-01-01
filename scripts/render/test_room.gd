@@ -2282,6 +2282,8 @@ func _spawn_boss_malware(saved: Dictionary) -> void:
 	if not debris_fits(at):
 		at = _middle + Vector3(4.2, 0.0, 3.6)
 	var hatch: Node3D = HatchScript.new() as Node3D
+	# The take reveal pauses the tree. The hatch still has to sink the pedestal.
+	hatch.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hatch)
 	hatch.call("setup", 0, _biome, at)
 	_content.append(hatch)
