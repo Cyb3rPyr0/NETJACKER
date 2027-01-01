@@ -228,8 +228,8 @@ func _flicker(delta: float) -> void:
 func _wear_jack_faces() -> void:
 	# Offsets are neck-local. The head mesh is authored on the player rig, so parts are recentred before turning.
 	var spots := {
-		"head5": {"at": Vector3(-0.50, 0.18, 0.04), "yaw": -PI * 0.5},
-		"head6": {"at": Vector3(0.50, 0.18, 0.04), "yaw": PI * 0.5},
+		"head5": {"at": Vector3(-0.62, 0.18, 0.04), "yaw": -PI * 0.5},
+		"head6": {"at": Vector3(0.62, 0.18, 0.04), "yaw": PI * 0.5},
 	}
 	for mount: String in spots:
 		var neck: Node3D = _parts[mount]
@@ -238,8 +238,8 @@ func _wear_jack_faces() -> void:
 		face.position = spots[mount].at
 		face.rotation.y = spots[mount].yaw
 		neck.add_child(face)
-		_wear_part(face, "head", "frame", "jackhead_" + mount, 1.85)
-		_wear_part(face, "eyes", "frame", "jackeyes_" + mount, 1.85)
+		_wear_part(face, "head", "frame", "jackhead_" + mount, 2.2)
+		_wear_part(face, "eyes", "frame", "jackeyes_" + mount, 2.2)
 
 ## Builds one player part with the default frame colours and the player's toon paint.
 func _wear_part(into: Node3D, slot: String, id: String, label: String, fit := 1.0) -> void:
