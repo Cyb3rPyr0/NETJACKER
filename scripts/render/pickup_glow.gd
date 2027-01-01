@@ -5,7 +5,7 @@ const SHADER: Shader = preload("res://scripts/render/pickup_glow.gdshader")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const Arsenal := preload("res://scripts/render/weapons/arsenal.gd")
 const Paint := preload("res://scripts/render/paint.gd")
-## Pulse cybernetics share one green.
+## Burst cybernetics share one green.
 const CYBER := Color(0.25, 1.0, 0.45)
 ## Blade sweep, for melee weapons with no shot colour of their own.
 const BLADE := Color(0.07, 0.62, 0.82)

@@ -39,6 +39,7 @@ const TINT: Dictionary = {
 	"quick_discharge": Color("3ad0e8"),
 	"overload_cell": Color("3ad0e8"),
 	"echo_pulse": Color("3ad0e8"),
+	"hold_charge": Color("3ad0e8"),
 	"beam_cast": Color("e23b3b"),
 	"ghost_mode": Color("3d8cff"),
 	"cold_snap": Color("7ad8ff"),
@@ -236,6 +237,10 @@ static func _draw_symbol(root: Node3D, id: String, tint: Color) -> void:
 			_ring(root, 0.06, y, tint)
 			_ring(root, 0.12, y, tint)
 			_box(root, Vector3(0.035, 0.02, 0.035), Vector3(0.0, y, 0.0), tint)
+		"hold_charge":
+			_ring(root, 0.11, y, tint)
+			_box(root, Vector3(0.04, 0.02, 0.16), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.1, 0.02, 0.04), Vector3(0.0, y, 0.0), tint)
 		_:
 			_box(root, Vector3(0.16, 0.02, 0.16), Vector3(0.0, y, 0.0), tint)
 

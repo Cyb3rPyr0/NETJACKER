@@ -21,6 +21,8 @@ func execute(params: Dictionary) -> void:
 	if aim == Vector2.ZERO:
 		aim = Vector2.RIGHT
 	aim = aim.normalized()
+	if form == "laser":
+		reach *= 3.0
 	if form == "freeze":
 		_freeze()
 		_ring(Color(0.45, 0.85, 1.0))
@@ -40,7 +42,9 @@ func _process(delta: float) -> void:
 		if _beam != null:
 			var mat: StandardMaterial3D = _beam.material_override as StandardMaterial3D
 			if mat != null:
-				mat.albedo_color.a = 1.0 - clampf(_age / duration, 0.0, 1.0)
+				var fade: float = 1.0 - clampf(_age / duration, 0.0, 1.0)
+				mat.albedo_color = Color(1.0, 0.28, 0.22, 1.0)
+				mat.emission_energy_multiplier = 1.2 + 2.2 * fade
 	elif _beam != null:
 		var t: float = clampf(_age / 0.28, 0.0, 1.0)
 		_beam.scale = Vector3(maxf(reach * t, 0.05), 1.0, maxf(reach * t, 0.05))
@@ -53,17 +57,17 @@ func _process(delta: float) -> void:
 func _make_beam() -> void:
 	_beam = MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.08, reach)
+	box.size = Vector3(0.38, 0.22, reach)
 	_beam.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.35, 0.3, 0.9)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.28, 0.22, 1.0)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.3, 0.25)
-	mat.emission_energy_multiplier = 2.2
+	mat.emission = Color(1.0, 0.25, 0.2)
+	mat.emission_energy_multiplier = 3.4
 	_beam.material_override = mat
-	_beam.position = Vector3(aim.x, 0.0, aim.y) * reach * 0.5 + Vector3(0, 0.7, 0)
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.position = Vector3(aim.x, 0.0, aim.y) * reach * 0.5 + Vector3(0, 0.95, 0)
 	_beam.rotation.y = atan2(aim.x, aim.y)
 	add_child(_beam)
 
