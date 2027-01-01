@@ -89,10 +89,7 @@ func _make(id: String) -> void:
 	var outline := ShaderMaterial.new()
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
-	# Plant frames are built from many thin plates. The ink pass covers those faces,
-	# so the shaded body is drawn without it. Other enemies keep the outline.
-	if not _plant_enemy(id):
-		_paints[0].next_pass = outline
+	_paints[0].next_pass = outline
 	var model: Node3D
 	if _plant_enemy(id):
 		model = preload("res://scripts/render/foes/plant_parts.gd").build(id)
@@ -103,7 +100,9 @@ func _make(id: String) -> void:
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
 		if not _plant_enemy(id) or _kit_mesh(mesh):
-			mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
+			var glow := preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow"
+			for s in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(s, _paints[1 if glow else 0])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
 	if model is MeshInstance3D:
