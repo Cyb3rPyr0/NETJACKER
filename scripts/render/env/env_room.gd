@@ -7,6 +7,10 @@ const DoorMark := preload("res://scripts/render/env/env_door_mark.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
+## Assembly-plant walls and floor, used by the plant and the workshop side rooms.
+static func _factory_shell(biome: String) -> bool:
+	return biome == "plant" or biome in ["armoury", "archive"]
+
 static func rectangle(width: float, depth: float) -> PackedVector2Array:
 	var half := Vector2(width, depth) * 0.5
 	return PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)])
@@ -61,8 +65,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
 		floor_lamps = ground.lamps.duplicate()
-		if biome == "plant":
-			# The plant keeps the tutorial factory walls and floor.
+		if _factory_shell(biome):
+			# The plant, and the rooms off the workshop, keep the tutorial factory walls and floor.
 			var Plant := preload("res://scripts/render/env/plant_kit.gd")
 			Plant.floor(parent.get_node("EnvFloor"), outline, seed_value)
 			lamps = Plant.walls(parent, walls, ways, seed_value)
@@ -86,7 +90,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
-	if biome != "plant" and EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
+	if not _factory_shell(biome) and EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
 		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
 		if EnvPanels.Later.arena != "":
 			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
@@ -147,7 +151,7 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		frame.material_override = paint
 		parent.add_child(frame)
 	panel.name = "EnvDoor%d" % index
-	if EnvDoors.biome == "plant":
+	if _factory_shell(EnvDoors.biome):
 		var Plant := preload("res://scripts/render/env/plant_kit.gd")
 		panel.mesh = Plant.door_leaf()
 		panel.material_override = Plant.door_paint()
