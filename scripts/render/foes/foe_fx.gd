@@ -113,8 +113,15 @@ static func bulk(player: Node) -> float:
 	var b: Variant = player.get("bulk") if player != null else null
 	return float(b) if b != null else 0.0
 
+static func guarded(player: Node) -> bool:
+	if player == null:
+		return true
+	if player.dead or player.invulnerable or player.hit_invulnerable:
+		return true
+	return player.has_method("burst_safe") and bool(player.call("burst_safe"))
+
 static func hurt(player: Node3D, amount: int, push: Vector3) -> bool:
-	if player == null or amount <= 0 or player.dead or player.invulnerable or player.hit_invulnerable:
+	if player == null or amount <= 0 or guarded(player):
 		return false
 	player.take_damage(player.foe_hit(amount), Vector2(push.x, push.z))
 	return true

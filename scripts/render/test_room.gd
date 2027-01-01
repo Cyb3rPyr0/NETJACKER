@@ -3135,7 +3135,7 @@ func _begin_lesson(goal: String) -> void:
 			var form: Resource = load("res://data/cybernetics/beam_cast.tres")
 			_spawn_pickup(_lesson_spot(Vector3(2.2, 0, 0.4), 3.2), "item", 1, {"kind": "cybernetic", "display_name": "Beam Cast", "description": str(form.get("description")), "data": form}, true)
 			_lesson_bits.append(_content.back())
-			_dummy(_lesson_spot(Vector3(-3.0, 0, -1.5), 4.0), 999.0)
+			_dummy(_lesson_spot(Vector3(-2.4, 0, -0.8), 2.4), 999.0)
 		"pulse":
 			_lesson_mark = _lesson_spot(Vector3(-3.5, 0, 0.5), 3.5)
 			_lesson_bits.append(_mark(_lesson_mark, Color(0.2, 0.95, 1.0), 0.9))

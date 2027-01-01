@@ -79,7 +79,7 @@ static func snapshot(player: Node) -> Dictionary:
 	var gun: Node = player.get_node("Weapon")
 	var body := {}
 	for key in ["health", "max_health", "shielded", "gun_damage_mult", "melee_mult", "fire_interval_mult", "_speed_mult",
-			"dodge_max", "_dodge_refresh_mult", "_damage_mult", "_radius_mult"]:
+			"dodge_max", "_dodge_refresh_mult", "_damage_mult", "_radius_mult", "_duration_mult"]:
 		body[key] = player.get(key)
 	body["reload"] = float((player.get("parts") as Dictionary).get("reload", 1.0))
 	body["cooldown"] = float(player.call("_ability_cooldown"))
@@ -202,7 +202,7 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	var rows := 1 if owned.is_empty() else ceili(float(owned.size()) / 8.0)
 	_pad.offset_bottom = -(118.0 + float(rows) * 46.0)
 
-## Active chips and pulse cybernetics, pinned to the bottom of the sheet.
+## Active chips and Burst cybernetics, pinned to the bottom of the sheet.
 func _show_active(owned: Array[Resource]) -> void:
 	if _active != null:
 		_active.queue_free()
@@ -354,6 +354,10 @@ func _numbers(box: Control, player: Dictionary) -> void:
 	_fact(box, "BURST POWER", _num(2.0 * blast), blast - 1.0)
 	var reach := float(_v(player, "_radius_mult"))
 	_fact(box, "BURST REACH", _times(reach), reach - 1.0)
+	var lasting := float(_v(player, "_duration_mult"))
+	if lasting <= 0.0:
+		lasting = 1.0
+	_fact(box, "BURST DURATION", _times(lasting), lasting - 1.0)
 
 func _num(value: float) -> String:
 	return ("%.2f" % value).rstrip("0").rstrip(".")

@@ -1,7 +1,7 @@
 extends CanvasLayer
 signal reroll_purchased
 signal reroll_dismissed
-## Readout of the 3D game: hearts, scrap, pulse, weapon, dodge, map, boss and messages.
+## Readout of the 3D game: hearts, scrap, Burst, weapon, dodge, map, boss and messages.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")

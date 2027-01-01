@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_ability")
-display_name = "Cyber Pulse"
+display_name = "Burst"
 cooldown = 6.0
 damage = 2.0
 radius = 100.0
