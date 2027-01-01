@@ -291,6 +291,9 @@ func _process(delta: float) -> void:
 				var i := int(tail)
 				var s := sin(_stride * 1.6 + (i % 2) * PI + (i / 2) * PI * 0.8) * _walk
 				_pose(p, Vector3(0, maxf(s, 0.0) * 0.08 * _size, 0), Vector3(0, s * 0.3, maxf(cos(_stride * 1.6 + (i % 2) * PI), 0.0) * 0.15 * side * _walk))
+		elif p.begins_with("pod"):
+			var bob := sin(_time * 4.0 + side) * 0.03
+			_pose(p, Vector3(side * 0.04 * c, bob, 0.06 * k), Vector3(0.12 * c + 0.2 * k, 0.0, side * 0.08 * sin(_time * 3.0)))
 		elif p.begins_with("arm"):
 			var lag := 1.0 if side < 0 else 0.75
 			_pose(p, Vector3(0, 0, 0.1 * k * _size), Vector3(-1.0 * c * lag + 0.35 * k + step * 0.15 * side + sin(_time * 2.0 + side) * 0.04, -side * 0.3 * k, side * 0.15 * c))
