@@ -5,12 +5,13 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
-## Where the robot stands, as a share of the screen. Feet sit nearer the back wall, a little left of centre.
-const SPOT := Vector2(0.57, 0.70)
+## Where the robot stands, as a share of the screen. Closer to the camera, a little left of centre.
+const SPOT := Vector2(0.56, 0.80)
+const SPOT_SIZE := 1.12
 const VIEW := Vector2(520, 620)
-## With a run to show beside it, the robot steps left and shrinks a little.
-const ASIDE := Vector2(0.47, 0.72)
-const ASIDE_SIZE := 0.84
+## With a run to show beside it, the robot steps left and stays close to the camera.
+const ASIDE := Vector2(0.46, 0.82)
+const ASIDE_SIZE := 1.0
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
@@ -151,7 +152,7 @@ func _build_hero() -> void:
 func dress(record: Dictionary) -> void:
 	var aside := not record.is_empty()
 	spot_at = ASIDE if aside else SPOT
-	_scale = ASIDE_SIZE if aside else 1.0
+	_scale = ASIDE_SIZE if aside else SPOT_SIZE
 	var gun := Records.weapon_id(record)
 	var worn := Parts.worn(Records.items(record, "chips"))
 	var key := gun + str(worn) + str(Parts.Paint.stamp)

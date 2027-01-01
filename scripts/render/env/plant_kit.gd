@@ -4,6 +4,8 @@ extends RefCounted
 const Kit := preload("res://scripts/render/cutscene/cutscene_kit.gd")
 const F := preload("res://scripts/render/cutscene/factory_kit.gd")
 const Pose := preload("res://scripts/render/cutscene/cutscene_rig.gd")
+const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const Toon := preload("res://scripts/render/test_toon.gd")
 const BAY := 4.0
 const WALLS: Array[String] = ["wall", "pods", "booth", "board", "pods", "wall", "shutter", "wall"]
 const GAPS: Array = [["head", "arms.L"], ["legs"], ["chest", "arms.R"], ["arms"], ["legs.L", "hands.R"], ["head"]]
@@ -463,10 +465,11 @@ static func _cell() -> ArrayMesh:
 
 static func wreck_paint() -> ShaderMaterial:
 	if _wreck_paint == null:
-		_wreck_paint = Pose.still_paint().duplicate()
-		_wreck_paint.set_shader_parameter("dusk", 1.0)
-		_wreck_paint.set_shader_parameter("gain", 1.0)
-		_wreck_paint.set_shader_parameter("lamp_on", 0.0)
+		# Read the player model's paints, then wear those same colours on plant robots.
+		var tones: Dictionary = Parts.tones("head", "frame")
+		var keys: Array[String] = []
+		keys.assign(Parts.TONES.keys())
+		_wreck_paint = Toon.many(keys, 1.0, 0.0, tones)
 	return _wreck_paint
 
 static func _tool() -> SurfaceTool:
