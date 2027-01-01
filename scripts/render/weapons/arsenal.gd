@@ -135,7 +135,7 @@ func _physics_process(delta: float) -> void:
 			var sp := m.find_child("spin", true, false) as Node3D if m != null else null
 			if sp != null:
 				sp.rotation.z += delta * 40.0 * _spin
-			if not Input.is_action_pressed("shoot") or gun._reloading:
+			if not bool(player.call("wants_fire")) or gun._reloading:
 				if _spun:
 					_spun = false
 					Fx.Sfx.cue(gun, "spin-down", -10.0, 1.0, 0.0, 0.5)

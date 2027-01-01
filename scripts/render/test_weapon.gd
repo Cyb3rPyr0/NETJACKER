@@ -169,10 +169,11 @@ func _physics_process(delta: float) -> void:
 		_start_reload()
 		if _reloading:
 			return
+	var firing: bool = bool(_player.call("wants_fire"))
 	if _arsenal.id != "":
-		_arsenal.trigger(delta, Input.is_action_pressed("shoot"))
+		_arsenal.trigger(delta, firing)
 		return
-	if Input.is_action_pressed("shoot") and _cooldown <= 0.0:
+	if firing and _cooldown <= 0.0:
 		_fire()
 
 func _fire() -> void:
