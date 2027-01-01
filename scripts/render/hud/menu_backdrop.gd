@@ -176,20 +176,23 @@ func _draw_walls(seat: Vector2, k: float) -> void:
 	# Deep blue vault, darker at the edges so the jack stays the bright point.
 	_city.draw_rect(Rect2(0, 0, w, h * 0.78), Color(0.025, 0.045, 0.10))
 	_halo(_city, seat, Vector2(w * 0.42, h * 0.55), Color(0.06, 0.10, 0.22, 0.9))
-	# Panel seams across the vault.
-	for row in 5:
-		var y := h * 0.12 + row * h * 0.12
-		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(0.06, 0.10, 0.20, 0.85), 1.0)
-		_city.draw_line(Vector2(0, y + 2), Vector2(w, y + 2), Color(LOGO_PINK, 0.06), 1.0)
+	# Wall plates between the ribs, so the vault reads as panels rather than a bare grid.
+	for col in 8:
+		for row in 4:
+			var plate := Rect2(w * 0.08 + col * w * 0.14 + 14.0, h * 0.08 + row * h * 0.16, w * 0.14 - 22.0, h * 0.14)
+			_city.draw_rect(plate, Color(0.045, 0.075, 0.15))
+			_city.draw_rect(plate, Color(0.12, 0.18, 0.32), false, 1.5)
+			_city.draw_rect(plate.grow(-7), Color(0.03, 0.055, 0.12), false, 1.0)
+			_city.draw_line(plate.position + Vector2(10, 8), plate.position + Vector2(plate.size.x - 10, 8), Color(LOGO_PINK, 0.22), 1.0)
 	# Tall ribs either side of the socket.
 	for i in 7:
 		var x := w * 0.08 + i * w * 0.14
-		_city.draw_rect(Rect2(x, 0, 10, h * 0.76), Color(0.04, 0.07, 0.14))
-		_city.draw_rect(Rect2(x + 3, 0, 2, h * 0.76), Color(LOGO_PINK, 0.16))
-		for row in 5:
-			var y := h * 0.12 + row * h * 0.12
-			_city.draw_rect(Rect2(x + 2, y - 3, 6, 6), Color(0.08, 0.13, 0.24))
-			_city.draw_circle(Vector2(x + 5, y), 1.4, Color(LOGO_PINK, 0.45))
+		_city.draw_rect(Rect2(x, 0, 10, h * 0.76), Color(0.05, 0.08, 0.16))
+		_city.draw_rect(Rect2(x + 3, 0, 2, h * 0.76), Color(LOGO_PINK, 0.28))
+		for row in 4:
+			var y := h * 0.10 + row * h * 0.16
+			_city.draw_rect(Rect2(x + 1, y, 8, 8), Color(0.10, 0.15, 0.26))
+			_city.draw_circle(Vector2(x + 5, y + 4), 1.6, Color(LOGO_PINK, 0.7))
 	# Recessed side bays with slit lamps.
 	for side in [0, 1]:
 		var x := 36.0 if side == 0 else w - 150.0
@@ -217,29 +220,32 @@ func _draw_floor(seat: Vector2, k: float) -> void:
 		PackedVector2Array([Vector2(0, horizon), Vector2(w, horizon), Vector2(w, h), Vector2(0, h)]),
 		PackedColorArray([Color(0.03, 0.055, 0.12), Color(0.03, 0.055, 0.12), Color(0.012, 0.022, 0.05), Color(0.012, 0.022, 0.05)]))
 	_city.draw_rect(Rect2(0, horizon - 2, w, 3), Color(LOGO_PINK, 0.55))
-	# Perspective seams running out from the socket.
-	for i in range(-10, 11):
-		var near := Vector2(seat.x + i * 18.0, horizon)
-		var far := Vector2(seat.x + i * 92.0, h + 8)
-		_city.draw_line(near, far, Color(0.08, 0.14, 0.26, 0.9), 2.0)
-	for i in range(-9, 11):
-		var near := Vector2(seat.x + i * 18.0 - 9.0, horizon)
-		var far := Vector2(seat.x + i * 92.0 - 46.0, h + 8)
-		_city.draw_line(near, far, Color(0.06, 0.10, 0.20, 0.55), 1.0)
-	for i in 8:
-		var t := float(i) / 7.0
-		var y := horizon + (h - horizon) * t * t
-		_city.draw_line(Vector2(0, y), Vector2(w, y), Color(LOGO_PINK, 0.08 + t * 0.16), 1.0 + t)
-		if i < 7:
-			var mid := horizon + (h - horizon) * ((t + float(i + 1) / 7.0) * 0.5) * ((t + float(i + 1) / 7.0) * 0.5)
-			_city.draw_line(Vector2(0, mid), Vector2(w, mid), Color(0.07, 0.12, 0.22, 0.7), 1.0)
-	# Panel ticks where the near seams cross.
-	for i in range(-6, 7):
-		for row in 3:
-			var t := 0.35 + row * 0.22
-			var y := horizon + (h - horizon) * t * t
-			var x := seat.x + i * (18.0 + t * 74.0)
-			_city.draw_rect(Rect2(x - 2, y - 1, 4, 2), Color(LOGO_PINK, 0.18 + t * 0.12))
+	# Floor plates in perspective, so the deck is tiled panels rather than a bare grid.
+	for row in 6:
+		var t0 := float(row) / 6.0
+		var t1 := float(row + 1) / 6.0
+		var y0 := horizon + (h - horizon) * t0 * t0
+		var y1 := horizon + (h - horizon) * t1 * t1
+		var spread0 := 18.0 + t0 * 74.0
+		var spread1 := 18.0 + t1 * 74.0
+		for col in range(-8, 8):
+			var shade := Color(0.04, 0.07, 0.14) if (col + row) % 2 == 0 else Color(0.028, 0.05, 0.11)
+			var tile := PackedVector2Array([
+				Vector2(seat.x + col * spread0, y0),
+				Vector2(seat.x + (col + 1) * spread0, y0),
+				Vector2(seat.x + (col + 1) * spread1, y1),
+				Vector2(seat.x + col * spread1, y1),
+			])
+			_city.draw_colored_polygon(tile, shade)
+			_city.draw_polyline(PackedVector2Array([tile[0], tile[1], tile[2], tile[3], tile[0]]), Color(0.10, 0.16, 0.28, 0.9), 1.0, true)
+			if row >= 2:
+				var inset := PackedVector2Array([
+					tile[0].lerp(tile[2], 0.22),
+					tile[1].lerp(tile[3], 0.22),
+					tile[2].lerp(tile[0], 0.22),
+					tile[3].lerp(tile[1], 0.22),
+				])
+				_city.draw_polyline(PackedVector2Array([inset[0], inset[1], inset[2], inset[3], inset[0]]), Color(LOGO_PINK, 0.16 + t0 * 0.12), 1.0, true)
 	# Lit channels either side of the pad.
 	_city.draw_line(Vector2(seat.x - 150 * k, horizon + 8), Vector2(seat.x - 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
 	_city.draw_line(Vector2(seat.x + 150 * k, horizon + 8), Vector2(seat.x + 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
