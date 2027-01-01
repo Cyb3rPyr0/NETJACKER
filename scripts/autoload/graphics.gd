@@ -219,8 +219,28 @@ func _fit_node(node: Node) -> void:
 	for child in node.get_children():
 		_fit_node(child)
 
+func _player_body(mesh: MeshInstance3D) -> bool:
+	var node: Node = mesh
+	while node != null:
+		if node.name == "Weapon":
+			return false
+		if node.name == "Player":
+			return true
+		node = node.get_parent()
+	return false
+
+func _shine_paint(paint: Material) -> void:
+	var shader_paint := paint as ShaderMaterial
+	if shader_paint != null and shader_paint.shader != null and shader_paint.shader.code.contains("player_shine"):
+		shader_paint.set_shader_parameter("player_shine", true)
+
 func _fit_mesh(mesh: MeshInstance3D) -> void:
 	var on := bool(values.get("pbr", false))
+	if _player_body(mesh):
+		_shine_paint(mesh.material_override)
+		if mesh.mesh != null:
+			for i in mesh.mesh.get_surface_count():
+				_shine_paint(mesh.get_surface_override_material(i))
 	if mesh.material_override != null:
 		_fit_material(mesh.material_override, on)
 	elif on and mesh.mesh != null and mesh.get_surface_override_material_count() == 0 and mesh.mesh.get_surface_count() > 0 and mesh.mesh.surface_get_material(0) == null:

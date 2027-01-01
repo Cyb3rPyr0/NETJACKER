@@ -15,6 +15,8 @@ uniform vec3 tones[64] : source_color;
 // How strongly each paint shines. Below zero it takes no tint.
 uniform float shine[16];
 uniform bool room_lit = true;
+// Robot player only. Restores the shine from before the later reduction.
+uniform bool player_shine = false;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -55,4 +57,9 @@ void fragment() {
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	pbr_finish(pbr_base, own > 0.9, true, room_lit, pbr_at, pbr_n, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 	NORMAL = pbr_bump(pbr_at, NORMAL);
+	if (player_shine && own <= 0.9) {
+		METALLIC = 0.94;
+		ROUGHNESS = 0.30;
+		SPECULAR = 0.5;
+	}
 }
