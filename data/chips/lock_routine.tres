@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "lock_routine"
+display_name = "Lock Routine"
+description = "Shots bend toward enemies. Guns hit softer."
+gun_damage_multiplier = 0.88
+homing = true

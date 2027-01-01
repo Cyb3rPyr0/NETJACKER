@@ -29,6 +29,10 @@ const AMBER := Color(1.0, 0.65, 0.3)
 const COOL := Color(0.8, 0.9, 1.0)
 
 static var _built: Dictionary = {}
+static var _exit := false
+## South-wall door, local to the line. The hallway sits beyond it.
+const DOOR := Vector2(-1.5, SOUTH)
+const SPUR := 1.0
 
 var slats: MultiMesh
 var pallet: Node3D
@@ -48,17 +52,37 @@ var _lamps: Array = []
 var _words: Array = []
 var _count := 0
 
-static func outline() -> PackedVector2Array:
-	var out := PackedVector2Array()
+static func walk(exit: bool = false) -> Array[Vector2]:
+	if not exit:
+		return FLOOR
+	var out: Array[Vector2] = []
 	for p in FLOOR:
+		if p == Vector2(10.5, 17.2):
+			out.append(p)
+			out.append(Vector2(DOOR.x + SPUR, 17.2))
+			out.append(Vector2(DOOR.x + SPUR, SOUTH))
+			out.append(Vector2(DOOR.x - SPUR, SOUTH))
+			out.append(Vector2(DOOR.x - SPUR, 17.2))
+			continue
+		out.append(p)
+	return out
+
+static func outline(exit: bool = false) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in walk(exit):
 		out.append(p + Vector2(LINE.x, LINE.z))
 	return out
+
+## Door on the walk outline, before the wall depth is added.
+static func exit_door() -> Dictionary:
+	return {"position": Vector2(LINE.x, LINE.z) + DOOR, "dir": Vector2i(0, 1), "kind": ""}
 
 static func start() -> Vector3:
 	return LINE + LAND
 
 ## Builds the factory into `room` and answers as EnvRoom.build does.
-static func build(room: Node3D) -> Dictionary:
+## `exit` opens the south door into the tutorial hallway.
+static func build(room: Node3D, exit: bool = false) -> Dictionary:
 	EnvRoom._hide_old(room)
 	EnvFloor.drains.clear()
 	EnvFloor.wet_cells.clear()
@@ -70,26 +94,40 @@ static func build(room: Node3D) -> Dictionary:
 	EnvPanels.use_biome("forge")
 	EnvPanels.Later.arena = ""
 	EnvInterior.biome = "forge"
-	EnvDoors.biome = "forge"
+	EnvDoors.biome = "plant" if exit else "forge"
 	EnvPanels.set_lamps(Color("35d6ff"))
+	if _exit != exit:
+		_built.clear()
+		_exit = exit
 	var shell := PackedVector2Array()
 	for p in [Vector2(WEST, NORTH), Vector2(EAST, NORTH), Vector2(EAST, SOUTH), Vector2(WEST, SOUTH)]:
 		shell.append(p + Vector2(LINE.x, LINE.z))
 	EnvRoom._fit_floor(room, shell)
-	var walk := outline()
-	EnvWalls.solids(room, walk, [])
+	var path := outline(exit)
+	var gaps: Array = []
+	if exit:
+		gaps.append(exit_door())
+	EnvWalls.solids(room, path, gaps)
 	var me = load("res://scripts/render/cutscene/factory.gd").new()
 	me.name = "EnvFactory"
 	me.position = LINE
 	room.add_child(me)
 	me._make()
 	var none: Array[Dictionary] = []
+	none.append_array(EnvYard.build(room, shell, [], "factory", 4))
 	EnvLights.build(room, none, "factory", "forge", shell)
 	for l: Array in _built.lamps:
 		EnvLights.extra(room, LINE + l[0], l[1], l[2], l[3])
+	var doors: Array = []
+	if exit:
+		var way: Dictionary = exit_door()
+		way.position = way.position + Vector2(way.dir) * EnvEdge.DEPTH
+		way.style = "a"
+		way.glow = ""
+		doors.append(EnvRoom._door(room, way, 0))
 	EnvLights.bake(room)
 	var blocked: Array[Dictionary] = []
-	return {"doors": [], "blocked": blocked, "middle": Vector2(LINE.x + ARENA.x, LINE.z + ARENA.y), "stash": Vector2.ZERO}
+	return {"doors": doors, "blocked": blocked, "middle": Vector2(LINE.x + ARENA.x, LINE.z + ARENA.y), "stash": Vector2.ZERO}
 
 func _make() -> void:
 	if _built.is_empty():
@@ -269,7 +307,8 @@ func _part(key: String, at: Vector3, turn := Vector3.ZERO, size := 1.15) -> void
 	var slot := key.get_slice(".", 0)
 	var side := key.get_slice(".", 1) if key.contains(".") else ""
 	var st := _block("f", at.x, at.z)
-	Pose.loose_part("%s/frame/%s" % [slot, side], Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * size), at), st[0], st[1])
+	# Rig keys include the frame id and the arm and leg scales.
+	Pose.loose_part("%s/frame/%s/1.00/1.00" % [slot, side], Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * size), at), st[0], st[1])
 
 func _lamp(at: Vector3, c: Color, energy: float, reach_: float) -> void:
 	_lamps.append([at, c, energy, reach_])
@@ -321,10 +360,43 @@ func _walls() -> void:
 	var east := ["wall", "booth", "pods", "wall", "shutter", "wall", "wall"]
 	for i in east.size():
 		_bay(east[i], Vector3(EAST, 0, NORTH + 2 + i * 4), -PI / 2, i + 16)
-	for i in 8:
-		_put("low_wall", WEST + 2 + i * 4, SOUTH, PI)
+	if _exit:
+		_south_door()
+	else:
+		for i in 8:
+			_put("low_wall", WEST + 2 + i * 4, SOUTH, PI)
 	for x in [WEST, EAST]:
 		_put("corner", x, NORTH)
+
+## Camera-side wall with the real plant doorway cut in.
+func _south_door() -> void:
+	var Plant := preload("res://scripts/render/env/plant_kit.gd")
+	var half: float = EnvPanels.TILE * 0.5
+	_south_run(WEST, DOOR.x - half)
+	_south_run(DOOR.x + half, EAST)
+	var mesh: ArrayMesh = Plant.door_wall(true)
+	var t := Transform3D(Basis(Vector3.UP, PI), Vector3(DOOR.x, 0.0, SOUTH))
+	var st := _block("k", DOOR.x, SOUTH)
+	st[0].append_from(mesh, 0, t)
+	if mesh.get_surface_count() > 1:
+		st[1].append_from(mesh, 1, t)
+	_lamp(Vector3(DOOR.x, 2.0, SOUTH - 1.4), CYAN, 2.0, 6.0)
+
+func _south_run(from: float, to: float) -> void:
+	var length: float = to - from
+	if length < 0.05:
+		return
+	var count: int = maxi(1, roundi(length / 4.0))
+	var width: float = length / count
+	for i in count:
+		var x: float = from + (i + 0.5) * width
+		var m: ArrayMesh = F.mesh("low_wall")
+		var stretch := width / 4.0
+		var t := Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(stretch, 1.0, 1.0)), Vector3(x, 0.0, SOUTH))
+		var st := _block("k", x, SOUTH)
+		st[0].append_from(m, 0, t)
+		if m.get_surface_count() > 1:
+			st[1].append_from(m, 1, t)
 	_say("J4CK ASSEMBLY", Vector3(WEST + 14, 3.6, NORTH + 0.4), Art.CYAN, 0.0052)
 	_say("LINE 04", Vector3(WEST + 14, 2.95, NORTH + 0.4), Art.GOLD, 0.0075)
 
@@ -507,7 +579,7 @@ func _ground() -> ArrayMesh:
 	for i in 16:
 		for j in 14:
 			var c := Vector3(WEST + 1 + i * 2, 0, NORTH + 1 + j * 2)
-			var inside := Geometry2D.is_point_in_polygon(Vector2(c.x, c.z), PackedVector2Array(FLOOR))
+			var inside := Geometry2D.is_point_in_polygon(Vector2(c.x, c.z), PackedVector2Array(walk(_exit)))
 			var r := rng.randf()
 			var tone: int = Kit.IRON if r < 0.7 else (Kit.STONE if r < 0.85 else Kit.RUST)
 			if not inside:

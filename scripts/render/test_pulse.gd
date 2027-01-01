@@ -1,5 +1,5 @@
 extends Node3D
-## Cyber pulse. Damages enemies and breakables inside the radius, then fades.
+## Default Burst. Damages enemies and breakables inside the radius, then fades.
 
 const DURATION: float = 0.28
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -8,6 +8,7 @@ var radius: float = 2.2
 var damage: float = 2.0
 var knockback: float = 160.0
 var chain: bool = false
+var duration: float = DURATION
 
 var _age: float = 0.0
 var _ring: MeshInstance3D
@@ -17,6 +18,7 @@ func execute(params: Dictionary) -> void:
 	radius = float(params.get("radius", 2.2))
 	knockback = float(params.get("knockback", 160.0))
 	chain = bool(params.get("chain", false))
+	duration = maxf(float(params.get("duration", DURATION)), 0.08)
 	_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.92
@@ -39,14 +41,14 @@ func execute(params: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
-	var t: float = clampf(_age / DURATION, 0.0, 1.0)
+	var t: float = clampf(_age / duration, 0.0, 1.0)
 	if _ring != null:
 		var size: float = maxf(radius * t, 0.05)
 		_ring.scale = Vector3(size, size, size)
 		var mat: StandardMaterial3D = _ring.material_override as StandardMaterial3D
 		if mat != null:
 			mat.albedo_color.a = 1.0 - t
-	if _age >= DURATION:
+	if _age >= duration:
 		queue_free()
 
 func _hit() -> void:

@@ -161,23 +161,142 @@ static func _wall(biome: String, id: String, lit: bool) -> ArrayMesh:
 		return Culvert.wall()
 	if biome == "undercity":
 		return _stone_wall(id, lit)
-	var parts: Array = [[Vector3(0.0, 1.2, 0.0), Vector3(2.0, 2.4, 0.16), "gun"]]
-	parts.append([Vector3(0.0, 2.32, 0.02), Vector3(2.0, 0.16, 0.2), "gunlight"])
-	parts.append([Vector3(0.0, 0.1, 0.02), Vector3(2.0, 0.2, 0.2), "dark"])
-	match biome:
-		"clinic":
-			parts.append([Vector3(0.0, 1.3, 0.1), Vector3(1.6, 0.06, 0.05), "metal"])
-			parts.append([Vector3(0.0, 1.3, 0.11), Vector3(0.06, 0.7, 0.05), "metal"])
-			if id == "a" or id == "c":
-				parts.append([Vector3(0.0, 2.05, 0.1), Vector3(1.3, 0.07, 0.05), "orange" if lit else "dark"])
-		"vault":
-			for i in 5:
-				parts.append([Vector3(0.0, 0.55 + i * 0.32, 0.1), Vector3(1.5, 0.06, 0.04), "dark"])
-			if id == "a" or id == "c":
-				parts.append([Vector3(0.7, 1.2, 0.11), Vector3(0.08, 1.4, 0.04), "orange" if lit else "gunlight"])
-	if id == "b" or id == "d":
-		parts.append([Vector3(0.0, 1.2, 0.1), Vector3(0.7, 1.1, 0.04), "polymer"])
+	var parts: Array = [
+		[Vector3(0.0, 1.2, 0.0), Vector3(2.0, 2.4, 0.16), "gun"],
+		[Vector3(0.0, 2.32, 0.02), Vector3(2.0, 0.16, 0.22), "gunlight"],
+		[Vector3(0.0, 0.1, 0.02), Vector3(2.0, 0.2, 0.22), "dark"],
+	]
+	for side in [-1.0, 1.0]:
+		parts.append([Vector3(side * 0.9, 1.2, 0.07), Vector3(0.14, 2.16, 0.1), "metal"])
+		parts.append([Vector3(side * 0.9, 2.08, 0.13), Vector3(0.08, 0.08, 0.04), "gunlight"])
+		parts.append([Vector3(side * 0.9, 0.36, 0.13), Vector3(0.08, 0.08, 0.04), "gunlight"])
+	parts.append([Vector3(0.0, 2.16, 0.1), Vector3(1.62, 0.08, 0.06), "gunlight"])
+	parts.append([Vector3(0.0, 0.3, 0.1), Vector3(1.62, 0.08, 0.06), "dark"])
+	if biome == "clinic":
+		_clinic_face(parts, id, lit)
+	elif biome == "vault":
+		_vault_face(parts, id, lit)
 	return EnvPanels.boxes(parts)
+
+## Clinic wall faces. `a` and `c` carry the long lamp.
+static func _clinic_face(parts: Array, id: String, lit: bool) -> void:
+	var lamp := "orange" if lit else "dark"
+	match id:
+		"a":
+			parts.append([Vector3(0.0, 2.02, 0.11), Vector3(1.46, 0.16, 0.06), "dark"])
+			parts.append([Vector3(0.0, 2.02, 0.14), Vector3(1.28, 0.07, 0.04), lamp])
+			parts.append([Vector3(-0.28, 1.42, 0.11), Vector3(0.92, 0.78, 0.06), "metal"])
+			parts.append([Vector3(-0.28, 1.42, 0.14), Vector3(0.74, 0.58, 0.04), "polymer"])
+			parts.append([Vector3(-0.28, 1.52, 0.16), Vector3(0.52, 0.06, 0.03), lamp])
+			parts.append([Vector3(-0.28, 1.36, 0.16), Vector3(0.4, 0.04, 0.03), "gunlight"])
+			parts.append([Vector3(-0.28, 1.24, 0.16), Vector3(0.46, 0.04, 0.03), "metal"])
+			parts.append([Vector3(0.52, 1.46, 0.11), Vector3(0.28, 0.86, 0.06), "dark"])
+			for i in 4:
+				parts.append([Vector3(0.52, 1.74 - i * 0.18, 0.14), Vector3(0.12, 0.08, 0.04), lamp if i == 0 else "gunlight"])
+			parts.append([Vector3(0.0, 0.86, 0.11), Vector3(1.5, 0.08, 0.05), "metal"])
+			parts.append([Vector3(-0.42, 0.62, 0.11), Vector3(0.7, 0.28, 0.05), "dark"])
+			for i in 4:
+				parts.append([Vector3(-0.42, 0.72 - i * 0.06, 0.14), Vector3(0.58, 0.025, 0.03), "gunlight"])
+			parts.append([Vector3(0.46, 0.62, 0.11), Vector3(0.46, 0.28, 0.05), "polymer"])
+			parts.append([Vector3(0.46, 0.62, 0.14), Vector3(0.16, 0.08, 0.03), "metal"])
+		"b":
+			parts.append([Vector3(-0.08, 1.28, 0.11), Vector3(1.18, 1.42, 0.06), "metal"])
+			parts.append([Vector3(-0.08, 1.28, 0.14), Vector3(1.02, 1.26, 0.04), "polymer"])
+			parts.append([Vector3(-0.08, 1.72, 0.16), Vector3(0.7, 0.08, 0.03), "gunlight"])
+			parts.append([Vector3(0.34, 1.28, 0.17), Vector3(0.08, 0.28, 0.04), "metal"])
+			for hinge_y in [1.78, 0.82]:
+				parts.append([Vector3(-0.52, hinge_y, 0.16), Vector3(0.1, 0.12, 0.04), "gunlight"])
+			parts.append([Vector3(0.62, 1.3, 0.11), Vector3(0.16, 1.5, 0.06), "dark"])
+			parts.append([Vector3(0.62, 1.7, 0.14), Vector3(0.08, 0.7, 0.04), "metal"])
+			parts.append([Vector3(0.62, 0.7, 0.14), Vector3(0.1, 0.1, 0.04), "orange" if lit else "gunlight"])
+			parts.append([Vector3(-0.08, 0.52, 0.11), Vector3(1.18, 0.22, 0.05), "dark"])
+			for i in 3:
+				parts.append([Vector3(-0.08, 0.58 - i * 0.06, 0.14), Vector3(1.0, 0.025, 0.03), "gunlight"])
+		"c":
+			parts.append([Vector3(0.0, 2.02, 0.11), Vector3(1.46, 0.16, 0.06), "dark"])
+			parts.append([Vector3(0.0, 2.02, 0.14), Vector3(1.28, 0.07, 0.04), lamp])
+			parts.append([Vector3(0.0, 1.78, 0.11), Vector3(1.46, 0.1, 0.06), "metal"])
+			for i in 3:
+				var x: float = -0.46 + i * 0.46
+				parts.append([Vector3(x, 1.28, 0.12), Vector3(0.28, 0.9, 0.08), "polymer"])
+				parts.append([Vector3(x, 1.62, 0.16), Vector3(0.18, 0.1, 0.04), "metal"])
+				parts.append([Vector3(x, 1.28, 0.16), Vector3(0.16, 0.06, 0.03), lamp if i == 1 else "gunlight"])
+				parts.append([Vector3(x, 0.92, 0.16), Vector3(0.12, 0.12, 0.04), "dark"])
+			parts.append([Vector3(0.0, 0.74, 0.11), Vector3(1.5, 0.08, 0.05), "metal"])
+			parts.append([Vector3(-0.4, 0.54, 0.11), Vector3(0.62, 0.22, 0.05), "dark"])
+			parts.append([Vector3(0.42, 0.54, 0.11), Vector3(0.5, 0.22, 0.05), "polymer"])
+			parts.append([Vector3(0.42, 0.54, 0.14), Vector3(0.22, 0.08, 0.03), "metal"])
+		_:
+			parts.append([Vector3(-0.36, 1.3, 0.11), Vector3(0.7, 1.46, 0.06), "metal"])
+			parts.append([Vector3(0.36, 1.3, 0.11), Vector3(0.7, 1.46, 0.06), "metal"])
+			parts.append([Vector3(-0.36, 1.3, 0.14), Vector3(0.56, 1.3, 0.04), "polymer"])
+			parts.append([Vector3(0.36, 1.3, 0.14), Vector3(0.56, 1.3, 0.04), "polymer"])
+			parts.append([Vector3(-0.12, 1.3, 0.17), Vector3(0.07, 0.26, 0.04), "gunlight"])
+			parts.append([Vector3(0.12, 1.3, 0.17), Vector3(0.07, 0.26, 0.04), "gunlight"])
+			parts.append([Vector3(0.0, 1.86, 0.16), Vector3(0.28, 0.08, 0.03), "metal"])
+			parts.append([Vector3(0.0, 1.86, 0.18), Vector3(0.08, 0.22, 0.03), "metal"])
+			parts.append([Vector3(-0.36, 0.52, 0.11), Vector3(0.7, 0.22, 0.05), "dark"])
+			parts.append([Vector3(0.36, 0.52, 0.11), Vector3(0.7, 0.22, 0.05), "dark"])
+			for i in 3:
+				parts.append([Vector3(-0.36, 0.58 - i * 0.06, 0.14), Vector3(0.54, 0.025, 0.03), "gunlight"])
+				parts.append([Vector3(0.36, 0.58 - i * 0.06, 0.14), Vector3(0.54, 0.025, 0.03), "gunlight"])
+
+## Vault wall faces. `a` and `c` carry the status column.
+static func _vault_face(parts: Array, id: String, lit: bool) -> void:
+	var lamp := "orange" if lit else "gunlight"
+	match id:
+		"a":
+			parts.append([Vector3(-0.12, 1.28, 0.11), Vector3(1.28, 1.56, 0.06), "dark"])
+			for row in 4:
+				var y: float = 1.86 - row * 0.36
+				parts.append([Vector3(-0.12, y, 0.14), Vector3(1.12, 0.28, 0.04), "polymer"])
+				for slot in 4:
+					parts.append([Vector3(-0.48 + slot * 0.24, y, 0.16), Vector3(0.16, 0.04, 0.03), "metal"])
+				parts.append([Vector3(0.4, y, 0.16), Vector3(0.08, 0.08, 0.03), lamp if row == 0 else "gunlight"])
+			parts.append([Vector3(0.64, 1.28, 0.12), Vector3(0.16, 1.56, 0.06), "dark"])
+			for i in 6:
+				parts.append([Vector3(0.64, 1.88 - i * 0.24, 0.15), Vector3(0.08, 0.1, 0.03), lamp if i < 2 else "metal"])
+			parts.append([Vector3(-0.12, 0.46, 0.11), Vector3(1.28, 0.16, 0.05), "metal"])
+		"b":
+			parts.append([Vector3(0.0, 1.32, 0.11), Vector3(1.5, 1.5, 0.06), "metal"])
+			parts.append([Vector3(0.0, 1.32, 0.14), Vector3(1.32, 1.32, 0.04), "polymer"])
+			for row in 3:
+				parts.append([Vector3(-0.28, 1.72 - row * 0.28, 0.16), Vector3(0.62, 0.16, 0.03), "dark"])
+				parts.append([Vector3(0.28, 1.72 - row * 0.28, 0.16), Vector3(0.28, 0.1, 0.03), "orange" if lit and row == 0 else "gunlight"])
+			parts.append([Vector3(0.0, 0.86, 0.16), Vector3(1.1, 0.08, 0.03), "metal"])
+			parts.append([Vector3(0.42, 1.32, 0.17), Vector3(0.08, 0.24, 0.04), "gunlight"])
+			parts.append([Vector3(-0.62, 1.32, 0.12), Vector3(0.14, 1.5, 0.06), "dark"])
+			parts.append([Vector3(-0.62, 1.7, 0.15), Vector3(0.08, 0.7, 0.04), "metal"])
+			parts.append([Vector3(0.0, 0.5, 0.11), Vector3(1.5, 0.16, 0.05), "dark"])
+			for i in 5:
+				parts.append([Vector3(-0.48 + i * 0.24, 0.5, 0.14), Vector3(0.1, 0.08, 0.03), "metal"])
+		"c":
+			parts.append([Vector3(-0.16, 1.4, 0.11), Vector3(1.2, 1.28, 0.06), "dark"])
+			parts.append([Vector3(-0.16, 1.4, 0.14), Vector3(0.92, 0.92, 0.04), "metal"])
+			parts.append([Vector3(-0.16, 1.4, 0.16), Vector3(0.7, 0.08, 0.03), "gunlight"])
+			parts.append([Vector3(-0.16, 1.4, 0.16), Vector3(0.08, 0.7, 0.03), "gunlight"])
+			parts.append([Vector3(-0.16, 1.4, 0.18), Vector3(0.16, 0.16, 0.03), lamp])
+			parts.append([Vector3(-0.16, 0.7, 0.11), Vector3(1.2, 0.36, 0.05), "metal"])
+			for i in 6:
+				parts.append([Vector3(-0.16, 0.56 + i * 0.06, 0.14), Vector3(1.08, 0.025, 0.03), "gunlight"])
+			parts.append([Vector3(0.62, 1.3, 0.12), Vector3(0.16, 1.56, 0.06), "dark"])
+			for i in 5:
+				parts.append([Vector3(0.62, 1.84 - i * 0.26, 0.15), Vector3(0.08, 0.12, 0.03), lamp if i == 0 else "metal"])
+			parts.append([Vector3(-0.16, 2.0, 0.11), Vector3(1.2, 0.12, 0.05), "gunlight"])
+		_:
+			parts.append([Vector3(-0.5, 1.28, 0.11), Vector3(0.18, 1.56, 0.06), "dark"])
+			parts.append([Vector3(0.5, 1.28, 0.11), Vector3(0.18, 1.56, 0.06), "dark"])
+			parts.append([Vector3(-0.5, 1.28, 0.14), Vector3(0.08, 1.4, 0.04), "metal"])
+			parts.append([Vector3(0.5, 1.28, 0.14), Vector3(0.08, 1.4, 0.04), "metal"])
+			for i in 4:
+				parts.append([Vector3(0.0, 1.86 - i * 0.34, 0.11), Vector3(1.16, 0.1, 0.05), "gunlight"])
+				parts.append([Vector3(0.0, 1.86 - i * 0.34, 0.14), Vector3(0.9, 0.04, 0.03), "metal"])
+			parts.append([Vector3(0.0, 1.2, 0.12), Vector3(0.7, 0.7, 0.06), "polymer"])
+			parts.append([Vector3(0.0, 1.2, 0.15), Vector3(0.5, 0.5, 0.04), "dark"])
+			parts.append([Vector3(0.0, 1.2, 0.17), Vector3(0.22, 0.08, 0.03), "orange" if lit else "gunlight"])
+			parts.append([Vector3(0.0, 0.48, 0.11), Vector3(1.5, 0.16, 0.05), "metal"])
+			for i in 4:
+				parts.append([Vector3(-0.42 + i * 0.28, 0.48, 0.14), Vector3(0.12, 0.08, 0.03), "dark"])
 
 static func _stone_wall(id: String, lit: bool) -> ArrayMesh:
 	if id == "corner":

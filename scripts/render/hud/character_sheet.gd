@@ -1,5 +1,5 @@
 extends ColorRect
-## Left side of the pause menu: the character, their numbers, weapon, parts and cybernetics.
+## Left side of the pause menu: the character, their numbers, weapon, body mods and cybernetics.
 
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Art := preload("res://scripts/render/hud/hud_art.gd")
@@ -79,7 +79,7 @@ static func snapshot(player: Node) -> Dictionary:
 	var gun: Node = player.get_node("Weapon")
 	var body := {}
 	for key in ["health", "max_health", "shielded", "gun_damage_mult", "melee_mult", "fire_interval_mult", "_speed_mult",
-			"dodge_max", "_dodge_refresh_mult", "_damage_mult", "_radius_mult"]:
+			"dodge_max", "_dodge_refresh_mult", "_damage_mult", "_radius_mult", "_duration_mult"]:
 		body[key] = player.get(key)
 	body["reload"] = float((player.get("parts") as Dictionary).get("reload", 1.0))
 	body["cooldown"] = float(player.call("_ability_cooldown"))
@@ -168,35 +168,27 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 			owned.append(chip)
 	_cells.clear()
 	_worn = Parts.worn(parts)
-	_section("BODY MODS  %d" % parts.size() if not parts.is_empty() else "BODY MODS")
+	var fitted := 0
+	for slot in SLOT_NAMES:
+		if str(_worn.get(slot, "")) != "":
+			fitted += 1
+	_section("BODY MODS  %d" % fitted if fitted > 0 else "BODY MODS")
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 3)
 	_col.add_child(slots)
-	var under: Array[Resource] = []
 	for slot in SLOT_NAMES:
 		var shown: Resource = null
 		for part in parts:
 			if part.get("id") == _worn.get(slot, ""):
 				shown = part
-			elif part.get("part_slot") == slot:
-				under.append(part)
 		if shown != null:
 			slots.add_child(_cell(shown, SLOT_NAMES[slot]))
 		else:
 			slots.add_child(_empty_slot(SLOT_NAMES[slot]))
-	# Earlier parts in a taken slot are hidden on the body but still work.
-	var rest: Array[Resource] = under
-	rest.append_array(owned)
-	if not rest.is_empty():
-		_section("MORE BODY MODS AND CYBERNETICS  %d" % rest.size() if not under.is_empty() else "CYBERNETICS  %d" % rest.size())
-		var side := 50.0 if rest.size() <= 14 else 38.0
-		var grid := GridContainer.new()
-		grid.columns = 7 if rest.size() <= 14 else 9
-		grid.add_theme_constant_override("h_separation", 3)
-		grid.add_theme_constant_override("v_separation", 3)
-		_col.add_child(grid)
-		for item in rest:
-			grid.add_child(_cell(item, "", side))
+	# Cybernetics stay separate from body mods. A replaced body mod is gone.
+	if not owned.is_empty():
+		_section("CYBERNETICS  %d" % owned.size())
+		_fill_grid(owned)
 	if _cells.is_empty():
 		_col.add_child(Art.label("None installed." if past else "None installed yet.", 15, Art.DIM))
 	else:
@@ -205,10 +197,12 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
 		_detail(chips[-1] if not chips.is_empty() else owned[0])
-	_pad.offset_bottom = -168.0
 	_show_active(owned)
+	# Leave room under the scrolling sheet so the active list does not cover it.
+	var rows := 1 if owned.is_empty() else ceili(float(owned.size()) / 8.0)
+	_pad.offset_bottom = -(118.0 + float(rows) * 46.0)
 
-## Active chips and pulse cybernetics, pinned to the bottom of the sheet.
+## Active chips and Burst cybernetics, pinned to the bottom of the sheet.
 func _show_active(owned: Array[Resource]) -> void:
 	if _active != null:
 		_active.queue_free()
@@ -273,6 +267,17 @@ func _empty_slot(text: String) -> Control:
 	_caption(cell, text, Color(Art.DIM, 0.7))
 	return cell
 
+func _fill_grid(items: Array[Resource]) -> void:
+	var side := 50.0 if items.size() <= 14 else 38.0
+	var grid := GridContainer.new()
+	grid.columns = 7 if items.size() <= 14 else 9
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	_col.add_child(grid)
+	for item in items:
+		grid.add_child(_cell(item, "", side))
+
+
 func _caption(cell: Control, text: String, tint: Color) -> void:
 	var label := Art.label(text, 11, tint, true)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -317,8 +322,6 @@ func _detail(item: Resource) -> void:
 	if item is ChipData and (item as ChipData).part_slot != "":
 		var part := item as ChipData
 		_detail_name.text += "  (%s)" % SLOT_NAMES.get(part.part_slot, "")
-		if _worn.get(part.part_slot, "") != part.id:
-			_detail_text.text += " Hidden under a newer body mod, still active."
 
 func _v(player: Dictionary, key: String) -> float:
 	return float(player.get(key, 6.0 if key in ["health", "max_health", "cooldown"] else 1.0))
@@ -351,6 +354,10 @@ func _numbers(box: Control, player: Dictionary) -> void:
 	_fact(box, "BURST POWER", _num(2.0 * blast), blast - 1.0)
 	var reach := float(_v(player, "_radius_mult"))
 	_fact(box, "BURST REACH", _times(reach), reach - 1.0)
+	var lasting := float(_v(player, "_duration_mult"))
+	if lasting <= 0.0:
+		lasting = 1.0
+	_fact(box, "BURST DURATION", _times(lasting), lasting - 1.0)
 
 func _num(value: float) -> String:
 	return ("%.2f" % value).rstrip("0").rstrip(".")

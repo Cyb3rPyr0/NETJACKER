@@ -118,8 +118,10 @@ func open(item: Dictionary) -> void:
 		_stats.text = stats_line(gun)
 	else:
 		_tag.text = "CYBERNETIC INSTALLED"
-		if data is ChipData and (data as ChipData).part_slot != "":
+		if data is ChipData and (data as ChipData).is_body_mod():
 			_tag.text = "BODY MOD INSTALLED"
+		elif data is ChipData:
+			_tag.text = "CHIP INSTALLED"
 		if _text.text == "":
 			_text.text = str(data.get("description"))
 	_stats.add_theme_color_override("font_color", _accent)

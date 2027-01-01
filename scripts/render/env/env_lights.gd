@@ -15,6 +15,7 @@ const COLOURS: Dictionary = {
 	"boss": [Color("ff3a2a"), Color(1.0, 0.36, 0.26)],
 	"challenge": [Color("ff7a1a"), Color(1.0, 0.55, 0.25)],
 	"cache": [Color("4dff88"), Color(0.72, 1.0, 0.8)],
+	"malware": [Color("39ff8a"), Color(0.25, 0.95, 0.45)],
 	"factory": [Color("35d6ff"), Color(0.6, 0.85, 1.0)],
 	"undercity": [Color("c4a15a"), Color(0.86, 0.7, 0.4)],
 	"clinic": [Color("35d6ff"), Color(0.78, 0.92, 1.0)],
@@ -49,6 +50,7 @@ const SHIFTS: Dictionary = {
 	"boss": [Vector3(1.1, 0.9, 0.88), 1.05],
 	"challenge": [Vector3(1.08, 0.95, 0.92), 1.08],
 	"cache": [Vector3(0.95, 1.05, 0.97), 1.1],
+	"malware": [Vector3(0.82, 1.08, 0.88), 0.92],
 }
 const LAVA_GLOW := {"energy": 0.9, "reach": 3.6}
 const RACK_GLOW := {"energy": 1.0, "reach": 3.8}

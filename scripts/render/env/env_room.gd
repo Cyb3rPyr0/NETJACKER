@@ -52,6 +52,15 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var lamps: Array[Dictionary] = []
 	var blocked: Array[Dictionary] = []
 	var floor_lamps: Array = []
+	# The malware room keeps its own floor, walls and props, whatever floor it sits on.
+	if theme == "malware":
+		EnvLights.build(parent, lamps, theme, biome, outline)
+		var own_doors: Array = []
+		for i in range(ways.size()):
+			own_doors.append(_door(parent, ways[i], i))
+		EnvLights.bake(parent)
+		Batch.merge(parent)
+		return {"doors": own_doors, "blocked": blocked, "middle": middle, "stash": spots.stash}
 	var shell: bool = biome == "forge" and EnvShell.has(theme)
 	EnvFloor.crushers.clear()
 	EnvFloor.tube_cells.clear()
@@ -94,6 +103,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
 		if EnvPanels.Later.arena != "":
 			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
+	lamps.append_array(EnvYard.build(parent, outline, ways, biome, seed_value))
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):
@@ -144,14 +154,16 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	var place := Transform3D(Basis(Vector3.UP, yaw), closed)
 	var panel: MeshInstance3D = EnvPanels.single(EnvPanels.door_mesh(door.style) if kind == "" else EnvDoors.leaf(kind), place)
 	var glow: String = str(door.get("glow", ""))
-	var paint: ShaderMaterial = EnvPanels.material() if glow == "" else EnvDoors.material(glow)
+	var paint: ShaderMaterial = EnvDoors.malware_material() if kind == "malware" else (EnvPanels.material() if glow == "" else EnvDoors.material(glow))
 	if kind != "":
 		var frame: MeshInstance3D = EnvPanels.single(EnvDoors.frame(kind), place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5))
 		frame.name = "EnvDoorFrame%d" % index
 		frame.material_override = paint
 		parent.add_child(frame)
 	panel.name = "EnvDoor%d" % index
-	if _factory_shell(EnvDoors.biome):
+	if kind == "malware":
+		panel.material_override = EnvPanels.door_material(paint)
+	elif _factory_shell(EnvDoors.biome):
 		var Plant := preload("res://scripts/render/env/plant_kit.gd")
 		panel.mesh = Plant.door_leaf()
 		panel.material_override = Plant.door_paint()

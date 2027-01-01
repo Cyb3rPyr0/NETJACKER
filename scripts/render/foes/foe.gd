@@ -779,7 +779,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 		wake(way)
 		if not struck and dist() < radius + 0.6 + Fx.bulk(player):
 			if o.get("grab", false):
-				if not player.invulnerable and not player.dead:
+				if not Fx.guarded(player):
 					return true
 			elif Fx.hurt(player, dmg, way):
 				struck = true
@@ -792,7 +792,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 		if col != null:
 			var who = col.get_collider()
 			if who == player:
-				if o.get("grab", false) and not player.invulnerable:
+				if o.get("grab", false) and not Fx.guarded(player):
 					return true
 				if not struck:
 					struck = Fx.hurt(player, dmg, way)
@@ -1023,7 +1023,7 @@ func a_cloak(_o: Dictionary) -> void:
 	await wait(0.5)
 
 func a_steal(o: Dictionary) -> void:
-	if player.invulnerable or player.dead:
+	if Fx.guarded(player):
 		return
 	var n := mini(Run.scrap, o.get("take", 5))
 	if n <= 0 or not Run.spend_scrap(n):

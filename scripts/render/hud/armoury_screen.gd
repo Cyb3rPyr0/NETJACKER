@@ -244,6 +244,12 @@ func _toggle(data: Resource) -> void:
 		if list.has(path):
 			list.erase(path)
 		else:
+			if data is ChipData and (data as ChipData).part_slot != "":
+				var slot := (data as ChipData).part_slot
+				for i in range(list.size() - 1, -1, -1):
+					var other: Resource = load(str(list[i]))
+					if other is ChipData and (other as ChipData).part_slot == slot:
+						list.remove_at(i)
 			list.append(path)
 	_put_on(build, "equip" if data is WeaponData else "install")
 

@@ -6,6 +6,6 @@
 script = ExtResource("1_chip")
 id = "bargain_chip"
 display_name = "Discount Daemon"
-description = "Shop prices are lower. Pulse recharges slower."
+description = "Shop prices are lower. Burst recharges slower."
 pulse_cooldown_multiplier = 1.15
 shop_discount = 0.25

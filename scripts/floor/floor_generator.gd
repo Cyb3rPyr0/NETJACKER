@@ -14,7 +14,7 @@ const START_SHAPES: Array[String] = ["wide", "small", "octagon"]
 ## Straight shapes with room for three or four doors. Every slanted shape has it.
 const BUSY_SHAPES: Array[String] = ["wide", "small", "t", "plus", "alcove", "notch"]
 ## These rooms always use the shape made for them.
-const OWN_SHAPE: Array[String] = ["shop", "item", "boss", "cache", "challenge"]
+const OWN_SHAPE: Array[String] = ["shop", "item", "boss", "cache", "challenge", "malware"]
 ## Rooms a challenge room may branch off, and how often each is favoured. Never the boss or a locked room.
 const CHALLENGE_HOSTS: Dictionary = {"combat": 2, "miniboss": 2, "item": 6, "shop": 4}
 ## Chance that a spare dead end is locked.
@@ -137,7 +137,7 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 		combat.erase(mini_at)
 		dead.erase(mini_at)
 	if combat.size() >= 2 and rng.randf() < 0.45:
-		_assign_side(rng, layout, "curse", combat, dead, occupied, start)
+		_assign_side(rng, layout, "malware", combat, dead, occupied, start)
 	layout.set("room_kinds", kinds)
 	_assign_challenge(rng, layout, start, occupied)
 
