@@ -514,6 +514,9 @@ func _grow(k: float, hp: float, tint: Color) -> void:
 	radius *= k
 	(_shape.shape as CylinderShape3D).radius = radius
 	set_meta("reach", maxf(radius - 0.5, 0.0))
+	# Assembly robots keep the player's paint. Elite and chief marks must not add a colour.
+	if Rig._plant_enemy(id) or id == "plant-heap":
+		tint = Color(0, 0, 0, 0)
 	_base_tint = tint
 	_rig.tint = tint
 
