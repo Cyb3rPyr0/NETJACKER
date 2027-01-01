@@ -13,13 +13,11 @@ const ASIDE := Vector2(0.62, 0.88)
 const ASIDE_SIZE := 0.84
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
 ## Same pink as the NETJACKER logo type.
 const LOGO_PINK := Color(239.0 / 255.0, 0.0, 145.0 / 255.0)
-const STEEL := Color(0.07, 0.11, 0.20)
-const WELL := Color(0.03, 0.05, 0.10)
-const COPPER := Color(0.78, 0.48, 0.22)
-const AMBER := Color(0.95, 0.74, 0.34)
-const RIM := Color(0.42, 0.10, 0.28)
+## Floors a run can visit. The menu before any run uses the assembly plant.
+const FLOORS: Array[String] = ["plant", "forge", "undercity", "clinic", "vault", "market", "transit", "casino", "station", "dojo"]
 
 ## Dims the scene while a sub page is open.
 var dim := false:
@@ -42,6 +40,8 @@ var _scale := 1.0
 var _camera := Camera3D.new()
 var _worn := ""
 var _drop := 0.905
+## Floor id whose walls and floor the menu is showing.
+var theme_id := "plant"
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +63,25 @@ func _ready() -> void:
 		add_child(layer)
 	resized.connect(_place)
 	set_process(false)
+
+## Shows the menu for one floor. Unknown ids fall back to the assembly plant.
+func set_floor_theme(id: String) -> void:
+	theme_id = id if FLOORS.has(id) else "plant"
+	_city.queue_redraw()
+	_live.queue_redraw()
+	_front.queue_redraw()
+
+## Assembly plant before any run, and again after a completed run.
+## A death keeps the floor that run ended on.
+static func theme_from_records() -> String:
+	var latest: Dictionary = Run.records.latest()
+	if latest.is_empty() or Records.won(latest):
+		return "plant"
+	var title := Records.last_floor(latest)
+	for id in FLOORS:
+		if EnvBiome.title(id) == title:
+			return id
+	return "plant"
 
 func wake(on: bool) -> void:
 	if on and _view == null:
@@ -158,25 +177,48 @@ func _halo(on: Control, at: Vector2, r: Vector2, color: Color) -> void:
 func _socket() -> Vector2:
 	return size * spot_at + Vector2(0, -size.y * 0.18 * _scale)
 
+func _look() -> Dictionary:
+	match theme_id:
+		"forge":
+			return {"wall": Color(0.10, 0.07, 0.05), "plate": Color(0.18, 0.12, 0.08), "inner": Color(0.12, 0.08, 0.05), "edge": Color(0.42, 0.28, 0.16), "trim": Color(0.28, 0.18, 0.10), "accent": Color(0.95, 0.42, 0.12), "bolt": Color(0.55, 0.38, 0.22), "floor_a": Color(0.16, 0.11, 0.07), "floor_b": Color(0.12, 0.08, 0.05), "deck": Color(0.08, 0.05, 0.03), "beam": Color(0.07, 0.04, 0.03)}
+		"undercity":
+			return {"wall": Color(0.09, 0.08, 0.06), "plate": Color(0.20, 0.17, 0.13), "inner": Color(0.14, 0.12, 0.09), "edge": Color(0.38, 0.32, 0.24), "trim": Color(0.26, 0.22, 0.16), "accent": Color(0.72, 0.62, 0.28), "bolt": Color(0.40, 0.34, 0.24), "floor_a": Color(0.16, 0.14, 0.10), "floor_b": Color(0.12, 0.11, 0.08), "deck": Color(0.07, 0.08, 0.06), "beam": Color(0.05, 0.05, 0.04)}
+		"clinic":
+			return {"wall": Color(0.62, 0.68, 0.70), "plate": Color(0.78, 0.82, 0.84), "inner": Color(0.70, 0.76, 0.78), "edge": Color(0.46, 0.54, 0.56), "trim": Color(0.52, 0.60, 0.62), "accent": Color(0.12, 0.62, 0.78), "bolt": Color(0.40, 0.48, 0.50), "floor_a": Color(0.72, 0.78, 0.80), "floor_b": Color(0.64, 0.70, 0.72), "deck": Color(0.50, 0.58, 0.60), "beam": Color(0.42, 0.50, 0.52)}
+		"vault":
+			return {"wall": Color(0.03, 0.04, 0.06), "plate": Color(0.07, 0.09, 0.13), "inner": Color(0.04, 0.06, 0.09), "edge": Color(0.18, 0.28, 0.38), "trim": Color(0.12, 0.18, 0.26), "accent": Color(0.20, 0.78, 0.95), "bolt": Color(0.22, 0.32, 0.42), "floor_a": Color(0.06, 0.08, 0.12), "floor_b": Color(0.04, 0.05, 0.08), "deck": Color(0.02, 0.03, 0.05), "beam": Color(0.02, 0.03, 0.04)}
+		"market":
+			return {"wall": Color(0.08, 0.07, 0.12), "plate": Color(0.16, 0.14, 0.22), "inner": Color(0.10, 0.09, 0.15), "edge": Color(0.36, 0.28, 0.48), "trim": Color(0.24, 0.18, 0.32), "accent": Color(1.0, 0.28, 0.62), "bolt": Color(0.30, 0.72, 0.82), "floor_a": Color(0.14, 0.12, 0.18), "floor_b": Color(0.10, 0.09, 0.14), "deck": Color(0.06, 0.05, 0.09), "beam": Color(0.05, 0.04, 0.08)}
+		"transit":
+			return {"wall": Color(0.16, 0.20, 0.24), "plate": Color(0.28, 0.32, 0.36), "inner": Color(0.22, 0.26, 0.30), "edge": Color(0.48, 0.54, 0.58), "trim": Color(0.36, 0.42, 0.46), "accent": Color(0.95, 0.72, 0.18), "bolt": Color(0.55, 0.60, 0.64), "floor_a": Color(0.30, 0.34, 0.38), "floor_b": Color(0.24, 0.28, 0.32), "deck": Color(0.14, 0.17, 0.20), "beam": Color(0.12, 0.15, 0.18)}
+		"casino":
+			return {"wall": Color(0.12, 0.06, 0.10), "plate": Color(0.28, 0.10, 0.16), "inner": Color(0.18, 0.07, 0.12), "edge": Color(0.72, 0.56, 0.24), "trim": Color(0.48, 0.32, 0.14), "accent": Color(0.95, 0.72, 0.28), "bolt": Color(0.82, 0.64, 0.28), "floor_a": Color(0.32, 0.08, 0.14), "floor_b": Color(0.22, 0.06, 0.10), "deck": Color(0.10, 0.04, 0.07), "beam": Color(0.08, 0.03, 0.06)}
+		"station":
+			return {"wall": Color(0.12, 0.13, 0.14), "plate": Color(0.22, 0.23, 0.24), "inner": Color(0.16, 0.17, 0.18), "edge": Color(0.42, 0.44, 0.46), "trim": Color(0.30, 0.32, 0.34), "accent": Color(0.35, 0.78, 0.95), "bolt": Color(0.50, 0.52, 0.54), "floor_a": Color(0.20, 0.21, 0.22), "floor_b": Color(0.15, 0.16, 0.17), "deck": Color(0.08, 0.09, 0.10), "beam": Color(0.07, 0.08, 0.09)}
+		"dojo":
+			return {"wall": Color(0.16, 0.10, 0.08), "plate": Color(0.32, 0.20, 0.14), "inner": Color(0.62, 0.56, 0.44), "edge": Color(0.42, 0.26, 0.16), "trim": Color(0.48, 0.22, 0.16), "accent": Color(0.78, 0.16, 0.14), "bolt": Color(0.55, 0.40, 0.22), "floor_a": Color(0.55, 0.48, 0.32), "floor_b": Color(0.46, 0.40, 0.26), "deck": Color(0.22, 0.16, 0.10), "beam": Color(0.12, 0.08, 0.06)}
+		_:
+			return {"wall": Color(0.28, 0.32, 0.36), "plate": Color(0.46, 0.50, 0.54), "inner": Color(0.38, 0.43, 0.47), "edge": Color(0.62, 0.68, 0.72), "trim": Color(0.30, 0.46, 0.46), "accent": Color(0.78, 0.62, 0.16), "bolt": Color(0.22, 0.28, 0.32), "floor_a": Color(0.40, 0.44, 0.48), "floor_b": Color(0.34, 0.38, 0.42), "deck": Color(0.22, 0.26, 0.28), "beam": Color(0.18, 0.22, 0.24)}
+
 func _draw_bay() -> void:
 	var w := size.x
 	var h := size.y
 	var hub := _socket()
 	var k := h / 720.0 * _scale
 	var seat := hub + Vector2(0, 86 * k)
-	_city.draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.025, 0.06))
-	_draw_walls(seat, k)
-	_draw_looms()
-	_draw_floor(seat, k)
-	_halo(_city, size * spot_at, Vector2(180, 70) * k, Color(LOGO_PINK, 0.18))
+	var look := _look()
+	_city.draw_rect(Rect2(Vector2.ZERO, size), look.deck)
+	_draw_walls(seat, k, look)
+	_draw_sides(look)
+	_draw_floor(seat, k, look)
+	_halo(_city, size * spot_at, Vector2(180, 70) * k, Color(look.accent, 0.16))
 
-func _draw_walls(seat: Vector2, k: float) -> void:
+func _draw_walls(seat: Vector2, _k: float, look: Dictionary) -> void:
 	var w := size.x
 	var h := size.y
-	# Deep blue vault, darker at the edges so the jack stays the bright point.
-	_city.draw_rect(Rect2(0, 0, w, h * 0.78), Color(0.025, 0.045, 0.10))
-	_halo(_city, seat, Vector2(w * 0.42, h * 0.55), Color(0.06, 0.10, 0.22, 0.9))
-	# One plate per cell. Gaps between plates are the only seams, so no line is drawn twice.
+	_city.draw_rect(Rect2(0, 0, w, h * 0.78), look.wall)
+	_halo(_city, seat, Vector2(w * 0.42, h * 0.55), Color(look.plate, 0.55))
+	# One plate per cell. The gap is the only seam, so no line is drawn twice.
 	var cols := 8
 	var rows := 4
 	var left := 36.0
@@ -187,43 +229,89 @@ func _draw_walls(seat: Vector2, k: float) -> void:
 	for col in cols:
 		for row in rows:
 			var plate := Rect2(left + col * cell_w + gap * 0.5, top + row * cell_h + gap * 0.5, cell_w - gap, cell_h - gap)
-			_draw_wall_plate(plate, (col + row) % 2 == 0)
-	# Ceiling beam. The hanging lights are gone.
-	_city.draw_rect(Rect2(0, 0, w, 28), Color(0.02, 0.035, 0.08))
-	_city.draw_rect(Rect2(0, 26, w, 3), Color(LOGO_PINK, 0.4))
+			_draw_wall_plate(plate, (col + row) % 2 == 0, look)
+	_city.draw_rect(Rect2(0, 0, w, 28), look.beam)
+	_city.draw_rect(Rect2(0, 26, w, 3), Color(look.accent, 0.7))
 	for i in 16:
 		var x := 40.0 + i * (w - 80.0) / 15.0
-		_city.draw_circle(Vector2(x, 14), 1.6, Color(0.10, 0.16, 0.28))
+		_city.draw_circle(Vector2(x, 14), 1.6, Color(look.bolt, 0.8))
 
-## A wall plate with an inset frame, corner bolts, and either vents or a slit lamp.
-func _draw_wall_plate(plate: Rect2, vented: bool) -> void:
-	_city.draw_rect(plate, Color(0.04, 0.07, 0.14))
-	_city.draw_rect(plate, Color(0.13, 0.19, 0.32), false, 1.5)
+## A wall plate with an inset frame, corner bolts, and a detail that stays inside the frame.
+func _draw_wall_plate(plate: Rect2, marked: bool, look: Dictionary) -> void:
+	_city.draw_rect(plate, look.plate)
+	_city.draw_rect(plate, look.edge, false, 1.5)
 	var inner := plate.grow(-8)
-	_city.draw_rect(inner, Color(0.03, 0.055, 0.12))
-	_city.draw_rect(inner, Color(0.09, 0.14, 0.26), false, 1.0)
+	if inner.size.x < 16.0 or inner.size.y < 16.0:
+		return
+	_city.draw_rect(inner, look.inner)
+	_city.draw_rect(inner, look.trim, false, 1.0)
 	for corner in [Vector2(6, 6), Vector2(plate.size.x - 6, 6), Vector2(6, plate.size.y - 6), Vector2(plate.size.x - 6, plate.size.y - 6)]:
-		_city.draw_circle(plate.position + corner, 1.8, Color(0.16, 0.22, 0.34))
-		_city.draw_circle(plate.position + corner, 0.8, Color(LOGO_PINK, 0.75))
-	if vented:
-		for i in 3:
-			var slot := Rect2(inner.position.x + 10, inner.position.y + 12 + i * 14, inner.size.x - 20, 5)
-			_city.draw_rect(slot, Color(0.015, 0.03, 0.07))
-			_city.draw_rect(Rect2(slot.position.x, slot.position.y + 1.5, slot.size.x, 1.5), Color(LOGO_PINK, 0.55))
-	else:
-		var seam_y := inner.position.y + inner.size.y * 0.5
-		_city.draw_line(Vector2(inner.position.x + 8, seam_y), Vector2(inner.end.x - 8, seam_y), Color(0.08, 0.13, 0.24), 1.0)
+		_city.draw_circle(plate.position + corner, 1.8, look.bolt)
+		_city.draw_circle(plate.position + corner, 0.8, Color(look.accent, 0.85))
+	var pad := inner.grow(-8)
+	if pad.size.x < 10.0 or pad.size.y < 10.0:
+		return
+	match theme_id:
+		"clinic":
+			var mark := minf(pad.size.x, pad.size.y) * 0.22
+			_city.draw_rect(Rect2(pad.get_center() - Vector2(mark, mark) * 0.5, Vector2(mark, mark)), Color(look.accent, 0.85))
+			_city.draw_rect(Rect2(pad.get_center() - Vector2(mark, mark) * 0.5, Vector2(mark, mark)), Color(look.edge, 0.9), false, 1.0)
+		"vault":
+			for i in 4:
+				var slot := Rect2(pad.position.x, pad.position.y + 2.0 + i * (pad.size.y - 4.0) / 4.0, pad.size.x, 3.0)
+				_city.draw_rect(slot, Color(look.accent, 0.35 if marked else 0.18))
+		"casino":
+			var mid := pad.get_center()
+			var rw := pad.size.x * 0.22
+			var rh := pad.size.y * 0.28
+			_city.draw_colored_polygon(PackedVector2Array([
+				mid + Vector2(0, -rh), mid + Vector2(rw, 0), mid + Vector2(0, rh), mid + Vector2(-rw, 0)
+			]), Color(look.accent, 0.8))
+		"station":
+			var radius := minf(pad.size.x, pad.size.y) * 0.28
+			_city.draw_circle(pad.get_center(), radius, Color(0.04, 0.06, 0.10))
+			_city.draw_arc(pad.get_center(), radius, 0, TAU, 24, look.accent, 1.5, true)
+		"dojo":
+			_city.draw_rect(Rect2(pad.position.x, pad.position.y + 3.0, pad.size.x, 4.0), look.accent)
+			_city.draw_rect(Rect2(pad.position.x, pad.end.y - 7.0, pad.size.x, 4.0), Color(look.trim, 0.95))
+		"market":
+			_city.draw_rect(Rect2(pad.position.x, pad.position.y + 4.0, pad.size.x, 6.0), Color(look.accent if marked else look.bolt, 0.9))
+			_city.draw_rect(Rect2(pad.position.x, pad.end.y - 10.0, pad.size.x, 4.0), Color(look.bolt, 0.7))
+		"transit":
+			_city.draw_rect(Rect2(pad.position.x, pad.position.y + 3.0, pad.size.x, 8.0), Color(0.08, 0.10, 0.12))
+			_city.draw_rect(Rect2(pad.position.x + 4.0, pad.position.y + 5.0, pad.size.x * 0.45, 4.0), Color(look.accent, 0.9))
+		"undercity":
+			if marked:
+				_city.draw_rect(Rect2(pad.position.x + 4.0, pad.get_center().y - 3.0, pad.size.x - 8.0, 6.0), Color(look.bolt, 0.85))
+			else:
+				_city.draw_circle(pad.get_center(), 4.0, look.bolt)
+		"forge":
+			if marked:
+				for i in 3:
+					var vent := Rect2(pad.position.x, pad.position.y + 2.0 + i * 10.0, pad.size.x, 4.0)
+					if vent.end.y <= pad.end.y:
+						_city.draw_rect(vent, Color(look.accent, 0.55))
+			else:
+				_city.draw_rect(Rect2(pad.position.x, pad.get_center().y - 2.0, pad.size.x, 4.0), Color(look.accent, 0.7))
+		_:
+			if marked:
+				for i in 3:
+					var slot := Rect2(pad.position.x, pad.position.y + 2.0 + i * 10.0, pad.size.x, 4.0)
+					if slot.end.y <= pad.end.y:
+						_city.draw_rect(slot, Color(look.trim, 0.9))
+						_city.draw_rect(Rect2(slot.position.x, slot.position.y + 1.0, slot.size.x, 1.5), Color(look.accent, 0.8))
+			else:
+				_city.draw_rect(Rect2(pad.position.x, pad.get_center().y - 2.0, pad.size.x, 4.0), Color(look.accent, 0.75))
 
-func _draw_floor(seat: Vector2, k: float) -> void:
+func _draw_floor(seat: Vector2, k: float, look: Dictionary) -> void:
 	var w := size.x
 	var h := size.y
 	var horizon := h * 0.70
-	# Dark blue deck falling away from the jack.
 	_city.draw_polygon(
 		PackedVector2Array([Vector2(0, horizon), Vector2(w, horizon), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([Color(0.03, 0.055, 0.12), Color(0.03, 0.055, 0.12), Color(0.012, 0.022, 0.05), Color(0.012, 0.022, 0.05)]))
-	_city.draw_rect(Rect2(0, horizon - 2, w, 3), Color(LOGO_PINK, 0.55))
-	# Floor plates use the same inset frame as the walls. Seams are the gaps, drawn once by the plate edges.
+		PackedColorArray([look.deck, look.deck, look.beam, look.beam]))
+	_city.draw_rect(Rect2(0, horizon - 2, w, 3), Color(look.accent, 0.7))
+	# Floor plates match the wall plates: inset frame, bolts, and a gap as the only seam.
 	for row in 6:
 		var t0 := float(row) / 6.0
 		var t1 := float(row + 1) / 6.0
@@ -234,7 +322,7 @@ func _draw_floor(seat: Vector2, k: float) -> void:
 		var gap0 := 3.0 + t0 * 5.0
 		var gap1 := 3.0 + t1 * 5.0
 		for col in range(-8, 8):
-			var shade := Color(0.04, 0.07, 0.14) if (col + row) % 2 == 0 else Color(0.03, 0.055, 0.12)
+			var shade: Color = look.floor_a if (col + row) % 2 == 0 else look.floor_b
 			var tile := PackedVector2Array([
 				Vector2(seat.x + col * spread0 + gap0, y0 + 2.0),
 				Vector2(seat.x + (col + 1) * spread0 - gap0, y0 + 2.0),
@@ -244,7 +332,7 @@ func _draw_floor(seat: Vector2, k: float) -> void:
 			if tile[1].x - tile[0].x < 8.0 or tile[2].y - tile[0].y < 6.0:
 				continue
 			_city.draw_colored_polygon(tile, shade)
-			_city.draw_polyline(PackedVector2Array([tile[0], tile[1], tile[2], tile[3], tile[0]]), Color(0.12, 0.18, 0.32), 1.0, true)
+			_city.draw_polyline(PackedVector2Array([tile[0], tile[1], tile[2], tile[3], tile[0]]), look.edge, 1.0, true)
 			if row >= 2:
 				var inset := PackedVector2Array([
 					tile[0].lerp(tile[1], 0.16).lerp(tile[3].lerp(tile[2], 0.16), 0.18),
@@ -252,68 +340,52 @@ func _draw_floor(seat: Vector2, k: float) -> void:
 					tile[2].lerp(tile[3], 0.16).lerp(tile[1].lerp(tile[0], 0.16), 0.18),
 					tile[3].lerp(tile[2], 0.16).lerp(tile[0].lerp(tile[1], 0.16), 0.18),
 				])
-				_city.draw_polyline(PackedVector2Array([inset[0], inset[1], inset[2], inset[3], inset[0]]), Color(0.09, 0.14, 0.26), 1.0, true)
+				_city.draw_polyline(PackedVector2Array([inset[0], inset[1], inset[2], inset[3], inset[0]]), look.trim, 1.0, true)
 				if row >= 4:
-					_city.draw_circle(inset[0], 1.3, Color(LOGO_PINK, 0.65))
-					_city.draw_circle(inset[1], 1.3, Color(LOGO_PINK, 0.65))
-	# Lit channels either side of the pad.
-	_city.draw_line(Vector2(seat.x - 150 * k, horizon + 8), Vector2(seat.x - 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
-	_city.draw_line(Vector2(seat.x + 150 * k, horizon + 8), Vector2(seat.x + 280 * k, h), Color(LOGO_PINK, 0.45), 2.0)
-	# Raised pad the robot stands on.
+					_city.draw_circle(inset[0], 1.3, Color(look.accent, 0.8))
+					_city.draw_circle(inset[1], 1.3, Color(look.accent, 0.8))
+					if theme_id == "clinic":
+						var mid := (inset[0] + inset[2]) * 0.5
+						_city.draw_rect(Rect2(mid.x - 3.0, mid.y - 3.0, 6.0, 6.0), Color(look.accent, 0.8))
+					elif theme_id == "casino" and row >= 5:
+						var mid2 := (inset[0] + inset[2]) * 0.5
+						_city.draw_colored_polygon(PackedVector2Array([
+							mid2 + Vector2(0, -4), mid2 + Vector2(5, 0), mid2 + Vector2(0, 4), mid2 + Vector2(-5, 0)
+						]), Color(look.accent, 0.7))
 	_city.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.32))
-	_city.draw_circle(Vector2(0, 8), 168 * k, Color(0.02, 0.04, 0.09))
-	_city.draw_arc(Vector2.ZERO, 156 * k, 0, TAU, 56, Color(0.10, 0.16, 0.28), 10.0, true)
-	_city.draw_arc(Vector2.ZERO, 146 * k, 0, TAU, 56, Color(LOGO_PINK, 0.75), 3.0, true)
+	_city.draw_circle(Vector2(0, 8), 168 * k, Color(look.deck, 0.95))
+	_city.draw_arc(Vector2.ZERO, 156 * k, 0, TAU, 56, Color(look.edge, 0.9), 10.0, true)
+	_city.draw_arc(Vector2.ZERO, 146 * k, 0, TAU, 56, Color(look.accent, 0.85), 3.0, true)
 	_city.draw_set_transform(Vector2.ZERO)
 
-func _draw_looms() -> void:
+func _draw_sides(look: Dictionary) -> void:
 	var w := size.x
 	var h := size.y
-	# Cable trunks bolted to the housing, left and right of the jack.
 	for side in [0, 1]:
 		var x := 14.0 if side == 0 else w - 28.0
-		_city.draw_rect(Rect2(x, 28, 14, h * 0.70), Color(0.02, 0.04, 0.09))
-		_city.draw_rect(Rect2(x + 3, 28, 2, h * 0.70), Color(COPPER, 0.45))
-		_city.draw_rect(Rect2(x + 8, 28, 2, h * 0.70), Color(LOGO_PINK, 0.4))
+		_city.draw_rect(Rect2(x, 28, 14, h * 0.70), look.beam)
+		_city.draw_rect(Rect2(x + 5, 32, 4, h * 0.70 - 8), Color(look.accent, 0.45))
 		for y in range(48, int(h * 0.72), 64):
-			_city.draw_rect(Rect2(x - 3, y, 20, 7), Color(0.07, 0.11, 0.20))
-			_city.draw_circle(Vector2(x + 7, y + 3.5), 2.0, Color(LOGO_PINK, 0.9))
+			_city.draw_rect(Rect2(x - 2, y, 18, 6), look.plate)
+			_city.draw_circle(Vector2(x + 7, y + 3.0), 1.8, look.accent)
 
 func _draw_live() -> void:
-	var h := size.y
 	var t := _time
-	var hub := _socket()
-	var k := h / 720.0 * _scale
-	var seat := hub + Vector2(0, 86 * k)
-	# Contact ring under the robot's feet.
+	var k := size.y / 720.0 * _scale
+	var look := _look()
+	# Circle under the robot's feet. The outer ring stays gone.
 	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
-	_live.draw_circle(Vector2.ZERO, 118, Color(0.02, 0.04, 0.09))
-	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(LOGO_PINK, 0.9), 5.0, true)
-	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(LOGO_PINK, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
+	_live.draw_circle(Vector2.ZERO, 118, Color(look.deck))
+	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(look.accent, 0.95), 5.0, true)
+	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(look.accent, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
 	var pulse := fmod(t * 0.55, 1.0)
-	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(LOGO_PINK, (1.0 - pulse) * 0.5), 3.0, true)
+	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(look.accent, (1.0 - pulse) * 0.45), 3.0, true)
 	_live.draw_set_transform(Vector2.ZERO)
-	# Cable leaving the bottom of the jack.
-	var root := seat + Vector2(0, 198 * k)
-	var sway := sin(t * 0.7) * 10.0
-	var braid := PackedVector2Array([
-		root,
-		root + Vector2(18 + sway, 40),
-		root + Vector2(-8 + sway, 90),
-		root + Vector2(22, 150),
-		Vector2(root.x + 10, h + 8),
-	])
-	_live.draw_polyline(braid, Color(0.10, 0.11, 0.12), 18.0, true)
-	_live.draw_polyline(braid, Color(COPPER, 0.9), 4.0, true)
-	# Machine-vision scan across the housing.
-	var scan := fmod(t * 0.22, 1.0) * h
-	_live.draw_rect(Rect2(0, scan, size.x, 2), Color(LOGO_PINK, 0.22))
-	_live.draw_rect(Rect2(0, scan + 2, size.x, 18), Color(LOGO_PINK, 0.05))
 
 func _draw_front() -> void:
 	var w := size.x
 	var h := size.y
-	# Shade behind the menu so the words stay clear.
+	var look := _look()
 	var dark := Color(Art.SHADE, 0.88)
 	_front.draw_rect(Rect2(0, 0, w * 0.3, h), dark)
 	Art.fade(_front, Vector2(w * 0.3, 0), Vector2(w * 0.25, h), dark)
@@ -321,9 +393,9 @@ func _draw_front() -> void:
 		var edge := w - 330.0
 		_front.draw_rect(Rect2(edge, 0, 330, h), Color(dark, 0.8))
 		Art.fade(_front, Vector2(edge, 0), Vector2(-140, h), Color(dark, 0.8))
-	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(Art.CYAN, 0.6), 3.0)
-	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, Art.PINK)
-	Art.slashes(_front, Vector2(48, h - 56), 16, 6, Art.CYAN)
-	Art.fade(_front, Vector2(150, h - 49), Vector2(260, 2), Color(Art.CYAN, 0.6))
+	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(look.accent, 0.75), 3.0)
+	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, look.accent)
+	Art.slashes(_front, Vector2(48, h - 56), 16, 6, look.bolt)
+	Art.fade(_front, Vector2(150, h - 49), Vector2(260, 2), Color(look.accent, 0.6))
 	if dim:
 		_front.draw_rect(Rect2(Vector2.ZERO, size), Color(Art.SHADE, 0.86))

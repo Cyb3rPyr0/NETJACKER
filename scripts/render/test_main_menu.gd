@@ -98,6 +98,7 @@ func show_menu() -> void:
 	visible = true
 	_backdrop.wake(true)
 	var latest: Dictionary = Run.records.latest()
+	_backdrop.set_floor_theme(Backdrop.theme_from_records())
 	_backdrop.dress(latest)
 	_last.fill(latest)
 	_close_options()
