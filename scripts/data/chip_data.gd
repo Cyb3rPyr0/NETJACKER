@@ -1,6 +1,7 @@
 class_name ChipData
 extends Resource
-## One run chip. Lost when the run ends.
+## One passive cybernetic, shown as a computer chip. Lost when the run ends.
+## A chip with part_slot set is a body mod instead, and only one fits in that slot.
 
 @export var id: String = ""
 @export var display_name: String = "Chip"

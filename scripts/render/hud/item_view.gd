@@ -61,7 +61,7 @@ func show_item(data: Resource) -> void:
 	elif PartLook.has(id):
 		holder.add_child(PartLook.build(id))
 		room = 0.95
-	elif Pickups.CHIPS.has(id):
+	elif Pickups.CHIPS.has(id) or data is ChipData or data is CyberneticData:
 		var chip: Node3D = Pickups.chip(id)
 		chip.rotation.x = PI * 0.5 - Pickups.CHIP_TILT - 0.25
 		holder.add_child(chip)

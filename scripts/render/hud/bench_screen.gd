@@ -88,7 +88,7 @@ func open(assembly := false) -> void:
 	_focus = str(Run.records.fitted.get("hat", DEFAULT + "hat")) if assembly else Run.records.loadout
 	_said = ""
 	_guns = [load(Records.PISTOL)]
-	for w in POOL.weapons:
+	for w in POOL.all_weapons():
 		if w != null and not _guns.has(w):
 			_guns.append(w)
 	_gun_at = maxi(_guns.find(Run.records.start_weapon()), 0)
@@ -310,7 +310,7 @@ func _use(path: String) -> void:
 # Body mods
 
 func _build_mods() -> Control:
-	_note(page, "Mods bought here are yours for good. Fit one part per slot and every run starts with them.", Art.DIM, 15)
+	_note(page, "Body mods bought here are yours for good. Fit one per slot and every run starts with them.", Art.DIM, 15)
 	var list := _scroll(page)
 	list.add_theme_constant_override("separation", 3)
 	var row: HBoxContainer
@@ -393,14 +393,15 @@ func _mod_cell(row: Control, path: String) -> void:
 			if not _baking:
 				_bake.call_deferred()
 	if not touch:
-		cell.focus_entered.connect(_pick.bind(path))
-		cell.mouse_entered.connect(cell.grab_focus)
+		cell.focus_entered.connect(func() -> void:
+			# A pointer selects on click. Hover must not steal the part about to be bought.
+			if not _mouse:
+				_pick(path))
 	cell.pressed.connect(func() -> void:
-		# Pressing the chosen part fits or removes it. Buying with a pointer takes the button below.
-		if path == _focus and (_owned(path) or not (_mouse or touch)):
-			_use_mod(path)
-		else:
-			_pick(path))
+		_pick(path)
+		# Pressing the chosen owned part again fits or removes it. Buying with a pointer takes the button below.
+		if _owned(path) and not _mouse and not touch:
+			_use_mod(path))
 	row.add_child(cell)
 	_cells[path] = cell
 

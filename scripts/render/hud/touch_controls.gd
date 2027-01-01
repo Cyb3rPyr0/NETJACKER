@@ -58,6 +58,7 @@ func setup(player: Node3D, hud: CanvasLayer) -> void:
 	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.draw.connect(_draw_face)
+	_face.resized.connect(_face.queue_redraw)
 	add_child(_face)
 	_set_touch(OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"))
 
@@ -160,14 +161,19 @@ func _part_at(at: Vector2) -> String:
 
 func _places() -> Dictionary:
 	var size: Vector2 = _face.size
+	# Portrait is narrow, so the sticks sit closer to the edges and the buttons stack above them.
+	var tall := size.y > size.x
+	var edge := 130.0 if tall else 190.0
+	var low := size.y - (160.0 if tall else 180.0)
+	var right := size.x - edge
 	return {
-		"move": Vector2(190.0, size.y - 180.0),
-		"aim": Vector2(size.x - 190.0, size.y - 180.0),
-		"dodge": Vector2(size.x - 400.0, size.y - 90.0),
-		"ability": Vector2(size.x - 370.0, size.y - 245.0),
-		"interact": Vector2(size.x - 235.0, size.y - 375.0),
-		"reload": Vector2(size.x - 90.0, size.y - 370.0),
-		"pause": Vector2(330.0, 52.0),
+		"move": Vector2(edge, low),
+		"aim": Vector2(right, low),
+		"dodge": Vector2(right - (150.0 if tall else 210.0), low + (70.0 if tall else 90.0)),
+		"ability": Vector2(right - (40.0 if tall else 180.0), low - (120.0 if tall else 65.0)),
+		"interact": Vector2(right - (40.0 if tall else 45.0), low - (250.0 if tall else 195.0)),
+		"reload": Vector2(right + (0.0 if tall else 100.0), low - (380.0 if tall else 190.0)),
+		"pause": Vector2(edge + 40.0, 52.0),
 	}
 
 ## Blades have nothing to reload.
@@ -245,7 +251,8 @@ func _draw_face() -> void:
 	_draw_stick("move", "MOVE", places.move)
 	_draw_stick("aim", "AIM + FIRE", places.aim)
 	_draw_button("dodge", "DODGE", places.dodge, _dodge_share)
-	_draw_button("ability", "PULSE", places.ability, _ability_share)
+	_draw_button("ability", "BURST", places.ability, _ability_share)
+	_draw_burst_mark(places.ability)
 	if _can_show_reload():
 		var done: float = _weapon.call("reload_progress")
 		if done < 0.0:
@@ -269,6 +276,34 @@ func _draw_stick(part: String, text: String, rest: Vector2) -> void:
 	_ring(base + _push(part) * STICK_REACH, KNOB, tone, 1.0 if held else FAINT)
 	if not held:
 		_words(text, base + Vector2(0.0, STICK_REACH + 26.0), Art.DIM)
+
+func _draw_burst_mark(at: Vector2) -> void:
+	var form: String = str(_player.get("_burst_form")) if _player != null else ""
+	var tone := Art.CYAN
+	var c := at + Vector2(0, -16)
+	match form:
+		"laser":
+			tone = Color(1.0, 0.35, 0.3)
+			_face.draw_line(c + Vector2(-10, 7), c + Vector2(10, -7), tone, 3.0)
+		"ghost":
+			tone = Color(0.45, 0.7, 1.0)
+			_face.draw_arc(c, 8.0, 0.0, TAU, 16, tone, 2.5)
+		"freeze":
+			tone = Color(0.55, 0.85, 1.0)
+			_face.draw_line(c + Vector2(0, -9), c + Vector2(0, 9), tone, 2.0)
+			_face.draw_line(c + Vector2(-8, -4), c + Vector2(8, 4), tone, 2.0)
+			_face.draw_line(c + Vector2(-8, 4), c + Vector2(8, -4), tone, 2.0)
+		"pull":
+			tone = Color(0.75, 0.5, 1.0)
+			_face.draw_line(c + Vector2(-10, 0), c + Vector2(-3, 0), tone, 2.5)
+			_face.draw_line(c + Vector2(10, 0), c + Vector2(3, 0), tone, 2.5)
+			_face.draw_circle(c, 3.0, tone)
+		"mine":
+			tone = Color(1.0, 0.72, 0.28)
+			_face.draw_arc(c, 8.0, 0.0, TAU, 16, tone, 2.5)
+			_face.draw_circle(c, 2.5, tone)
+		_:
+			_face.draw_arc(c, 8.0, 0.0, TAU, 18, tone, 2.5)
 
 func _draw_button(part: String, text: String, at: Vector2, share: float, color: Color = Art.CYAN) -> void:
 	var held: bool = not _finger(part).is_empty()

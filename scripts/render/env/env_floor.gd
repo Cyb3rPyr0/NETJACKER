@@ -25,6 +25,7 @@ const THEMES: Dictionary = {
 	"boss": {"small": ["a", "b", "g"], "large": ["4x4-a", "4x4-b", "2x4-a"]},
 	"challenge": {"small": ["a", "b", "e"], "large": []},
 	"cache": {"small": ["c", "j"], "large": []},
+	"malware": {"small": ["j"], "large": []},
 	"undercity": {"small": ["a", "b", "c", "e"], "large": ["4x4-a", "2x4-b"]},
 	"clinic": {"small": ["a", "b", "c"], "large": ["4x4-b"]},
 	"vault": {"small": ["a", "b", "e"], "large": ["4x4-a", "4x4-b"]},

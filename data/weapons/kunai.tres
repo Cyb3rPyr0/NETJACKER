@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Kunai"
+description = "Quick thrown blades."
+brief = true
+damage = 0.9
+auto_spread_degrees = 2.0
+magazine_size = 8
+chamber_bonus = 0
+fire_interval = 0.18
+reload_time = 1.1
+bullet_speed = 1100.0
+bullet_range = 520.0
+knockback = 40.0

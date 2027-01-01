@@ -19,6 +19,7 @@ const OPTIONS: Dictionary = {
 	"vsync": ["VSYNC", [false, true], ["OFF", "ON"]],
 	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
 	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
+	"zoom": ["CAMERA", [75, 85, 100, 115, 130], ["FAR", "WIDE", "NORMAL", "CLOSE", "NEAR"]],
 }
 ## Browser builds use the Compatibility renderer, so they start lighter than the local game.
 const WEB: Dictionary = {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": true, "effects": 1, "debris": true}
@@ -28,7 +29,7 @@ const PRESETS: Dictionary = {
 	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
 	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
 }
-const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true}
+const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100}
 const MSAA: Dictionary = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
 const UPSCALERS: Array[Viewport.Scaling3DMode] = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2]
 ## Render scale taken when upscaling is switched on at full resolution, where it would do nothing.

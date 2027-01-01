@@ -33,6 +33,25 @@ const HOLDS: Dictionary = {
 	"chakram": {"muzzle": Vector3(0.0, 0.0, -0.36), "back": 0.133, "aim": Vector3(-0.16, -0.04, 0.4), "chest_aim": 12.0, "carry": Vector3(-0.2, -0.22, 0.26), "carry_turn": Vector3(-10.0, 8.0, 0.0), "chest_carry": 0.0, "aim_roll": 70.0},
 	"riot_shield": {"muzzle": Vector3(0.0, 0.0, -0.17), "back": 0.02, "thrust": 0.2, "aim": Vector3(-0.06, -0.12, 0.3), "chest_aim": 20.0, "carry": Vector3(-0.16, -0.16, 0.3), "carry_turn": Vector3(0.0, 10.0, 0.0), "chest_carry": 10.0, "turn": 70.0, "front": 0.75},
 	"rubber_chicken": {"muzzle": Vector3(0.0, 0.08, -0.68), "back": 0.224, "blade": true, "aim": Vector3(-0.16, -0.24, 0.3), "chest_aim": 4.0, "carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0, "run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0)},
+	"banana": {"muzzle": Vector3(0.0, 0.06, -0.52), "back": 0.1, "aim": Vector3(-0.16, -0.04, 0.4), "chest_aim": 12.0, "carry": Vector3(-0.2, -0.22, 0.26), "carry_turn": Vector3(-10.0, 8.0, 0.0), "chest_carry": 0.0},
+	"banana_skin": {"muzzle": Vector3(0.0, 0.02, -0.16), "back": 0.04},
+	"marksman_rifle": {"muzzle": Vector3(0.0, 0.05, -0.86), "support": Vector3(0.0, 0.02, -0.32), "back": 0.12, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"bolt_rifle": {"muzzle": Vector3(0.0, 0.024, -0.9), "support": Vector3(0.0, 0.02, -0.36), "back": 0.3, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"nail_gun": {"muzzle": Vector3(0.0, 0.035, -0.36), "back": 0.08, "aim": Vector3(-0.16, -0.03, 0.41), "chest_aim": 12.0, "carry": Vector3(-0.19, -0.2, 0.26), "carry_turn": Vector3(-12.0, 8.0, 0.0), "chest_carry": 0.0},
+	"tesla_rifle": {"muzzle": Vector3(0.0, 0.045, -0.74), "support": Vector3(0.0, 0.02, -0.3), "back": 0.12, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"mine_layer": {"muzzle": Vector3(0.0, 0.045, -0.6), "support": Vector3(0.0, 0.02, -0.22), "back": 0.1, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"frying_pan": {"muzzle": Vector3(0.0, 0.02, -0.35), "back": 0.2, "blade": true, "aim": Vector3(-0.16, -0.24, 0.3), "chest_aim": 4.0, "carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0, "run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0)},
+	"rubber_mallet": {"muzzle": Vector3(0.0, 0.02, -0.3), "back": 0.16, "blade": true, "aim": Vector3(-0.16, -0.24, 0.3), "chest_aim": 4.0, "carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0, "run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0)},
+	"carbine": {"muzzle": Vector3(0.0, 0.04, -0.7), "support": Vector3(0.0, 0.02, -0.26), "back": 0.12, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"sawed_off": {"muzzle": Vector3(0.0, 0.045, -0.45), "support": Vector3(0.0, 0.0, -0.18), "back": 0.1, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"gauss_pistol": {"muzzle": Vector3(0.0, 0.04, -0.42), "back": 0.08, "aim": Vector3(-0.16, -0.03, 0.41), "chest_aim": 12.0, "carry": Vector3(-0.19, -0.2, 0.26), "carry_turn": Vector3(-12.0, 8.0, 0.0), "chest_carry": 0.0},
+	"ion_cannon": {"muzzle": Vector3(0.0, 0.045, -0.66), "support": Vector3(0.0, 0.02, -0.24), "back": 0.1, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"emp_launcher": {"muzzle": Vector3(0.0, 0.045, -0.62), "support": Vector3(0.0, 0.02, -0.22), "back": 0.1, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"glue_sprayer": {"muzzle": Vector3(0.0, 0.04, -0.5), "support": Vector3(0.0, 0.0, -0.2), "back": 0.1, "aim": Vector3(-0.12, -0.11, 0.2), "chest_aim": -50.0, "carry": Vector3(-0.12, -0.24, 0.18), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -28.0},
+	"taser": {"muzzle": Vector3(0.0, 0.03, -0.28), "back": 0.08, "aim": Vector3(-0.16, -0.03, 0.41), "chest_aim": 12.0, "carry": Vector3(-0.19, -0.2, 0.26), "carry_turn": Vector3(-12.0, 8.0, 0.0), "chest_carry": 0.0},
+	"halberd": {"muzzle": Vector3(0.0, 0.0, -1.15), "support": Vector3(0.0, 0.0, -0.28), "back": 0.28, "blade": true, "aim": Vector3(-0.16, -0.2, 0.08), "chest_aim": -50.0, "carry": Vector3(-0.16, -0.26, 0.14), "carry_turn": Vector3(18.0, 16.0, 0.0), "chest_carry": -30.0},
+	"kunai": {"muzzle": Vector3(0.0, 0.0, -0.32), "back": 0.1, "aim": Vector3(-0.16, -0.04, 0.4), "chest_aim": 12.0, "carry": Vector3(-0.2, -0.22, 0.26), "carry_turn": Vector3(-10.0, 8.0, 0.0), "chest_carry": 0.0},
+	"machete": {"muzzle": Vector3(0.0, 0.02, -0.55), "back": 0.14, "blade": true, "aim": Vector3(-0.16, -0.24, 0.3), "chest_aim": 4.0, "carry": Vector3(-0.22, -0.25, 0.27), "carry_turn": Vector3(34.0, 6.0, 0.0), "chest_carry": 0.0, "run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(46.0, -10.0, 0.0)},
 }
 
 const TONES: Dictionary = {
@@ -66,4 +85,6 @@ const TONES: Dictionary = {
 	"amber": ["ffb030", "ffb030", "ffb030", "ffb030"],
 	"lime": ["a0f040", "a0f040", "a0f040", "a0f040"],
 	"teal": ["30e0c0", "30e0c0", "30e0c0", "30e0c0"],
+	"peel": ["8a6808", "c49a12", "e0b818", "f5d030"],
+	"pale": ["c8b878", "e0d090", "f0e4b0", "fff6d0"],
 }

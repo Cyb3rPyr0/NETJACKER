@@ -155,7 +155,6 @@ func run(room: Node3D, biome: String, title: String, rooms: Array[Callable], ent
 				DeathFx._tear((rig._parts["hull"] as MeshInstance3D).mesh)
 			if not blown and not OLD.has(id):
 				blown = true
-				foe.label("READY")
 				await _drawn()
 				DeathFx.blow(_stage, foe)
 				var fx: Node = _stage.get_child(_stage.get_child_count() - 1)

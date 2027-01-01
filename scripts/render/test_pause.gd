@@ -217,7 +217,7 @@ func _hide_settings() -> void:
 
 ## The stats page needs the whole width.
 func _set_wide(wide: bool) -> void:
-	_objectives.visible = not wide
+	_objectives.visible = false
 	_strip.anchor_left = 0.0 if wide else 0.5
 	_strip.anchor_right = 1.0 if wide else 0.5
 	_strip.offset_left = 0.0 if wide else -STRIP_WIDTH * 0.5

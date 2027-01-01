@@ -60,6 +60,10 @@ var _size: PackedFloat32Array = []
 
 static func gun(id: String) -> Array:
 	var look: Array = GUNS.get(id, GUNS["pistol"])
+	if id == "banana":
+		look = look.duplicate()
+		look[1] = Color(0.96, 0.8, 0.12)
+		return look
 	if id == "confetti_cannon" or not Paint.dyed():
 		return look
 	look = look.duplicate()

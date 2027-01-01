@@ -299,21 +299,6 @@ func hide_body(on: bool) -> void:
 	_rig.visible = not on
 	collision_layer = 0 if on else 1
 
-func label(text: String, c := Color.WHITE) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.modulate = c
-	l.font_size = 72
-	l.outline_size = 16
-	l.pixel_size = 0.01
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	add_child(l)
-	l.position.y = 2.6 + radius if radius < 1.3 else 6.8
-	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", l.position.y + 0.6, 1.0)
-	tw.tween_callback(l.queue_free)
-
 # --- loop ---
 
 func _physics_process(delta: float) -> void:
@@ -379,7 +364,6 @@ func _think(delta: float) -> void:
 			_puffed = _age
 			Fx.mote(host, global_position + Vector3.UP * 1.1, Vector3.UP * 0.8, GOLD, 0.4, 0.3)
 		if ceili(_flee) < before and ceili(_flee) > 0 and ceili(_flee) <= 3:
-			label(str(ceili(_flee)), GOLD)
 			sfx("tick", -8.0)
 		if _flee <= 0.0:
 			_flee = 0.0
@@ -881,7 +865,6 @@ func a_heal(_o: Dictionary) -> void:
 	b.queue_free()
 	if is_instance_valid(a) and a.health > 0.0:
 		a.heal(2.0 * a.tough)
-		a.label("+", Color(0.4, 1.0, 0.6))
 		Fx.rise(host, a.global_position, Color(0.4, 1.0, 0.6), 0.8, 5, 2.5, Fx.Bits.PLUS)
 
 func a_lob(o: Dictionary) -> void:
@@ -956,20 +939,17 @@ func a_slots(_o: Dictionary) -> void:
 	await wind(1.0)
 	match randi() % 3:
 		0:
-			label("777", Color("ffc840"))
 			sfx("jackpot", -9.0)
 			for i in 3:
 				ring(10, {"look": "coin", "speed": 5.5}, i * 0.3)
 				await wait(0.4)
 		1:
-			label("BAR", Color("ff4ab8"))
 			sfx("ding", -10.0)
 			var way := look()
 			var l := Fx.reach(self, global_position, way, 16.0)
 			zone(global_position, way, {"shape": Zone.LANE, "length": l, "width": 0.9, "warn": 0.7, "live": 0.4, "beam": 1.0, "owner_foe": self})
 			await wait(1.1)
 		_:
-			label("CHIPS", Color("60e0a0"))
 			sfx("ding", -10.0)
 			await a_lob({"n": 4, "drop": "coin"})
 	await wait(0.4)
@@ -1051,7 +1031,6 @@ func a_steal(o: Dictionary) -> void:
 		await wait(0.8)
 		return
 	_stolen = n
-	label("-%d" % n, Color("ffc840"))
 	say("SCRAP STOLEN")
 	sfx("steal", -5.0)
 	Fx.chunks(host, player.global_position + Vector3.UP, GOLD, 6, 4.0, 0.2)

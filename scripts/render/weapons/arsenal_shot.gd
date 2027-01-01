@@ -27,6 +27,8 @@ const LOOKS := {
 	"harpoon": ["harpoon", 1.0, Color(0.2, 0.9, 0.8)],
 	"toast": ["toast", 1.4, Color(1.0, 0.5, 0.1)],
 	"chakram": ["chakram", 1.1, Color(0.35, 0.95, 0.5)],
+	"ion": ["", 1.0, Color(0.35, 0.55, 1.0)],
+	"emp": ["grenade", 1.2, Color(0.3, 0.9, 0.85)],
 }
 
 var kind := ""
@@ -45,6 +47,8 @@ var owner_body: Node3D
 var target: Node3D
 var lift := 0.0
 var colour := Color.WHITE
+## Seconds an EMP blast stuns. Zero leaves the blast as damage only.
+var stun := 0.0
 ## Lobbed shots land here.
 var goal := Vector3.ZERO
 
@@ -95,7 +99,7 @@ func _build() -> void:
 	match kind:
 		"rocket":
 			_tail = Glow.trail(_look, Glow.FLAME, colour, 0.8, 2.2, -0.5)
-		"plasma":
+		"plasma", "ion":
 			_model = Node3D.new()
 			_look.add_child(_model)
 			Glow.glow(_model, Glow.PLASMA, colour, 2.6)
@@ -111,7 +115,7 @@ func _build() -> void:
 			_tail = Glow.trail(_look, SNACKS[snack][2], colour, 0.7 if SNACKS[snack][2] == Glow.HELIX else 1.0, 3.0)
 		"toast":
 			_tail = Glow.trail(_look, Glow.FLAME, colour, 0.7, 1.8)
-		"grenade":
+		"grenade", "emp":
 			_flight = clampf(K.off(_start, goal).length() / speed, 0.3, 0.9)
 			Glow.glow(_look, Glow.PLASMA, colour, 0.9)
 		"harpoon":
@@ -134,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	_tick -= delta
 	match _state:
 		"fly":
-			if kind == "grenade":
+			if kind == "grenade" or kind == "emp":
 				_lob()
 			else:
 				_fly(delta)
@@ -163,6 +167,11 @@ func _lob() -> void:
 
 func _explode() -> void:
 	K.blast(get_parent(), self, global_position, blast, damage, push, colour)
+	if stun > 0.0:
+		for n in K.near(K.foes(self), global_position, blast):
+			var s = K.status(n)
+			if s != null:
+				s.stun(stun, colour)
 	_end()
 
 func _steer(delta: float) -> void:
@@ -295,6 +304,12 @@ func _strike(n: Node3D) -> bool:
 			_snack(n)
 			_end()
 			return true
+	if kind == "ion":
+		K.hit(n, damage, dir, push)
+		var zapped = K.status(n)
+		if zapped != null:
+			zapped.stun(1.0, colour)
+		_spark(n)
 	if pierce > 0:
 		pierce -= 1
 		return false

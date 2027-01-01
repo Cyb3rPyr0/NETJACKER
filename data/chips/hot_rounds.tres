@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "hot_rounds"
-display_name = "Hot Rounds"
+display_name = "Hot Patch"
 description = "Guns hit harder. Magazine holds one less round."
 gun_damage_multiplier = 1.35
 magazine_delta = -1

@@ -24,8 +24,6 @@ const GUNS: Dictionary = {
 	"dual_pistols": preload("res://assets/ui/hud/gun_dual_pistols.png"),
 	"dual_mac10s": preload("res://assets/ui/hud/gun_dual_mac10s.png"),
 	"mp5": preload("res://assets/ui/hud/gun_mp5.png"),
-	"battleaxe": preload("res://assets/ui/hud/gun_battleaxe.png"),
-	"energy_blade": preload("res://assets/ui/hud/gun_energy_blade.png"),
 }
 
 const MARGIN: int = 20
@@ -45,6 +43,7 @@ var _dodge_max: int = 1
 var _dodge_progress: float = 1.0
 var _ammo: int = 7
 var _mag: int = 7
+var _melee_reach: float = 0.0
 var _reloading: bool = false
 var _reload_duration: float = 1.0
 var _reload_elapsed: float = 0.0
@@ -59,6 +58,8 @@ var _heart_box: GridContainer
 var _shield_label: Label
 var _scrap_label: Label
 var _ability_label: Label
+var _ability_icon: Control
+var _ability_form: String = ""
 var _ability_bar: HudBar
 var _gun: TextureRect
 var _gun_live: Control
@@ -141,6 +142,7 @@ func bind(player: Node, weapon: Node) -> void:
 	_dodge = int(player.get("dodge_charges"))
 	_dodge_max = int(player.get("dodge_max"))
 	_ammo = int(weapon.get("ammo"))
+	_show_burst_form()
 	_refresh()
 
 ## The map shows where the player is, so the room name is not drawn.
@@ -255,10 +257,11 @@ func show_summary(text: String) -> void:
 		row.queue_free()
 	for line in text.split("\n").slice(1):
 		var gap := line.rfind(" ")
-		var what := Art.label(line.left(gap) if gap > 0 else line, 20, Art.DIM, true)
+		var numbered := gap > 0 and line.substr(gap + 1).is_valid_int()
+		var what := Art.label(line.left(gap) if numbered else line, 20, Art.DIM, true)
 		what.custom_minimum_size.x = 200
 		_summary_rows.add_child(what)
-		var figure := Art.slant(line.substr(gap + 1) if gap > 0 else "", 24)
+		var figure := Art.slant(line.substr(gap + 1) if numbered else "", 24)
 		figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		figure.custom_minimum_size.x = 90
 		_summary_rows.add_child(figure)
@@ -334,8 +337,15 @@ func _on_cybernetics() -> void:
 			names.append(str(item.get("display_name")).to_upper())
 	_status_label.text = "\n".join(names)
 	_status_panel.visible = not names.is_empty()
+	_show_burst_form()
+
+func _show_burst_form() -> void:
+	if _ability_icon == null or _player == null:
+		return
+	_ability_icon.call("set_form", str(_player.get("_burst_form")))
 
 func _on_ability(progress: float, ready: bool) -> void:
+	_show_burst_form()
 	if ready and not _ability_ready:
 		_pop(_ability_label, 1.2)
 	_ability_progress = progress
@@ -346,9 +356,14 @@ func _on_weapon(display_name: String, weapon_id: String) -> void:
 	_build()
 	_weapon_label.text = display_name.to_upper()
 	var id: String = Models.model_id(weapon_id)
-	_gun.texture = GUNS[id] if GUNS.has(id) else load("res://assets/ui/hud/gun_%s.png" % id)
-	# Custom colours need the model itself.
-	var painted: bool = not Models.Paint.chosen("weapon").is_empty()
+	var data: Resource = load("res://data/weapons/%s.tres" % id)
+	_melee_reach = 0.0
+	if data != null and bool(data.get("melee")):
+		_melee_reach = preload("res://scripts/render/world_scale.gd").metres(float(data.get("bullet_range")))
+	var icon := "res://assets/ui/hud/gun_%s.png" % id
+	_gun.texture = GUNS[id] if GUNS.has(id) else (load(icon) if ResourceLoader.exists(icon) else null)
+	# Custom colours need the model itself. So does a gun with no flat icon.
+	var painted: bool = not Models.Paint.chosen("weapon").is_empty() or _gun.texture == null
 	if painted and _gun_live == null:
 		_gun_live = preload("res://scripts/render/hud/item_view.gd").new(Vector2i(248, 132), true)
 		_gun_live.set("zoom", 1.22)
@@ -562,9 +577,15 @@ func _build_vitals(root: Control) -> void:
 	pulse.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(pulse)
 	var pulse_column := _column(pulse, 2)
-	_ability_label = Art.slant("PULSE READY", 15, Art.CYAN)
+	var burst_row := HBoxContainer.new()
+	burst_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	burst_row.add_theme_constant_override("separation", 6)
+	pulse_column.add_child(burst_row)
+	_ability_icon = load("res://scripts/render/hud/burst_icon.gd").new()
+	burst_row.add_child(_ability_icon)
+	_ability_label = Art.slant("BURST READY", 15, Art.CYAN)
 	_ability_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	pulse_column.add_child(_ability_label)
+	burst_row.add_child(_ability_label)
 	_ability_bar = HudBar.new(190.0)
 	pulse_column.add_child(_ability_bar)
 
@@ -701,13 +722,13 @@ func _refresh() -> void:
 	_ammo_row.visible = _mag > 0
 	_ammo_row.show_rounds(_ammo, _mag)
 	if _mag <= 0:
-		_ammo_label.text = "MELEE"
+		_ammo_label.text = "MELEE  %.1fm" % _melee_reach
 	else:
 		_ammo_label.text = "RELOAD" if _reloading else "%d/%d" % [_ammo, _mag]
 	_ammo_label.add_theme_font_size_override("font_size", 18 if _mag <= 0 or _reloading else 26)
 	_ammo_label.add_theme_color_override("font_color", Art.GOLD if _reloading else (Art.PINK if _mag > 1 and _ammo <= maxi(int(_mag * 0.25), 1) else Art.CYAN))
 	_scrap_label.text = "INF" if Run.test_mode else str(_scrap)
-	_ability_label.text = "PULSE READY" if _ability_ready else "PULSE %d%%" % int(_ability_progress * 100.0)
+	_ability_label.text = "BURST READY" if _ability_ready else "BURST %d%%" % int(_ability_progress * 100.0)
 	_ability_label.add_theme_color_override("font_color", Art.CYAN if _ability_ready else Art.DIM)
 	_ability_bar.fill = "cyan" if _ability_ready else "dim"
 	_ability_bar.share = 1.0 if _ability_ready else _ability_progress

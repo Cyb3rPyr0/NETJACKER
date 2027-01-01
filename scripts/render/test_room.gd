@@ -63,11 +63,11 @@ const SOFT_BANG: float = -7.0
 ## The lock turns for this long before the door moves.
 const UNLOCK_TIME: float = 0.34
 const UNLOCK_RANGE: float = 1.6
-const GUIDE_REACH: float = 1.4
-const GUIDE_WIDTH: float = 1.2
+const GUIDE_REACH: float = 1.8
+const GUIDE_WIDTH: float = 1.6
 const GUIDE_SPEED: float = 4.5
 ## How far inside a door's point the player has stepped into its threshold. Walls stop feet 0.82 m inside it.
-const DOOR_STEP: float = 0.35
+const DOOR_STEP: float = 0.55
 ## An open door hangs this far up, clear of the doorway.
 const DOOR_LIFT: float = 2.12
 const BOSS_REACH: float = 7.0
@@ -147,6 +147,10 @@ var _prompt_left: float = 0.0
 ## True while the interact button belongs to a stand, so it does not also pick up what lies beside it.
 var stand_in_reach: bool = false
 var _on_main_menu: bool = false
+## True while a boss test fight is on. Death and the lounge button return to the menu.
+var _boss_test: bool = false
+## True while a level pick is on. Death and the lounge button return to the menu.
+var _level_test: bool = false
 var _floor_clear_left: float = -1.0
 var _entry_dir: Vector2i = Vector2i(0, 1)
 var _portal: Node3D
@@ -179,6 +183,8 @@ func _ready() -> void:
 	add_child(_menu)
 	_menu.start_requested.connect(_on_menu_start)
 	_menu.test_requested.connect(_on_menu_test)
+	_menu.boss_test_requested.connect(_on_menu_boss)
+	_menu.level_select_requested.connect(_on_menu_level)
 	_menu.tutorial_requested.connect(play_cutscene)
 	_menu.quit_requested.connect(_on_menu_quit)
 	_touch = TouchControls.new()
@@ -205,6 +211,7 @@ func _ready() -> void:
 	_archive.name = "Archive"
 	add_child(_archive)
 	_archive.closed.connect(_on_archive_closed)
+	_archive.again.connect(_on_archive_again)
 	_armoury = ArmouryScreen.new()
 	_armoury.name = "Armoury"
 	_armoury.player = _player
@@ -238,6 +245,9 @@ func _ready() -> void:
 
 func _show_main_menu() -> void:
 	Run.end_test()
+	Run.end_practice()
+	_boss_test = false
+	_level_test = false
 	_on_main_menu = true
 	_stop_cutscene()
 	_lesson = -1
@@ -284,6 +294,73 @@ func _on_menu_test() -> void:
 	Run.begin_test()
 	_on_menu_start()
 
+## Jumps straight to one boss. Pistol only, no chips, mods or cybernetics. Saves nothing.
+func _on_menu_boss(biome: String) -> void:
+	Run.begin_practice()
+	_level_test = false
+	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
+	_menu.call("hide_menu")
+	_on_main_menu = false
+	_boss_test = true
+	_in_lounge = false
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.visible = true
+	_pause.call("set_allow_pause", true)
+	_pause.set("in_lounge", false)
+	_player.set("safe", false)
+	_wing = ""
+	_drop_debris()
+	_biome = biome if FoeData.FLOORS.has(biome) else "forge"
+	EnvPanels.use_biome(_biome)
+	_run_seed = int(Time.get_unix_time_from_system())
+	Run.set_run_seed(_run_seed)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _run_seed
+	_layout = FloorGeneratorScript.generate(rng, true)
+	_floors_done = [_biome]
+	_read_layout()
+	Run.reset()
+	_player.call("revive")
+	$Player/Weapon.call("set_weapon", PISTOL)
+	$Player/Weapon.call("fill_magazine")
+	_player.set("_foe_owed", 0.0)
+	_play_floor_music()
+	$Hud.set_data_home(false)
+	_pause.set("run_seed", _run_seed)
+	$Hud.hide_summary()
+	_begin_floor(true, _enter_boss_room)
+
+## Starts one chosen floor. Saves nothing.
+func _on_menu_level(biome: String) -> void:
+	Run.begin_practice()
+	Sfx.cue(self, "ui-start", -5.0, 1.0, 0.0)
+	_menu.call("hide_menu")
+	_on_main_menu = false
+	_boss_test = false
+	_level_test = true
+	_in_lounge = true
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	$Hud.visible = true
+	_pause.call("set_allow_pause", true)
+	_pause.set("in_lounge", false)
+	_start_floor(true, biome if FoeData.FLOORS.has(biome) else "forge")
+
+func _enter_boss_room() -> void:
+	var boss: Vector2i = _layout.start_cell
+	for cell: Vector2i in _layout.cells:
+		if _kind_for(cell) == "boss":
+			boss = cell
+			break
+	_cell = boss
+	var from_dir := Vector2i(0, 1)
+	for dir in DOOR_DIRS:
+		if _has_room(boss + dir):
+			from_dir = dir
+			break
+	_enter_room(from_dir, false)
+
 func _on_menu_start() -> void:
 	if not Run.test_mode:
 		Run.end_test()
@@ -329,6 +406,9 @@ func _on_touch_changed(on: bool) -> void:
 
 func _on_pause_lounge() -> void:
 	if _on_main_menu or _in_lounge:
+		return
+	if _boss_test or _level_test:
+		_show_main_menu()
 		return
 	_enter_lounge()
 
@@ -379,7 +459,7 @@ func _build_lounge(from: String = "") -> void:
 		doors.append({"position": Hub.WINGS[wing].at, "dir": Hub.WINGS[wing].dir, "wing": wing})
 	_player.global_position = Hub.SPAWN
 	_fit_lounge(outline)
-	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "lounge", "hub")
+	var built: Dictionary = EnvRoom.build(self, outline, doors, 4, "factory", "plant")
 	for i in built.doors.size():
 		var item: Dictionary = built.doors[i]
 		item.open = 0.0
@@ -466,7 +546,7 @@ func _repaint() -> void:
 	var gun: Resource = $Player/Weapon.get("weapon")
 	$Hud.call("_on_weapon", str(gun.get("display_name")), gun.resource_path.get_file().get_basename())
 
-func _start_floor(load_first: bool = false) -> void:
+func _start_floor(load_first: bool = false, forced: String = "") -> void:
 	# Nothing from the armoury leaves the lounge.
 	_wear({})
 	_player.set("safe", false)
@@ -478,16 +558,19 @@ func _start_floor(load_first: bool = false) -> void:
 	Run.set_run_seed(_run_seed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed
-	_layout = FloorGeneratorScript.generate(rng)
+	_layout = FloorGeneratorScript.generate(rng, true)
 	var pick := RandomNumberGenerator.new()
 	pick.seed = _run_seed + 17
 	var biomes: Array[String] = _all_floors()
-	_biome = biomes[pick.randi_range(0, biomes.size() - 1)]
+	_biome = forced if forced != "" and biomes.has(forced) else biomes[pick.randi_range(0, biomes.size() - 1)]
+	if forced != "":
+		EnvPanels.use_biome(_biome)
 	_floors_done = [_biome]
 	_read_layout()
 	_player.set("_foe_owed", 0.0)
 	_play_floor_music()
-	Run.stats.begin(EnvBiome.title(_biome))
+	if not Run.practice:
+		Run.stats.begin(EnvBiome.title(_biome))
 	Run.note_held($Player/Weapon.weapon)
 	$Hud.set_data_home(false)
 	_pause.set("run_seed", _run_seed)
@@ -571,7 +654,7 @@ func _next_floor(load_first: bool = false) -> void:
 	_floors_done.append(_biome)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _run_seed + _floors_done.size() * 7919
-	_layout = FloorGeneratorScript.generate(rng)
+	_layout = FloorGeneratorScript.generate(rng, false)
 	_read_layout()
 	Run.stats.floor_name = EnvBiome.title(_biome)
 	_play_floor_music()
@@ -591,7 +674,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_wipe_content()
 	EnvRoom.clear(self)
 	_doors.clear()
-	_grace = 0.45
+	_grace = 1.0
 	var spec: Dictionary = _room_spec(_cell)
 	var built: Dictionary = Factory.build(self) if _lesson >= 0 else EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_blocked.assign(built.blocked)
@@ -605,8 +688,10 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 		_player.global_position = _middle
 	else:
 		var inward: Vector3 = -entry.outward
-		_player.global_position = entry.at + inward * 1.8
+		_player.global_position = entry.at + inward * 2.4
 		_player.global_position.y = 0.0
+	$Camera.call("_snap")
+	_player.set("safe", true)
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
 	if not _visited.has(_cell):
@@ -722,7 +807,7 @@ func _seed_for(cell: Vector2i) -> int:
 	return 1
 
 func _room_has_fight() -> bool:
-	if _cell == _layout.start_cell:
+	if _lesson >= 0:
 		return false
 	var kind: String = _kind_for(_cell)
 	return not kind in ["item", "shop", "cache", "curse", "challenge"]
@@ -871,6 +956,7 @@ func _spawn_boss() -> void:
 	adopt_enemy(enemy)
 	enemy.connect("health_changed", _on_boss_health)
 	$Hud.call("name_boss", enemy.get("title"))
+	_flash(str(enemy.get("title")).to_upper())
 	if not BossIntro.SHOWS.has(id):
 		Sfx.later(self, 0.3, "boss-intro", -3.0)
 	$Hud.call("set_boss", float(enemy.get("health")), float(enemy.get("max_health")))
@@ -1005,6 +1091,8 @@ func _physics_process(delta: float) -> void:
 	Run.stats.add("time", delta)
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
 	_grace = maxf(_grace - delta, 0.0)
+	if _grace <= 0.0 and not _in_lounge and bool(_player.get("safe")):
+		_player.set("safe", false)
 	if _locked and _enemies_down() and (_challenge == null or _challenge.call("step", delta)):
 		_locked = false
 		_cleared[_cell] = true
@@ -1920,6 +2008,10 @@ func _update_stands() -> void:
 			best = stand
 	var pressed: bool = Input.is_action_just_pressed("interact")
 	stand_in_reach = not best.is_empty()
+	for stand in _stands:
+		var shown: Node = stand.get("node")
+		if shown != null and is_instance_valid(shown) and shown.has_method("set_ready"):
+			shown.call("set_ready", stand == best and not bool(shown.get("sold")))
 	_touch.clear_offer()
 	_sync_reroll()
 	if str(best.get("kind", "")) != "merchant":
@@ -2148,7 +2240,13 @@ func on_item_taken(item: Dictionary) -> void:
 func _reveal(item: Dictionary) -> void:
 	if _in_lounge or _on_main_menu or _death_left >= 0.0 or item.get("data") == null:
 		return
-	Run.stats.add("weapons" if item.get("data") is WeaponData else "cybernetics")
+	var taken: Resource = item.get("data") as Resource
+	if taken is WeaponData:
+		Run.stats.add("weapons")
+	elif taken is ChipData and (taken as ChipData).part_slot != "":
+		Run.stats.add("body_mods")
+	else:
+		Run.stats.add("cybernetics")
 	if _layout != null:
 		_refresh_map()
 	_hush()
@@ -2350,6 +2448,8 @@ func _end_run(won: bool, extracted: bool = false) -> void:
 	var coin := Run.netcoin
 	if coin > 0:
 		title += "\nNETCOIN %s %d" % ["KEPT" if safe else "LOST", coin]
+	if Run.stats.active and float(Run.stats.run.get("shots", 0.0)) <= 0.0:
+		title += "\nNO SHOTS OR SWINGS"
 	$Hud.show_summary(title)
 	if not Run.stats.active:
 		return
@@ -2387,6 +2487,9 @@ func _fell_at() -> String:
 	return "" if kind == "combat" else kind.to_upper()
 
 func _show_ending() -> void:
+	if _boss_test or _level_test:
+		_show_main_menu()
+		return
 	if _ended.is_empty():
 		_pause.call("set_allow_pause", true)
 		_enter_lounge()
@@ -2396,18 +2499,48 @@ func _show_ending() -> void:
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
 	_archive.open_summary(_ended)
 
+var _again := false
+
+func _on_archive_again() -> void:
+	_again = true
+
 func _on_archive_closed() -> void:
 	_on_popup_closed()
+	if _again and not _ended.is_empty() and not _on_main_menu:
+		_again = false
+		_restart_run()
+		return
+	_again = false
 	if not _ended.is_empty() and not _on_main_menu:
 		_pause.call("set_allow_pause", true)
 		_enter_lounge()
+
+## Skip the lobby. After a death the next thing is another run.
+func _restart_run() -> void:
+	_ended = {}
+	_death_left = -1.0
+	_locked = false
+	_layout = null
+	_state.clear()
+	_drop_debris()
+	_cleared.clear()
+	_visited.clear()
+	_kinds.clear()
+	Run.reset()
+	_player.call("revive")
+	_wear({})
+	_player.set("foe_extra", 0.0)
+	_player.set("_foe_owed", 0.0)
+	$Hud.hide_summary()
+	_pause.call("set_allow_pause", true)
+	_start_floor(true)
 
 
 func _flash(text: String) -> void:
 	_prompt_left = 1.4
 	$Hud.show_prompt(text)
 
-func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}, needs_interact: bool = false) -> void:
+func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}, needs_interact: bool = false) -> Area3D:
 	var pickup: Area3D = PickupScript.new() as Area3D
 	pickup.call("setup", kind, amount, needs_interact, item)
 	add_child(pickup)
@@ -2418,6 +2551,7 @@ func _spawn_pickup(at: Vector3, kind: String, amount: int, item: Dictionary = {}
 		Sfx.cue(self, "drop-rare" if rare else "drop", -8.0 if rare else -10.0, 1.0, 0.05, 0.25)
 	if kind in ["key", "container", "module"]:
 		_flash({"module": "HEALTH MODULE", "container": "HEART CONTAINER"}.get(kind, kind.to_upper()))
+	return pickup
 
 ## Flyers can die over a hole or a counter. Their drops land beside it, where the player can reach them.
 ## Searches outward for the nearest open floor, leaning toward the player.
@@ -2547,13 +2681,14 @@ const LESSONS: Array[Dictionary] = [
 	{"title": "SHOOT", "text": "Aim with the mouse or right stick and shoot down the training drone.", "touch": "Drag on the right side of the screen to aim and fire. Shoot down the training drone.", "action": "shoot", "goal": "dummy"},
 	{"title": "DODGE", "text": "Dodge to dash straight through attacks. Your dodge comes back after a few seconds.", "touch": "Tap DODGE to dash straight through attacks. Your dodge comes back after a few seconds.", "action": "dodge", "goal": "dodge"},
 	{"title": "RELOAD", "text": "Guns reload by themselves when empty. Reload now to top up early.", "touch": "Guns reload by themselves when empty. Tap RELOAD to top up early.", "action": "reload", "goal": "reload"},
-	{"title": "PULSE", "text": "Your pulse blasts every enemy close to you, then recharges. Get between the drones and fire it.", "touch": "Your pulse blasts every enemy close to you, then recharges. Get between the drones and tap PULSE.", "action": "ability", "goal": "pulse"},
+	{"title": "BURST", "text": "Burst is your ability. It blasts every enemy close to you, then recharges. Cybernetics can change Burst into something else. Get between the drones and fire it.", "touch": "Burst is your ability. It blasts every enemy close to you, then recharges. Cybernetics can change Burst. Get between the drones and tap BURST.", "action": "ability", "goal": "pulse"},
+	{"title": "OTHER BURSTS", "text": "Pick up Beam Cast. The Burst icon changes, and Burst becomes a laser in the direction you aim. Aim at the drone and fire.", "touch": "Pick up Beam Cast. The Burst icon changes. Aim at the drone and tap BURST.", "action": "interact", "goal": "burst"},
 	{"title": "HEARTS AND SHIELD", "text": "Hits cost hearts. Lose them all and the run is over. A shield blocks one hit. Pick up the heart to heal.", "action": "", "goal": "heart"},
 	{"title": "SCRAP AND KEYS", "text": "Scrap buys gear and healing in shops. A key opens a locked room. Pick up both.", "action": "", "goal": "loot"},
 	{"title": "BREAKABLES", "text": "Crates can drop loot. Red barrels explode, so keep your distance. Break something.", "action": "shoot", "goal": "break"},
-	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons or body parts. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
+	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons or body mods. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
 	{"title": "FIGHT", "text": "Entering a room with enemies locks the doors until they are all destroyed. Clear the room.", "action": "", "goal": "fight"},
-	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data for body parts. Challenge rooms pay Netcoin for weapons. Take both, then escape to keep them.", "action": "", "goal": "coins"},
+	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data for body mods. Challenge rooms pay Netcoin for weapons. Take both, then escape to keep them.", "action": "", "goal": "coins"},
 	{"title": "PORTALS", "text": "After a boss, the green portal takes you home with your Data and Netcoin. The cyan one leads to the next floor. Step into the green portal.", "action": "", "goal": "portal"},
 ]
 var _tutorial: CanvasLayer
@@ -2754,6 +2889,11 @@ func _begin_lesson(goal: String) -> void:
 			_lesson_count = 0
 			gun.set("ammo", 2)
 			gun.emit_signal("ammo_changed", 2, gun.call("_capacity"))
+		"burst":
+			var form: Resource = load("res://data/cybernetics/beam_cast.tres")
+			_spawn_pickup(_lesson_spot(Vector3(2.2, 0, 0.4), 3.2), "item", 1, {"kind": "cybernetic", "display_name": "Beam Cast", "description": str(form.get("description")), "data": form}, true)
+			_lesson_bits.append(_content.back())
+			_dummy(_lesson_spot(Vector3(-3.0, 0, -1.5), 4.0), 999.0)
 		"pulse":
 			_lesson_mark = _lesson_spot(Vector3(-3.5, 0, 0.5), 3.5)
 			_lesson_bits.append(_mark(_lesson_mark, Color(0.2, 0.95, 1.0), 0.9))
@@ -2846,6 +2986,23 @@ func _tick_tutorial(delta: float) -> void:
 			rest = 0.8
 		"reload":
 			done = _lesson_count == 1
+		"burst":
+			var taken: bool = _lesson_bits.all(func(n: Variant) -> bool: return not is_instance_valid(n) or bool(n.get("taken")))
+			var hit := false
+			for foe in _lesson_foes:
+				if is_instance_valid(foe) and float(foe.get("health")) < 999.0:
+					hit = true
+			if taken and hit:
+				for foe in _lesson_foes:
+					if is_instance_valid(foe) and float(foe.get("health")) > 0.0:
+						foe.call("take_damage", 9999.0, Vector2.RIGHT, 0.0)
+				done = true
+			elif taken and not bool(_player.get("ability_ready")) and _lesson_wait > 0.7:
+				_flash("AIM AT THE DRONE")
+				_ready_pulse()
+			elif taken and bool(_player.get("ability_ready")):
+				pass
+			rest = 0.9
 		"pulse":
 			if not bool(_player.get("ability_ready")):
 				for foe in _lesson_foes:
@@ -2933,7 +3090,7 @@ func _mark(at: Vector3, colour: Color, size: float) -> Node3D:
 	beat.tween_property(ring, "scale", Vector3(1, 0.3, 1), 0.5).set_trans(Tween.TRANS_SINE)
 	return ring
 
-## The same pair of pedestals an item room has: one weapon and one body part.
+## The same pair of pedestals an item room has: one weapon and one body mod.
 func _lesson_items() -> void:
 	var choices: Array = []
 	for want: String in ["res://data/weapons/shotgun.tres", "res://data/parts/bulwark_plating.tres"]:

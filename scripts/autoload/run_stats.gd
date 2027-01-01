@@ -5,7 +5,7 @@ extends RefCounted
 const PATH := "user://stats.cfg"
 const COUNTS: Array[String] = [
 	"runs", "wins", "deaths", "extracts", "data", "netcoin", "time", "kills", "elites", "bosses", "rooms", "visited", "clean",
-	"scrap", "spent", "weapons", "cybernetics", "props", "shots", "dodges", "pulses", "damage",
+	"scrap", "spent", "weapons", "cybernetics", "body_mods", "props", "shots", "dodges", "pulses", "damage",
 ]
 const RECORDS: Array[String] = ["best_kills", "best_rooms", "best_scrap", "fastest_win"]
 
@@ -67,7 +67,7 @@ func finish(outcome: String = "") -> void:
 	save()
 
 func save() -> void:
-	if Run.test_mode:
+	if Run.test_mode or Run.practice:
 		return
 	var cfg := ConfigFile.new()
 	for key in total:

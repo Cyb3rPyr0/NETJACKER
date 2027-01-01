@@ -103,6 +103,8 @@ static func info(kind: String) -> Dictionary:
 
 ## A model of one of the later floors, in that floor's colours.
 static func later(stem: String) -> Node3D:
+	if stem.begins_with("plant-"):
+		return preload("res://scripts/render/env/plant_kit.gd").prop(stem)
 	var model: Node3D = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % stem).instantiate() as Node3D
 	var floor_id: String = Later.floor_of(stem)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -115,7 +117,20 @@ static func later(stem: String) -> Node3D:
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, false, floor_id))
 	preload("res://scripts/render/env/env_mover.gd").attach(model)
+	if stem == "casino-wheel":
+		_wheel_face(model)
 	return model
+
+
+## Swap the broken prize face for a roulette wheel. The stand and pointer stay.
+static func _wheel_face(model: Node3D) -> void:
+	var roll := model.find_child("roll", true, false) as MeshInstance3D
+	if roll == null:
+		return
+	var paint := roll.get_surface_override_material(0)
+	roll.mesh = preload("res://scripts/render/env/casino_wheel_mesh.gd").mesh()
+	if paint != null:
+		roll.set_surface_override_material(0, paint)
 
 static func build(kind: String) -> Node3D:
 	if Later.PROPS.has(kind):

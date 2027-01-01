@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "servo_legs"
-display_name = "Servo Legs"
+display_name = "Stride Driver"
 description = "Walk faster. Dodge refreshes slower."
 speed_multiplier = 1.18
 dodge_refresh_multiplier = 1.35

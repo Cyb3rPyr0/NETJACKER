@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Sawed-off"
+description = "One wide blast. Tiny range."
+brief = true
+damage = 0.85
+pellets = 8
+spread_degrees = 32.0
+magazine_size = 2
+chamber_bonus = 0
+fire_interval = 0.7
+reload_time = 1.6
+bullet_speed = 760.0
+bullet_range = 240.0
+knockback = 140.0

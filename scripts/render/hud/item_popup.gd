@@ -119,7 +119,7 @@ func open(item: Dictionary) -> void:
 	else:
 		_tag.text = "CYBERNETIC INSTALLED"
 		if data is ChipData and (data as ChipData).part_slot != "":
-			_tag.text = "%s PART INSTALLED" % (data as ChipData).part_slot.to_upper()
+			_tag.text = "BODY MOD INSTALLED"
 		if _text.text == "":
 			_text.text = str(data.get("description"))
 	_stats.add_theme_color_override("font_color", _accent)
@@ -134,7 +134,7 @@ func open_data(amount: int, first := true) -> void:
 	_view.show_pickup("data")
 	_tag.text = "NEW CURRENCY FOUND" if first else "DATA ACQUIRED"
 	_title.text = "%d DATA" % amount
-	_text.text = "Spend Data in the workshop to buy body parts.\nTake the workshop portal to keep it. This ends your current run."
+	_text.text = "Spend Data in the workshop to buy body mods.\nTake the workshop portal to keep it. This ends your current run."
 	_stats.text = "DYING BEFORE YOU RETURN TO THE WORKSHOP LOSES IT"
 	_stats.add_theme_color_override("font_color", Art.PINK)
 	_begin()

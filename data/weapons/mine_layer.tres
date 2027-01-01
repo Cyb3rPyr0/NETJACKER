@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Mine Layer"
+description = "Each shot drops a mine that waits for an enemy."
+brief = true
+damage = 2.6
+magazine_size = 5
+chamber_bonus = 0
+fire_interval = 0.5
+reload_time = 1.8
+bullet_speed = 400.0
+bullet_range = 280.0
+knockback = 80.0

@@ -1,19 +1,19 @@
 extends RefCounted
-## The firing range west of the hideout. Built like the hideout and never dealt as a floor.
+## The loadout bay west of the workshop. Built like the assembly plant and never dealt as a floor.
 
 const TONES: Dictionary = {
-	"white": "9c988f", "grey": "55585e", "steel": "737880", "dark": "30333a", "black": "15161a",
-	"red": "a8342c", "yellow": "c49a28", "orange": "c8642a", "teal": "2c7c88", "iron": "4c4e54",
-	"stone": "3a3a40", "sewage": "4c5a38", "brass": "b88a3a", "chrome": "aab0b8",
-	"glow_cyan": "35d6ff", "glow_green": "5cf07a", "glow_red": "ff4030", "glow_amber": "ff9a30", "screen": "1a2a34",
+	"white": "d5dde0", "grey": "7d868c", "steel": "8e99a2", "dark": "2c343c", "black": "14181c",
+	"teal": "2f7c78", "red": "a33a32", "green": "3d7a48", "yellow": "c4a034", "blue": "2f4e78", "orange": "c06a2a",
+	"iron": "555c62", "stone": "6e6a62", "sewage": "2c4024", "brass": "9a7a3a", "chrome": "c0c8d0",
+	"glow_cyan": "35d6ff", "glow_green": "5cf0c8", "glow_red": "ff4030", "glow_amber": "ffb040", "screen": "1a5f86",
 }
-const LAMP: Array = [Color("ffd8a8"), Color(1.0, 0.82, 0.64)]
-const MOOD: Dictionary = {"baked": Vector3(1.0, 0.98, 0.98), "edge": 0.2, "ambient": [Color(0.3, 0.29, 0.32), 0.7],
-	"key": [Color(1.0, 0.95, 0.9), 0.55], "shade": 1.0, "fill": [Color(1.0, 0.85, 0.7), 1.8], "lamps": 0.9, "bloom": 0.4}
+const LAMP: Array = [Color("d8f4ff"), Color(0.72, 0.88, 1.0)]
+const MOOD: Dictionary = {"baked": Vector3(0.84, 0.86, 0.92), "edge": 0.3, "ambient": [Color(0.28, 0.32, 0.4), 0.7],
+	"key": [Color(0.92, 0.95, 1.0), 0.5], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 1.2], "lamps": 1.1, "bloom": 0.45}
 const LOOK: Dictionary = {
 	"walk": {"half": 1.2}, "base": [], "zones": {},
-	"chase": "glow_red", "wear": 0.16, "wall_light": 0.62, "lamp_off": "grey", "clean": false,
-	"gain": 0.85, "lane": 0.0,
+	"chase": "glow_cyan", "wear": 0.08, "wall_light": 0.65, "lamp_off": "grey", "clean": false,
+	"gain": 0.9, "lane": 0.0,
 	"painting": Rect2(-14.0, -9.0, 28.0, 18.0),
 }
 

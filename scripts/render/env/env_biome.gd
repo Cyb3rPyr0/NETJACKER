@@ -488,13 +488,17 @@ static func _panel_paint(root: Node3D) -> void:
 static func _place(root: Node3D, kind: String, at: Vector3, yaw: float, size: Vector3, solid: Array[Dictionary], biome: String) -> void:
 	if Props.Later.FITTINGS.has(kind):
 		var piece: Node3D = Props.later(kind)
-		var full: Vector3 = Props.Later.FITTINGS[kind] * 1.15
-		piece.scale = Vector3.ONE * 1.15
+		var grow: float = 1.0 if kind.begins_with("plant-") else 1.15
+		var full: Vector3 = Props.Later.FITTINGS[kind] * grow
+		piece.scale = Vector3.ONE * grow
 		piece.position = at
 		piece.rotation.y = deg_to_rad(yaw)
 		root.add_child(piece)
 		fittings.append({"kind": kind, "at": Vector2(at.x, at.z), "turn": deg_to_rad(yaw), "size": Vector2(full.x, full.z)})
-		EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
+		var block: StaticBody3D = EnvWalls.box(root, at + Vector3.UP * full.y * 0.5, full, deg_to_rad(yaw))
+		if kind == "casino-wheel":
+			block.set_script(load("res://scripts/render/env/casino_wheel.gd"))
+			block.call("bind", piece)
 		solid.append({"at": at, "radius": maxf(full.x, full.z) * 0.45})
 		return
 	var packed: PackedScene = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/props/%s.glb" % MODELS[kind])

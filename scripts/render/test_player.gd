@@ -70,6 +70,9 @@ var _rush_left: float = 0.0
 var _dodge_refresh_mult: float = 1.0
 var _pulse_chip_mult: float = 1.0
 var _chain_pulse: bool = false
+var _burst_form: String = ""
+var _duration_mult: float = 1.0
+var _burst_safe_left: float = 0.0
 var dodge_charges: int = DODGE_COUNT
 var dodge_max: int = DODGE_COUNT
 var invulnerable: bool = false
@@ -90,6 +93,12 @@ var _ability_charge: float = PULSE_COOLDOWN
 var _cooldown_mult: float = 1.0
 var _radius_mult: float = 1.0
 var _damage_mult: float = 1.0
+## Ability multipliers from cybernetics alone, so a replaced body part can be taken back off.
+var _cyber_cooldown: float = 1.0
+var _cyber_radius: float = 1.0
+var _cyber_damage: float = 1.0
+## Body parts that have already given their heart or shield this run.
+var _part_gifts: Dictionary = {}
 
 var _move_velocity: Vector2 = Vector2.ZERO
 var _knockback: Vector2 = Vector2.ZERO
@@ -141,6 +150,8 @@ func _physics_process(delta: float) -> void:
 		_try_dodge(input_dir)
 	if Input.is_action_just_pressed("ability"):
 		_try_pulse()
+	if _burst_safe_left > 0.0:
+		_burst_safe_left -= delta
 
 	if hit_invulnerable:
 		_hit_invuln_left -= delta
@@ -229,7 +240,7 @@ var foe_extra: float = 0.0
 var _foe_owed: float = 0.0
 
 func foe_hit(amount: int) -> int:
-	if foe_extra <= 0.0 or dead or safe or invulnerable or hit_invulnerable or shielded or amount <= 0:
+	if foe_extra <= 0.0 or dead or safe or invulnerable or hit_invulnerable or _burst_safe_left > 0.0 or shielded or amount <= 0:
 		return amount
 	_foe_owed += foe_extra
 	var more: int = floori(_foe_owed)
@@ -237,7 +248,7 @@ func foe_hit(amount: int) -> int:
 	return amount + more
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
-	if dead or safe or invulnerable or hit_invulnerable or amount <= 0:
+	if dead or safe or invulnerable or hit_invulnerable or _burst_safe_left > 0.0 or amount <= 0:
 		return
 	if shielded:
 		shielded = false
@@ -369,6 +380,9 @@ func revive() -> void:
 	_dodge_refresh_mult = 1.0
 	_pulse_chip_mult = 1.0
 	_chain_pulse = false
+	_burst_form = ""
+	_duration_mult = 1.0
+	_burst_safe_left = 0.0
 	dead = false
 	invulnerable = false
 	hit_invulnerable = false
@@ -393,6 +407,10 @@ func revive() -> void:
 	_cooldown_mult = 1.0
 	_radius_mult = 1.0
 	_damage_mult = 1.0
+	_cyber_cooldown = 1.0
+	_cyber_radius = 1.0
+	_cyber_damage = 1.0
+	_part_gifts = {}
 	ability_ready = true
 	_ability_charge = PULSE_COOLDOWN
 	_paint_body(Color.WHITE)
@@ -441,47 +459,76 @@ func remove_oil() -> void:
 func equip_chip(data: Resource) -> void:
 	if data == null or Run.has_chip(str(data.get("id"))):
 		return
-	_speed_mult *= float(data.get("speed_multiplier"))
-	_dodge_refresh_mult *= float(data.get("dodge_refresh_multiplier"))
-	gun_damage_mult *= float(data.get("gun_damage_multiplier"))
-	fire_interval_mult *= float(data.get("fire_interval_multiplier"))
-	if bool(data.get("homing")):
-		homing_shots = true
-	if bool(data.get("pierce")):
-		pierce_shots = true
-	shop_discount = maxf(shop_discount, float(data.get("shop_discount")))
-	var bonus: int = int(data.get("dodge_bonus"))
-	if bonus > 0:
-		dodge_max += bonus
-		dodge_charges += bonus
-		dodge_charges_changed.emit(dodge_charges)
-	magazine_delta += int(data.get("magazine_delta"))
-	_pulse_chip_mult *= float(data.get("pulse_cooldown_multiplier"))
-	var heal_every: int = int(data.get("kill_heal_every"))
-	if heal_every > 0:
-		kill_heal_every = heal_every if kill_heal_every <= 0 else mini(kill_heal_every, heal_every)
-	Run.add_chip(data)
 	var slot: String = str(data.get("part_slot"))
 	if slot != "":
-		var id: String = str(data.get("id"))
-		var effects: Dictionary = Parts.info(slot, id).get("effects", {})
-		for key: String in effects:
-			# Melee bonuses from several parts add up.
-			if key == "melee" and parts.has(key):
-				parts[key] = float(parts[key]) * float(effects[key])
-			else:
-				parts[key] = effects[key]
-		_damage_mult *= float(effects.get("pulse", 1.0))
-		_read_parts()
-		_body.fit_part(slot, id)
+		for owned: Resource in Run.chips.duplicate():
+			if owned != null and str(owned.get("part_slot")) == slot:
+				Run.drop_chip(owned)
+	Run.add_chip(data)
+	_rebuild_chips()
+	if slot != "":
 		Sfx.cue(self, "install", -6.0)
-		if effects.has("heart"):
+		var effects: Dictionary = Parts.info(slot, str(data.get("id"))).get("effects", {})
+		var gift: String = str(data.get("id"))
+		if effects.has("heart") and not _part_gifts.has(gift):
+			_part_gifts[gift] = true
 			add_heart_container()
 		if effects.has("floor_shield"):
 			grant_shield()
 	var weapon: Node = get_node_or_null("Weapon")
 	if weapon != null and weapon.has_method("refresh_ammo_cap"):
 		weapon.call("refresh_ammo_cap")
+
+
+## Chip bonuses come only from the chips still held. One body part per slot.
+func _rebuild_chips() -> void:
+	_speed_mult = 1.0
+	_dodge_refresh_mult = 1.0
+	gun_damage_mult = 1.0
+	fire_interval_mult = 1.0
+	homing_shots = false
+	pierce_shots = false
+	shop_discount = 0.0
+	magazine_delta = 0
+	_pulse_chip_mult = 1.0
+	kill_heal_every = 0
+	var bonus := 0
+	parts = {}
+	var pulse := 1.0
+	for chip: Resource in Run.chips:
+		if chip == null:
+			continue
+		_speed_mult *= float(chip.get("speed_multiplier"))
+		_dodge_refresh_mult *= float(chip.get("dodge_refresh_multiplier"))
+		gun_damage_mult *= float(chip.get("gun_damage_multiplier"))
+		fire_interval_mult *= float(chip.get("fire_interval_multiplier"))
+		homing_shots = homing_shots or bool(chip.get("homing"))
+		pierce_shots = pierce_shots or bool(chip.get("pierce"))
+		shop_discount = maxf(shop_discount, float(chip.get("shop_discount")))
+		bonus += int(chip.get("dodge_bonus"))
+		magazine_delta += int(chip.get("magazine_delta"))
+		_pulse_chip_mult *= float(chip.get("pulse_cooldown_multiplier"))
+		var heal_every: int = int(chip.get("kill_heal_every"))
+		if heal_every > 0:
+			kill_heal_every = heal_every if kill_heal_every <= 0 else mini(kill_heal_every, heal_every)
+		var slot: String = str(chip.get("part_slot"))
+		if slot == "":
+			continue
+		var effects: Dictionary = Parts.info(slot, str(chip.get("id"))).get("effects", {})
+		for key: String in effects:
+			parts[key] = effects[key]
+		pulse *= float(effects.get("pulse", 1.0))
+	var grown: int = DODGE_COUNT + bonus
+	if grown > dodge_max:
+		dodge_charges += grown - dodge_max
+	dodge_max = grown
+	dodge_charges = mini(dodge_charges, dodge_max)
+	dodge_charges_changed.emit(dodge_charges)
+	_damage_mult = maxf(_cyber_damage * pulse, 0.25)
+	_read_parts()
+	var worn: Dictionary = Parts.worn(Run.chips)
+	for slot: String in Parts.SLOTS:
+		_body.fit_part(slot, str(worn.get(slot, "")))
 
 
 func _read_parts() -> void:
@@ -547,12 +594,18 @@ func equip_cybernetic(data: Resource) -> void:
 		return
 	if bool(data.get("chain_pulse")):
 		_chain_pulse = true
-	_cooldown_mult *= float(data.get("ability_cooldown_multiplier"))
-	_radius_mult *= float(data.get("ability_radius_multiplier"))
-	_damage_mult *= float(data.get("ability_damage_multiplier"))
-	_cooldown_mult = maxf(_cooldown_mult, 0.15)
-	_radius_mult = maxf(_radius_mult, 0.25)
-	_damage_mult = maxf(_damage_mult, 0.25)
+	var form: String = str(data.get("ability_form"))
+	if form != "" and form != "<null>":
+		_burst_form = form
+	_cyber_cooldown = maxf(_cyber_cooldown * float(data.get("ability_cooldown_multiplier")), 0.15)
+	_cyber_radius = maxf(_cyber_radius * float(data.get("ability_radius_multiplier")), 0.25)
+	_cyber_damage = maxf(_cyber_damage * float(data.get("ability_damage_multiplier")), 0.25)
+	var lasting: Variant = data.get("ability_duration_multiplier")
+	if lasting != null:
+		_duration_mult = maxf(_duration_mult * float(lasting), 0.25)
+	_cooldown_mult = _cyber_cooldown
+	_radius_mult = _cyber_radius
+	_rebuild_chips()
 	if ability_ready:
 		_ability_charge = _ability_cooldown()
 
@@ -580,13 +633,35 @@ func _try_pulse() -> void:
 	Run.stats.add("pulses")
 	Sfx.cue(self, "pulse", -3.0)
 	_ability_charge = 0.0
-	var pulse: Node3D = PulseScript.new() as Node3D
-	get_parent().add_child(pulse)
-	pulse.global_position = global_position
-	pulse.call("execute", {
-		"damage": PULSE_DAMAGE * _damage_mult,
-		"radius": Scale.metres(PULSE_RADIUS * _radius_mult),
-		"knockback": PULSE_KNOCKBACK,
-		"chain": _chain_pulse,
-	})
+	var power: float = PULSE_DAMAGE * _damage_mult
+	var reach: float = Scale.metres(PULSE_RADIUS * _radius_mult)
+	if _burst_form == "ghost":
+		_burst_safe_left = 1.4 * _duration_mult
+		Sfx.cue(self, "shield-up", -4.0, 1.0, 0.0, 0.3)
+	elif _burst_form in ["laser", "freeze", "pull", "mine"]:
+		var burst: Node3D = load("res://scripts/render/test_burst.gd").new() as Node3D
+		get_parent().add_child(burst)
+		burst.global_position = global_position
+		var span: float = 0.45
+		if _burst_form == "freeze":
+			span = 1.6
+		elif _burst_form == "mine":
+			span = 1.1
+		burst.call("execute", {
+			"form": _burst_form,
+			"damage": power,
+			"radius": reach,
+			"duration": span * _duration_mult,
+			"aim": aim_direction,
+		})
+	else:
+		var pulse: Node3D = PulseScript.new() as Node3D
+		get_parent().add_child(pulse)
+		pulse.global_position = global_position
+		pulse.call("execute", {
+			"damage": power,
+			"radius": reach,
+			"knockback": PULSE_KNOCKBACK,
+			"chain": _chain_pulse,
+		})
 	ability_changed.emit(0.0, false)

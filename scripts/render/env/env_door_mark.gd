@@ -14,6 +14,7 @@ const STYLES: Dictionary = {
 	"station": [6, "50b8ff", "ffae40", "5c6066", "121316"],
 	"dojo": [7, "fff0d8", "ffb830", "e8b8a0", "1a0c0a"],
 	"market": [8, "ff3aa8", "30d8ff", "2c2e3a", "120c1a"],
+	"plant": [2, "35d6ff", "e8fbff", "1a4a62", "061018"],
 }
 const FALLBACK: Array = [6, "eef6ff", "eef6ff", "50545c", "101014"]
 ## Floor height of the arrows, clear of tiles and inlays.

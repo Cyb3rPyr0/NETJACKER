@@ -22,18 +22,18 @@ const LOCKED_CHANCE: float = 0.6
 
 
 ## Returns a generated FloorLayout. Uses `rng` so a seeded run rebuilds the same floor.
-static func generate(rng: RandomNumberGenerator) -> Resource:
+static func generate(rng: RandomNumberGenerator, first_floor: bool = true) -> Resource:
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
 	for _attempt: int in MAX_ATTEMPTS:
-		var layout: Resource = _try_generate(rng)
+		var layout: Resource = _try_generate(rng, first_floor)
 		if layout != null:
 			return layout
 	return _fallback(rng)
 
 
-static func _try_generate(rng: RandomNumberGenerator) -> Resource:
+static func _try_generate(rng: RandomNumberGenerator, first_floor: bool) -> Resource:
 	var target: int = rng.randi_range(MIN_ROOMS, MAX_ROOMS)
 	var start: Vector2i = Vector2i.ZERO
 	var cells: Array[Vector2i] = [start]
@@ -104,7 +104,7 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 	layout.set("room_kinds", kinds)
 	layout.set("room_seeds", seeds)
 	layout.set("room_shapes", shapes)
-	_assign_specials(rng, layout, start, occupied)
+	_assign_specials(rng, layout, start, occupied, first_floor)
 	_give_own_shapes(layout)
 	return layout
 
@@ -112,7 +112,7 @@ static func _try_generate(rng: RandomNumberGenerator) -> Resource:
 ## Turns spare combat rooms into locked rooms (kind "cache"), a miniboss or a cursed room, then adds the challenge room.
 ## The only shop is the one in front of the boss.
 ## At least one ordinary fight stays when the floor has room for it.
-static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary) -> void:
+static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start: Vector2i, occupied: Dictionary, first_floor: bool = true) -> void:
 	var cells: Array = layout.get("cells")
 	var kinds: Array = layout.get("room_kinds")
 	var combat: Array[int] = []
@@ -128,8 +128,11 @@ static func _assign_specials(rng: RandomNumberGenerator, layout: Resource, start
 			kinds[locked] = "cache"
 			combat.erase(locked)
 			dead.erase(locked)
-	if combat.size() >= 2:
-		var mini_at: int = combat[rng.randi_range(0, combat.size() - 1)]
+	var mini_pool: Array[int] = combat.duplicate()
+	if first_floor:
+		mini_pool = mini_pool.filter(func(index: int) -> bool: return _steps(start, cells[index], occupied) > 3)
+	if combat.size() >= 2 and not mini_pool.is_empty():
+		var mini_at: int = mini_pool[rng.randi_range(0, mini_pool.size() - 1)]
 		kinds[mini_at] = "miniboss"
 		combat.erase(mini_at)
 		dead.erase(mini_at)
@@ -242,6 +245,22 @@ static func _pick_shape(rng: RandomNumberGenerator, is_start: bool, open: Array[
 	if fresh.is_empty():
 		fresh = options
 	return fresh[rng.randi_range(0, fresh.size() - 1)]
+
+
+## Door steps from `start` to `goal`. -1 when there is no path.
+static func _steps(start: Vector2i, goal: Vector2i, occupied: Dictionary) -> int:
+	var seen: Dictionary = {start: 0}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		if cell == goal:
+			return int(seen[cell])
+		for next: Vector2i in _neighbors(cell, occupied):
+			if seen.has(next):
+				continue
+			seen[next] = int(seen[cell]) + 1
+			queue.append(next)
+	return -1
 
 
 static func _degree(cell: Vector2i, occupied: Dictionary) -> int:

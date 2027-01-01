@@ -1,40 +1,40 @@
 extends "res://scripts/render/test_hub.gd"
-## The two rooms off the hideout: the archive of finished runs and the armoury's firing range.
-## Each floor is painted to match in assets/textures/<room>-floor.webp.
+## The two rooms off the workshop: the archive of finished runs and the armoury's firing range.
+## Walls and floors follow the assembly plant. Stations, dummies and record pads stay usable.
 
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Hologram := preload("res://scripts/render/robot/hologram.gd")
 const Dummy := preload("res://scripts/render/training_dummy.gd")
 
-const VIOLET := Color(0.68, 0.45, 1.0)
-const EMBER := Color(1.0, 0.55, 0.2)
+const CYAN := Color(0.35, 0.85, 1.0)
+const AMBER := Color(1.0, 0.7, 0.3)
 const ROOMS: Dictionary = {
 	"archive": {
-		"title": "ARCHIVE", "prompt": "USE THE TERMINAL TO BROWSE YOUR RUNS", "light": VIOLET,
+		"title": "ARCHIVE", "prompt": "USE THE TERMINAL TO BROWSE YOUR RUNS", "light": CYAN,
 		"outline": [Vector2(-11, -5), Vector2(-8, -8), Vector2(8, -8), Vector2(11, -5), Vector2(11, 5), Vector2(8, 8), Vector2(-8, 8), Vector2(-11, 5)],
 		"door": Vector2(-11, 1.5), "dir": Vector2i(-1, 0),
-		"solid": {"pad": Vector2(2.1, 2.1), "terminal": Vector2(3.0, 1.4), "core": Vector2(2.2, 2.2), "stack": Vector2(2.6, 0.9),
-			"pylon": Vector2(0.7, 0.7), "bench": Vector2(2.4, 0.7), "crates": Vector2(1.7, 1.0), "desk": Vector2(2.2, 1.0)},
-		"decor": [["core", 7.2, 3.6, 0.0], ["stack", -5.6, -7.45, 0.0], ["stack", 5.6, -7.45, 0.0], ["desk", 10.3, -0.6, -90.0],
-			["stack", 10.45, -3.4, -90.0], ["crates", -9.0, -5.6, 45.0], ["pylon", -10.4, -0.4, 0.0], ["pylon", -10.4, 3.4, 0.0],
-			["bench", -4.5, 6.6, 180.0], ["bench", 2.5, 6.9, 180.0], ["crates", -7.6, 6.6, -20.0], ["pylon", 8.9, -5.6, 0.0],
-			["pylon", 4.6, 7.2, 0.0]],
-		"glows": {"core": [VIOLET, 2.0, 7.0], "stack": [COOL, 0.7, 3.5], "desk": [COOL, 1.2, 4.0], "pylon": [COOL, 0.8, 3.0]},
+		"solid": {"pad": Vector2(2.1, 2.1), "terminal": Vector2(3.0, 1.4)},
+		"decor": [["plant-rack", -5.6, -7.35, 0.0], ["plant-rack2", -2.4, -7.35, 0.0], ["plant-console", 1.2, -7.35, 0.0],
+			["plant-rack", 4.6, -7.35, 0.0], ["plant-console", 10.2, -1.0, -90.0], ["plant-tank", 10.15, -4.6, -90.0],
+			["plant-crates", -8.8, -5.4, 20.0], ["plant-lamp", -9.6, -1.6, 90.0], ["plant-lamp", -9.6, 4.4, 90.0],
+			["plant-bench", -4.4, 6.85, 180.0], ["plant-bench", 2.4, 6.85, 180.0], ["plant-bins", -7.6, 6.5, -15.0],
+			["plant-coil", 8.8, 6.6, 0.0], ["plant-lamp", 8.6, -6.4, 0.0], ["plant-barrier", 6.4, 3.8, 90.0]],
+		"glows": {"plant-rack": [CYAN, 1.2, 4.0], "plant-rack2": [CYAN, 1.2, 4.0], "plant-console": [CYAN, 1.4, 4.5],
+			"plant-tank": [CYAN, 1.1, 4.0], "plant-lamp": [Color(0.75, 0.9, 1.0), 1.8, 5.0], "plant-bench": [CYAN, 1.0, 3.5]},
 	},
 	"armoury": {
-		"title": "ARMOURY", "prompt": "PICK A LOADOUT AND TRY IT ON THE DUMMIES", "light": EMBER,
+		"title": "ARMOURY", "prompt": "PICK A LOADOUT AND TRY IT ON THE DUMMIES", "light": AMBER,
 		"outline": [Vector2(-14, -7), Vector2(-12, -9), Vector2(12, -9), Vector2(14, -7), Vector2(14, 7), Vector2(12, 9), Vector2(-12, 9), Vector2(-14, 7)],
 		"door": Vector2(14, 3), "dir": Vector2i(1, 0),
-		"solid": {"station": Vector2(4.4, 1.5), "cabinet": Vector2(3.0, 0.9), "modrack": Vector2(2.6, 1.0), "ammo": Vector2(1.9, 1.1),
-			"barrier": Vector2(2.6, 0.6), "board": Vector2(3.2, 0.6), "target": Vector2(1.3, 0.6), "backstop": Vector2(4.0, 1.0),
-			"flood": Vector2(0.6, 0.6), "cells": Vector2(1.6, 0.9)},
-		"decor": [["cabinet", -8.5, -8.45, 0.0], ["cabinet", -5.2, -8.45, 0.0], ["board", 1.2, -8.4, 0.0], ["modrack", 5.4, -8.4, 0.0],
-			["backstop", -13.4, -4.2, 90.0], ["backstop", -13.4, 0.0, 90.0], ["backstop", -13.4, 4.2, 90.0],
-			["target", -1.6, -8.4, 0.0], ["cells", 12.6, -6.6, -45.0], ["ammo", -11.0, 7.9, 10.0], ["ammo", -0.4, 8.2, 0.0],
-			["ammo", 9.0, 8.1, -8.0], ["ammo", -2.4, -6.6, -12.0], ["cells", -7.4, 7.0, 0.0], ["target", -7.2, -6.9, 20.0], ["barrier", 4.5, -5.6, 90.0], ["barrier", 4.5, 6.4, 90.0], ["flood", -3.0, 8.4, 180.0],
-			["flood", 6.2, 8.4, 180.0], ["cells", 11.6, 7.6, 135.0]],
-		"glows": {"cabinet": [EMBER, 1.0, 3.5], "modrack": [COOL, 1.2, 4.0], "board": [EMBER, 1.2, 4.0], "flood": [WARM, 1.8, 7.0],
-			"cells": [COOL, 1.0, 3.5]},
+		"solid": {"station": Vector2(4.4, 1.5)},
+		"decor": [["plant-rack", -8.5, -8.25, 0.0], ["plant-rack2", -5.2, -8.25, 0.0], ["plant-console", 1.2, -8.25, 0.0],
+			["plant-bench", 5.2, -8.25, 0.0], ["plant-barrier", -13.2, -4.2, 90.0], ["plant-barrier", -13.2, 0.0, 90.0],
+			["plant-barrier", -13.2, 4.2, 90.0], ["plant-lamp", -12.6, -6.6, 90.0], ["plant-tank", 12.4, -6.5, -90.0],
+			["plant-crates", -11.0, 7.7, 8.0], ["plant-bins", -0.4, 7.9, 0.0], ["plant-crates", 8.8, 7.8, -8.0],
+			["plant-coil", -7.4, 7.4, 0.0], ["plant-lamp", -3.0, 8.15, 180.0], ["plant-lamp", 6.2, 8.15, 180.0],
+			["plant-barrier", 4.5, -5.4, 90.0], ["plant-barrier", 4.5, 6.2, 90.0], ["plant-console", 12.3, 6.8, -90.0]],
+		"glows": {"plant-rack": [AMBER, 1.1, 3.8], "plant-rack2": [CYAN, 1.2, 4.0], "plant-console": [CYAN, 1.4, 4.5],
+			"plant-bench": [CYAN, 1.0, 3.5], "plant-lamp": [Color(0.85, 0.92, 1.0), 1.8, 5.5], "plant-tank": [CYAN, 1.1, 4.0]},
 	},
 }
 const PADS: Array[Vector2] = [Vector2(-6.6, -2.6), Vector2(-3.4, -4.8), Vector2(0, -5.5), Vector2(3.4, -4.8), Vector2(6.6, -2.6)]
@@ -45,7 +45,7 @@ const RAIL := Vector2(-5.0, 0.0)
 const RAIL_HALF := 4.5
 const RACK: Array = [
 	["ak47", Vector3(-1.25, 2.1, -0.35), 0.9], ["shotgun", Vector3(0.0, 2.1, -0.35), 0.9], ["rifle", Vector3(1.25, 2.1, -0.35), 0.9],
-	["katana", Vector3(-1.25, 1.55, -0.35), 0.9], ["energy_blade", Vector3(0.0, 1.55, -0.35), 0.9], ["railgun", Vector3(1.25, 1.55, -0.35), 0.9],
+	["katana", Vector3(-1.25, 1.55, -0.35), 0.9], ["beam_saber", Vector3(0.0, 1.55, -0.35), 0.9], ["railgun", Vector3(1.25, 1.55, -0.35), 0.9],
 ]
 ## Seconds without a hit before the scoreboard closes a streak.
 const STREAK_GAP := 3.0
@@ -73,17 +73,14 @@ static func doors(room: String) -> Array:
 func build(room: Node3D) -> Array[Dictionary]:
 	var plan: Dictionary = ROOMS[which]
 	var stands: Array[Dictionary] = []
-	var door: Vector2 = plan.door
-	var inward := -Vector2(plan.dir)
-	_floor_text("WORKSHOP", door + inward * 2.6 + Vector2(0, 1.7), Art.GOLD, 0.007)
 	for item in plan.decor:
 		var model := _place(item[0], Vector2(item[1], item[2]), item[3])
-		_ghost(model, VIOLET if item[0] == "core" else COOL)
+		_ghost(model, CYAN)
 		if plan.glows.has(item[0]):
 			var g: Array = plan.glows[item[0]]
 			EnvLights.extra(room, model.position + model.basis.z * 1.4 + Vector3.UP * 2.2, g[0], g[1], g[2])
-		if item[0] == "board":
-			_score = _sign("", model.position + Vector3(0, 1.9, 0.08), EMBER, 0.0048)
+		if which == "armoury" and item[0] == "plant-console" and _score == null:
+			_score = _sign("", model.position + Vector3(0, 1.9, 0.08), AMBER, 0.0048)
 			_score.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			_score.outline_size = 6
 	if which == "archive":
@@ -108,10 +105,10 @@ func build(room: Node3D) -> Array[Dictionary]:
 		var desk := _place("station", STATION, 0.0)
 		for gun in RACK:
 			_show(desk, "weapon", gun, false)
-		_floor_text("LOADOUT", STATION + Vector2(0, 2.3), EMBER, 0.0085)
-		EnvLights.extra(room, desk.position + Vector3(0, 2.2, 1.8), EMBER, 2.0, 6.0)
-		EnvLights.extra(room, Vector3(-5, 3, 0), Color(1.0, 0.85, 0.7), 1.6, 9.0)
-		EnvLights.extra(room, Vector3(-10, 3, 0), Color(1.0, 0.5, 0.4), 1.2, 7.0)
+		_floor_text("LOADOUT", STATION + Vector2(0, 2.3), AMBER, 0.0085)
+		EnvLights.extra(room, desk.position + Vector3(0, 2.2, 1.8), AMBER, 2.0, 6.0)
+		EnvLights.extra(room, Vector3(-5, 3, 0), Color(0.85, 0.92, 1.0), 1.6, 9.0)
+		EnvLights.extra(room, Vector3(-10, 3, 0), Color(0.7, 0.88, 1.0), 1.2, 7.0)
 		stands.append(_stand("armoury", "station", STATION, "Loadout station", "USE"))
 		for at in DUMMIES:
 			_dummy(room, at, 0.0)
@@ -120,11 +117,21 @@ func build(room: Node3D) -> Array[Dictionary]:
 	return stands
 
 func _place(stem: String, at: Vector2, turn: float) -> Node3D:
-	var model := Props.later("%s-%s" % [which, stem])
+	var plant := stem.begins_with("plant-")
+	var model := Props.later(stem if plant else "%s-%s" % [which, stem])
 	model.position = Vector3(at.x, 0.0, at.y)
 	model.rotation.y = deg_to_rad(turn)
 	add_child(model)
-	var solid: Vector2 = ROOMS[which].solid[stem]
+	var solid: Vector2
+	if plant:
+		if Props.Later.FITTINGS.has(stem):
+			var size: Vector3 = Props.Later.FITTINGS[stem]
+			solid = Vector2(size.x, size.z)
+		else:
+			var size: Vector3 = Props.Later.PROPS[stem].solid
+			solid = Vector2(size.x, size.z)
+	else:
+		solid = ROOMS[which].solid[stem]
 	EnvWalls.box(self, model.position + Vector3.UP * 0.6, Vector3(solid.x, 1.2, solid.y), model.rotation.y)
 	blocked.append({"at": model.position, "radius": minf(solid.x, solid.y) * 0.5})
 	return model

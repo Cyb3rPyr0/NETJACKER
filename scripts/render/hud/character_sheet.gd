@@ -25,6 +25,10 @@ var _icons: Dictionary = {}
 var _detail_name: Label
 var _detail_text: Label
 var _cells: Array[Control] = []
+var _active: VBoxContainer
+var _pad: PanelContainer
+var _hover_name: Label
+var _hover_text: Label
 var _worn: Dictionary = {}
 var _past := false
 var _painted := 0
@@ -36,10 +40,17 @@ func _init() -> void:
 	anchor_bottom = 1.0
 	offset_right = WIDTH
 	var pad := Art.group(24, 12, 10)
+	_pad = pad
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pad)
 	_col.add_theme_constant_override("separation", 4)
-	pad.add_child(_col)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pad.clip_contents = true
+	pad.add_child(scroll)
+	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_col)
 	_view.size = Vector2i(PORTRAIT * 1.5)
 	_view.own_world_3d = true
 	_view.transparent_bg = true
@@ -157,7 +168,7 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 			owned.append(chip)
 	_cells.clear()
 	_worn = Parts.worn(parts)
-	_section("PARTS  %d" % parts.size() if not parts.is_empty() else "PARTS")
+	_section("BODY MODS  %d" % parts.size() if not parts.is_empty() else "BODY MODS")
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 3)
 	_col.add_child(slots)
@@ -177,7 +188,7 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	var rest: Array[Resource] = under
 	rest.append_array(owned)
 	if not rest.is_empty():
-		_section("MORE PARTS AND CYBERNETICS  %d" % rest.size() if not under.is_empty() else "CYBERNETICS  %d" % rest.size())
+		_section("MORE BODY MODS AND CYBERNETICS  %d" % rest.size() if not under.is_empty() else "CYBERNETICS  %d" % rest.size())
 		var side := 50.0 if rest.size() <= 14 else 38.0
 		var grid := GridContainer.new()
 		grid.columns = 7 if rest.size() <= 14 else 9
@@ -194,6 +205,65 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
 		_detail(chips[-1] if not chips.is_empty() else owned[0])
+	_pad.offset_bottom = -168.0
+	_show_active(owned)
+
+## Active chips and pulse cybernetics, pinned to the bottom of the sheet.
+func _show_active(owned: Array[Resource]) -> void:
+	if _active != null:
+		_active.queue_free()
+	_active = VBoxContainer.new()
+	_active.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_active.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_active.offset_left = 24
+	_active.offset_right = -16
+	_active.offset_bottom = -14
+	_active.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_active.add_theme_constant_override("separation", 2)
+	add_child(_active)
+	var head := Art.section("ACTIVE", 17)
+	head.custom_minimum_size.y = 26
+	_active.add_child(head)
+	_hover_name = Art.slant("", 15, Art.GOLD)
+	_hover_text = _wrapped("")
+	_hover_text.custom_minimum_size = Vector2(360, 36)
+	_active.add_child(_hover_name)
+	_active.add_child(_hover_text)
+	if owned.is_empty():
+		_active.add_child(Art.label("No chips or Burst cybernetics.", 14, Art.DIM))
+		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	_active.add_child(row)
+	for item in owned:
+		row.add_child(_active_icon(item))
+	_hover(owned[0])
+
+func _active_icon(item: Resource) -> Button:
+	var cell := Button.new()
+	cell.flat = true
+	cell.custom_minimum_size = Vector2(42, 42)
+	cell.mouse_filter = Control.MOUSE_FILTER_STOP
+	for state in ["normal", "hover", "pressed", "focus"]:
+		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var icon := ItemView.new(Vector2i(63, 63), true)
+	icon.show_item(item)
+	icon.position = Vector2.ZERO
+	icon.size = Vector2(42, 42)
+	cell.add_child(icon)
+	_icons["active:" + item.resource_path] = icon
+	cell.mouse_entered.connect(_hover.bind(item))
+	cell.focus_entered.connect(_hover.bind(item))
+	cell.draw.connect(func() -> void:
+		Art.ring(cell, Art.cut(Rect2(1, 1, 40, 40), 8), Color(Art.CYAN, 0.55), 1.5))
+	return cell
+
+func _hover(item: Resource) -> void:
+	if _hover_name == null or item == null:
+		return
+	_hover_name.text = str(item.get("display_name")).to_upper()
+	_hover_text.text = str(item.get("description"))
 
 func _empty_slot(text: String) -> Control:
 	var cell := Control.new()
@@ -248,7 +318,7 @@ func _detail(item: Resource) -> void:
 		var part := item as ChipData
 		_detail_name.text += "  (%s)" % SLOT_NAMES.get(part.part_slot, "")
 		if _worn.get(part.part_slot, "") != part.id:
-			_detail_text.text += " Hidden under a newer part, still active."
+			_detail_text.text += " Hidden under a newer body mod, still active."
 
 func _v(player: Dictionary, key: String) -> float:
 	return float(player.get(key, 6.0 if key in ["health", "max_health", "cooldown"] else 1.0))
@@ -276,11 +346,11 @@ func _numbers(box: Control, player: Dictionary) -> void:
 	var refresh := 3.0 * float(_v(player, "_dodge_refresh_mult"))
 	_fact(box, "DODGE RECHARGE", "%.1fS" % refresh, 3.0 - refresh)
 	var cooldown := float(_v(player, "cooldown"))
-	_fact(box, "PULSE RECHARGE", "%.1fS" % cooldown, 6.0 - cooldown)
+	_fact(box, "BURST RECHARGE", "%.1fS" % cooldown, 6.0 - cooldown)
 	var blast := float(_v(player, "_damage_mult"))
-	_fact(box, "PULSE DAMAGE", _num(2.0 * blast), blast - 1.0)
+	_fact(box, "BURST POWER", _num(2.0 * blast), blast - 1.0)
 	var reach := float(_v(player, "_radius_mult"))
-	_fact(box, "PULSE RANGE", _times(reach), reach - 1.0)
+	_fact(box, "BURST REACH", _times(reach), reach - 1.0)
 
 func _num(value: float) -> String:
 	return ("%.2f" % value).rstrip("0").rstrip(".")

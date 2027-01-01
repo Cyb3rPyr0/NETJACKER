@@ -7,7 +7,6 @@ signal struck(amount: float, downed: bool)
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Scale := preload("res://scripts/render/world_scale.gd")
-const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HEALTH := 12.0
 const DOWN_TIME := 1.6
 const MEND_AFTER := 4.0
@@ -41,8 +40,6 @@ var _swing := Vector2.ZERO
 var _flash := 0.0
 var _down := 0.0
 var _idle := 0.0
-var _owed := 0.0
-var _owed_for := 0.0
 var _bar: Node3D
 var _fill: MeshInstance3D
 
@@ -92,7 +89,6 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	if knockback > 0.0 and rail <= 0.0:
 		_knock = Vector3(way.x, 0, way.y) * Scale.metres(knockback) * 0.7
 	Fx.sound(get_parent(), "foe-hit", false, -8.0, 0.06)
-	_owed += amount
 	var beaten := health <= 0.0
 	struck.emit(amount, beaten)
 	if beaten:
@@ -124,7 +120,6 @@ func _fall() -> void:
 	collision_mask = 0
 	remove_from_group("enemy")
 	_show_bar()
-	_number()
 	var host := get_parent()
 	var at := global_position + Vector3.UP * 1.1
 	Fx.blast(host, at, HOT, 1.8, 0.3)
@@ -159,35 +154,7 @@ func _rise() -> void:
 func _post() -> Vector3:
 	return home + Vector3(0, 0, sin(_along) * rail)
 
-func _number() -> void:
-	if _owed <= 0.0:
-		return
-	var l := Label3D.new()
-	l.text = String.num(snappedf(_owed, 0.1), 1).trim_suffix(".0")
-	l.font = Art.FONT_SLANT
-	l.font_size = 64
-	l.outline_size = 14
-	l.pixel_size = 0.008 + minf(_owed, 8.0) * 0.0006
-	l.modulate = Color(1.0, 0.85, 0.4) if _owed >= 3.0 else Color.WHITE
-	l.outline_modulate = Art.INK
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.add_to_group(Fx.LEFTOVER)
-	get_parent().add_child(l)
-	l.global_position = global_position + Vector3(randf_range(-0.5, 0.5), 2.5, 0)
-	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", 3.3, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.4)
-	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.3).set_delay(0.4)
-	tw.tween_callback(l.queue_free)
-	_owed = 0.0
-	_owed_for = 0.0
-
 func _physics_process(delta: float) -> void:
-	if _owed > 0.0:
-		_owed_for += delta
-		if _owed >= 1.0 or _owed_for > 0.25:
-			_number()
 	_paint(delta)
 	if health <= 0.0:
 		_down -= delta

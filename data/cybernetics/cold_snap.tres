@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "cold_snap"
+display_name = "Cold Snap"
+description = "Burst freezes nearby enemies. Burst reach widens the freeze, and Burst duration holds them longer. Burst power does nothing while this form is equipped."
+buff_text = "Burst freezes nearby enemies"
+debuff_text = "Burst deals no damage"
+ability_form = "freeze"

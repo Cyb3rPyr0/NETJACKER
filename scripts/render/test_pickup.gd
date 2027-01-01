@@ -4,6 +4,7 @@ extends Area3D
 
 const Look := preload("res://scripts/render/test_item_look.gd")
 const Glow := preload("res://scripts/render/pickup_glow.gd")
+const Outline := preload("res://scripts/render/interact_outline.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 ## Healing, hearts and robot parts make their own sound on the player.
 const SOUNDS: Dictionary = {"scrap": "get-scrap", "key": "get-key", "item": "get-item", "data": "get-data", "netcoin": "get-netcoin"}
@@ -15,6 +16,7 @@ var item: Dictionary = {}
 var taken: bool = false
 
 var player_inside: bool = false
+var _look: Node3D
 
 ## Set before the pickup enters the scene: a drop spawned by a hit arrives mid physics signal,
 ## when Godot refuses the change.
@@ -49,27 +51,35 @@ func _ready() -> void:
 	elif kind == "item":
 		var item_kind: String = str(item.get("kind", ""))
 		look_kind = "weapon"
-		if item_kind == "cybernetic" or item_kind == "chip":
-			look_kind = "chip"
 		var data: Resource = item.get("data") as Resource
+		if item_kind == "cybernetic" or item_kind == "chip":
+			if data != null and str(data.get("part_slot")) not in ["", "<null>"]:
+				look_kind = "part"
+			elif item_kind == "cybernetic":
+				look_kind = "cyber"
+			else:
+				look_kind = "chip"
 		if data != null:
 			weapon_id = data.resource_path.get_file().get_basename()
 	elif kind in ["key", "container", "module", "data", "netcoin"]:
 		look_kind = kind
-	var look: Node3D = Look.build(look_kind, weapon_id)
-	look.position = Vector3(0, 0.45, 0)
-	add_child(look)
-	add_child(Glow.new(look_kind, look, weapon_id))
+	_look = Look.build("chip" if look_kind == "part" else look_kind, weapon_id)
+	_look.position = Vector3(0, 0.45, 0)
+	add_child(_look)
+	add_child(Glow.new(look_kind, _look, weapon_id))
 
 func _physics_process(delta: float) -> void:
 	if (kind == "scrap" or kind == "health" or kind == "data" or kind == "netcoin") and not taken:
 		_magnet(delta)
 	if taken or not player_inside:
+		_ready_rim(false)
 		return
 	if require_interact:
+		_ready_rim(get_parent().get("stand_in_reach") != true)
 		if Input.is_action_just_pressed("interact") and get_parent().get("stand_in_reach") != true:
 			_try_take(_player())
 		return
+	_ready_rim(false)
 	if kind == "health":
 		_try_take(_player())
 
@@ -126,6 +136,11 @@ func _try_take(body: Node) -> void:
 		if kind == "item" and host.has_method("on_item_taken"):
 			host.call("on_item_taken", item)
 	queue_free()
+
+func _ready_rim(on: bool) -> void:
+	if _look != null:
+		Outline.set_on(_look, on)
+
 
 func _grant(body: Node) -> bool:
 	var data: Resource = item.get("data") as Resource

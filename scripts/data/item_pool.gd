@@ -3,6 +3,7 @@ extends Resource
 ## One shared pool of weapons and cybernetics. The choice room draws two items from this list.
 ## Cybernetic files in data/cybernetics/ are included automatically when they exist.
 
+const WEAPONS_DIR: String = "res://data/weapons"
 const CYBERNETICS_DIR: String = "res://data/cybernetics"
 const CHIPS_DIR: String = "res://data/chips"
 const PARTS_DIR: String = "res://data/parts"
@@ -21,7 +22,7 @@ const WEAPON_SHARE: float = 0.65
 ## Every item that can appear in a choice pair.
 func list_items() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
-	for weapon: WeaponData in weapons:
+	for weapon: WeaponData in all_weapons():
 		if weapon == null:
 			continue
 		items.append({
@@ -122,6 +123,27 @@ func _weapon_text(weapon: WeaponData) -> String:
 	if weapon.pellets > 1:
 		damage += " x %d" % weapon.pellets
 	return "Damage %s. Fires every %.2fs." % [damage, weapon.fire_interval]
+
+
+## Listed weapons plus every file in data/weapons/, so a new weapon is in the drop and the armoury.
+func all_weapons() -> Array[WeaponData]:
+	var found: Array[WeaponData] = []
+	var seen: Dictionary = {}
+	for weapon: WeaponData in weapons:
+		_add_weapon(found, seen, weapon)
+	for weapon: Resource in _load_dir(WEAPONS_DIR):
+		_add_weapon(found, seen, weapon as WeaponData)
+	return found
+
+
+func _add_weapon(found: Array[WeaponData], seen: Dictionary, weapon: WeaponData) -> void:
+	if weapon == null:
+		return
+	var key: String = weapon.resource_path
+	if key.is_empty() or seen.has(key):
+		return
+	seen[key] = true
+	found.append(weapon)
 
 
 func _all_cybernetics() -> Array[Resource]:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "panic_servo"
+display_name = "Panic Handler"
+description = "Dodge refreshes faster. Guns hit softer."
+dodge_refresh_multiplier = 0.8
+gun_damage_multiplier = 0.88

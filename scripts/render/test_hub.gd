@@ -7,20 +7,17 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 
 const HOLOGRAM: Shader = preload("res://scripts/render/hub_hologram.gdshader")
 
-## The plan is painted to match in assets/textures/hub-floor.webp: garage west, ops east, lounge beyond.
+## Assembly-hall plan. The start door is north; armoury west and archive east stay on the side walls.
 const OUTLINE: Array[Vector2] = [
-	Vector2(-3.0, -12.0), Vector2(3.0, -12.0), Vector2(3.0, -9.0), Vector2(10.0, -9.0),
-	Vector2(10.0, -5.0), Vector2(15.0, -5.0), Vector2(17.0, -3.0), Vector2(17.0, 5.0),
-	Vector2(14.0, 8.0), Vector2(4.0, 8.0), Vector2(2.0, 6.0), Vector2(-11.0, 6.0),
-	Vector2(-15.0, 2.0), Vector2(-15.0, -9.0), Vector2(-13.0, -11.0), Vector2(-3.0, -11.0),
+	Vector2(-12.0, -10.0), Vector2(12.0, -10.0), Vector2(12.0, 8.0), Vector2(-12.0, 8.0),
 ]
-const GATE := Vector2(0.0, -12.0)
+const GATE := Vector2(0.0, -10.0)
 ## Doors to the side rooms: room -> {at, dir, title, light}.
 const WINGS: Dictionary = {
-	"armoury": {"at": Vector2(-15.0, -6.6), "dir": Vector2i(-1, 0), "title": "ARMOURY", "light": Color(1.0, 0.55, 0.2)},
-	"archive": {"at": Vector2(17.0, -1.0), "dir": Vector2i(1, 0), "title": "ARCHIVE", "light": Color(0.68, 0.45, 1.0)},
+	"armoury": {"at": Vector2(-12.0, 0.0), "dir": Vector2i(-1, 0), "title": "ARMOURY", "light": Color(1.0, 0.55, 0.2)},
+	"archive": {"at": Vector2(12.0, 0.0), "dir": Vector2i(1, 0), "title": "ARCHIVE", "light": Color(0.68, 0.45, 1.0)},
 }
-const SPAWN := Vector3(0.0, 0.0, -1.0)
+const SPAWN := Vector3(0.0, 0.0, -6.4)
 const FLOOR_LIFT := 0.02
 
 ## Collision size of each model, width by depth.
@@ -32,6 +29,12 @@ const SOLID: Dictionary = {
 	"sofa": Vector2(3.0, 1.0), "table": Vector2(1.6, 0.9), "arcade": Vector2(1.0, 0.9), "vend": Vector2(1.2, 0.9),
 	"racks": Vector2(2.4, 0.9), "bike": Vector2(2.8, 1.1), "divider": Vector2(3.0, 0.5), "plant": Vector2(0.8, 0.8),
 	"bar": Vector2(3.2, 1.4), "chair": Vector2(1.0, 1.0),
+	"plant-belt": Vector2(2.6, 3.2), "plant-arm": Vector2(2.6, 1.6), "plant-rack": Vector2(2.4, 0.8),
+	"plant-rack2": Vector2(2.4, 0.8), "plant-bench": Vector2(2.4, 1.1), "plant-console": Vector2(1.7, 0.8),
+	"plant-tank": Vector2(2.6, 1.4), "plant-frame": Vector2(1.7, 0.9), "plant-lamp": Vector2(0.7, 0.4),
+	"plant-stock": Vector2(2.4, 0.9), "plant-table": Vector2(2.5, 1.2), "plant-crate": Vector2(1.1, 1.0),
+	"plant-crates": Vector2(1.1, 1.0), "plant-bins": Vector2(1.9, 1.2), "plant-parts": Vector2(1.7, 1.2),
+	"plant-case": Vector2(0.84, 0.7), "plant-heads": Vector2(0.84, 0.7),
 }
 const WARM := Color(1.0, 0.66, 0.3)
 const COOL := Color(0.35, 0.82, 1.0)
@@ -40,28 +43,27 @@ const LIME := Color(0.45, 1.0, 0.55)
 
 ## How far from the edge of a station it can be used.
 const REACH := 1.1
-## Everything the player can use.
+## Everything the player can use. Handler, Fixer and Scout stay hidden until they are decided.
 const STATIONS: Array[Dictionary] = [
-	{"model": "weapons", "name": "Weapons Bench", "verb": "USE", "kind": "bench", "at": Vector2(-8.3, -10.2), "text": 1.95, "light": WARM},
-	{"model": "parts", "name": "Assembly Table", "verb": "USE", "kind": "assembly", "at": Vector2(-11.0, -4.0), "text": 1.95, "light": COOL},
-	{"model": "handler", "name": "Handler", "verb": "TALK", "at": Vector2(6.5, -7.7), "text": 2.3, "light": COOL},
-	{"model": "fixer", "name": "Fixer", "verb": "TALK", "at": Vector2(6.8, -0.8), "text": 2.3, "light": ROSE},
-	{"model": "scout", "name": "Scout", "verb": "TALK", "at": Vector2(-9.4, 2.0), "text": 2.3, "light": LIME},
+	{"model": "weapons", "name": "Weapons Bench", "verb": "USE", "kind": "bench", "at": Vector2(-4.4, -8.4), "text": 1.95, "light": WARM},
+	{"model": "parts", "name": "Assembly Table", "verb": "USE", "kind": "assembly", "at": Vector2(4.4, -8.4), "text": 1.95, "light": COOL},
 ]
-## [model, x, z, turn in degrees].
+## [model, x, z, turn in degrees]. Wall pieces only, so the middle stays open for later characters.
 const DECOR: Array = [
-	["pylon", -2.3, -11.4, 0.0], ["pylon", 2.3, -11.4, 0.0], ["lockers", -4.5, -10.55, 0.0], ["chest", -11.7, -10.4, 0.0],
-	["drums", -13.3, -9.0, 15.0], ["divider", -4.0, -8.4, 90.0], ["chest2", -7.8, -4.3, -8.0],
-	["welder", -5.6, -4.6, -60.0], ["scrapbin", -13.6, 0.6, 90.0], ["crates", -13.0, 2.9, 135.0], ["lamp", -5.6, 1.0, -40.0],
-	["bike", -2.6, 4.3, -12.0], ["plant", 1.2, 5.4, 0.0], ["racks", 9.45, -7.0, -90.0], ["divider", 6.8, -2.5, 0.0],
-	["power", 6.6, 7.35, 180.0], ["plant", 4.8, 7.4, 0.0], ["bar", 12.0, -4.2, 0.0], ["vend", 16.45, 1.0, -90.0],
-	["arcade", 16.45, 2.5, -90.0], ["arcade", 16.45, 3.7, -90.0], ["table", 12.8, 3.4, 0.0], ["sofa", 12.8, 5.4, 180.0],
-	["chair", 10.6, 3.4, 90.0], ["plant", 9.4, 7.4, 0.0], ["plant", 14.4, -4.4, 0.0],
+	["plant-lamp", -10.6, -8.7, 0.0], ["plant-lamp", 10.6, -8.7, 0.0],
+	["plant-rack", -10.5, -6.4, 90.0], ["plant-stock", 10.5, -6.4, -90.0],
+	["plant-bins", -10.5, 3.6, 90.0], ["plant-crates", -10.4, 5.8, 90.0],
+	["plant-console", 10.5, 3.8, -90.0], ["plant-case", 10.4, 5.8, -90.0],
+	["plant-belt", -7.2, 6.3, 180.0], ["plant-rack2", -3.4, 6.6, 180.0],
+	["plant-arm", 0.4, 6.4, 180.0], ["plant-tank", 4.4, 6.5, 180.0],
+	["plant-frame", 8.0, 6.6, 180.0], ["plant-lamp", -10.6, 6.8, 180.0],
+	["plant-lamp", 10.6, 6.8, 180.0],
 ]
 ## Light thrown by decor: [colour, energy, reach].
 const GLOWS: Dictionary = {
-	"lamp": [WARM, 1.5, 4.5], "bar": [ROSE, 1.8, 5.0], "table": [COOL, 1.4, 4.5], "arcade": [ROSE, 0.8, 3.0],
-	"vend": [COOL, 0.8, 3.0], "racks": [COOL, 1.0, 3.5], "bike": [WARM, 1.6, 5.0],
+	"plant-lamp": [COOL, 1.6, 4.5], "plant-console": [COOL, 1.2, 3.5], "plant-belt": [COOL, 0.9, 3.5],
+	"plant-arm": [WARM, 1.4, 3.5], "plant-tank": [COOL, 1.1, 3.5], "plant-rack": [COOL, 0.8, 3.0],
+	"plant-rack2": [COOL, 0.8, 3.0], "plant-stock": [COOL, 0.8, 3.0],
 }
 ## Weapons on show at the bench: [id, place, size].
 const GUNS: Array = [
@@ -80,14 +82,12 @@ var _time := 0.0
 
 ## Furnishes the room and returns its stations as stands.
 func build(room: Node3D) -> Array[Dictionary]:
-	_sign("FLOOR 1", Vector3(GATE.x, 2.9, GATE.y + 0.5), Art.GOLD, 0.011)
-	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 1.5), ROSE, 1.6, 4.5)
-	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 6.0), ROSE, 1.0, 4.5)
-	EnvLights.extra(room, SPAWN + Vector3.UP * 2.0, Color(0.85, 0.8, 1.0), 1.2, 4.5)
+	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 1.5), COOL, 1.6, 4.5)
+	EnvLights.extra(room, Vector3(GATE.x, 2.0, GATE.y + 6.0), COOL, 1.0, 4.5)
+	EnvLights.extra(room, SPAWN + Vector3.UP * 2.0, Color(0.75, 0.88, 1.0), 1.2, 4.5)
 	for wing: Dictionary in WINGS.values():
 		var at := Vector3(wing.at.x, 0.0, wing.at.y)
 		var inward := -Vector3(wing.dir.x, 0.0, wing.dir.y)
-		_sign(wing.title, at + inward * 0.6 + Vector3.UP * 3.0, wing.light, 0.01)
 		EnvLights.extra(room, at + inward * 1.6 + Vector3.UP * 2.0, wing.light, 1.8, 4.5)
 	var stands: Array[Dictionary] = []
 	for station in STATIONS:
@@ -135,7 +135,7 @@ func build(room: Node3D) -> Array[Dictionary]:
 	return stands
 
 func _put(stem: String, at: Vector2, turn: float) -> Node3D:
-	var model := Props.hub(stem)
+	var model: Node3D = Props.later(stem) if stem.begins_with("plant-") else Props.hub(stem)
 	model.position = Vector3(at.x, 0.0, at.y)
 	model.rotation.y = deg_to_rad(turn)
 	add_child(model)

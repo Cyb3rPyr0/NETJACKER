@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "extended_mag"
-display_name = "Extended Mag"
+display_name = "Mag Buffer"
 description = "Magazine holds two more rounds. Walk slower."
 speed_multiplier = 0.92
 magazine_delta = 2

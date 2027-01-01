@@ -12,6 +12,7 @@ const THEMES: Dictionary = {
 	"casino": {"tones": ["8a8098", "2a2234", "a098a8", "16121c", "b02038", "e8e0d0", "d0a040", "ff4ab8", "ffd070", "e8e0d0", "5a2e7a", "1f8a5a"], "wear": 0.2},
 	"station": {"tones": ["aaa69a", "303236", "80848a", "18191b", "c8682a", "b48e30", "9a6a3e", "ff4030", "ffb0a0", "b48e30", "66686a", "2a70a0"], "wear": 0.7},
 	"dojo": {"tones": ["8a8c94", "2c2e38", "b0b6bc", "1a1a1e", "b02e2a", "e0d8c8", "c09a3a", "ff5a40", "ffd0a0", "e0d8c8", "34467a", "2a90c0"], "wear": 0.3},
+	"plant": {"tones": ["9aa3aa", "2c343c", "8e99a2", "14181c", "2f7c78", "c4a034", "c0c8d0", "35d6ff", "d8f8ff", "c4a034", "7d868c", "1a6f88"], "wear": 0.45},
 }
 const SWAPS: Dictionary = {
 	"vault-firewall": {4: "b04a20", 7: "ff7020", 8: "ffd080", 11: "a03010"},
@@ -47,6 +48,9 @@ var _open := 1.0
 var _swing := 0.0
 var _whirl := 0.0
 var _size := 1.0
+## Plant enemies: lit surfaces that flicker, and the short-circuit left in this spasm.
+var _lamps: Array = []
+var _spasm := 0.0
 
 static func build(id: String) -> Node3D:
 	var body = load("res://scripts/render/foes/foe_rig.gd").new()
@@ -54,8 +58,14 @@ static func build(id: String) -> Node3D:
 	return body
 
 static func glow_of(id: String) -> Color:
+	if id == "plant-heap" or _plant_enemy(id):
+		return preload("res://scripts/render/paint.gd").colour("body", "light")
 	var swaps: Dictionary = SWAPS.get(id, {})
 	return Color(swaps.get(7, THEMES[id.get_slice("-", 0)].tones[7]))
+
+## Haywire frames, the head drone and the press.
+static func _plant_enemy(id: String) -> bool:
+	return id in ["plant-reject", "plant-blank", "plant-head", "plant-press"]
 
 func _make(id: String) -> void:
 	kind = id
@@ -68,6 +78,8 @@ func _make(id: String) -> void:
 	var swaps: Dictionary = SWAPS.get(id, {})
 	for slot in swaps:
 		tones[slot] = Color(swaps[slot])
+	if id == "plant-heap" or _plant_enemy(id):
+		tones = _assembly_palette()
 	for i in 2:
 		var paint := ShaderMaterial.new()
 		paint.shader = SHADER
@@ -78,20 +90,222 @@ func _make(id: String) -> void:
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
 	_paints[0].next_pass = outline
-	var model: Node3D = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/enemies/%s.glb" % id).instantiate()
+	var model: Node3D
+	if _plant_enemy(id):
+		model = preload("res://scripts/render/foes/plant_parts.gd").build(id)
+	else:
+		model = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/enemies/%s.glb" % id).instantiate()
 	add_child(model)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
-		mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
+		if not _plant_enemy(id) or _kit_mesh(mesh):
+			var glow := preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow"
+			for s in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(s, _paints[1 if glow else 0])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
+	if model is MeshInstance3D:
+		_parts[String(model.name)] = model
+	if id == "plant-heap":
+		_wear_jack_faces()
 	_time = randf() * 10.0
 	_size = clampf((_parts["hull"] as MeshInstance3D).get_aabb().size.length() / 2.2, 0.6, 2.5)
 	stride_size = 1.0 / sqrt(_size)
 	if LavaSpots.SPOTS.has(id):
 		_add_lava(id)
+	if _plant_enemy(id):
+		_collect_lamps(model)
 	phase(1)
+
+## Assembly-bench body colours, mapped onto the enemy palette slots.
+func _assembly_palette() -> PackedColorArray:
+	var Paint = preload("res://scripts/render/paint.gd")
+	var primary: Color = Paint.colour("body", "primary")
+	var secondary: Color = Paint.colour("body", "secondary")
+	var frame: Color = Paint.colour("body", "frame")
+	var joints: Color = Paint.colour("body", "joints")
+	var light: Color = Paint.colour("body", "light")
+	var tones := PackedColorArray()
+	tones.resize(12)
+	tones[0] = primary
+	tones[1] = frame
+	tones[2] = joints
+	tones[3] = frame.darkened(0.45)
+	tones[4] = secondary
+	tones[5] = joints
+	tones[6] = frame
+	tones[7] = light
+	tones[8] = light.lightened(0.35)
+	tones[9] = secondary
+	tones[10] = primary.darkened(0.18)
+	tones[11] = light.darkened(0.35)
+	return tones
+
+func _kit_mesh(mesh: MeshInstance3D) -> bool:
+	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
+		return false
+	var mat := mesh.mesh.surface_get_material(0)
+	return mat != null and str(mat.resource_name) in ["kit", "kitglow"]
+
+## Player-head eyes, kept so they can go dark with the body lamps.
+func _collect_lamps(model: Node3D) -> void:
+	_lamps.clear()
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if not str(mesh.name).begins_with("part_eyes"):
+			continue
+		for s in mesh.get_surface_override_material_count():
+			var paint := mesh.get_surface_override_material(s) as ShaderMaterial
+			if paint == null:
+				continue
+			var own = paint.get_shader_parameter("self_light")
+			if own != null and float(own) > 0.9:
+				_lamps.append(paint)
+
+## Shambling gait, dragging side, lolling head, and a short spasm. Parts keep their normal look.
+func _plant_motion(step: float, c: float, k: float) -> void:
+	if kind == "plant-head":
+		_plant_drift(c, k)
+		return
+	var drag := 1.0 if kind != "plant-blank" else -1.0
+	var pace := maxf(_walk, 0.35)
+	if _parts.has("hull"):
+		var hull: Node3D = _parts["hull"]
+		hull.rotation.x += 0.04 + 0.1 * absf(step) + 0.03 * sin(_time * 1.6)
+		hull.rotation.z += drag * (0.03 + 0.12 * sin(_stride)) * pace
+		hull.rotation.y += 0.07 * sin(_stride * 0.5) * _walk
+		hull.position.y -= 0.02 * absf(sin(_stride)) * _walk
+	if _parts.has("head0"):
+		var head: Node3D = _parts["head0"]
+		head.rotation.x += 0.05 + 0.16 * sin(_stride - 1.1) * pace
+		head.rotation.z = 0.18 * sin(_time * 1.15 + drag)
+		head.rotation.y += 0.14 * sin(_time * 0.75)
+	for side_name in ["leg_l", "leg_r"]:
+		if not _parts.has(side_name):
+			continue
+		var leg: Node3D = _parts[side_name]
+		var mine := 1.0 if side_name == "leg_l" else -1.0
+		if mine == drag:
+			leg.rotation.x *= 0.22
+			leg.position.y = float(_rest[side_name].y) + 0.012 * _walk
+			leg.position.z -= 0.03 * _walk
+		else:
+			leg.rotation.x *= 1.25
+	for side_name in ["arm_l", "arm_r"]:
+		if not _parts.has(side_name):
+			continue
+		var arm: Node3D = _parts[side_name]
+		var side := signf(float(_rest[side_name].x))
+		arm.rotation.x += 0.12 + 0.2 * sin(_time * 1.45 + side) + 0.08 * sin(_stride + side) * _walk
+		arm.rotation.z += side * (0.1 + 0.06 * c)
+	_plant_spasm()
+
+## The head drone lolls and drifts. A spasm knocks the float off beat.
+func _plant_drift(c: float, k: float) -> void:
+	if not _parts.has("hull"):
+		return
+	var hull: Node3D = _parts["hull"]
+	hull.position.y += 0.05 * sin(_time * 2.4) - 0.02 * c
+	hull.rotation.y += 0.28 * sin(_time * 1.25)
+	hull.rotation.z += 0.16 * sin(_time * 1.7)
+	hull.rotation.x += 0.08 * sin(_time * 1.05) + 0.12 * k
+	_plant_spasm()
+
+func _plant_spasm() -> void:
+	if _spasm <= 0.0:
+		return
+	var jerk := sin(_time * 70.0) * 0.14
+	if _parts.has("hull"):
+		(_parts["hull"] as Node3D).rotation.z += jerk
+	if _parts.has("head0"):
+		(_parts["head0"] as Node3D).rotation.y += jerk * 1.5
+	elif _parts.has("hull"):
+		(_parts["hull"] as Node3D).rotation.y += jerk * 1.2
+		(_parts["hull"] as Node3D).rotation.x += jerk * 0.4
+
+## Lights drop out in a broken rhythm, and stay out through a spasm.
+func _flicker(delta: float) -> void:
+	_spasm = maxf(_spasm - delta, 0.0)
+	if _spasm <= 0.0 and randf() < delta * 0.55:
+		_spasm = randf_range(0.12, 0.28)
+	var beat := fmod(_time * 9.0 + float(kind.hash() % 7), 1.0)
+	var on := _spasm <= 0.0 and beat > 0.22 and beat < 0.86
+	# Glow slots go dark, not just dim. The cyan paint alone would still read as lit.
+	_shade("glow_power", 1.0 if on else 0.0)
+	for paint: ShaderMaterial in _lamps:
+		paint.set_shader_parameter("self_light", 1.6 if on else 0.0)
+		paint.set_shader_parameter("tint", Color.WHITE if on else Color(0.04, 0.05, 0.06))
+
+## Shoulder pads wear a larger player head, sunk in and facing sideways.
+func _wear_jack_faces() -> void:
+	# Offsets are neck-local. The head mesh is authored on the player rig, so parts are recentred before turning.
+	var spots := {
+		"head5": {"at": Vector3(-0.62, 0.18, 0.04), "yaw": -PI * 0.5},
+		"head6": {"at": Vector3(0.62, 0.18, 0.04), "yaw": PI * 0.5},
+	}
+	for mount: String in spots:
+		var neck: Node3D = _parts[mount]
+		var face := Node3D.new()
+		face.name = "jack_" + mount
+		face.position = spots[mount].at
+		face.rotation.y = spots[mount].yaw
+		neck.add_child(face)
+		_wear_part(face, "head", "frame", "jackhead_" + mount, 2.2)
+		_wear_part(face, "eyes", "frame", "jackeyes_" + mount, 2.2)
+
+## Builds one player part with the default frame colours and the player's toon paint.
+func _wear_part(into: Node3D, slot: String, id: String, label: String, fit := 1.0) -> void:
+	var Parts = preload("res://scripts/render/robot/robot_parts.gd")
+	var scene: Node = (load(Parts.path(slot, id)) as PackedScene).instantiate()
+	var groups := {}
+	var order: Array[String] = []
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		for s in piece.mesh.get_surface_count():
+			var tone := piece.mesh.surface_get_material(s).resource_name
+			if not groups.has(tone):
+				groups[tone] = [[], [], []]
+				order.append(tone)
+			var g: Array = groups[tone]
+			var arrays: Array = piece.mesh.surface_get_arrays(s)
+			var base: int = g[0].size()
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for k in points.size():
+				g[0].append((piece.transform * points[k] - Vector3(0.0, 1.497, 0.028)) * fit)
+				g[1].append((piece.transform.basis * normals[k]).normalized())
+			for k in arrays[Mesh.ARRAY_INDEX]:
+				g[2].append(base + int(k))
+	scene.free()
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var index := PackedInt32Array()
+	var picks := PackedVector2Array()
+	for i in order.size():
+		var g: Array = groups[order[i]]
+		var base := verts.size()
+		verts.append_array(g[0])
+		norms.append_array(g[1])
+		for k in g[0].size():
+			picks.append(Vector2(float(i) + 0.25, 0.0))
+		for k in g[2]:
+			index.append(base + int(k))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = picks
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var drawn := MeshInstance3D.new()
+	drawn.name = label
+	drawn.mesh = mesh
+	drawn.layers = Toon.DRAW_LAYER
+	var paint := Toon.many(order, 1.0, 0.007, Parts.tones(slot, id))
+	drawn.set_surface_override_material(0, paint)
+	into.add_child(drawn)
 
 ## Flowing lava, bubbles and embers riding on the parts that hold it.
 func _add_lava(id: String) -> void:
@@ -178,6 +392,9 @@ func _process(delta: float) -> void:
 				var i := int(tail)
 				var s := sin(_stride * 1.6 + (i % 2) * PI + (i / 2) * PI * 0.8) * _walk
 				_pose(p, Vector3(0, maxf(s, 0.0) * 0.08 * _size, 0), Vector3(0, s * 0.3, maxf(cos(_stride * 1.6 + (i % 2) * PI), 0.0) * 0.15 * side * _walk))
+		elif p.begins_with("pod"):
+			var bob := sin(_time * 4.0 + side) * 0.03
+			_pose(p, Vector3(side * 0.04 * c, bob, 0.06 * k), Vector3(0.12 * c + 0.2 * k, 0.0, side * 0.08 * sin(_time * 3.0)))
 		elif p.begins_with("arm"):
 			var lag := 1.0 if side < 0 else 0.75
 			_pose(p, Vector3(0, 0, 0.1 * k * _size), Vector3(-1.0 * c * lag + 0.35 * k + step * 0.15 * side + sin(_time * 2.0 + side) * 0.04, -side * 0.3 * k, side * 0.15 * c))
@@ -212,3 +429,12 @@ func _process(delta: float) -> void:
 			node.rotation.x = -0.5 * maxf(c, _kick)
 		elif p == "crane":
 			node.rotation.y = sin(_time * 0.8) * 0.4 + c * 0.5
+		elif p in ["head5", "head6"]:
+			pass
+		elif p.begins_with("head") or p.begins_with("p2head"):
+			var i := int(p.trim_prefix("p2").trim_prefix("head"))
+			node.rotation.y = sin(_time * 1.5 + i * 0.7) * 0.28
+			node.rotation.x = sin(_time * 2.1 + i) * 0.1 + 0.15 * k
+	if _plant_enemy(kind):
+		_plant_motion(step, c, k)
+		_flicker(delta)

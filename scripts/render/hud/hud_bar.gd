@@ -67,10 +67,8 @@ func _blade(box: Rect2, color: Color) -> void:
 			draw_colored_polygon(Art.leaning(Rect2(box.position, Vector2(run * pair[0] + lean, box.size.y)), lean), pair[1])
 	if share > 0.002:
 		draw_colored_polygon(Art.leaning(Rect2(box.position + Vector2(lean * 0.7, 0), Vector2(run * share + lean * 0.3, box.size.y * 0.3)), lean * 0.3), color.lightened(0.4))
-	# A notch at half, where the second phase starts.
 	for i in range(1, 10):
 		var x := box.position.x + run * i / 10.0
-		var mid := i == 5
-		draw_line(Vector2(x + lean, box.position.y - (4.0 if mid else 0.0)), Vector2(x, box.end.y + (4.0 if mid else 0.0)), Art.PALE if mid else Color(Art.INK, 0.45), 3.0 if mid else 1.5)
+		draw_line(Vector2(x + lean, box.position.y), Vector2(x, box.end.y), Color(Art.INK, 0.45), 1.5)
 	Art.slashes(self, Vector2(-34, box.position.y + 2), box.size.y - 4, 2, color, 2.0)
 	Art.slashes(self, Vector2(size.x + 8, box.position.y + 2), box.size.y - 4, 2, color, 2.0)

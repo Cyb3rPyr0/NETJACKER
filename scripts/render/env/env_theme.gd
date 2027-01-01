@@ -54,7 +54,10 @@ static func mesh(biome: String, part: String, lit: bool = true) -> ArrayMesh:
 	return _meshes[key]
 
 static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
-	var scene: Node = (load("res://assets/models/panels/themes/%s-%s.glb" % [biome, part]) as PackedScene).instantiate()
+	var packed := load("res://assets/models/panels/themes/%s-%s.glb" % [biome, part]) as PackedScene
+	if packed == null:
+		return ArrayMesh.new()
+	var scene: Node = packed.instantiate()
 	var source: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	var face := Vector3.UP if part.begins_with("edge") else Vector3.BACK
 	var off: int = Props.KIT_TONES.keys().find(look(biome).get("lamp_off", "dark"))
@@ -109,7 +112,7 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 		Path.plaza = l.get("plaza", Rect2(-6.6, -3.4, 13.2, 7.2))
 		for run in Path.runs:
 			run[1] = Vector2(0.0, -1.0) if run[0].y != 0.0 else Vector2.ZERO
-	elif theme == "item":
+	elif theme == "item" or theme == "malware":
 		Path.spokes(doors, walk, 0.0, 2.0)
 	elif theme == "challenge":
 		Path.spokes(doors, walk, 0.0, 3.5)

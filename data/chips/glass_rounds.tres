@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "glass_rounds"
+display_name = "Glass Cannon"
+description = "Guns hit harder. Magazine holds two less."
+gun_damage_multiplier = 1.25
+magazine_delta = -2

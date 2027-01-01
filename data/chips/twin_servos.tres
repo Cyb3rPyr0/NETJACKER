@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_chip")
 id = "twin_servos"
-display_name = "Twin Servos"
+display_name = "Twin Threads"
 description = "One extra dodge. Walk a little slower."
 speed_multiplier = 0.92
 dodge_bonus = 1

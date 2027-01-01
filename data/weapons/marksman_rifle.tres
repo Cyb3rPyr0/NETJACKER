@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+display_name = "Marksman Rifle"
+description = "Slow, heavy single shots."
+damage = 3.0
+auto_spread_degrees = 1.0
+magazine_size = 6
+chamber_bonus = 0
+fire_interval = 0.55
+reload_time = 1.7
+bullet_speed = 1150.0
+bullet_range = 1150.0
+knockback = 160.0

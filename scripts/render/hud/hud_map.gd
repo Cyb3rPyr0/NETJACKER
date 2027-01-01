@@ -32,7 +32,7 @@ func _draw() -> void:
 		return
 	var bounds: Rect2i = _layout_bounds()
 	var unseen: Array[Vector2i] = []
-	for next in (_floor_cells.keys() if whole else _neighbors(_current)):
+	for next in (_floor_cells.keys() if whole else _seen_outlines()):
 		if not _visited.has(next):
 			unseen.append(next)
 	for cell in _visited.keys() + unseen:
@@ -40,8 +40,8 @@ func _draw() -> void:
 	for cell in unseen:
 		var kind: String = str(_kinds.get(cell, "room"))
 		var rect := _cell_rect(cell, bounds)
-		if whole and MARKS.has(kind):
-			_tile(rect, kind, false, 0.6)
+		if MARKS.has(kind) and (whole or kind in ["shop", "boss", "item"]):
+			_tile(rect, kind, false, 0.7)
 		else:
 			var shape := Art.cut(rect.grow(-1.0), 5.0)
 			draw_colored_polygon(shape, Color(Art.INK, 0.55))

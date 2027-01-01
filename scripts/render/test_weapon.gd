@@ -15,7 +15,7 @@ const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const DEBUG_KEYS: Dictionary = {
 	KEY_1: "pistol", KEY_2: "rifle", KEY_3: "mac10", KEY_4: "ak47", KEY_5: "shotgun", KEY_6: "katana",
 	KEY_7: "revolver", KEY_8: "desert_eagle", KEY_9: "dual_pistols", KEY_0: "dual_mac10s",
-	KEY_MINUS: "mp5", KEY_EQUAL: "battleaxe", KEY_BACKSPACE: "energy_blade",
+	KEY_MINUS: "mp5", KEY_BACKSPACE: "beam_saber",
 }
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -28,9 +28,11 @@ const SOUNDS: Dictionary = {
 	"mac10": ["shot-smg", -9.0, 1.0], "dual_mac10s": ["shot-dual-smg", -10.0, 1.0], "mp5": ["shot-mp5", -8.0, 1.0],
 	"revolver": ["shot-revolver", -4.0, 1.0], "desert_eagle": ["shot-eagle", -4.0, 1.0],
 	"shotgun": ["shot-shotgun", -3.0, 1.0],
-	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "energy_blade": ["swing-energy", -6.0, 1.0],
+	"katana": ["swing-katana", -6.0, 1.0], "beam_saber": ["swing-energy", -6.0, 1.0],
+	"machete": ["swing-katana", -5.0, 0.9], "halberd": ["thrust-spear", -6.0, 1.0], "kunai": ["throw-chakram", -7.0, 1.15],
+	"carbine": ["shot-rifle", -5.0, 1.05], "sawed_off": ["shot-shotgun", -3.0, 1.1],
 }
-const HITS: Dictionary = {"battleaxe": "hit-axe", "energy_blade": "hit-energy"}
+const HITS: Dictionary = {"beam_saber": "hit-energy", "machete": "hit-blade", "halberd": "hit-spear"}
 ## Reload sounds of their own: rl-<name>-out as it starts and rl-<name>-in as it ends.
 const RELOADS: Dictionary = {
 	"railgun": "energy", "arc_caster": "energy", "plasma_cannon": "energy", "smart_smg": "energy",
@@ -214,7 +216,7 @@ func bullets(aim: Vector2) -> void:
 		shot.set("max_range", float(weapon.get("bullet_range")))
 		shot.set("damage", float(weapon.get("damage")) * damage_mult)
 		shot.set("homing", bool(_player.get("homing_shots")) or _weapon_id() == "smart_smg")
-		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) else 0)
+		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) or _weapon_id() in ["nail_gun", "gauss_pistol"] else 0)
 		shot.set("knockback", float(weapon.get("knockback")))
 		room.add_child(shot)
 		shot.global_position = start
@@ -269,7 +271,11 @@ func _swing(aim: Vector2) -> void:
 		ammo -= 1
 	_cooldown = float(weapon.get("fire_interval")) * interval_mult
 	ammo_changed.emit(ammo, _capacity())
-	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach, ShotFx.Paint.shot(Color(0, 0, 0, 0)))
+	var tint := Color(0, 0, 0, 0)
+	if _weapon_id() == "beam_saber":
+		tint = ShotFx.Paint.shot(Color("1fb8da"))
+		tint.a = 1.0
+	Slash.spawn(_player, aim, float(_player.call("swing_weapon", aim)), reach, tint)
 	_sound()
 	shot_fired.emit()
 
@@ -284,6 +290,10 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
+	if _weapon_id() == "frying_pan" and body.is_in_group("enemy"):
+		var st: Node = load("res://scripts/render/weapons/arsenal_kit.gd").status(body)
+		if st != null:
+			st.stun(0.9, Color(0.75, 0.78, 0.82))
 	Sfx.cue(self, HITS.get(_weapon_id(), "hit-blade"), -6.0, 1.0, 0.08)
 
 
@@ -316,6 +326,16 @@ func _start_reload() -> void:
 	elif id == "shotgun":
 		out = "reload-shell"
 	Sfx.cue(self, out, -6.0)
+	if id == "banana" and ammo <= 0:
+		var peel: Area3D = load("res://scripts/render/weapons/banana_peel.gd").new()
+		var room: Node = _player.get_parent()
+		room.add_child(peel)
+		var aim: Vector2 = _player.get("aim_direction") as Vector2
+		if aim == Vector2.ZERO:
+			aim = Vector2.RIGHT
+		var from: Vector3 = (_player as Node3D).global_position + Vector3(aim.x, 0.55, aim.y) * 0.35
+		var to: Vector3 = (_player as Node3D).global_position + Vector3(aim.x, 0.0, aim.y) * 0.9
+		peel.fling(from, to)
 	reload_started.emit(_reload_left)
 
 func _sound() -> void:

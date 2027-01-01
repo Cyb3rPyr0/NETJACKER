@@ -17,6 +17,9 @@ var sfx: float = 1.0
 var muted: bool = false
 var fullscreen: bool = false
 
+## Web browsers keep audio locked until a click or key. Desktop ignores this.
+var _web_audio_started := false
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -32,6 +35,37 @@ func _ready() -> void:
 	layer.add_child(_fps)
 	load_and_apply()
 	apply_graphics()
+	# Phones can be held either way, so the view grows with the screen.
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	if OS.has_feature("web"):
+		set_process_input(true)
+
+
+func _input(event: InputEvent) -> void:
+	if _web_audio_started or not OS.has_feature("web"):
+		return
+	var pressed := false
+	if event is InputEventMouseButton:
+		pressed = (event as InputEventMouseButton).pressed
+	elif event is InputEventKey:
+		var key := event as InputEventKey
+		pressed = key.pressed and not key.echo
+	elif event is InputEventScreenTouch:
+		pressed = (event as InputEventScreenTouch).pressed
+	elif event is InputEventJoypadButton:
+		pressed = (event as InputEventJoypadButton).pressed
+	if pressed:
+		_start_web_audio()
+
+
+## Re-applies buses after the browser unlocks audio, and starts menu music if it is waiting.
+func _start_web_audio() -> void:
+	_web_audio_started = true
+	apply()
+	var music := get_tree().root.find_child("Music", true, false)
+	if music != null and music.has_method("play_menu") and str(music.get("track")) == "":
+		music.call("play_menu")
 
 
 func _process(_delta: float) -> void:
@@ -132,8 +166,9 @@ func _ensure_buses() -> void:
 	for bus_name in ["Music", "Sfx"]:
 		if AudioServer.get_bus_index(bus_name) >= 0:
 			continue
-		AudioServer.add_bus()
-		var index: int = AudioServer.bus_count - 1
+		# Append by count. add_bus() scrambles web sample buses and silences the browser build.
+		var index: int = AudioServer.bus_count
+		AudioServer.bus_count = index + 1
 		AudioServer.set_bus_name(index, bus_name)
 		AudioServer.set_bus_send(index, "Master")
 

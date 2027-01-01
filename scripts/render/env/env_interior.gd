@@ -41,8 +41,8 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 	var solid: Array[Dictionary] = []
 	EnvBiome.mounts.clear()
 	EnvBiome.Layout.clear()
-	# The lounge keeps only its own furniture.
-	if theme == "lounge":
+	# The lounge and the workshop keep only their own furniture.
+	if theme == "lounge" or theme == "factory":
 		return solid
 	if not theme in EnvShapes.SPECIAL:
 		var room := Node3D.new()

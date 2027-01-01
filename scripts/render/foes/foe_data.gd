@@ -47,6 +47,11 @@ const FOES: Dictionary = {
 	"dojo-archer": {"hp": 4, "speed": 2.6, "r": 0.5, "move": "keep", "near": 8.0, "cost": 1.2, "cool": 2.2, "moves": [["arrow", 16, {}]]},
 	"dojo-shinobi": {"hp": 4, "speed": 3.8, "r": 0.5, "move": "circle", "near": 5.0, "cost": 1.3, "cool": 1.8, "moves": [["cloak", 14, {}]]},
 	"dojo-koi": {"hp": 4, "speed": 3.4, "r": 0.6, "move": "circle", "near": 5.5, "cost": 1.2, "cool": 1.8, "fly": true, "moves": [["fan", 12, {"n": 3, "spread": 0.6, "speed": 5.5, "look": "wisp", "curve": 0.5, "walk": true}]]},
+
+	"plant-reject": {"hp": 5, "speed": 2.8, "r": 0.5, "move": "keep", "near": 6.0, "cost": 1.2, "cool": 1.8, "moves": [["burst", 11, {"n": 3, "look": "orb", "speed": 9.0}], ["fan", 9, {"n": 4, "spread": 0.7, "look": "rivet", "speed": 8.0}], ["lob", 8, {"n": 2}]]},
+	"plant-blank": {"hp": 4, "speed": 3.6, "r": 0.48, "move": "chase", "cost": 1.2, "cool": 1.5, "moves": [["lunge", 6.0, {}], ["spray", 3.6, {"reach": 3.8, "time": 1.1}], ["shove", 2.4, {}]]},
+	"plant-head": {"hp": 3, "speed": 3.4, "r": 0.45, "move": "circle", "near": 5.5, "cost": 1.0, "cool": 1.6, "fly": true, "moves": [["burst", 10, {"n": 2, "look": "bit", "speed": 10.0}], ["fan", 9, {"n": 3, "spread": 0.55, "look": "bit", "speed": 8.5}], ["dash", 8, {"speed": 14.0, "len": 8.0, "wind": 0.55}]]},
+	"plant-press": {"hp": 7, "speed": 2.0, "r": 0.7, "move": "chase", "cost": 1.7, "cool": 2.0, "heavy": true, "moves": [["slam", 4.0, {"reach": 5.2}], ["shove", 2.6, {}], ["dash", 7, {"speed": 11.0, "len": 7.0, "wind": 0.7}]]},
 }
 
 ## Who fights on each floor. "spider", "drone" and "laser" are the older models.
@@ -60,6 +65,7 @@ const FLOORS: Dictionary = {
 	"casino": {"foes": ["casino-dealer", "casino-slots", "casino-bouncer", "casino-chips"], "boss": "casino-house", "chief": "casino-bouncer"},
 	"station": {"foes": ["drone", "station-crawler", "station-orb", "station-rig"], "boss": "station-overseer", "chief": "station-rig"},
 	"dojo": {"foes": ["dojo-ronin", "dojo-archer", "dojo-shinobi", "dojo-koi"], "boss": "dojo-shogun", "chief": "dojo-ronin"},
+	"plant": {"foes": ["plant-reject", "plant-blank", "plant-head", "plant-press"], "boss": "plant-heap", "chief": "plant-press"},
 }
 const OLD_COST: Dictionary = {"spider": 0.8, "drone": 1.0, "laser": 1.6}
 const BUDGET := 5.0
