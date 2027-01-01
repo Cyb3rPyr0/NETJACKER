@@ -344,12 +344,20 @@ static func _counter(width: float) -> ArrayMesh:
 	var k = F.new()
 	k.box(Vector3(0, 0.48, 0), Vector3(width, 0.9, 0.86), Kit.GREY, 0.03)
 	k.box(Vector3(0, 0.96, 0), Vector3(width + 0.08, 0.08, 0.92), Kit.STEEL, 0.02)
+	k.box(Vector3(0, 0.08, 0), Vector3(width + 0.04, 0.16, 0.9), Kit.DARK, 0.02)
 	k.box(Vector3(0, 0.55, 0.44), Vector3(width - 0.2, 0.08, 0.03), Kit.G_CYAN, 0.0)
 	k.stripes(Vector3(0, 0.18, 0.45), width - 0.3, 0.12)
-	for i in 4:
-		k.box(Vector3(-width * 0.32 + i * 0.22, 0.62, 0.44), Vector3(0.12, 0.08, 0.03), Kit.DARK, 0.0)
+	var bays := maxi(2, int(width / 0.7))
+	for i in bays:
+		var x := -width * 0.5 + (i + 0.5) * width / float(bays)
+		k.box(Vector3(x, 0.62, 0.44), Vector3(width / float(bays) - 0.08, 0.42, 0.03), Kit.DARK, 0.01)
+		k.box(Vector3(x, 0.62, 0.46), Vector3(width / float(bays) - 0.16, 0.32, 0.02), Kit.STEEL, 0.0)
+		k.box(Vector3(x, 0.7, 0.475), Vector3(0.1, 0.03, 0.02), Kit.G_CYAN, 0.0)
+	k.vents(Vector3(-width * 0.28, 0.42, 0.45), width * 0.28, 3)
 	k.box(Vector3(width * 0.28, 1.12, -0.1), Vector3(0.42, 0.28, 0.28), Kit.DARK, 0.02)
 	k.box(Vector3(width * 0.28, 1.14, 0.05), Vector3(0.32, 0.18, 0.02), Kit.SCREEN, 0.0)
+	k.bolts(Vector3(-width * 0.42, 0.9, 0.44), Vector2(0, 0.5), 2)
+	k.bolts(Vector3(width * 0.42, 0.9, 0.44), Vector2(0, 0.5), 2)
 	_made[key] = k.commit()
 	return _made[key]
 
@@ -359,10 +367,19 @@ static func _post() -> ArrayMesh:
 	var k = F.new()
 	k.cyl(Vector3(0, 0.08, 0), 0.42, 0.16, Kit.DARK, "y", 10)
 	k.box(Vector3(0, 1.15, 0), Vector3(0.42, 2.1, 0.42), Kit.GREY, 0.03)
-	k.box(Vector3(0, 1.2, 0.22), Vector3(0.18, 1.4, 0.04), Kit.G_CYAN, 0.0)
+	for side in [-1.0, 1.0]:
+		k.box(Vector3(side * 0.2, 1.15, 0), Vector3(0.05, 2.0, 0.44), Kit.DARK, 0.01)
+		k.box(Vector3(0, 1.15, side * 0.2), Vector3(0.44, 2.0, 0.05), Kit.DARK, 0.01)
+	k.box(Vector3(0, 1.2, 0.23), Vector3(0.22, 1.5, 0.03), Kit.DARK, 0.0)
+	k.box(Vector3(0, 1.2, 0.25), Vector3(0.14, 1.28, 0.02), Kit.G_CYAN, 0.0)
+	k.box(Vector3(0, 1.2, -0.23), Vector3(0.22, 1.5, 0.03), Kit.DARK, 0.0)
+	k.vents(Vector3(0, 0.7, -0.24), 0.22, 4)
+	k.box(Vector3(0.23, 1.55, 0), Vector3(0.03, 0.7, 0.16), Kit.STEEL, 0.0)
+	k.box(Vector3(-0.23, 1.55, 0), Vector3(0.03, 0.7, 0.16), Kit.STEEL, 0.0)
 	k.box(Vector3(0, 2.28, 0), Vector3(0.7, 0.16, 0.7), Kit.DARK, 0.02)
 	k.box(Vector3(0, 2.4, 0), Vector3(0.46, 0.08, 0.46), Kit.G_CYAN, 0.0)
 	k.stripes(Vector3(0, 0.28, 0.28), 0.5, 0.1)
+	k.bolts(Vector3(0, 2.28, 0.36), Vector2(0.42, 0), 3)
 	_made.post = k.commit()
 	return _made.post
 
@@ -389,9 +406,18 @@ static func _heap() -> ArrayMesh:
 	var k = F.new()
 	k.box(Vector3(0, 0.08, 0), Vector3(1.4, 0.16, 0.9), Kit.DARK, 0.02)
 	k.box(Vector3(-0.25, 0.4, 0.05), Vector3(0.7, 0.5, 0.55), Kit.BLUE, 0.03)
+	k.box(Vector3(-0.25, 0.4, 0.05), Vector3(0.74, 0.08, 0.59), Kit.DARK, 0.01)
+	k.box(Vector3(-0.25, 0.66, 0.05), Vector3(0.62, 0.04, 0.48), Kit.STEEL, 0.01)
+	k.box(Vector3(-0.25, 0.42, 0.34), Vector3(0.28, 0.18, 0.02), Kit.WHITE, 0.0)
 	k.box(Vector3(0.3, 0.35, -0.08), Vector3(0.55, 0.4, 0.45), Kit.WHITE, 0.03)
+	k.box(Vector3(0.3, 0.56, -0.08), Vector3(0.5, 0.04, 0.4), Kit.STEEL, 0.01)
+	k.box(Vector3(0.3, 0.36, 0.16), Vector3(0.22, 0.12, 0.02), Kit.DARK, 0.0)
 	k.box(Vector3(0.05, 0.78, 0.0), Vector3(0.5, 0.36, 0.4), Kit.YELLOW, 0.02)
+	k.box(Vector3(0.05, 0.78, 0.0), Vector3(0.54, 0.06, 0.44), Kit.DARK, 0.01)
+	k.box(Vector3(0.05, 0.97, 0.0), Vector3(0.42, 0.04, 0.34), Kit.STEEL, 0.01)
 	k.cyl(Vector3(0.4, 0.7, 0.15), 0.16, 0.28, Kit.STEEL, "y", 8)
+	k.cyl(Vector3(0.4, 0.86, 0.15), 0.18, 0.05, Kit.DARK, "y", 8)
+	k.box(Vector3(0.4, 0.7, 0.15), Vector3(0.34, 0.04, 0.34), Kit.YELLOW, 0.0)
 	_made.heap = k.commit()
 	return _made.heap
 
@@ -401,8 +427,18 @@ static func _low() -> ArrayMesh:
 	var k = F.new()
 	k.box(Vector3(0, 0.4, 0), Vector3(6.2, 0.8, 0.9), Kit.GREY, 0.03)
 	k.box(Vector3(0, 0.84, 0), Vector3(6.3, 0.08, 0.96), Kit.STEEL, 0.02)
-	k.stripes(Vector3(0, 0.42, 0.46), 5.6, 0.16)
-	k.box(Vector3(0, 0.55, 0.46), Vector3(4.0, 0.05, 0.03), Kit.G_CYAN, 0.0)
+	k.box(Vector3(0, 0.08, 0), Vector3(6.28, 0.16, 0.96), Kit.DARK, 0.02)
+	for x in [-2.9, 2.9]:
+		k.box(Vector3(x, 0.48, 0), Vector3(0.28, 0.96, 0.98), Kit.DARK, 0.02)
+		k.box(Vector3(x, 0.7, 0.5), Vector3(0.1, 0.1, 0.04), Kit.G_AMBER, 0.0)
+	for i in 5:
+		var x := -2.2 + i * 1.1
+		k.box(Vector3(x, 0.48, 0.46), Vector3(0.9, 0.46, 0.03), Kit.DARK, 0.01)
+		k.box(Vector3(x, 0.48, 0.48), Vector3(0.74, 0.32, 0.02), Kit.STEEL, 0.0)
+		k.bolts(Vector3(x, 0.48, 0.5), Vector2(0.6, 0), 2)
+	k.stripes(Vector3(0, 0.28, 0.47), 5.4, 0.12)
+	k.box(Vector3(0, 0.68, 0.47), Vector3(4.2, 0.04, 0.03), Kit.G_CYAN, 0.0)
+	k.vents(Vector3(0, 0.48, -0.47), 1.4, 4)
 	_made.low = k.commit()
 	return _made.low
 
@@ -428,7 +464,15 @@ static func _trigger() -> ArrayMesh:
 	k.cyl(Vector3(0, 0.08, 0), 0.55, 0.16, Kit.DARK, "y", 10)
 	k.stripes(Vector3(0, 0.1, 0.4), 0.8, 0.1)
 	k.box(Vector3(0, 0.7, 0), Vector3(0.7, 1.1, 0.55), Kit.GREY, 0.03)
-	k.box(Vector3(0, 1.15, 0.2), Vector3(0.5, 0.28, 0.08), Kit.SCREEN, 0.0)
+	k.box(Vector3(0, 1.22, 0), Vector3(0.76, 0.08, 0.6), Kit.DARK, 0.02)
+	k.box(Vector3(0, 1.15, 0.28), Vector3(0.5, 0.28, 0.04), Kit.DARK, 0.0)
+	k.box(Vector3(0, 1.15, 0.31), Vector3(0.42, 0.2, 0.02), Kit.SCREEN, 0.0)
+	k.box(Vector3(-0.16, 0.72, 0.29), Vector3(0.12, 0.12, 0.04), Kit.G_GREEN, 0.0)
+	k.box(Vector3(0.16, 0.72, 0.29), Vector3(0.12, 0.12, 0.04), Kit.G_RED, 0.0)
+	k.vents(Vector3(0, 0.42, 0.29), 0.36, 3)
+	k.box(Vector3(0.36, 0.7, 0), Vector3(0.04, 0.9, 0.4), Kit.STEEL, 0.01)
+	k.box(Vector3(-0.36, 0.7, 0), Vector3(0.04, 0.9, 0.4), Kit.STEEL, 0.01)
+	k.bolts(Vector3(0, 1.05, 0.29), Vector2(0.4, 0), 3)
 	var mesh: ArrayMesh = k.commit()
 	_made.trigger = mesh
 	return mesh
@@ -447,9 +491,17 @@ static func _lamp_post() -> ArrayMesh:
 		return _made.lamp
 	var k = F.new()
 	k.cyl(Vector3(0, 0.06, 0), 0.28, 0.12, Kit.DARK, "y", 8)
-	k.cyl(Vector3(0, 1.15, 0), 0.06, 2.1, Kit.STEEL, "y", 8)
-	k.box(Vector3(0, 2.25, 0), Vector3(0.7, 0.12, 0.28), Kit.DARK, 0.02)
+	k.cyl(Vector3(0, 0.16, 0), 0.2, 0.08, Kit.STEEL, "y", 8)
+	k.cyl(Vector3(0, 1.15, 0), 0.07, 2.1, Kit.STEEL, "y", 8)
+	k.cyl(Vector3(0, 0.55, 0), 0.1, 0.08, Kit.DARK, "y", 8)
+	k.cyl(Vector3(0, 1.45, 0), 0.1, 0.08, Kit.DARK, "y", 8)
+	k.box(Vector3(0.08, 1.1, 0), Vector3(0.03, 1.5, 0.03), Kit.DARK, 0.0)
+	k.box(Vector3(0, 2.18, 0), Vector3(0.22, 0.1, 0.22), Kit.STEEL, 0.02)
+	k.box(Vector3(0, 2.28, 0), Vector3(0.74, 0.08, 0.32), Kit.DARK, 0.02)
+	k.box(Vector3(0, 2.34, 0), Vector3(0.66, 0.04, 0.24), Kit.GREY, 0.01)
 	k.box(Vector3(0, 2.16, 0), Vector3(0.58, 0.05, 0.2), Kit.G_CYAN, 0.0)
+	k.box(Vector3(0.28, 2.28, 0), Vector3(0.06, 0.1, 0.18), Kit.STEEL, 0.01)
+	k.box(Vector3(-0.28, 2.28, 0), Vector3(0.06, 0.1, 0.18), Kit.STEEL, 0.01)
 	_made.lamp = k.commit()
 	return _made.lamp
 
@@ -461,7 +513,15 @@ static func _cell() -> ArrayMesh:
 	k.cyl(Vector3(0, 0.7, 0), 0.24, 1.1, Kit.WHITE, "y", 12)
 	k.cyl(Vector3(0, 0.45, 0), 0.26, 0.1, Kit.YELLOW, "y", 12)
 	k.cyl(Vector3(0, 0.95, 0), 0.26, 0.1, Kit.YELLOW, "y", 12)
-	k.box(Vector3(0, 1.28, 0), Vector3(0.16, 0.1, 0.16), Kit.G_RED, 0.0)
+	k.cyl(Vector3(0, 0.7, 0), 0.255, 0.05, Kit.STEEL, "y", 12)
+	for i in 4:
+		var a := float(i) * PI * 0.5
+		k.box(Vector3(cos(a) * 0.24, 0.7, sin(a) * 0.24), Vector3(0.04, 0.9, 0.04), Kit.STEEL, 0.0)
+	k.box(Vector3(0, 0.7, 0.25), Vector3(0.16, 0.22, 0.03), Kit.DARK, 0.0)
+	k.box(Vector3(0, 0.7, 0.27), Vector3(0.1, 0.08, 0.02), Kit.G_CYAN, 0.0)
+	k.cyl(Vector3(0, 1.22, 0), 0.12, 0.08, Kit.DARK, "y", 8)
+	k.box(Vector3(0, 1.32, 0), Vector3(0.16, 0.1, 0.16), Kit.G_RED, 0.0)
+	k.box(Vector3(0.1, 1.22, 0), Vector3(0.08, 0.06, 0.06), Kit.STEEL, 0.0)
 	_made.cell = k.commit()
 	return _made.cell
 
