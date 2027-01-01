@@ -11,8 +11,8 @@ const TONES: Dictionary = {
 	"verdigris": "4a6a62", "paintred": "7a3a2e", "cloth": "6a9aaa",
 }
 const LAMP: Array = [Color("d8f4ff"), Color(0.72, 0.88, 1.0)]
-const MOOD: Dictionary = {"baked": Vector3(0.74, 0.76, 0.82), "edge": 0.34, "ambient": [Color(0.24, 0.28, 0.36), 0.58],
-	"key": [Color(0.92, 0.95, 1.0), 0.43], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 1.02], "lamps": 0.94, "bloom": 0.4}
+const MOOD: Dictionary = {"baked": Vector3(0.66, 0.68, 0.74), "edge": 0.36, "ambient": [Color(0.22, 0.26, 0.33), 0.50],
+	"key": [Color(0.92, 0.95, 1.0), 0.38], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 0.90], "lamps": 0.86, "bloom": 0.36}
 const HATCH: Array = ["2c343c", "1c242c", "c4a034", "14181c", "080c10", "35d6ff", 0.011, 0.05, [
 	[0.28, 0.0, 0.36, 0.06, 5], [0.28, 0.0, 0.06, 0.36, 5], [0.28, 0.3, 0.36, 0.05, 2], [0.28, -0.3, 0.36, 0.05, 2],
 ]]
@@ -28,7 +28,7 @@ const LOOK: Dictionary = {
 		"wreck": [[8], 0.5, true], "wreck2": [[8], 0.5, true], "junk": [[7], 0.4, true],
 	},
 	"rim": 7, "rims": {"boss": 10, "shop": -1, "item": -1}, "turn_zones": false,
-	"chase": "glow_cyan", "wear": 0.08, "wall_light": 0.56, "lamp_off": "grey",
+	"chase": "glow_cyan", "wear": 0.08, "wall_light": 0.50, "lamp_off": "grey",
 	"plaza": Rect2(-6.8, -3.6, 13.6, 7.4),
 	"glows": {
 		"rack": [Color(0.3, 0.85, 1.0), 1.4, 1.2], "bench": [Color(0.4, 0.8, 1.0), 1.1, 1.1],

@@ -1008,7 +1008,7 @@ func _light_up() -> void:
 		(sh.material_override as ShaderMaterial).set_shader_parameter("power", 0.16 * on * (1.0 - _k(T_OUT, T_OUT + 0.6)))
 	var home := _s(T_OUT, T_OUT + 2.0)
 	var dim := 1.0 - 0.55 * _s(T_CHARGE + 0.3, T_CHARGE + 1.0) * (1.0 - _k(T_WAKE, T_WAKE + 0.05))
-	var flick := EnvLights.falter(Time.get_ticks_msec() * 0.001) if bay > 0.85 or home > 0.2 else 1.0
+	var flick := EnvLights.falter(EnvLights.clock) if bay > 0.85 or home > 0.2 else 1.0
 	var level := lerpf(0.03 + 0.6 * bay * dim, 1.0, home) * flick
 	var was := EnvLights.shown
 	var cool := Vector3(0.8, 0.9, 1.15).lerp(Vector3.ONE, maxf(bay, home))

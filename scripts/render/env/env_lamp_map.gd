@@ -115,8 +115,9 @@ func hold(on: bool) -> void:
 	RenderingServer.global_shader_parameter_set("lamp_live", 0)
 	RenderingServer.global_shader_parameter_set("live_col0", Vector4(0, 0, 0, 1.0 if on else 0.0))
 
-func _flicker() -> void:
-	var k: float = EnvLights.falter(Time.get_ticks_msec() * 0.001)
+func _flicker(delta: float) -> void:
+	EnvLights.clock += delta
+	var k: float = EnvLights.falter(EnvLights.clock)
 	RenderingServer.global_shader_parameter_set("lamp_flicker", k)
 	# The cutscene owns room_light while the lamps are held.
 	if _held:
@@ -133,8 +134,8 @@ func _flicker() -> void:
 	if world != null and world.environment != null:
 		world.environment.ambient_light_energy = EnvLights.amb_rest * lerpf(1.0, k, 0.4)
 
-func _process(_delta: float) -> void:
-	_flicker()
+func _process(delta: float) -> void:
+	_flicker(delta)
 	if _held:
 		return
 	var found: Array = []

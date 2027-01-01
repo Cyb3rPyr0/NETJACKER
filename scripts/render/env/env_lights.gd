@@ -23,9 +23,9 @@ const COLOURS: Dictionary = {
 ## The mood of each floor. `baked` tints the light painted into walls, floors and props, and `edge` is how
 ## far it falls off toward the walls. `lamps` scales every lamp. Each light is [colour, energy].
 const MOODS: Dictionary = {
-	# The robot factory of the tutorial: cool work light, a little dim, as if the line is tired.
-	"factory": {"baked": Vector3(0.74, 0.76, 0.82), "edge": 0.34, "ambient": [Color(0.24, 0.28, 0.36), 0.58],
-		"key": [Color(0.92, 0.95, 1.0), 0.43], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 1.02], "lamps": 0.94, "bloom": 0.4},
+	# The robot factory of the tutorial: cool work light, dimmer, as if the line is tired.
+	"factory": {"baked": Vector3(0.66, 0.68, 0.74), "edge": 0.36, "ambient": [Color(0.22, 0.26, 0.33), 0.50],
+		"key": [Color(0.92, 0.95, 1.0), 0.38], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 0.90], "lamps": 0.86, "bloom": 0.36},
 	# The hideout: dusky violet with warm lamps and neon.
 	"lounge": {"baked": Vector3(0.94, 0.92, 1.04), "edge": 0.18, "ambient": [Color(0.28, 0.26, 0.38), 0.7],
 		"key": [Color(0.96, 0.93, 1.0), 0.55], "shade": 1.0, "fill": [Color(1.0, 0.82, 0.7), 1.9], "lamps": 0.8, "bloom": 0.45},
@@ -66,6 +66,10 @@ static var lamp_gain := 1.0
 static var key_rest := 0.5
 static var amb_rest := 0.7
 static var flicker := 1.0
+## Seconds the current assembly room has been lit. Flicker follows this, not the wall clock.
+static var clock := 0.0
+## Shifts the dip schedule so each assembly room does not share the same timing.
+static var room_seed := 0.0
 
 ## A room off the hideout with light of its own.
 static func own_home(biome: String) -> bool:
@@ -89,6 +93,10 @@ static func build(parent: Node3D, lamps: Array[Dictionary], theme: String, biome
 	faltering = theme == "factory" or biome in ["plant", "armoury", "archive"]
 	lamp_gain = mood.lamps / 1.1 if faltering else 1.0
 	flicker = 1.0
+	clock = 0.0
+	room_seed = 0.0
+	if faltering:
+		room_seed = 3.17 + float(absi(hash("%s:%s" % [theme, biome])) % 53) * 0.41
 	var all: Array[Dictionary] = lamps.duplicate()
 	if theme != "lounge":
 		# First, so lower light settings keep them.
@@ -162,24 +170,26 @@ static func extra(parent: Node, at: Vector3, colour: Color, energy: float, reach
 	if map != null:
 		map.add(at, colour, energy * lamp_gain, reach, false)
 
-## Slight, occasional dips for a semi-malfunctional line. Never a strobe.
+## A tired lamp easing down and back. Slow, rare, never a strobe.
 static func falter(t: float) -> float:
 	if not faltering:
 		flicker = 1.0
 		return 1.0
-	var hum := 1.0 + 0.012 * sin(t * 2.7) * sin(t * 0.9)
-	var window := 2.6
+	var window := 18.0
 	var slot := floorf(t / window)
 	var u := t - slot * window
-	var roll := fposmod(sin(slot * 17.13 + 2.4) * 43758.5453, 1.0)
+	var salt := slot + room_seed
+	var roll := fposmod(sin(salt * 17.13 + 2.4) * 43758.5453, 1.0)
 	var dip := 0.0
-	if roll >= 0.38:
-		var start := 0.35 + fposmod(sin(slot * 9.7) * 23421.631, 1.0) * 1.4
-		if u >= start and u < start + 0.14:
-			dip = sin(((u - start) / 0.14) * PI) * (0.10 + 0.04 * roll)
-		elif roll > 0.82 and u >= start + 0.26 and u < start + 0.36:
-			dip = sin(((u - start - 0.26) / 0.10) * PI) * 0.07
-	flicker = clampf(hum * (1.0 - dip), 0.86, 1.02)
+	# Most stretches stay steady. A dip eases down and back over several seconds.
+	if roll >= 0.42:
+		var start := 5.0 + fposmod(sin(salt * 9.7) * 23421.631, 1.0) * 7.0
+		var dur := 4.0
+		if u >= start and u < start + dur:
+			var k := (u - start) / dur
+			var ease := sin(k * PI)
+			dip = ease * ease * (0.08 + 0.025 * roll)
+	flicker = clampf(1.0 - dip, 0.89, 1.0)
 	return flicker
 
 static func bake(parent: Node) -> void:
