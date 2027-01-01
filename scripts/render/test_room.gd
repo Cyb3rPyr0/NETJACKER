@@ -2870,7 +2870,7 @@ const LESSONS: Array[Dictionary] = [
 	{"title": "HEARTS AND SHIELD", "text": "Hits cost hearts. Lose them all and the run is over. A shield blocks one hit. Pick up the heart to heal.", "action": "", "goal": "heart"},
 	{"title": "SCRAP AND KEYS", "text": "Scrap buys gear and healing in shops. A key opens a locked room. Pick up both.", "action": "", "goal": "loot"},
 	{"title": "BREAKABLES", "text": "Crates can drop loot. Red barrels explode, so keep your distance. Break something.", "action": "shoot", "goal": "break"},
-	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons or body mods. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
+	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons, body mods, chips or Burst cybernetics. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
 	{"title": "FIGHT", "text": "Entering a room with enemies locks the doors until they are all destroyed. Clear the room.", "action": "", "goal": "fight"},
 	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data for body mods. Challenge rooms pay Netcoin for weapons. Take both, then escape to keep them.", "action": "", "goal": "coins"},
 	{"title": "PORTALS", "text": "After a boss, the green portal takes you home with your Data and Netcoin. The cyan one leads to the next floor. Step into the green portal.", "action": "", "goal": "portal"},

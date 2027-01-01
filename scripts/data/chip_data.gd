@@ -19,3 +19,8 @@ extends Resource
 @export var kill_heal_every: int = 0
 ## Robot slot this part fits. Empty for a plain chip. Special effects live in robot_parts.gd.
 @export var part_slot: String = ""
+
+
+## Body mods share this resource, but they are not chips.
+func is_body_mod() -> bool:
+	return part_slot != ""
