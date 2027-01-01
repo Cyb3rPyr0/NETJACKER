@@ -8,7 +8,8 @@ const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const ID := "vending_machine"
 ## How far each limb moves out from its usual place, in model units.
 const SHOULDER := 0.24
-const NECK := 0.34
+## Seats the head on the roof collar.
+const NECK := 0.258
 const HIP := 0.12
 ## Where snacks leave the dispenser, in model units.
 const SLOT := Vector3(-0.09, 0.77, 0.3)
@@ -20,13 +21,13 @@ const OPENING := 0.14
 const HOLD := 0.4
 const RIGID: Array[String] = ["hips", "spine", "chest", "clav.L", "clav.R"]
 const MOVED: Dictionary = {
-	"neck": Vector3(0, NECK, 0),
+	"neck": Vector3(0, NECK, 0.0),
 	"thigh.L": Vector3(HIP, 0, 0), "thigh.R": Vector3(-HIP, 0, 0),
 }
-## Shoulders sit in the cabinet sockets, including the clearance the arms need.
+## Shoulder balls sit in the side sockets. Extra reach is not added here, or the arms leave the rings.
 const SOCKET: Dictionary = {
-	"upper.L": Vector3(SHOULDER + 0.08, 0, 0),
-	"upper.R": Vector3(-(SHOULDER + 0.2), 0, 0),
+	"upper.L": Vector3(0.255, 0.012, 0.0),
+	"upper.R": Vector3(-0.255, 0.012, 0.0),
 }
 const LEGS: Array[String] = ["thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R", "toe.L", "toe.R"]
 const ARM_BONES: Array[String] = ["upper.L", "fore.L", "hand.L", "upper.R", "fore.R", "hand.R"]

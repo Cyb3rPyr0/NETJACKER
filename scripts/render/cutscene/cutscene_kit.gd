@@ -44,7 +44,7 @@ static var _shader: Shader
 static func shader() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
-		_shader.code = Props.KIT.code.replace("uniform bool joined = false;", "uniform bool joined = false;\nuniform float lamps_on = 1.0;").replace("ALBEDO = tone;\n\t\tEMISSION = tone * 0.9;", "ALBEDO = tone * mix(0.12, 1.0, lamps_on);\n\t\tEMISSION = tone * 0.9 * lamps_on;")
+		_shader.code = Props.KIT.code.replace("uniform bool joined = false;", "uniform bool joined = false;\nuniform float lamps_on = 1.0;").replace("ALBEDO = tone;\n\t\tEMISSION = tone * 0.9 * lamp_flicker;", "ALBEDO = tone * mix(0.12, 1.0, lamps_on);\n\t\tEMISSION = tone * 0.9 * lamps_on * lamp_flicker;")
 	return _shader
 
 static func switch(k: float) -> void:

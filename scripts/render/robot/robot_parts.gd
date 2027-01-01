@@ -18,7 +18,7 @@ const FRAME: Dictionary = {
 ## Per slot, each part's name and any effects it gives. Empty effects do nothing.
 ## "stab" adds damage to the close-range shove. "bulk" adds metres to how far out the body can be hit.
 ## "snacks" swaps the shove for thrown snacks of that damage.
-## Basic mods: "grace" adds seconds of safety after a hit, "pulse" scales pulse damage, "reload" scales
+## Basic mods: "grace" adds seconds of safety after a hit, "pulse" scales Burst damage, "reload" scales
 ## reload time, "salvage" is the chance of extra scrap on a kill, "glide" scales dodge speed, "ram" adds dodge damage.
 ## Upgrade parts also have a file in data/parts/ for their plain stat changes and description.
 const PARTS: Dictionary = {

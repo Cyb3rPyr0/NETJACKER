@@ -1,5 +1,5 @@
 extends StaticBody3D
-## Crate or barrel that shots, blades, the pulse and explosions can destroy.
+## Crate or barrel that shots, blades, Burst and explosions can destroy.
 ## A mimic looks like a plain crate. A secret stash is a cabinet.
 
 const Models := preload("res://scripts/render/test_prop_models.gd")

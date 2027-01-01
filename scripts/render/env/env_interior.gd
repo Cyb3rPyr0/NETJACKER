@@ -78,7 +78,8 @@ static func build(parent: Node3D, theme: String, doors: Array, lamps: Array[Dict
 		"cache":
 			if not shell and not EnvPanels.Later.has(biome):
 				_lay(root, _pad(), Vector3.ZERO, 0.0)
-	EnvBiome.special(root, biome, theme, free, solid)
+	if theme != "malware":
+		EnvBiome.special(root, biome, theme, free, solid)
 	if theme == "boss" and EnvBiome.Layout.has(biome) and not outline.is_empty():
 		EnvBiome.Layout.build(root, biome, outline, doors, solid, seed_value, true)
 	return solid

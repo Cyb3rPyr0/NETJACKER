@@ -145,7 +145,23 @@ func _low_wall() -> void:
 		box(Vector3(x, 0.82, -0.55), Vector3(0.5, 0.03, 0.1), YELLOW, 0.0)
 
 func _corner() -> void:
-	box(Vector3(0, TALL * 0.5, 0), Vector3(1.2, TALL + 0.3, 1.2), DARK, 0.06)
+	var h := TALL + 0.3
+	box(Vector3(0, h * 0.5, 0), Vector3(1.2, h, 1.2), DARK, 0.05)
+	box(Vector3(0, 0.24, 0), Vector3(1.42, 0.48, 1.42), GREY, 0.04)
+	box(Vector3(0, h - 0.16, 0), Vector3(1.34, 0.2, 1.34), GREY, 0.03)
+	for y in [1.35, 3.15, 5.05]:
+		box(Vector3(0, y, 0), Vector3(1.28, 0.1, 1.28), STEEL, 0.02)
+	# Same face on every side: plant corners keep one facing.
+	for face in 4:
+		var yaw := float(face) * PI * 0.5
+		var turn := Vector3(0, yaw, 0)
+		var n := Vector3(sin(yaw), 0, cos(yaw))
+		stripes(n * 0.72 + Vector3(0, 0.28, 0), 1.15, 0.16, turn)
+		box(n * 0.62 + Vector3(0, 3.2, 0), Vector3(0.12, 4.4, 0.04) if absf(n.z) > 0.5 else Vector3(0.04, 4.4, 0.12), BLACK, 0.0)
+		box(n * 0.645 + Vector3(0, 3.2, 0), Vector3(0.05, 3.6, 0.02) if absf(n.z) > 0.5 else Vector3(0.02, 3.6, 0.05), G_CYAN, 0.0)
+		bolts(n * 0.66 + Vector3(0, 1.35, 0), Vector2(0.9, 0), 3, "z" if absf(n.z) > 0.5 else "x")
+		vents(n * 0.63 + Vector3(0, 4.35, 0), 0.42, 4, turn)
+		box(n * 0.62 + Vector3(0.28, 5.7, 0) * (1.0 if absf(n.z) > 0.5 else 0.0) + Vector3(0, 5.7, 0.28) * (1.0 if absf(n.x) > 0.5 else 0.0), Vector3(0.1, 0.1, 0.04) if absf(n.z) > 0.5 else Vector3(0.04, 0.1, 0.1), G_AMBER, 0.0)
 
 # --- machinery ---
 

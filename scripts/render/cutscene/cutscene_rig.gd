@@ -354,6 +354,8 @@ static func freeze(root: Node3D, body: SurfaceTool, ink: SurfaceTool) -> void:
 
 ## Adds one loose part, centred on `place`.
 static func loose_part(key: String, place: Transform3D, body: SurfaceTool, ink: SurfaceTool) -> void:
+	if not Rig._built.has(key):
+		return
 	var mid: Vector3 = (Rig._built[key].mesh as ArrayMesh).get_aabb().get_center()
 	var t := place * Transform3D(Basis(), -mid)
 	for layer in 2:

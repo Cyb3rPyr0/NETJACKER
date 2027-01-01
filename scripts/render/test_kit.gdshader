@@ -43,7 +43,7 @@ void fragment() {
 			tone *= 0.85 + 0.15 * step(0.5, fract(local_at.y * 30.0));
 		}
 		ALBEDO = tone;
-		EMISSION = tone * 0.9;
+		EMISSION = tone * 0.9 * lamp_flicker;
 	} else {
 		float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
 		float shade = lit > 0.95 ? 1.08 : (lit > 0.77 ? 0.95 : (lit > 0.45 ? 0.72 : 0.52));

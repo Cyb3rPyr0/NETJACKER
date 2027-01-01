@@ -2,7 +2,7 @@ extends RefCounted
 ## Joins everything in a built room that never moves into a few large meshes, one per paint.
 ## Shadows come from a plainer copy. Anything that moves or changes later needs the meta "keep".
 
-const ROOTS: Array[String] = ["EnvFloor", "EnvEdge", "EnvWalls", "EnvShell", "EnvInterior", "EnvLights", "EnvLounge"]
+const ROOTS: Array[String] = ["EnvFloor", "EnvEdge", "EnvWalls", "EnvShell", "EnvInterior", "EnvOuter", "EnvYard", "EnvLights", "EnvLounge"]
 const KIT: Shader = preload("res://scripts/render/test_kit.gdshader")
 const SHADERS: Array[Shader] = [
 	preload("res://scripts/render/env/env_panel.gdshader"),

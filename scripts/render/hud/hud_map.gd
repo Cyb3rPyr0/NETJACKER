@@ -5,7 +5,7 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const MARKS: Dictionary = {
 	"shop": Art.GOLD, "boss": Art.PINK, "item": Art.CYAN,
 	"challenge": Color(1.0, 0.5, 0.2), "miniboss": Color(1.0, 0.5, 0.2),
-	"cache": Color(0.4, 0.95, 0.55), "curse": Color(0.72, 0.4, 1.0),
+	"cache": Color(0.4, 0.95, 0.55), "malware": Color(0.72, 0.4, 1.0), "curse": Color(0.72, 0.4, 1.0),
 }
 const PLAIN := Color(0.36, 0.45, 0.6)
 ## How much larger this map is than the base grid.
@@ -80,6 +80,8 @@ func _tile(rect: Rect2, kind: String, here: bool, alpha: float) -> void:
 		"cache":
 			draw_rect(Rect2(c - Vector2(6, 4), Vector2(12, 9)), ink, false, 2.5)
 			draw_rect(Rect2(c - Vector2(1.5, 1.5), Vector2(3, 4)), ink)
+		"malware":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, 7), c + Vector2(-7, -5), c + Vector2(7, -5)]), ink)
 		"curse":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, 7), c + Vector2(-7, -5), c + Vector2(7, -5)]), ink)
 		_:

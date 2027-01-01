@@ -16,7 +16,7 @@ extends Resource
 @export var ability_damage_multiplier: float = 1.0
 ## Optional replacement for the default main ability.
 @export var ability_override: AbilityData
-## When true, the pulse jumps once to the nearest other enemy.
+## When true, Burst jumps once to the nearest other enemy.
 @export var chain_pulse: bool = false
 ## Empty keeps the blast. "laser", "ghost", "freeze", "pull" or "mine" replaces Burst.
 @export var ability_form: String = ""
