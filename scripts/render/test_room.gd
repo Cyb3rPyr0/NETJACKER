@@ -9,6 +9,8 @@ const SlickScript := preload("res://scripts/render/test_slick.gd")
 const StandScript := preload("res://scripts/render/test_stand.gd")
 const HatchScript := preload("res://scripts/render/test_hatch.gd")
 const ChallengeScript := preload("res://scripts/render/test_challenge.gd")
+const MalwareWheel := preload("res://scripts/render/malware_wheel.gd")
+const MalwareRoom := preload("res://scripts/render/malware_room.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const ItemPopup := preload("res://scripts/render/hud/item_popup.gd")
 const BossCase := preload("res://scripts/render/hud/boss_case.gd")
@@ -709,6 +711,9 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_player.set("safe", true)
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
+	if _kind_for(_cell) == "malware" or _kind_for(_cell) == "curse":
+		for hole in MalwareRoom.dress(self, _middle, spec.doors):
+			_blocked.append(hole)
 	if not _visited.has(_cell):
 		Run.stats.add("visited")
 	_visited[_cell] = true
@@ -828,7 +833,7 @@ func _room_has_fight() -> bool:
 	if _lesson >= 0:
 		return false
 	var kind: String = _kind_for(_cell)
-	return not kind in ["item", "shop", "cache", "curse", "challenge"]
+	return not kind in ["item", "shop", "cache", "curse", "malware", "challenge"]
 
 func _kind_for(cell: Vector2i) -> String:
 	var cells: Array = _layout.cells
@@ -1326,7 +1331,7 @@ func _on_room_cleared() -> void:
 	_state[_cell] = saved
 
 func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: String) -> void:
-	if _lesson >= 0:
+	if _lesson >= 0 or _kind_for(_cell) in ["malware", "curse"]:
 		return
 	var saved: Dictionary = _room_state()
 	if kind == "item":
@@ -1335,13 +1340,13 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_shop(saved)
 	elif kind == "cache":
 		_spawn_cache(saved)
-	elif kind == "curse":
-		_spawn_curse(saved)
+	elif kind == "curse" or kind == "malware":
+		_spawn_malware(saved)
 	elif kind == "challenge":
 		_spawn_challenge(seed_value)
 	elif kind == "boss":
 		_spawn_boss_malware(saved)
-	if not kind in ["shop", "item", "cache", "curse", "challenge"]:
+	if not kind in ["shop", "item", "cache", "curse", "malware", "challenge"]:
 		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
 	_spawn_breakables(saved)
@@ -1537,6 +1542,77 @@ func _is_boss_shop() -> bool:
 		if _has_room(_cell + dir) and _kind_for(_cell + dir) == "boss":
 			return true
 	return false
+
+
+
+var _malware: Node3D
+
+func _spawn_malware(saved: Dictionary) -> void:
+	if bool(saved.get("rewarded", false)):
+		return
+	var spec: Dictionary = _room_spec(_cell)
+	var spot: Dictionary = MalwareRoom.wheel_spot(_middle, spec.doors)
+	_malware = MalwareWheel.new()
+	add_child(_malware)
+	_malware.global_position = spot.at
+	_malware.rotation.y = float(spot.yaw)
+	_malware.call("setup", _malware_prizes())
+	_malware.connect("landed", _on_malware_landed)
+	_content.append(_malware)
+	_blocked.append({"at": spot.at, "radius": 1.7})
+	var pedestal: Node3D = MalwareRoom.pedestal()
+	add_child(pedestal)
+	pedestal.global_position = _middle
+	_content.append(pedestal)
+	_stands.append({"node": pedestal, "kind": "plug", "verb": "SPIN", "reach": 2.2})
+	_blocked.append({"at": _middle, "radius": 0.85})
+	_flash("MALWARE")
+	Sfx.cue(self, "curse", -5.0, 1.0, 0.0)
+
+func _malware_prizes() -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	for item: Dictionary in POOL.list_items():
+		var kind := str(item.get("kind", ""))
+		if kind != "chip" and kind != "cybernetic":
+			continue
+		var data: Resource = item.get("data") as Resource
+		if data == null:
+			continue
+		if data is ChipData and (data as ChipData).part_slot != "":
+			continue
+		if _owns_cyber(data):
+			continue
+		pool.append(item)
+	pool.shuffle()
+	var picks: Array[Dictionary] = []
+	for i in mini(8, pool.size()):
+		picks.append(pool[i])
+	return picks
+
+func _plug_in() -> void:
+	if _malware == null or bool(_malware.get("spinning")):
+		return
+	if int(_player.get("health")) <= 2:
+		_flash("NEED MORE HEALTH")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
+		return
+	_player.call("take_damage", 2, Vector2.ZERO)
+	_stands.clear()
+	for node in _content:
+		if node != null and is_instance_valid(node) and node.has_method("hide_cost"):
+			node.call("hide_cost")
+	_malware.call("spin")
+
+func _on_malware_landed(prize: Dictionary) -> void:
+	var saved: Dictionary = _room_state()
+	saved["rewarded"] = true
+	_state[_cell] = saved
+	var data: Resource = prize.get("data") as Resource
+	if data is ChipData:
+		_player.call("equip_chip", data)
+	elif data != null:
+		_player.call("equip_cybernetic", data)
+	_reveal(prize)
 
 
 func _spawn_curse(saved: Dictionary) -> void:
@@ -2007,6 +2083,8 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 		return "TALK"
 	if stand_kind == "challenge":
 		return node.call("prompt")
+	if stand_kind == "plug":
+		return "SPIN\nCosts 1 heart. The wheel gives a cybernetic."
 	if stand_kind in ["hub", "bench", "assembly"]:
 		return str(stand.name).to_upper()
 	if stand_kind in ["archive", "showcase", "armoury"]:
@@ -2075,6 +2153,8 @@ func _use_stand(stand: Dictionary) -> void:
 		_buy(stand)
 	elif stand_kind == "merchant":
 		$Hud.say(Merchant.line())
+	elif stand_kind == "plug":
+		_plug_in()
 	elif stand_kind == "malware":
 		_take_malware(stand)
 	else:
@@ -2752,6 +2832,7 @@ func _wipe_content() -> void:
 			node.free()
 	_content.clear()
 	_challenge = null
+	_malware = null
 	_stands.clear()
 	_hatches.clear()
 	$Hud.hush()
