@@ -265,6 +265,8 @@ func _show_main_menu() -> void:
 	_on_main_menu = true
 	_stop_cutscene()
 	_lesson = -1
+	_tutorial_run = false
+	_tutorial_exit = false
 	if _tutorial != null:
 		_tutorial.visible = false
 	_in_lounge = false
@@ -693,7 +695,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_doors.clear()
 	_grace = 1.0
 	var spec: Dictionary = _room_spec(_cell)
-	var built: Dictionary = Factory.build(self) if _lesson >= 0 else EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
+	var built: Dictionary = Factory.build(self, _tutorial_exit) if _tutorial_factory() else EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_blocked.assign(built.blocked)
 	_middle = Vector3(built.middle.x, 0.0, built.middle.y)
 	_stash = Vector3(built.stash.x, 0.0, built.stash.y)
@@ -731,7 +733,9 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 			_finish_boss_payout()
 		else:
 			_raise_portal(true)
-	$Hud.set_room("ASSEMBLY PLANT" if _lesson >= 0 else "%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
+	$Hud.set_room("ASSEMBLY PLANT" if _tutorial_run else "%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
+	if _tutorial_run and _lesson >= 0:
+		_lesson_from = _player.global_position
 	_refresh_map()
 	$Hud.show_prompt("")
 	_play_floor_music()
@@ -744,14 +748,15 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 func _room_spec(cell: Vector2i) -> Dictionary:
 	var seed_value := _seed_for(cell)
 	var outline := _outline_for(cell)
-	if _lesson >= 0:
-		return {"outline": outline, "doors": [], "seed": seed_value}
+	if _tutorial_factory():
+		var factory_doors: Array = [Factory.exit_door()] if _tutorial_exit else []
+		return {"outline": outline, "doors": factory_doors, "seed": seed_value}
 	var doors: Array = []
 	var dirs: Array[Vector2i] = []
 	if cell == _layout.start_cell:
 		dirs.append(Vector2i(0, 1))
 	for dir in DOOR_DIRS:
-		if dir == Vector2i(0, 1) and cell == _layout.start_cell:
+		if dir == Vector2i(0, 1) and cell == _layout.start_cell and not _tutorial_run:
 			continue
 		if _has_room(cell + dir):
 			dirs.append(dir)
@@ -764,8 +769,8 @@ func _room_spec(cell: Vector2i) -> Dictionary:
 	return {"outline": outline, "doors": doors, "seed": seed_value}
 
 func _outline_for(cell: Vector2i) -> PackedVector2Array:
-	if _lesson >= 0:
-		return Factory.outline()
+	if _tutorial_factory():
+		return Factory.outline(_tutorial_exit)
 	return EnvShapes.outline(_shape_for(cell), _biome)
 
 func _shape_for(cell: Vector2i) -> String:
@@ -775,6 +780,9 @@ func _shape_for(cell: Vector2i) -> String:
 		if cells[i] == cell and i < shapes.size():
 			return str(shapes[i])
 	return "wide"
+
+func _tutorial_factory() -> bool:
+	return _tutorial_run and _layout != null and _cell == _layout.start_cell
 
 func _doors_fit(outline: PackedVector2Array, dirs: Array[Vector2i]) -> bool:
 	for dir in dirs:
@@ -830,7 +838,7 @@ func _seed_for(cell: Vector2i) -> int:
 	return 1
 
 func _room_has_fight() -> bool:
-	if _lesson >= 0:
+	if _tutorial_run:
 		return false
 	var kind: String = _kind_for(_cell)
 	return not kind in ["item", "shop", "cache", "curse", "malware", "challenge"]
@@ -1176,6 +1184,8 @@ func _move_doors(delta: float) -> void:
 			wanted = false
 		elif _in_lounge:
 			wanted = _player.global_position.distance_to(door.at) < (1.6 if str(door.get("wing", "")) == "" else 2.6)
+		elif _tutorial_run and _lesson_goal == "doors":
+			wanted = _tutorial_door_open(door)
 		if wanted:
 			door.open = minf(was + delta / DOOR_OPEN_TIME, 1.0)
 		else:
@@ -1200,6 +1210,8 @@ func _move_doors(delta: float) -> void:
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
 		if door.has("mark"):
 			door.mark.visible = wanted or _in_lounge
+			if _tutorial_run and _lesson_goal == "doors":
+				door.mark.visible = door.dir == _explained_door()
 	if opening:
 		Sfx.play(self, Sfx.DOOR_OPEN, "DoorOpenSfx")
 	if closing:
@@ -1235,7 +1247,7 @@ func _guide_through(door: Dictionary, delta: float) -> void:
 
 ## The south door of the first room only leads back to the lounge.
 func _is_way_in(door: Dictionary) -> bool:
-	return not _in_lounge and _cell == _layout.start_cell and door.dir == Vector2i(0, 1)
+	return not _tutorial_run and not _in_lounge and _cell == _layout.start_cell and door.dir == Vector2i(0, 1)
 
 func _needs_key(cell: Vector2i) -> bool:
 	if _layout == null or _kind_for(cell) != "cache":
@@ -1331,7 +1343,7 @@ func _on_room_cleared() -> void:
 	_state[_cell] = saved
 
 func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: String) -> void:
-	if _lesson >= 0 or _kind_for(_cell) in ["malware", "curse"]:
+	if _tutorial_run or _lesson >= 0 or _kind_for(_cell) in ["malware", "curse"]:
 		return
 	var saved: Dictionary = _room_state()
 	if kind == "item":
@@ -1365,7 +1377,7 @@ func _room_state() -> Dictionary:
 func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> void:
 	_props.clear()
 	_debris_outline = outline
-	if _lesson >= 0:
+	if _tutorial_run:
 		return
 	if EnvInterior.PROPS.has(_theme()):
 		var own: Array = EnvInterior.Special.props(_biome, _theme())
@@ -2843,7 +2855,7 @@ func _flat_distance(at: Vector3) -> float:
 	return Vector2(delta.x, delta.z).length()
 
 func _refresh_map() -> void:
-	if _lesson >= 0:
+	if _tutorial_run:
 		$Hud.set_minimap([], {}, Vector2i.ZERO, [], false)
 		return
 	var cells: Array = []
@@ -2871,6 +2883,7 @@ const LESSONS: Array[Dictionary] = [
 	{"title": "SCRAP AND KEYS", "text": "Scrap buys gear and healing in shops. A key opens a locked room. Pick up both.", "action": "", "goal": "loot"},
 	{"title": "BREAKABLES", "text": "Crates can drop loot. Red barrels explode, so keep your distance. Break something.", "action": "shoot", "goal": "break"},
 	{"title": "ITEMS", "text": "Item rooms offer two choices: weapons, body mods, chips or Burst cybernetics. A new weapon replaces yours. Take both here.", "note": "IN A REAL RUN YOU CAN ONLY PICK ONE", "action": "interact", "goal": "item"},
+	{"title": "DOORS", "text": "Floor arrows mark the door into the next room. Walk through the marked door.", "touch": "Floor arrows mark the door into the next room. Walk through the marked door.", "action": "move_up", "goal": "doors"},
 	{"title": "FIGHT", "text": "Entering a room with enemies locks the doors until they are all destroyed. Clear the room.", "action": "", "goal": "fight"},
 	{"title": "DATA AND NETCOIN", "text": "Bosses drop Data for body mods. Challenge rooms pay Netcoin for weapons. Take both, then escape to keep them.", "action": "", "goal": "coins"},
 	{"title": "PORTALS", "text": "After a boss, the green portal takes you home with your Data and Netcoin. The cyan one leads to the next floor. Step into the green portal.", "action": "", "goal": "portal"},
@@ -2888,6 +2901,11 @@ var _lesson_from := Vector3.ZERO
 var _lesson_shield := false
 var _lesson_bits: Array[Node] = []
 var _lesson_foes: Array[Node3D] = []
+var _tutorial_run := false
+var _tutorial_exit := false
+const TUTORIAL_HALL := Vector2i(0, 1)
+const TUTORIAL_FIGHT := Vector2i(0, 2)
+const TUTORIAL_SIDE := Vector2i(1, 1)
 
 ## Plays the assembly in the tutorial room, then starts the lessons without a reload.
 func play_cutscene() -> void:
@@ -2936,15 +2954,18 @@ func _stage_tutorial() -> void:
 	Sfx.muted = false
 	_run_seed = 7
 	Run.set_run_seed(_run_seed)
-	_biome = "forge"
-	_floors_done = ["forge"]
+	_biome = "plant"
+	_floors_done = ["plant"]
+	_tutorial_run = true
+	_tutorial_exit = false
 	var layout := FloorLayout.new()
-	layout.cells = [Vector2i(0, 0)] as Array[Vector2i]
-	layout.room_kinds = ["combat"] as Array[String]
-	layout.room_seeds = [2] as Array[int]
-	layout.room_shapes = ["wide"] as Array[String]
+	layout.cells = [Vector2i(0, 0), TUTORIAL_HALL, TUTORIAL_FIGHT, TUTORIAL_SIDE] as Array[Vector2i]
+	layout.room_kinds = ["combat", "combat", "combat", "combat"] as Array[String]
+	layout.room_seeds = [2, 3, 4, 5] as Array[int]
+	layout.room_shapes = ["wide", "hall", "wide", "small"] as Array[String]
 	layout.start_cell = Vector2i(0, 0)
 	_layout = layout
+	_cell = Vector2i(0, 0)
 	_read_layout()
 	_cleared.clear()
 	_state.clear()
@@ -3005,6 +3026,7 @@ func _respawn_lesson() -> void:
 
 func _tutorial_physics(delta: float) -> void:
 	_prompt_left = maxf(_prompt_left - delta, 0.0)
+	_grace = maxf(_grace - delta, 0.0)
 	_move_doors(delta)
 	if _lesson_dead >= 0.0:
 		_lesson_dead -= delta
@@ -3014,7 +3036,40 @@ func _tutorial_physics(delta: float) -> void:
 	_update_stands()
 	if _popup.is_open():
 		return
+	if _try_tutorial_door(delta):
+		return
 	_tick_tutorial(delta)
+
+## Walk through an open tutorial door into the next room.
+func _try_tutorial_door(delta: float) -> bool:
+	for door in _doors:
+		_guide_through(door, delta)
+		if _grace > 0.0 or _locked or float(door.open) < 0.85:
+			continue
+		var outward: Vector3 = door.outward
+		var from: Vector3 = _player.global_position - door.at
+		var depth: float = from.dot(outward)
+		if depth > 0.15 or (depth > -DOOR_STEP and absf(from.dot(door.tangent)) < EnvPanels.DOOR_OPENING * 0.5):
+			if _has_room(_cell + door.dir):
+				_cell += door.dir
+				_enter_room(-door.dir, false)
+				Sfx.cue(self, "room-enter", -8.0, 1.0, 0.1)
+				return true
+	return false
+
+## During the door lesson, only the door being explained and the way back stand open.
+func _tutorial_door_open(door: Dictionary) -> bool:
+	if door.dir == _explained_door():
+		return true
+	return _cell == TUTORIAL_HALL and door.dir == Vector2i(0, -1)
+
+## The door the current lesson is pointing at.
+func _explained_door() -> Vector2i:
+	if _lesson_goal != "doors":
+		return Vector2i(99, 0)
+	if _cell == _layout.start_cell or _cell == TUTORIAL_HALL:
+		return Vector2i(0, 1)
+	return Vector2i(99, 0)
 
 func _next_lesson() -> void:
 	_lesson += 1
@@ -3044,6 +3099,9 @@ func _lesson_spot(away: Vector3, clear: float = 3.0) -> Vector3:
 
 ## Keeps a spot on the open factory floor, clear of the corners the bays cut out.
 func _lesson_floor(at: Vector3) -> Vector3:
+	if not _tutorial_factory():
+		at.y = 0.0
+		return _beside_solid(at)
 	at.x = clampf(at.x, _middle.x - 10.5, _middle.x + 10.5)
 	at.z = clampf(at.z, _middle.z - 6.5, _middle.z + 7.0)
 	if at.x < -7.0 and at.z < -2.2:
@@ -3108,6 +3166,8 @@ func _begin_lesson(goal: String) -> void:
 				_lesson_bits.append(prop)
 		"item":
 			_lesson_items()
+		"doors":
+			_open_tutorial_hall()
 		"fight":
 			_locked = true
 			_slam_wait = 0.0
@@ -3207,6 +3267,9 @@ func _tick_tutorial(delta: float) -> void:
 		"item":
 			done = _lesson_count >= 2
 			rest = 2.5
+		"doors":
+			done = _cell == TUTORIAL_FIGHT
+			rest = 0.6
 		"fight":
 			done = _enemies_down()
 			if done:
@@ -3274,6 +3337,16 @@ func _mark(at: Vector3, colour: Color, size: float) -> Node3D:
 	beat.tween_property(ring, "scale", Vector3(1, 0.3, 1), 0.5).set_trans(Tween.TRANS_SINE)
 	return ring
 
+## Opens the factory door and rebuilds the bay so the hallway can be entered.
+func _open_tutorial_hall() -> void:
+	if _tutorial_exit:
+		return
+	_tutorial_exit = true
+	var keep := _player.global_position
+	_enter_room(Vector2i(0, -1), false)
+	_player.global_position = keep
+	$Camera.call("_snap")
+
 ## The same pair of pedestals an item room has: one weapon and one body mod.
 func _lesson_items() -> void:
 	var choices: Array = []
@@ -3319,4 +3392,6 @@ func _end_tutorial(finished: bool) -> void:
 	_lesson = -1
 	_lesson_dead = -1.0
 	_locked = false
+	_tutorial_run = false
+	_tutorial_exit = false
 	_show_main_menu()
