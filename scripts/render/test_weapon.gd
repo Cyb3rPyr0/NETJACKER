@@ -15,7 +15,7 @@ const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const DEBUG_KEYS: Dictionary = {
 	KEY_1: "pistol", KEY_2: "rifle", KEY_3: "mac10", KEY_4: "ak47", KEY_5: "shotgun", KEY_6: "katana",
 	KEY_7: "revolver", KEY_8: "desert_eagle", KEY_9: "dual_pistols", KEY_0: "dual_mac10s",
-	KEY_MINUS: "mp5", KEY_EQUAL: "battleaxe", KEY_BACKSPACE: "beam_saber",
+	KEY_MINUS: "mp5", KEY_BACKSPACE: "beam_saber",
 }
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
@@ -28,11 +28,11 @@ const SOUNDS: Dictionary = {
 	"mac10": ["shot-smg", -9.0, 1.0], "dual_mac10s": ["shot-dual-smg", -10.0, 1.0], "mp5": ["shot-mp5", -8.0, 1.0],
 	"revolver": ["shot-revolver", -4.0, 1.0], "desert_eagle": ["shot-eagle", -4.0, 1.0],
 	"shotgun": ["shot-shotgun", -3.0, 1.0],
-	"katana": ["swing-katana", -6.0, 1.0], "battleaxe": ["swing-axe", -4.0, 1.0], "beam_saber": ["swing-energy", -6.0, 1.0],
+	"katana": ["swing-katana", -6.0, 1.0], "beam_saber": ["swing-energy", -6.0, 1.0],
 	"machete": ["swing-katana", -5.0, 0.9], "halberd": ["thrust-spear", -6.0, 1.0], "kunai": ["throw-chakram", -7.0, 1.15],
 	"carbine": ["shot-rifle", -5.0, 1.05], "sawed_off": ["shot-shotgun", -3.0, 1.1],
 }
-const HITS: Dictionary = {"battleaxe": "hit-axe", "beam_saber": "hit-energy", "machete": "hit-blade", "halberd": "hit-spear"}
+const HITS: Dictionary = {"beam_saber": "hit-energy", "machete": "hit-blade", "halberd": "hit-spear"}
 ## Reload sounds of their own: rl-<name>-out as it starts and rl-<name>-in as it ends.
 const RELOADS: Dictionary = {
 	"railgun": "energy", "arc_caster": "energy", "plasma_cannon": "energy", "smart_smg": "energy",

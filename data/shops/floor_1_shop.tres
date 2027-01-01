@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ShopStock" load_steps=116 format=3]
+[gd_resource type="Resource" script_class="ShopStock" load_steps=114 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/shop_stock.gd" id="1_stock"]
 [ext_resource type="Script" path="res://scripts/data/shop_item_data.gd" id="2_item"]
@@ -10,7 +10,6 @@
 [ext_resource type="Resource" path="res://data/weapons/rifle.tres" id="w_rifle"]
 [ext_resource type="Resource" path="res://data/weapons/katana.tres" id="w_katana"]
 [ext_resource type="Resource" path="res://data/weapons/mac10.tres" id="w_mac10"]
-[ext_resource type="Resource" path="res://data/weapons/battleaxe.tres" id="w_battleaxe"]
 [ext_resource type="Resource" path="res://data/weapons/beam_saber.tres" id="w_beam_saber"]
 [ext_resource type="Resource" path="res://data/weapons/mp5.tres" id="w_mp5"]
 [ext_resource type="Resource" path="res://data/weapons/ak47.tres" id="w_ak47"]
@@ -138,13 +137,6 @@ kind = 1
 display_name = "Mac-10"
 price = 10
 weapon = ExtResource("w_mac10")
-
-[sub_resource type="Resource" id="Resource_battleaxe"]
-script = ExtResource("2_item")
-kind = 1
-display_name = "Battleaxe"
-price = 11
-weapon = ExtResource("w_battleaxe")
 
 [sub_resource type="Resource" id="Resource_beam_saber"]
 script = ExtResource("2_item")
@@ -492,4 +484,4 @@ weapon = ExtResource("w_machete")
 [resource]
 script = ExtResource("1_stock")
 items = Array[ExtResource("2_item")]([SubResource("Resource_heart"), SubResource("Resource_half"), SubResource("Resource_surge"), SubResource("Resource_module")])
-weapons = Array[ExtResource("2_item")]([SubResource("Resource_revolver"), SubResource("Resource_shotgun"), SubResource("Resource_dual_pistols"), SubResource("Resource_desert_eagle"), SubResource("Resource_rifle"), SubResource("Resource_katana"), SubResource("Resource_mac10"), SubResource("Resource_battleaxe"), SubResource("Resource_beam_saber"), SubResource("Resource_mp5"), SubResource("Resource_ak47"), SubResource("Resource_dual_mac10s"), SubResource("Resource_railgun"), SubResource("Resource_minigun"), SubResource("Resource_double_barrel"), SubResource("Resource_burst_rifle"), SubResource("Resource_grenade_launcher"), SubResource("Resource_rocket_launcher"), SubResource("Resource_flamethrower"), SubResource("Resource_arc_caster"), SubResource("Resource_disc_launcher"), SubResource("Resource_cryo_sprayer"), SubResource("Resource_smart_smg"), SubResource("Resource_crossbow"), SubResource("Resource_plasma_cannon"), SubResource("Resource_harpoon_gun"), SubResource("Resource_toaster"), SubResource("Resource_confetti_cannon"), SubResource("Resource_twin_daggers"), SubResource("Resource_shock_baton"), SubResource("Resource_rocket_hammer"), SubResource("Resource_chainsaw"), SubResource("Resource_spear"), SubResource("Resource_nunchaku"), SubResource("Resource_monowire_whip"), SubResource("Resource_power_fists"), SubResource("Resource_chakram"), SubResource("Resource_riot_shield"), SubResource("Resource_rubber_chicken"), SubResource("Resource_banana"), SubResource("Resource_marksman_rifle"), SubResource("Resource_bolt_rifle"), SubResource("Resource_nail_gun"), SubResource("Resource_tesla_rifle"), SubResource("Resource_mine_layer"), SubResource("Resource_frying_pan"), SubResource("Resource_rubber_mallet"), SubResource("Resource_carbine"), SubResource("Resource_sawed_off"), SubResource("Resource_gauss_pistol"), SubResource("Resource_ion_cannon"), SubResource("Resource_emp_launcher"), SubResource("Resource_glue_sprayer"), SubResource("Resource_taser"), SubResource("Resource_halberd"), SubResource("Resource_kunai"), SubResource("Resource_machete")])
+weapons = Array[ExtResource("2_item")]([SubResource("Resource_revolver"), SubResource("Resource_shotgun"), SubResource("Resource_dual_pistols"), SubResource("Resource_desert_eagle"), SubResource("Resource_rifle"), SubResource("Resource_katana"), SubResource("Resource_mac10"), SubResource("Resource_beam_saber"), SubResource("Resource_mp5"), SubResource("Resource_ak47"), SubResource("Resource_dual_mac10s"), SubResource("Resource_railgun"), SubResource("Resource_minigun"), SubResource("Resource_double_barrel"), SubResource("Resource_burst_rifle"), SubResource("Resource_grenade_launcher"), SubResource("Resource_rocket_launcher"), SubResource("Resource_flamethrower"), SubResource("Resource_arc_caster"), SubResource("Resource_disc_launcher"), SubResource("Resource_cryo_sprayer"), SubResource("Resource_smart_smg"), SubResource("Resource_crossbow"), SubResource("Resource_plasma_cannon"), SubResource("Resource_harpoon_gun"), SubResource("Resource_toaster"), SubResource("Resource_confetti_cannon"), SubResource("Resource_twin_daggers"), SubResource("Resource_shock_baton"), SubResource("Resource_rocket_hammer"), SubResource("Resource_chainsaw"), SubResource("Resource_spear"), SubResource("Resource_nunchaku"), SubResource("Resource_monowire_whip"), SubResource("Resource_power_fists"), SubResource("Resource_chakram"), SubResource("Resource_riot_shield"), SubResource("Resource_rubber_chicken"), SubResource("Resource_banana"), SubResource("Resource_marksman_rifle"), SubResource("Resource_bolt_rifle"), SubResource("Resource_nail_gun"), SubResource("Resource_tesla_rifle"), SubResource("Resource_mine_layer"), SubResource("Resource_frying_pan"), SubResource("Resource_rubber_mallet"), SubResource("Resource_carbine"), SubResource("Resource_sawed_off"), SubResource("Resource_gauss_pistol"), SubResource("Resource_ion_cannon"), SubResource("Resource_emp_launcher"), SubResource("Resource_glue_sprayer"), SubResource("Resource_taser"), SubResource("Resource_halberd"), SubResource("Resource_kunai"), SubResource("Resource_machete")])

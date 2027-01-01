@@ -5,7 +5,6 @@ extends RefCounted
 const ORDER: Dictionary = {
 	"ak47": ["metal", "gun", "polymer", "gunlight", "dark"],
 	"arc_caster": ["copper", "dark", "gun", "steel", "gunlight", "polymer", "metal"],
-	"battleaxe": ["gunlight", "polymer", "gun", "metal"],
 	"burst_rifle": ["whitep", "gun", "dark", "gunlight", "polymer", "steel", "metal"],
 	"chainsaw": ["dark", "orangep", "steel", "gunlight", "gun", "metal"],
 	"chakram": ["chrome", "brass", "steel", "polymer"],

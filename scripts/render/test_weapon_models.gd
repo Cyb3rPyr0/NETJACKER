@@ -16,7 +16,6 @@ const MODELS: Dictionary = {
 	"dual_pistols": preload("res://assets/models/weapons/dual_pistols.glb"),
 	"dual_mac10s": preload("res://assets/models/weapons/dual_mac10s.glb"),
 	"mp5": preload("res://assets/models/weapons/mp5.glb"),
-	"battleaxe": preload("res://assets/models/weapons/battleaxe.glb"),
 	"beam_saber": preload("res://assets/models/weapons/beam_saber.glb"),
 }
 
@@ -82,13 +81,6 @@ const HOLDS: Dictionary = {
 		"muzzle": Vector3(0.0, 0.039, -0.307), "support": Vector3(0.0, 0.010, -0.215), "back": 0.173,
 		"aim": Vector3(-0.12, -0.10, 0.25), "chest_aim": -40.0,
 		"carry": Vector3(-0.12, -0.23, 0.22), "carry_turn": Vector3(-14.0, 22.0, 0.0), "chest_carry": -22.0,
-	},
-	"battleaxe": {
-		"size": 1.4, "shift": Vector3(0.0, -0.011, -0.12),
-		"muzzle": Vector3(0.0, 0.018, -0.708), "support": Vector3(0.0, 0.018, 0.17), "back": 0.296, "blade": true,
-		"aim": Vector3(-0.04, -0.26, 0.30), "chest_aim": -8.0,
-		"carry": Vector3(-0.04, -0.29, 0.29), "carry_turn": Vector3(38.0, 12.0, 0.0), "chest_carry": -8.0,
-		"run": Vector3(-0.25, -0.24, 0.24), "run_turn": Vector3(50.0, -14.0, 0.0),
 	},
 	"beam_saber": {
 		"muzzle": Vector3(0.0, 0.0, -1.05), "back": 0.16, "blade": true,

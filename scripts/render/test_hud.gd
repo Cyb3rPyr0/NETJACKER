@@ -24,7 +24,6 @@ const GUNS: Dictionary = {
 	"dual_pistols": preload("res://assets/ui/hud/gun_dual_pistols.png"),
 	"dual_mac10s": preload("res://assets/ui/hud/gun_dual_mac10s.png"),
 	"mp5": preload("res://assets/ui/hud/gun_mp5.png"),
-	"battleaxe": preload("res://assets/ui/hud/gun_battleaxe.png"),
 }
 
 const MARGIN: int = 20
