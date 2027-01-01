@@ -185,18 +185,12 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 		else:
 			slots.add_child(_empty_slot(SLOT_NAMES[slot]))
 	# Earlier parts in a taken slot are hidden on the body but still work.
-	var rest: Array[Resource] = under
-	rest.append_array(owned)
-	if not rest.is_empty():
-		_section("MORE BODY MODS AND CYBERNETICS  %d" % rest.size() if not under.is_empty() else "CYBERNETICS  %d" % rest.size())
-		var side := 50.0 if rest.size() <= 14 else 38.0
-		var grid := GridContainer.new()
-		grid.columns = 7 if rest.size() <= 14 else 9
-		grid.add_theme_constant_override("h_separation", 3)
-		grid.add_theme_constant_override("v_separation", 3)
-		_col.add_child(grid)
-		for item in rest:
-			grid.add_child(_cell(item, "", side))
+	if not under.is_empty():
+		_section("MORE BODY MODS  %d" % under.size())
+		_fill_grid(under)
+	if not owned.is_empty():
+		_section("CYBERNETICS  %d" % owned.size())
+		_fill_grid(owned)
 	if _cells.is_empty():
 		_col.add_child(Art.label("None installed." if past else "None installed yet.", 15, Art.DIM))
 	else:
@@ -272,6 +266,17 @@ func _empty_slot(text: String) -> Control:
 	cell.draw.connect(func() -> void: Art.ring(cell, Art.cut(Rect2(1, 1, 48, 48), 9), Color(Art.DIM, 0.3), 1.5))
 	_caption(cell, text, Color(Art.DIM, 0.7))
 	return cell
+
+func _fill_grid(items: Array[Resource]) -> void:
+	var side := 50.0 if items.size() <= 14 else 38.0
+	var grid := GridContainer.new()
+	grid.columns = 7 if items.size() <= 14 else 9
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	_col.add_child(grid)
+	for item in items:
+		grid.add_child(_cell(item, "", side))
+
 
 func _caption(cell: Control, text: String, tint: Color) -> void:
 	var label := Art.label(text, 11, tint, true)

@@ -1,7 +1,7 @@
 class_name ItemPool
 extends Resource
-## One shared pool of weapons and cybernetics. The choice room draws two items from this list.
-## Cybernetic files in data/cybernetics/ are included automatically when they exist.
+## One shared pool of weapons, body mods, chips and Burst cybernetics.
+## Chip files in data/chips/ and cybernetic files in data/cybernetics/ are included automatically.
 
 const WEAPONS_DIR: String = "res://data/weapons"
 const CYBERNETICS_DIR: String = "res://data/cybernetics"
