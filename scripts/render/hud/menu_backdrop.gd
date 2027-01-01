@@ -19,7 +19,6 @@ const STEEL := Color(0.07, 0.11, 0.20)
 const WELL := Color(0.03, 0.05, 0.10)
 const COPPER := Color(0.78, 0.48, 0.22)
 const AMBER := Color(0.95, 0.74, 0.34)
-const MINT := Color(0.42, 0.90, 0.74)
 const RIM := Color(0.42, 0.10, 0.28)
 
 ## Dims the scene while a sub page is open.
@@ -169,16 +168,6 @@ func _draw_bay() -> void:
 	_draw_walls(seat, k)
 	_draw_looms()
 	_draw_floor(seat, k)
-	# Machined collar around the jack, kept behind the robot.
-	_city.draw_circle(seat, 228 * k, Color(0.02, 0.035, 0.08))
-	_city.draw_arc(seat, 228 * k, 0, TAU, 80, Color(0.10, 0.16, 0.28), 16.0, true)
-	_city.draw_arc(seat, 214 * k, 0, TAU, 80, Color(LOGO_PINK, 0.55), 3.0, true)
-	_city.draw_arc(seat, 196 * k, 0, TAU, 72, Color(0.06, 0.10, 0.18), 8.0, true)
-	for i in 12:
-		var a := i * TAU / 12.0
-		var dir := Vector2(cos(a), sin(a))
-		_city.draw_line(seat + dir * 200 * k, seat + dir * 226 * k, Color(LOGO_PINK, 0.35), 2.0)
-	_halo(_city, seat, Vector2(300, 250) * k, Color(LOGO_PINK, 0.20))
 	_halo(_city, size * spot_at, Vector2(180, 70) * k, Color(LOGO_PINK, 0.18))
 
 func _draw_walls(seat: Vector2, k: float) -> void:
@@ -257,20 +246,6 @@ func _draw_live() -> void:
 	var hub := _socket()
 	var k := h / 720.0 * _scale
 	var seat := hub + Vector2(0, 86 * k)
-	# Collar ticks turning around the socket.
-	for i in 24:
-		var a := i * TAU / 24.0 + t * 0.18
-		var inner := 196 * k
-		var outer := 214 * k if i % 3 == 0 else 206 * k
-		var dir := Vector2(cos(a), sin(a))
-		_live.draw_line(seat + dir * inner, seat + dir * outer, Color(LOGO_PINK if i % 3 == 0 else Color(0.16, 0.24, 0.40), 0.85), 2.0)
-	# Eight contacts. One lights in turn, like a handshake.
-	var lit := int(t * 2.4) % 8
-	for i in 8:
-		var a := -PI * 0.5 + i * TAU / 8.0
-		var at := seat + Vector2(cos(a), sin(a)) * 168 * k
-		var on := i == lit
-		_live.draw_rect(Rect2(at - Vector2(7, 4) * k, Vector2(14, 8) * k), Color(MINT if on else COPPER, 0.95 if on else 0.45))
 	# Contact ring under the robot's feet.
 	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
 	_live.draw_circle(Vector2.ZERO, 118, Color(0.02, 0.04, 0.09))
@@ -295,11 +270,6 @@ func _draw_live() -> void:
 	var scan := fmod(t * 0.22, 1.0) * h
 	_live.draw_rect(Rect2(0, scan, size.x, 2), Color(LOGO_PINK, 0.22))
 	_live.draw_rect(Rect2(0, scan + 2, size.x, 18), Color(LOGO_PINK, 0.05))
-	# A few contact sparks rising off the collar.
-	for i in 10:
-		var life := fmod(t * 0.35 + i * 0.17, 1.0)
-		var x := sin(i * 9.7) * 150.0 * k
-		_live.draw_rect(Rect2(seat + Vector2(x, -life * 220 * k), Vector2(2, 2)), Color(LOGO_PINK, sin(life * PI) * 0.7))
 
 func _draw_front() -> void:
 	var w := size.x
