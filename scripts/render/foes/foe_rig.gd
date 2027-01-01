@@ -55,7 +55,7 @@ static func build(id: String) -> Node3D:
 	return body
 
 static func glow_of(id: String) -> Color:
-	if _plant_enemy(id):
+	if id == "plant-heap" or _plant_enemy(id):
 		return preload("res://scripts/render/paint.gd").colour("body", "light")
 	var swaps: Dictionary = SWAPS.get(id, {})
 	return Color(swaps.get(7, THEMES[id.get_slice("-", 0)].tones[7]))
@@ -75,7 +75,7 @@ func _make(id: String) -> void:
 	var swaps: Dictionary = SWAPS.get(id, {})
 	for slot in swaps:
 		tones[slot] = Color(swaps[slot])
-	if _plant_enemy(id):
+	if id == "plant-heap" or _plant_enemy(id):
 		tones = _assembly_palette()
 	for i in 2:
 		var paint := ShaderMaterial.new()
@@ -87,14 +87,21 @@ func _make(id: String) -> void:
 	outline.shader = Toon.OUTLINE
 	outline.set_shader_parameter("width", 0.014)
 	_paints[0].next_pass = outline
-	var model: Node3D = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/enemies/%s.glb" % id).instantiate()
+	var model: Node3D
+	if _plant_enemy(id):
+		model = preload("res://scripts/render/foes/plant_parts.gd").build(id)
+	else:
+		model = preload("res://scripts/render/mesh_join.gd").scene("res://assets/models/enemies/%s.glb" % id).instantiate()
 	add_child(model)
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		mesh.layers = Toon.DRAW_LAYER
-		mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
+		if not _plant_enemy(id):
+			mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
+	if model is MeshInstance3D:
+		_parts[String(model.name)] = model
 	if id == "plant-heap":
 		_wear_jack_faces()
 	_time = randf() * 10.0
@@ -103,7 +110,6 @@ func _make(id: String) -> void:
 	if LavaSpots.SPOTS.has(id):
 		_add_lava(id)
 	phase(1)
-
 
 ## Assembly-bench body colours, mapped onto the enemy palette slots.
 func _assembly_palette() -> PackedColorArray:
@@ -131,17 +137,18 @@ func _assembly_palette() -> PackedColorArray:
 
 ## Shoulder and chest mounts wear the player's default head, eyes included.
 func _wear_jack_faces() -> void:
-	# Local offsets put the head centre on each neck tip. The head mesh is authored on the player rig.
+	# Offsets are neck-local. The head mesh is authored on the player rig, so parts are recentred before turning.
 	var spots := {
-		"head5": Vector3(-0.40, 0.40, 0.30),
-		"head6": Vector3(0.40, 0.40, 0.30),
-		"head7": Vector3(0.0, 0.30, 0.82),
+		"head5": {"at": Vector3(-1.28, 0.17, 1.20), "yaw": -PI * 0.5},
+		"head6": {"at": Vector3(1.28, 0.17, 1.20), "yaw": PI * 0.5},
+		"head7": {"at": Vector3(0.0, 0.63, 0.73), "yaw": 0.0},
 	}
 	for mount: String in spots:
 		var neck: Node3D = _parts[mount]
 		var face := Node3D.new()
 		face.name = "jack_" + mount
-		face.position = spots[mount] - Vector3(0.0, 1.497, 0.028)
+		face.position = spots[mount].at
+		face.rotation.y = spots[mount].yaw
 		neck.add_child(face)
 		_wear_part(face, "head", "frame", "jackhead_" + mount)
 		_wear_part(face, "eyes", "frame", "jackeyes_" + mount)
@@ -165,7 +172,7 @@ func _wear_part(into: Node3D, slot: String, id: String, label: String) -> void:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			for k in points.size():
-				g[0].append(piece.transform * points[k])
+				g[0].append(piece.transform * points[k] - Vector3(0.0, 1.497, 0.028))
 				g[1].append((piece.transform.basis * normals[k]).normalized())
 			for k in arrays[Mesh.ARRAY_INDEX]:
 				g[2].append(base + int(k))
@@ -195,7 +202,7 @@ func _wear_part(into: Node3D, slot: String, id: String, label: String) -> void:
 	drawn.name = label
 	drawn.mesh = mesh
 	drawn.layers = Toon.DRAW_LAYER
-	var paint := Toon.many(order, 1.0, 0.007, Parts.TONES)
+	var paint := Toon.many(order, 1.0, 0.007, Parts.tones(slot, id))
 	drawn.set_surface_override_material(0, paint)
 	into.add_child(drawn)
 
