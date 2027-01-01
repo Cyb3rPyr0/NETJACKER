@@ -1,218 +1,202 @@
 class_name EnvOuter
 extends RefCounted
-## Detail on the outside of the room walls. Nothing is laid on the ground beyond them.
+## The same wall panels, trim, seams and lights as the inside, stood on the outer faces.
+## Nothing is laid on the ground beyond the walls.
 
-const Props := preload("res://scripts/render/test_prop_models.gd")
+const Plant := preload("res://scripts/render/env/plant_kit.gd")
 const Kit := preload("res://scripts/render/cutscene/cutscene_kit.gd")
+const F := preload("res://scripts/render/cutscene/factory_kit.gd")
+## Door backings sit behind the wall. The outer face keeps the doorway panel and drops that backing.
+const DOOR_BACK := -0.13
 
-const LOOKS: Dictionary = {
-	"forge": {"mode": "panel", "plate": "gun", "face": "dark", "trim": "metal", "rib": "gunlight", "glow": "orange", "deep": "black"},
-	"undercity": {"mode": "panel", "plate": "polymer", "face": "dark", "trim": "metal", "rib": "gun", "glow": "orange", "deep": "black"},
-	"clinic": {"mode": "panel", "plate": "polymer", "face": "gunlight", "trim": "metal", "rib": "gun", "glow": "orange", "deep": "dark"},
-	"vault": {"mode": "panel", "plate": "dark", "face": "gun", "trim": "metal", "rib": "gunlight", "glow": "orange", "deep": "black"},
-	"market": {"mode": "later", "plate": "stone", "face": "dark", "trim": "steel", "rib": "iron", "glow": "glow_amber", "deep": "black"},
-	"casino": {"mode": "later", "plate": "purple", "face": "dark", "trim": "brass", "rib": "steel", "glow": "glow_red", "deep": "black"},
-	"transit": {"mode": "later", "plate": "grey", "face": "dark", "trim": "steel", "rib": "iron", "glow": "glow_amber", "deep": "black"},
-	"station": {"mode": "later", "plate": "iron", "face": "dark", "trim": "chrome", "rib": "steel", "glow": "glow_cyan", "deep": "black"},
-	"dojo": {"mode": "later", "plate": "cardboard", "face": "stone", "trim": "iron", "rib": "dark", "glow": "glow_amber", "deep": "black"},
-	"plant": {"mode": "kit", "plate": "iron", "face": "grey", "trim": "steel", "rib": "dark", "glow": "glow_cyan", "deep": "black"},
-	"armoury": {"mode": "kit", "plate": "iron", "face": "grey", "trim": "steel", "rib": "dark", "glow": "glow_amber", "deep": "black"},
-	"archive": {"mode": "kit", "plate": "iron", "face": "grey", "trim": "steel", "rib": "dark", "glow": "glow_cyan", "deep": "black"},
-	"factory": {"mode": "kit", "plate": "iron", "face": "grey", "trim": "steel", "rib": "dark", "glow": "glow_cyan", "deep": "black"},
-	"hub": {"mode": "later", "plate": "iron", "face": "dark", "trim": "steel", "rib": "grey", "glow": "glow_cyan", "deep": "black"},
-}
-
-static var _look: Dictionary = {}
-static var _mode := "panel"
-static var _biome := "forge"
-static var _st: SurfaceTool
-static var _thick := 0.16
+static var _doors: Dictionary = {}
 
 
-## Dresses the outer wall faces. Returns a few lamps so that face stays readable.
+## Stands the matching outer walls. Returns the lamps that light those faces.
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, biome: String, seed_value: int) -> Array[Dictionary]:
-	_biome = biome if LOOKS.has(biome) else "forge"
-	_look = LOOKS[_biome]
-	_mode = str(_look.mode)
-	_thick = 0.62 if _mode == "kit" else EnvPanels.WALL_THICK
 	var root := Node3D.new()
 	root.name = "EnvOuter"
 	parent.add_child(root)
-	_st = SurfaceTool.new()
-	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if biome in ["plant", "armoury", "archive", "factory"]:
+		return _plant(root, outline, doors, seed_value)
+	return _panels(root, outline, doors, seed_value)
+
+
+static func _panels(root: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
+	var places: Dictionary = {}
 	var lamps: Array[Dictionary] = []
+	var count: Array[int] = [seed_value % EnvWalls.LAMP_EVERY]
 	for i in outline.size():
-		_run(outline[i], outline[(i + 1) % outline.size()], outline, doors, seed_value + i, lamps)
-		_corner(outline, i)
-	var drawn := MeshInstance3D.new()
-	drawn.name = "OuterMesh"
-	drawn.mesh = _st.commit()
-	drawn.material_override = _paint()
-	if _mode == "kit":
-		drawn.layers = 2
-	root.add_child(drawn)
+		_edge(outline[i], outline[(i + 1) % outline.size()], outline, doors, seed_value + i, places, lamps, count)
+		_corner(root, outline, i)
+	for mesh in places:
+		var stood: Array[Transform3D] = []
+		stood.assign(places[mesh])
+		EnvPanels.scatter(root, mesh, stood)
 	return lamps
 
 
-static func _paint() -> Material:
-	if _mode == "kit":
-		return Kit.paint()
-	return EnvPanels.material()
-
-
-static func _height(inward: Vector2) -> float:
-	if _mode == "kit" and inward.y < -0.7:
-		return 0.82
-	return EnvPanels.WALL_HEIGHT
-
-
-static func _run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, turn: int, lamps: Array[Dictionary]) -> void:
+static func _edge(a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
 	var length: float = a.distance_to(b)
-	if length < 0.4:
+	if length < 0.05:
 		return
 	var dir: Vector2 = (b - a) / length
 	var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
-	var outward: Vector2 = -inward
-	var tall: float = _height(inward)
-	var yaw: float = atan2(outward.x, outward.y)
+	var cursor: float = 0.0
 	var gaps: Array = EnvWalls.gaps_on(a, b, doors)
-	var cursor := 0.0
-	while cursor < length - 0.05:
-		var span: float = minf(EnvPanels.TILE, length - cursor)
-		var mid: float = cursor + span * 0.5
-		if not _near_gap(mid, gaps, span * 0.5 + 0.15):
-			_bay(a + dir * mid, dir, outward, yaw, span, tall, turn + int(cursor))
-		cursor += span
 	for gap in gaps:
-		_door(a + dir * float(gap.at), dir, outward, yaw, tall)
-	if inward.y < -0.7:
-		var lamp_at: Vector2 = (a + b) * 0.5 + outward * (_thick + 0.55)
-		lamps.append({"at": Vector3(lamp_at.x, tall * 0.7, lamp_at.y), "kind": EnvLights.WALL})
+		var half: float = EnvPanels.TILE * 0.5
+		_run(a, dir, inward, cursor, float(gap.at) - half, turn, places, lamps, count)
+		var mouth: Vector2 = a + dir * float(gap.at)
+		if gap.culvert:
+			_stand(places, EnvPanels.wall_mesh("culvert"), mouth, inward, 1.0)
+			cursor = float(gap.at) + half
+			continue
+		var lit: bool = gap.style == "a" and gap.kind == ""
+		_stand(places, _door_face(EnvPanels.door_wall_mesh(gap.style, lit)), mouth, inward, 1.0)
+		if lit or gap.kind != "":
+			lamps.append(_lamp(mouth, inward, EnvLights.DOOR))
+			lamps[-1]["theme"] = gap.kind
+		cursor = float(gap.at) + half
+	_run(a, dir, inward, cursor, length, turn + 1, places, lamps, count)
 
 
-static func _bay(at: Vector2, dir: Vector2, outward: Vector2, yaw: float, span: float, tall: float, turn: int) -> void:
-	var face: Vector2 = at + outward * (_thick + 0.03)
-	_box(Vector3(face.x, tall * 0.5, face.y), Vector3(span - 0.06, tall - 0.08, 0.06), str(_look.plate), yaw)
-	_box(Vector3(face.x, tall - 0.08, face.y) + _out(outward, 0.03), Vector3(span - 0.02, 0.1, 0.08), str(_look.trim), yaw)
-	_box(Vector3(face.x, 0.1, face.y) + _out(outward, 0.03), Vector3(span - 0.02, 0.16, 0.08), str(_look.deep), yaw)
-	var inset: Vector2 = face + outward * 0.025
-	_box(Vector3(inset.x, tall * 0.52, inset.y), Vector3(span - 0.38, tall * 0.58, 0.03), str(_look.face), yaw)
-	if tall > 1.2:
-		_box(Vector3(inset.x, tall * 0.72, inset.y) + _out(outward, 0.01), Vector3(span - 0.5, 0.05, 0.025), str(_look.glow), yaw)
-		_rib(at, dir, outward, yaw, span, tall, turn)
-	else:
-		_box(Vector3(inset.x, 0.78, inset.y), Vector3(span - 0.3, 0.04, 0.03), str(_look.glow), yaw)
-	_fitting(at, dir, outward, yaw, tall, turn)
-
-
-static func _rib(at: Vector2, dir: Vector2, outward: Vector2, yaw: float, span: float, tall: float, turn: int) -> void:
-	var seam: Vector2 = at - dir * (span * 0.5) + outward * (_thick + 0.05)
-	_box(Vector3(seam.x, tall * 0.5, seam.y), Vector3(0.08, tall - 0.12, 0.07), str(_look.rib), yaw)
-	if turn % 2 == 0:
-		var vent: Vector2 = at + outward * (_thick + 0.07)
-		_box(Vector3(vent.x, tall * 0.28, vent.y), Vector3(span * 0.42, 0.28, 0.04), str(_look.deep), yaw)
-		for i in 3:
-			_box(Vector3(vent.x, tall * 0.2 + i * 0.08, vent.y) + _out(outward, 0.015), Vector3(span * 0.34, 0.025, 0.02), str(_look.trim), yaw)
-
-
-static func _fitting(at: Vector2, _dir: Vector2, outward: Vector2, yaw: float, tall: float, turn: int) -> void:
-	if tall < 1.2:
+static func _run(origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, turn: int, places: Dictionary, lamps: Array[Dictionary], count: Array[int]) -> void:
+	var length: float = end - start
+	if length < 0.05:
 		return
-	var pick: int = turn % 4
-	var mount: Vector2 = at + outward * (_thick + 0.08)
-	match pick:
-		0:
-			_box(Vector3(mount.x, tall * 0.48, mount.y), Vector3(0.42, 0.55, 0.08), str(_look.trim), yaw)
-			_box(Vector3(mount.x, tall * 0.48, mount.y) + _out(outward, 0.03), Vector3(0.22, 0.22, 0.04), str(_look.glow), yaw)
-		1:
-			_box(Vector3(mount.x, tall * 0.55, mount.y), Vector3(0.1, tall * 0.7, 0.1), str(_look.rib), yaw)
-			_box(Vector3(mount.x, tall * 0.88, mount.y), Vector3(0.28, 0.1, 0.16), str(_look.trim), yaw)
-		2:
-			_box(Vector3(mount.x, tall * 0.38, mount.y), Vector3(0.7, 0.18, 0.07), str(_look.deep), yaw)
-			_box(Vector3(mount.x, tall * 0.38, mount.y) + _out(outward, 0.02), Vector3(0.5, 0.06, 0.03), str(_look.glow), yaw)
-		_:
-			_box(Vector3(mount.x, tall * 0.62, mount.y), Vector3(0.5, 0.7, 0.06), str(_look.face), yaw)
-			_box(Vector3(mount.x, tall * 0.9, mount.y), Vector3(0.18, 0.08, 0.08), str(_look.trim), yaw)
+	var panels: int = maxi(1, roundi(length / EnvPanels.TILE))
+	var width: float = length / panels
+	var mix: Array = EnvPanels.Later.look(EnvPanels.biome).get("panels", []) if EnvPanels.Later.has(EnvPanels.biome) else []
+	for i in panels:
+		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
+		var lit: bool = count[0] % EnvWalls.LAMP_EVERY == 0
+		count[0] += 1
+		var torch: bool = EnvPanels.biome == "undercity"
+		var id: String = EnvWalls.LAMPED[(i + turn) % EnvWalls.LAMPED.size()] if lit and not torch else EnvWalls.PANELS[(i + turn) % EnvWalls.PANELS.size()]
+		if not lit and not mix.is_empty():
+			id = mix[(i + turn) % mix.size()]
+		if EnvPanels.Later.HOMES.has(EnvPanels.biome):
+			var own: Array = EnvPanels.Later.HOMES[EnvPanels.biome].panel(at, i + turn)
+			id = own[0]
+			lit = own[1]
+		_stand(places, EnvPanels.wall_mesh(id, lit and not torch), at, inward, width / EnvPanels.TILE)
+		if lit:
+			lamps.append(_lamp(at, inward))
 
 
-static func _door(at: Vector2, dir: Vector2, outward: Vector2, yaw: float, tall: float) -> void:
-	var half: float = EnvPanels.DOOR_OPENING * 0.5 + 0.08
-	var jamb_h: float = minf(tall, EnvPanels.DOOR_HEIGHT + 0.12)
-	for side in [-1.0, 1.0]:
-		var jamb: Vector2 = at + dir * side * half + outward * (_thick + 0.05)
-		_box(Vector3(jamb.x, jamb_h * 0.5, jamb.y), Vector3(0.14, jamb_h, 0.1), str(_look.trim), yaw)
-	if tall > jamb_h + 0.05:
-		var lintel: Vector2 = at + outward * (_thick + 0.05)
-		_box(Vector3(lintel.x, (tall + jamb_h) * 0.5, lintel.y), Vector3(half * 2.0 + 0.2, tall - jamb_h, 0.08), str(_look.plate), yaw)
-	var lamp: Vector2 = at + outward * (_thick + 0.06)
-	_box(Vector3(lamp.x, minf(tall - 0.08, jamb_h + 0.06), lamp.y), Vector3(0.7, 0.06, 0.05), str(_look.glow), yaw)
+static func _stand(places: Dictionary, mesh: ArrayMesh, at: Vector2, inward: Vector2, stretch: float) -> void:
+	var outward: Vector2 = -inward
+	var centre: Vector2 = at + outward * EnvPanels.WALL_THICK * 1.5
+	var facing := Basis(Vector3.UP, atan2(outward.x, outward.y)) * Basis.from_scale(Vector3(stretch, 1.0, 1.0))
+	if not places.has(mesh):
+		places[mesh] = []
+	places[mesh].append(Transform3D(facing, Vector3(centre.x, 0.0, centre.y)))
 
 
-static func _corner(outline: PackedVector2Array, i: int) -> void:
-	var before: Vector2 = EnvWalls.inward_of(outline[i - 1], outline[i], outline)
-	var after: Vector2 = EnvWalls.inward_of(outline[i], outline[(i + 1) % outline.size()], outline)
+static func _corner(root: Node3D, outline: PackedVector2Array, i: int) -> void:
+	var at: Vector2 = outline[i]
+	var before: Vector2 = EnvWalls.inward_of(outline[i - 1], at, outline)
+	var after: Vector2 = EnvWalls.inward_of(at, outline[(i + 1) % outline.size()], outline)
 	var outward: Vector2 = -(before + after).normalized()
-	var south: bool = outward.y > 0.55
-	var tall: float = 0.9 if _mode == "kit" and south else EnvPanels.WALL_HEIGHT
-	var at: Vector2 = outline[i] + outward * (_thick + 0.08)
-	_box(Vector3(at.x, tall * 0.5, at.y), Vector3(0.22, tall, 0.22), str(_look.trim))
-	_box(Vector3(at.x, tall + 0.04, at.y), Vector3(0.28, 0.08, 0.28), str(_look.glow))
+	var spot: Vector2 = at + outward * EnvPanels.WALL_THICK * sqrt(2.0)
+	root.add_child(EnvPanels.single(EnvPanels.corner_mesh(), Transform3D(Basis(Vector3.UP, atan2(outward.x, outward.y)), Vector3(spot.x, 0.0, spot.y))))
 
 
-static func _near_gap(cursor: float, gaps: Array, reach: float) -> bool:
-	for gap in gaps:
-		if absf(float(gap.at) - cursor) < reach + EnvPanels.DOOR_OPENING * 0.5:
-			return true
-	return false
+static func _lamp(at: Vector2, inward: Vector2, kind: Dictionary = EnvLights.WALL) -> Dictionary:
+	var out: Vector2 = at - inward * 0.7
+	return {"at": Vector3(out.x, 1.9, out.y), "kind": kind}
 
 
-static func _out(outward: Vector2, dist: float) -> Vector3:
-	return Vector3(outward.x, 0.0, outward.y) * dist
-
-
-static func _box(at: Vector3, size: Vector3, paint: String, yaw: float = 0.0) -> void:
-	var turn := Basis(Vector3.UP, yaw)
-	var hx: float = size.x * 0.5
-	var hy: float = size.y * 0.5
-	var hz: float = size.z * 0.5
-	var faces: Array = [
-		[Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(hx, hy, hz), Vector3(-hx, hy, hz), Vector3.BACK],
-		[Vector3(hx, -hy, -hz), Vector3(-hx, -hy, -hz), Vector3(-hx, hy, -hz), Vector3(hx, hy, -hz), Vector3.FORWARD],
-		[Vector3(hx, -hy, hz), Vector3(hx, -hy, -hz), Vector3(hx, hy, -hz), Vector3(hx, hy, hz), Vector3.RIGHT],
-		[Vector3(-hx, -hy, -hz), Vector3(-hx, -hy, hz), Vector3(-hx, hy, hz), Vector3(-hx, hy, -hz), Vector3.LEFT],
-		[Vector3(-hx, hy, hz), Vector3(hx, hy, hz), Vector3(hx, hy, -hz), Vector3(-hx, hy, -hz), Vector3.UP],
-		[Vector3(-hx, -hy, -hz), Vector3(hx, -hy, -hz), Vector3(hx, -hy, hz), Vector3(-hx, -hy, hz), Vector3.DOWN],
-	]
-	for face in faces:
-		var n: Vector3 = turn * (face[4] as Vector3)
-		var p0: Vector3 = at + turn * (face[0] as Vector3)
-		var p1: Vector3 = at + turn * (face[1] as Vector3)
-		var p2: Vector3 = at + turn * (face[2] as Vector3)
-		var p3: Vector3 = at + turn * (face[3] as Vector3)
-		_tri(p0, p1, p2, n, paint)
-		_tri(p0, p2, p3, n, paint)
-
-
-static func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, paint: String) -> void:
-	var slot: int = _slot(paint)
-	for p in [a, b, c]:
-		if _mode == "kit":
-			_st.set_uv2(Vector2(slot, 0.0))
-		elif _mode == "later":
-			_st.set_color(Color8(slot * 8, 0, 0))
+## Keeps the doorway panel and leaves the dark backing on the inside of the wall.
+static func _door_face(mesh: ArrayMesh) -> ArrayMesh:
+	if _doors.has(mesh):
+		return _doors[mesh]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for surface in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if arrays[Mesh.ARRAY_TEX_UV2] != null else PackedVector2Array()
+		var index := PackedInt32Array()
+		if arrays[Mesh.ARRAY_INDEX] == null:
+			index.resize(points.size())
+			for n in points.size():
+				index[n] = n
 		else:
-			_st.set_color(Color8(slot * 16, 0, 0))
-		_st.set_normal(n)
-		_st.add_vertex(p)
+			index = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, index.size(), 3):
+			var mid: Vector3 = (points[index[i]] + points[index[i + 1]] + points[index[i + 2]]) / 3.0
+			if mid.z < DOOR_BACK:
+				continue
+			for j in 3:
+				var vi: int = index[i + j]
+				if colours.size() > vi:
+					st.set_color(colours[vi])
+				if uv2.size() > vi:
+					st.set_uv2(uv2[vi])
+				st.set_normal(normals[vi])
+				st.add_vertex(points[vi])
+	var made: ArrayMesh = st.commit()
+	_doors[mesh] = made
+	return made
 
 
-static func _slot(paint: String) -> int:
-	if _mode == "kit":
-		var names: Array[String] = ["white", "grey", "steel", "dark", "black", "teal", "red", "green", "yellow", "blue", "cardboard", "orange", "glow_cyan", "glow_green", "glow_red", "glow_amber", "screen", "glass", "purple", "chrome", "iron", "rust", "brass", "stone", "sewage", "verdigris", "paintred", "cloth"]
-		var i: int = names.find(paint)
-		return i if i >= 0 else 3
-	if _mode == "later":
-		var i: int = Props.KIT_TONES.keys().find(paint)
-		return i if i >= 0 else 3
-	var i: int = EnvPanels.PAINTS.find(paint)
-	return i if i >= 0 else 4
+static func _plant(root: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
+	var lamps: Array[Dictionary] = []
+	for i in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		var length: float = a.distance_to(b)
+		if length < 0.05:
+			continue
+		var dir: Vector2 = (b - a) / length
+		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
+		var low: bool = inward.y < -0.7
+		var cursor := 0.0
+		var n := seed_value + i
+		for gap in EnvWalls.gaps_on(a, b, doors):
+			var half: float = EnvPanels.TILE * 0.5
+			_plant_run(root, a, dir, inward, cursor, float(gap.at) - half, low, n, lamps)
+			_plant_stand(root, Plant.door_wall(low), a + dir * float(gap.at), inward, 1.0, low)
+			lamps.append(_plant_lamp(a + dir * float(gap.at), inward, Color(0.35, 0.8, 1.0), 2.0, 6.0, low))
+			cursor = float(gap.at) + half
+			n += 1
+		_plant_run(root, a, dir, inward, cursor, length, low, n, lamps)
+		_plant_stand(root, F.mesh("corner"), a, inward, 1.0, false)
+	return lamps
+
+
+static func _plant_run(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, start: float, end: float, low: bool, turn: int, lamps: Array[Dictionary]) -> void:
+	var length: float = end - start
+	if length < 0.05:
+		return
+	var count: int = maxi(1, roundi(length / Plant.BAY))
+	var width: float = length / count
+	for i in count:
+		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
+		var id: String = "low_wall" if low else Plant.WALLS[(i + turn) % Plant.WALLS.size()]
+		_plant_stand(root, F.mesh(id), at, inward, width / Plant.BAY, low)
+		if not low:
+			var warm: bool = id in ["wall", "shutter", "board"]
+			lamps.append(_plant_lamp(at, inward, Color(1.0, 0.65, 0.3) if warm else Color(0.35, 0.8, 1.0), 2.2 if warm else 2.0, 6.0, false))
+
+
+static func _plant_stand(root: Node3D, mesh: ArrayMesh, at: Vector2, inward: Vector2, stretch: float, low: bool) -> void:
+	var outward: Vector2 = -inward if inward != Vector2.ZERO else Vector2(0, 1)
+	var back: float = 1.35 if low else 1.4
+	var spot: Vector2 = at + outward * back
+	var drawn := MeshInstance3D.new()
+	drawn.mesh = mesh
+	var facing := Basis(Vector3.UP, atan2(outward.x, outward.y)) * Basis.from_scale(Vector3(stretch, 1.0, 1.0))
+	drawn.transform = Transform3D(facing, Vector3(spot.x, 0.0, spot.y))
+	drawn.layers = Kit.Toon.DRAW_LAYER
+	drawn.material_override = Kit.paint()
+	root.add_child(drawn)
+
+
+static func _plant_lamp(at: Vector2, inward: Vector2, colour: Color, energy: float, reach: float, low: bool) -> Dictionary:
+	var out: Vector2 = at - inward * 1.6
+	return {"at": Vector3(out.x, 1.2 if low else 3.0, out.y), "kind": {"energy": energy, "reach": reach}, "colour": colour}
