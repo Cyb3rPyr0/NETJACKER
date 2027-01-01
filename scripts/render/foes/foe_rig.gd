@@ -87,12 +87,84 @@ func _make(id: String) -> void:
 		mesh.set_surface_override_material(0, _paints[1 if preload("res://scripts/render/mesh_join.gd").kit(mesh) == "kitglow" else 0])
 		_parts[String(mesh.name)] = mesh
 		_rest[String(mesh.name)] = mesh.position
+	if id == "plant-heap":
+		_wear_jack_faces()
 	_time = randf() * 10.0
 	_size = clampf((_parts["hull"] as MeshInstance3D).get_aabb().size.length() / 2.2, 0.6, 2.5)
 	stride_size = 1.0 / sqrt(_size)
 	if LavaSpots.SPOTS.has(id):
 		_add_lava(id)
 	phase(1)
+
+## Shoulder and chest mounts wear the player's default head, eyes included.
+func _wear_jack_faces() -> void:
+	# Local offsets put the head centre on each neck tip. The head mesh is authored on the player rig.
+	var spots := {
+		"head5": Vector3(-0.40, 0.40, 0.30),
+		"head6": Vector3(0.40, 0.40, 0.30),
+		"head7": Vector3(0.0, 0.30, 0.82),
+	}
+	for mount: String in spots:
+		var neck: Node3D = _parts[mount]
+		var face := Node3D.new()
+		face.name = "jack_" + mount
+		face.position = spots[mount] - Vector3(0.0, 1.497, 0.028)
+		neck.add_child(face)
+		_wear_part(face, "head", "frame", "jackhead_" + mount)
+		_wear_part(face, "eyes", "frame", "jackeyes_" + mount)
+
+## Builds one player part with the default frame colours and the player's toon paint.
+func _wear_part(into: Node3D, slot: String, id: String, label: String) -> void:
+	var Parts = preload("res://scripts/render/robot/robot_parts.gd")
+	var scene: Node = (load(Parts.path(slot, id)) as PackedScene).instantiate()
+	var groups := {}
+	var order: Array[String] = []
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		for s in piece.mesh.get_surface_count():
+			var tone := piece.mesh.surface_get_material(s).resource_name
+			if not groups.has(tone):
+				groups[tone] = [[], [], []]
+				order.append(tone)
+			var g: Array = groups[tone]
+			var arrays: Array = piece.mesh.surface_get_arrays(s)
+			var base: int = g[0].size()
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for k in points.size():
+				g[0].append(piece.transform * points[k])
+				g[1].append((piece.transform.basis * normals[k]).normalized())
+			for k in arrays[Mesh.ARRAY_INDEX]:
+				g[2].append(base + int(k))
+	scene.free()
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var index := PackedInt32Array()
+	var picks := PackedVector2Array()
+	for i in order.size():
+		var g: Array = groups[order[i]]
+		var base := verts.size()
+		verts.append_array(g[0])
+		norms.append_array(g[1])
+		for k in g[0].size():
+			picks.append(Vector2(float(i) + 0.25, 0.0))
+		for k in g[2]:
+			index.append(base + int(k))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = picks
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var drawn := MeshInstance3D.new()
+	drawn.name = label
+	drawn.mesh = mesh
+	drawn.layers = Toon.DRAW_LAYER
+	var paint := Toon.many(order, 1.0, 0.007, Parts.TONES)
+	drawn.set_surface_override_material(0, paint)
+	into.add_child(drawn)
 
 ## Flowing lava, bubbles and embers riding on the parts that hold it.
 func _add_lava(id: String) -> void:
