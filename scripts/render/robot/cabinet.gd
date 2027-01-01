@@ -9,7 +9,7 @@ const ID := "vending_machine"
 ## How far each limb moves out from its usual place, in model units.
 const SHOULDER := 0.24
 ## Seats the head on the roof collar.
-const NECK := 0.419
+const NECK := 0.258
 const HIP := 0.12
 ## Where snacks leave the dispenser, in model units.
 const SLOT := Vector3(-0.09, 0.77, 0.3)
