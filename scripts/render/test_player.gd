@@ -480,7 +480,7 @@ func equip_chip(data: Resource) -> void:
 		weapon.call("refresh_ammo_cap")
 
 
-## Chip bonuses come only from the chips still held. One body part per slot.
+## Chip bonuses come only from the chips still held. One body mod per slot.
 func _rebuild_chips() -> void:
 	_speed_mult = 1.0
 	_dodge_refresh_mult = 1.0

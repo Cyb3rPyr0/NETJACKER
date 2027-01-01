@@ -1,5 +1,5 @@
 extends ColorRect
-## Left side of the pause menu: the character, their numbers, weapon, parts and cybernetics.
+## Left side of the pause menu: the character, their numbers, weapon, body mods and cybernetics.
 
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Art := preload("res://scripts/render/hud/hud_art.gd")
@@ -168,34 +168,33 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 			owned.append(chip)
 	_cells.clear()
 	_worn = Parts.worn(parts)
-	_section("BODY MODS  %d" % parts.size() if not parts.is_empty() else "BODY MODS")
+	var fitted := 0
+	for slot in SLOT_NAMES:
+		if str(_worn.get(slot, "")) != "":
+			fitted += 1
+	_section("BODY MODS  %d" % fitted if fitted > 0 else "BODY MODS")
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 3)
 	_col.add_child(slots)
-	var under: Array[Resource] = []
 	for slot in SLOT_NAMES:
 		var shown: Resource = null
 		for part in parts:
 			if part.get("id") == _worn.get(slot, ""):
 				shown = part
-			elif part.get("part_slot") == slot:
-				under.append(part)
 		if shown != null:
 			slots.add_child(_cell(shown, SLOT_NAMES[slot]))
 		else:
 			slots.add_child(_empty_slot(SLOT_NAMES[slot]))
-	# Earlier parts in a taken slot are hidden on the body but still work.
-	var rest: Array[Resource] = under
-	rest.append_array(owned)
-	if not rest.is_empty():
-		_section("MORE BODY MODS AND CYBERNETICS  %d" % rest.size() if not under.is_empty() else "CYBERNETICS  %d" % rest.size())
-		var side := 50.0 if rest.size() <= 14 else 38.0
+	# Cybernetics stay separate from body mods. A replaced body mod is gone.
+	if not owned.is_empty():
+		_section("CYBERNETICS  %d" % owned.size())
+		var side := 50.0 if owned.size() <= 14 else 38.0
 		var grid := GridContainer.new()
-		grid.columns = 7 if rest.size() <= 14 else 9
+		grid.columns = 7 if owned.size() <= 14 else 9
 		grid.add_theme_constant_override("h_separation", 3)
 		grid.add_theme_constant_override("v_separation", 3)
 		_col.add_child(grid)
-		for item in rest:
+		for item in owned:
 			grid.add_child(_cell(item, "", side))
 	if _cells.is_empty():
 		_col.add_child(Art.label("None installed." if past else "None installed yet.", 15, Art.DIM))
@@ -317,8 +316,6 @@ func _detail(item: Resource) -> void:
 	if item is ChipData and (item as ChipData).part_slot != "":
 		var part := item as ChipData
 		_detail_name.text += "  (%s)" % SLOT_NAMES.get(part.part_slot, "")
-		if _worn.get(part.part_slot, "") != part.id:
-			_detail_text.text += " Hidden under a newer body mod, still active."
 
 func _v(player: Dictionary, key: String) -> float:
 	return float(player.get(key, 6.0 if key in ["health", "max_health", "cooldown"] else 1.0))
