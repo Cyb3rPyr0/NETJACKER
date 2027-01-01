@@ -68,6 +68,11 @@ func animate(delta: float, travel: Vector2, dashing: bool) -> void:
 			return
 		rotation = Vector3(-PI * 0.5 * _fall * _fall, _yaw, 0.0)
 		position.y = 0.16 * _fall
+		# Keep the cabinet pose while the body falls, so limbs stay out of the machine.
+		if cabinet != null:
+			cabinet.release()
+			cabinet.advance(delta, 0.0, false)
+			_hold.advance(delta, false)
 		_trail.advance(delta, false, _hold.model())
 		return
 	var speed: float = travel.length()

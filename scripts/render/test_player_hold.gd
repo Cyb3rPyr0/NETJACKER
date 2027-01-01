@@ -259,25 +259,18 @@ func _solve() -> void:
 	turn.y += rad_to_deg(shoulder_yaw) * lerpf(0.55, 0.2, one_handed)
 	var aim_at: Vector3 = _hold["aim"]
 	aim_at.z += reach
+	var weapon: Transform3D
 	if wide > 0.0:
-		place = _outside(place)
-		aim_at = _outside(aim_at)
-		turn.y *= 0.5
-		# One hand keeps the weapon out past the right face, barrel forward.
-		place.x -= wide * 0.35
-		aim_at.x -= wide * 0.45
-		aim_at.z = maxf(aim_at.z, 0.34)
-		place.z = maxf(place.z, 0.28)
-	var carry := Transform3D(_facing(turn.y, turn.x, turn.z), middle + Basis(Vector3.UP, shoulder_yaw * 0.4) * place + swing)
-	var aim_turn := Basis(Vector3.UP, yaw)
-	var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust + poke
-	var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * _kick, float(_hold.get("aim_roll", 0.0))), middle + aim_turn * (aim_at + kick))
-	var weapon: Transform3D = carry if _blade else carry.interpolate_with(held, eased)
-	if sweep_weight > 0.0:
-		weapon = weapon.interpolate_with(_sweep_pose(middle, yaw, sweep_yaw, phase), sweep_weight)
-	weapon = _place_hand("R", weapon, Basis(Vector3.UP, chest))
-	if wide > 0.0:
-		weapon = _clear_case("R", weapon, Basis(Vector3.UP, chest))
+		weapon = _cabinet_weapon(yaw, eased, sweep_weight, phase, sweep_yaw, swing, thrust, poke)
+	else:
+		var carry := Transform3D(_facing(turn.y, turn.x, turn.z), middle + Basis(Vector3.UP, shoulder_yaw * 0.4) * place + swing)
+		var aim_turn := Basis(Vector3.UP, yaw)
+		var kick := Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust + poke
+		var held := Transform3D(aim_turn * _facing(0.0, rad_to_deg(KICK_RISE) * _kick, float(_hold.get("aim_roll", 0.0))), middle + aim_turn * (aim_at + kick))
+		weapon = carry if _blade else carry.interpolate_with(held, eased)
+		if sweep_weight > 0.0:
+			weapon = weapon.interpolate_with(_sweep_pose(middle, yaw, sweep_yaw, phase), sweep_weight)
+		weapon = _place_hand("R", weapon, Basis(Vector3.UP, chest))
 	if strut != null:
 		strut.visible = false
 	if _hold.has("support") and free < 1.0 and wide <= 0.0:
@@ -290,7 +283,10 @@ func _solve() -> void:
 		_place_left_hand(weapon, Basis(Vector3.UP, chest))
 		for bone in _left_arm:
 			_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone).slerp(_clean[bone], free))
-	_lift_free_arm(one_handed)
+	if wide > 0.0:
+		_hang_cabinet_arm()
+	else:
+		_lift_free_arm(one_handed)
 	for bone in _fingers:
 		if wide > 0.0 and not _pair and _left_fingers.has(bone):
 			continue
@@ -322,11 +318,62 @@ func _hold_pair(middle: Vector3, yaw: float, chest: float, eased: float, swings:
 	for bone in _fingers:
 		_skeleton.set_bone_pose_rotation(bone, _fingers[bone])
 
-## Moves a grip out past the side and front of a cabinet body.
-func _outside(at: Vector3) -> Vector3:
-	return Vector3(at.x - wide * (0.75 if _hold.has("support") else 1.0), at.y, maxf(at.z, 0.3))
+## Holds the weapon beside the cabinet, with the shoulder left in its socket.
+func _cabinet_weapon(yaw: float, eased: float, sweep_weight: float, phase: float, sweep_yaw: float, swing: Vector3, thrust: Vector3, poke: Vector3) -> Transform3D:
+	var case := _case_box()
+	var shoulder := _origin("upper.R")
+	var carry_turn: Vector3 = _hold["carry_turn"]
+	# A wide weapon, such as a crossbow, stands on its side so the limbs stay off the cabinet.
+	var carry_roll: float = -90.0 if _wide_model() else carry_turn.z
+	var grip := Vector3(case.position.x - 0.18, shoulder.y - 0.22, case.end.z + 0.08) + swing * 0.15
+	var aim_grip := Vector3(case.position.x - 0.16, shoulder.y - 0.12, case.end.z + 0.12)
+	aim_grip += Vector3(0.0, 0.01, -KICK_BACK) * _kick + thrust + poke
+	var carry := Transform3D(_facing(carry_turn.y * 0.35, carry_turn.x, carry_roll), grip)
+	var aim_roll: float = -90.0 if _wide_model() else float(_hold.get("aim_roll", 0.0))
+	var held := Transform3D(Basis(Vector3.UP, yaw) * _facing(0.0, rad_to_deg(KICK_RISE) * _kick, aim_roll), aim_grip)
+	var weapon: Transform3D = carry if _blade else carry.interpolate_with(held, eased)
+	if sweep_weight > 0.0:
+		# Swing outward, away from the glass. A yaw toward the cabinet drives the stock through the corner.
+		var side_yaw := -0.18 - absf(sweep_yaw) * 0.12
+		var swing_roll := -90.0 if _blade or _wide_model() else 0.0
+		var basis := Basis(Vector3.UP, yaw + side_yaw) * _facing(0.0, lerpf(8.0, -2.0, phase), swing_roll)
+		var swung := Transform3D(basis, Vector3(case.position.x - 0.24, shoulder.y - 0.14, case.end.z + 0.16))
+		weapon = weapon.interpolate_with(swung, sweep_weight)
+	weapon = _place_hand("R", weapon, Basis.IDENTITY)
+	return _clear_case("R", weapon, Basis.IDENTITY)
 
-## Slides a held weapon until it no longer cuts into the cabinet.
+## True when the held model is wide enough to strike the cabinet if carried flat.
+func _wide_model() -> bool:
+	if _model == null:
+		return false
+	var box := AABB()
+	var first := true
+	for mesh in _model.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var local: AABB = _model.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		box = local if first else box.merge(local)
+		first = false
+	return box.size.x > 0.34
+
+## The free arm hangs outside the left face, still plugged into its socket.
+func _hang_cabinet_arm() -> void:
+	var case := _case_box()
+	if case.size == Vector3.ZERO:
+		return
+	var shoulder := _origin("upper.L")
+	var rest: Transform3D = _skeleton.get_bone_global_rest(_bone("hand.L"))
+	var hand := Transform3D(rest.basis, Vector3(case.end.x + 0.16, shoulder.y - 0.40, 0.06))
+	_bend_arm("L", hand, Vector3(1.0, -0.25, 0.15), Basis.IDENTITY)
+	for _i in 8:
+		if not _limb_hits("L", case):
+			break
+		hand.origin.x += 0.025
+		hand.origin.z += 0.01
+		_bend_arm("L", hand, Vector3(1.0, -0.25, 0.15), Basis.IDENTITY)
+
+## Slides a held weapon until it no longer cuts into the cabinet. The shoulder stays in the socket.
 func _clear_case(side: String, weapon: Transform3D, chest: Basis, piece: Node3D = null) -> Transform3D:
 	var held := piece if piece != null else _model
 	if held == null:
@@ -335,34 +382,115 @@ func _clear_case(side: String, weapon: Transform3D, chest: Basis, piece: Node3D 
 	if case.size == Vector3.ZERO:
 		return weapon
 	var out := -1.0 if side == "R" else 1.0
-	for _i in 24:
+	var shoulder := _origin("upper." + side)
+	var reach := _arm_reach(side) * 0.98
+	for _i in 36:
 		held.transform = weapon
-		if not _hits(held, case) and not _covers_front(held, case):
+		if not _hits(held, case) and not _covers_front(held, case) and not _cuts_case(held, case) and not _limb_hits(side, case):
 			break
-		var before := weapon.origin
-		weapon.origin += Vector3(out * 0.03, 0.0, 0.015)
+		# Stay inside the arm's reach. A grip past the hand gets pulled back into the case.
+		var trial := weapon.origin + Vector3(out * 0.02, -0.008, 0.03)
+		var delta := trial - shoulder
+		if delta.length() > reach:
+			trial = shoulder + delta.normalized() * reach
+		weapon.origin = trial
 		# A blade swung across the case is turned to point forward, beside it.
 		if _blade:
-			weapon.basis = Basis(Vector3.UP, out * 0.18) * weapon.basis
+			weapon.basis = Basis(Vector3.UP, out * 0.12) * weapon.basis
 		weapon = _place_hand(side, weapon, chest)
-		if weapon.origin.distance_to(before) < 0.004:
-			_shift_shoulder(side, out * 0.04)
+	# If the stock still meets the front corner, stand the weapon up and slide it out again.
+	if _hits(held, case) or _covers_front(held, case) or _cuts_case(held, case):
+		var kept := weapon
+		var cleared := false
+		for roll in [-1.57, 1.57, -1.2, 1.2]:
+			weapon = kept
+			weapon.basis = kept.basis * Basis(Vector3.FORWARD, roll)
+			weapon.origin = Vector3(case.position.x - 0.20 if side == "R" else case.end.x + 0.20, weapon.origin.y, case.end.z + 0.12)
+			for _j in 16:
+				weapon = _place_hand(side, weapon, chest)
+				held.transform = weapon
+				if not _hits(held, case) and not _covers_front(held, case) and not _cuts_case(held, case) and not _limb_hits(side, case):
+					cleared = true
+					break
+				var trial := weapon.origin + Vector3(out * 0.02, -0.006, 0.025)
+				var delta := trial - shoulder
+				if delta.length() > reach:
+					trial = shoulder + delta.normalized() * reach
+				weapon.origin = trial
+			if cleared:
+				break
+		if not cleared:
+			weapon = _place_hand(side, kept, chest)
 	held.transform = weapon
 	return weapon
+
+func _arm_reach(side: String) -> float:
+	var upper := _skeleton.get_bone_global_rest(_bone("upper." + side)).origin
+	var fore := _skeleton.get_bone_global_rest(_bone("fore." + side)).origin
+	var hand := _skeleton.get_bone_global_rest(_bone("hand." + side)).origin
+	return upper.distance_to(fore) + fore.distance_to(hand)
 
 func _case_box() -> AABB:
 	var box := AABB()
 	var first := true
+	var to_skeleton := _skeleton.global_transform.affine_inverse()
 	for mesh in _skeleton.find_children("*", "MeshInstance3D", true, false):
 		var mi := mesh as MeshInstance3D
 		if mi == null or not mi.visible or mi.mesh == null:
 			continue
 		if not str(mi.name).begins_with("chest"):
 			continue
-		var local: AABB = _skeleton.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		# Mesh bounds follow the drawn cabinet, including the chest lift.
+		var local: AABB = to_skeleton * mi.global_transform * mi.get_aabb()
 		box = local if first else box.merge(local)
 		first = false
 	return box
+
+func _limb_hits(side: String, case: AABB) -> bool:
+	var shoulder := _origin("upper." + side)
+	var grown := case.grow(-0.012)
+	for mesh_name in ["arms_" + side, "hands_" + side]:
+		var mi := _skeleton.find_child(mesh_name, true, false) as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null or mi.skin == null:
+			continue
+		for p in _skinned_points(mi):
+			if p.distance_to(shoulder) < 0.15:
+				continue
+			if grown.has_point(p):
+				return true
+	return false
+
+func _skinned_points(mi: MeshInstance3D) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var skin := mi.skin
+	var binds: Array[Transform3D] = []
+	for b in skin.get_bind_count():
+		var bone := skin.get_bind_bone(b)
+		if bone < 0:
+			bone = _skeleton.find_bone(skin.get_bind_name(b))
+		binds.append(_skeleton.get_bone_global_pose(bone) * skin.get_bind_pose(b))
+	for s in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / maxi(verts.size(), 1)
+		var step := maxi(1, verts.size() / 80)
+		for i in range(0, verts.size(), step):
+			var p := Vector3.ZERO
+			var wsum := 0.0
+			for k in per:
+				var w: float = weights[i * per + k]
+				if w <= 0.0:
+					continue
+				var bi: int = bones[i * per + k]
+				if bi < 0 or bi >= binds.size():
+					continue
+				p += (binds[bi] * verts[i]) * w
+				wsum += w
+			if wsum > 0.0:
+				out.append(p / wsum)
+	return out
 
 ## A gun held in front of the glass still reads as cutting through the cabinet.
 func _covers_front(held: Node3D, case: AABB) -> bool:
@@ -387,6 +515,22 @@ func _hits(held: Node3D, case: AABB) -> bool:
 		var local: AABB = _skeleton.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
 		if grown.intersects(local):
 			return true
+	return false
+
+## Vertex test, so a diagonal stock cannot hide inside a loose box.
+func _cuts_case(held: Node3D, case: AABB) -> bool:
+	var grown := case.grow(0.008)
+	for mesh in held.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			var step := maxi(1, verts.size() / 120)
+			for i in range(0, verts.size(), step):
+				var p: Vector3 = _skeleton.global_transform.affine_inverse() * mi.global_transform * verts[i]
+				if grown.has_point(p):
+					return true
 	return false
 
 func _shift_shoulder(side: String, dx: float) -> void:
@@ -444,6 +588,9 @@ func _place_hand(side: String, weapon: Transform3D, chest: Basis) -> Transform3D
 		grip = Transform3D(fist, rest.origin + Vector3(-20.0, -14.0, 0.0) * PX - fist * Vector3(0.0, 0.018, 0.045))
 	var in_hand: Transform3D = grip.affine_inverse() * rest
 	var pole: Vector3 = chest * (Vector3(0.8 * out, -1.0, -0.3) if _hold.has("support") else Vector3(0.6 * out, -1.0, -0.2))
+	if wide > 0.0:
+		# Elbow stays outside the cabinet instead of folding across the front.
+		pole = chest * Vector3(1.15 * out, -0.35, 0.4)
 	return _bend_arm(side, weapon * in_hand, pole, chest) * in_hand.affine_inverse()
 
 func _place_left_hand(weapon: Transform3D, chest: Basis) -> void:
