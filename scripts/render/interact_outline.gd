@@ -3,9 +3,9 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://scripts/render/interact_outline.gdshader")
 ## Extra local width past the black ink, so the white rim sits just outside it.
-const MARGIN := 0.0035
+const MARGIN := 0.006
 ## Local rim when the item has no ink line.
-const BARE := 0.006
+const BARE := 0.009
 const COLOUR := Color(1.0, 1.0, 1.0)
 
 
