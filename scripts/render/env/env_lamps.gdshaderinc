@@ -4,6 +4,7 @@
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 global uniform vec4 lamp_box;
 global uniform int lamp_live;
+global uniform float lamp_flicker;
 global uniform vec4 live_at0;
 global uniform vec4 live_col0;
 global uniform vec4 live_at1;
@@ -43,8 +44,8 @@ vec3 lamps(vec3 lp_p, vec3 lp_n) {
 		vec3 lp_top = lamp_layer(lp_uv, 1.0);
 		lp_sum = mix(lp_top * 0.5, mix(lp_low, lp_top * 0.5, lp_high), lp_up);
 		lp_sum *= 1.0 - 0.6 * clamp(-lp_n.y, 0.0, 1.0);
-		// live_col0.w dims the baked lamps, for cutscenes.
-		lp_sum *= 1.0 - live_col0.w;
+		// live_col0.w dims the baked lamps, for cutscenes. lamp_flicker is the assembly line.
+		lp_sum *= (1.0 - live_col0.w) * lamp_flicker;
 	}
 	if (lamp_live > 0) lp_sum += live_lamp(live_at0, live_col0, lp_p, lp_n);
 	if (lamp_live > 1) lp_sum += live_lamp(live_at1, live_col1, lp_p, lp_n);

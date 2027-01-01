@@ -253,3 +253,7 @@ pbr_wood_orm={
 "type": "sampler2D",
 "value": "res://assets/textures/pbr/wood_orm.png"
 }
+lamp_flicker={
+"type": "float",
+"value": 1.0
+}
