@@ -1103,10 +1103,10 @@ func a_cargo(_o: Dictionary) -> void:
 	for i in 3:
 		var p := Vector3(clampf(player.global_position.x + (i - 1) * 7.0, -_span, _span), 0, randf_range(-1.5, 3.0))
 		lane(p - Vector3(0, 0, 1.5), Vector3.BACK, 3.0, 1.8, 1.0, {"drop": "container"})
-		_land_cargo(p, i == 0)
+		_land_cargo(p, i)
 	await wait(1.3)
 
-func _land_cargo(p: Vector3, green: bool = false) -> void:
+func _land_cargo(p: Vector3, which: int = 1) -> void:
 	await wait(1.0)
 	thump(0.15)
 	var c := StaticBody3D.new()
@@ -1116,7 +1116,11 @@ func _land_cargo(p: Vector3, green: bool = false) -> void:
 	s.shape = box
 	s.position.y = 1.1
 	c.add_child(s)
-	var stem := "transit-cargo-green" if green else "transit-cargo"
+	var stem := "transit-cargo"
+	if which == 0:
+		stem = "transit-cargo-green"
+	elif which == 2:
+		stem = "transit-cargo-yellow"
 	var look: Node3D = preload("res://scripts/render/test_prop_models.gd").later(stem)
 	c.add_child(look)
 	c.rotation.y = randf_range(-0.08, 0.08)
