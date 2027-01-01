@@ -44,6 +44,19 @@ const TINT: Dictionary = {
 	"cold_snap": Color("7ad8ff"),
 	"pull_request": Color("c45cff"),
 	"mine": Color("e0a020"),
+	"aftershock": Color("3ad0e8"),
+	"brace_driver": Color("f0c43a"),
+	"long_buffer": Color("3dcc6a"),
+	"slip_rounds": Color("c45cff"),
+	"lock_routine": Color("c45cff"),
+	"haggle_script": Color("e0a020"),
+	"triage_script": Color("3d8cff"),
+	"sprint_cache": Color("f0c43a"),
+	"soft_broadcast": Color("3ad0e8"),
+	"hard_pulse": Color("3ad0e8"),
+	"fork_call": Color("3ad0e8"),
+	"linger_cell": Color("3ad0e8"),
+	"close_burst": Color("3ad0e8"),
 }
 
 static func build(id: String) -> Node3D:
@@ -236,6 +249,61 @@ static func _draw_symbol(root: Node3D, id: String, tint: Color) -> void:
 			_ring(root, 0.06, y, tint)
 			_ring(root, 0.12, y, tint)
 			_box(root, Vector3(0.035, 0.02, 0.035), Vector3(0.0, y, 0.0), tint)
+		"aftershock":
+			_ring(root, 0.12, y, tint)
+			_box(root, Vector3(0.05, 0.02, 0.14), Vector3(0.0, y, 0.02), tint)
+			_box(root, Vector3(0.12, 0.02, 0.045), Vector3(0.0, y, -0.08), tint)
+		"brace_driver":
+			_box(root, Vector3(0.22, 0.02, 0.05), Vector3(0.0, y, -0.08), tint)
+			_box(root, Vector3(0.05, 0.02, 0.18), Vector3(-0.08, y, 0.02), tint)
+			_box(root, Vector3(0.05, 0.02, 0.18), Vector3(0.08, y, 0.02), tint)
+		"long_buffer":
+			_box(root, Vector3(0.07, 0.02, 0.26), Vector3(-0.09, y, 0.0), tint)
+			_box(root, Vector3(0.07, 0.02, 0.26), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.07, 0.02, 0.26), Vector3(0.09, y, 0.0), tint)
+		"slip_rounds":
+			_box(root, Vector3(0.05, 0.02, 0.22), Vector3(-0.06, y, 0.02), tint)
+			_box(root, Vector3(0.05, 0.02, 0.22), Vector3(0.06, y, 0.02), tint)
+			_box(root, Vector3(0.16, 0.02, 0.04), Vector3(0.0, y, -0.1), tint)
+		"lock_routine":
+			_ring(root, 0.11, y, tint)
+			_box(root, Vector3(0.04, 0.02, 0.1), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.1, 0.02, 0.04), Vector3(0.0, y, 0.0), tint)
+		"haggle_script":
+			_box(root, Vector3(0.18, 0.02, 0.05), Vector3(0.0, y, 0.08), tint)
+			_box(root, Vector3(0.05, 0.02, 0.16), Vector3(-0.07, y, -0.02), tint)
+			_box(root, Vector3(0.12, 0.02, 0.05), Vector3(0.04, y, -0.06), tint)
+		"triage_script":
+			_box(root, Vector3(0.22, 0.02, 0.05), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.05, 0.02, 0.22), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.08, 0.02, 0.08), Vector3(0.1, y, 0.1), tint.lightened(0.2))
+		"sprint_cache":
+			_box(root, Vector3(0.16, 0.02, 0.045), Vector3(-0.02, y, -0.08), tint)
+			_box(root, Vector3(0.2, 0.02, 0.045), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.12, 0.02, 0.045), Vector3(0.04, y, 0.08), tint)
+		"soft_broadcast":
+			_box(root, Vector3(0.06, 0.02, 0.06), Vector3(0.0, y, 0.1), tint)
+			_box(root, Vector3(0.16, 0.02, 0.035), Vector3(0.0, y, 0.02), tint)
+			_box(root, Vector3(0.26, 0.02, 0.035), Vector3(0.0, y, -0.06), tint)
+			_box(root, Vector3(0.32, 0.02, 0.03), Vector3(0.0, y, -0.13), tint.darkened(0.1))
+		"hard_pulse":
+			_box(root, Vector3(0.22, 0.02, 0.22), Vector3(0.0, y, 0.0), tint)
+			_box(root, Vector3(0.1, 0.02, 0.1), Vector3(0.0, y, 0.005), INK)
+			_box(root, Vector3(0.18, 0.02, 0.04), Vector3(0.0, y, 0.0), tint)
+		"fork_call":
+			_box(root, Vector3(0.07, 0.02, 0.07), Vector3(0.0, y, 0.1), tint)
+			_box(root, Vector3(0.07, 0.02, 0.07), Vector3(-0.1, y, -0.08), tint)
+			_box(root, Vector3(0.07, 0.02, 0.07), Vector3(0.1, y, -0.08), tint)
+			_box(root, Vector3(0.04, 0.02, 0.14), Vector3(-0.04, y, 0.0), tint)
+			_box(root, Vector3(0.04, 0.02, 0.14), Vector3(0.04, y, 0.0), tint)
+		"linger_cell":
+			_ring(root, 0.13, y, tint)
+			_box(root, Vector3(0.04, 0.02, 0.12), Vector3(0.0, y, 0.02), tint)
+			_box(root, Vector3(0.1, 0.02, 0.04), Vector3(0.04, y, -0.02), tint)
+		"close_burst":
+			_box(root, Vector3(0.18, 0.02, 0.04), Vector3(0.02, y, -0.05), tint)
+			_box(root, Vector3(0.1, 0.02, 0.04), Vector3(-0.02, y, 0.06), tint)
+			_box(root, Vector3(0.04, 0.02, 0.12), Vector3(0.0, y, 0.0), tint)
 		_:
 			_box(root, Vector3(0.16, 0.02, 0.16), Vector3(0.0, y, 0.0), tint)
 

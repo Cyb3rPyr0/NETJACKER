@@ -205,8 +205,10 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
 		_detail(chips[-1] if not chips.is_empty() else owned[0])
-	_pad.offset_bottom = -168.0
 	_show_active(owned)
+	# Leave room under the scrolling sheet so the active list does not cover it.
+	var rows := 1 if owned.is_empty() else ceili(float(owned.size()) / 8.0)
+	_pad.offset_bottom = -(118.0 + float(rows) * 46.0)
 
 ## Active chips and pulse cybernetics, pinned to the bottom of the sheet.
 func _show_active(owned: Array[Resource]) -> void:

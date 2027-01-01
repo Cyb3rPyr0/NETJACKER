@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "soft_broadcast"
+display_name = "Soft Broadcast"
+description = "Widens Burst reach. Burst power is lower."
+buff_text = "Burst reach increased"
+debuff_text = "Burst power reduced"
+ability_cooldown_multiplier = 1.0
+ability_radius_multiplier = 1.35
+ability_damage_multiplier = 0.85

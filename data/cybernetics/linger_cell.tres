@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CyberneticData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cybernetics/cybernetic_data.gd" id="1_cyber"]
+
+[resource]
+script = ExtResource("1_cyber")
+id = "linger_cell"
+display_name = "Linger Cell"
+description = "Burst forms last longer. Burst recharge is slower."
+buff_text = "Burst forms last longer"
+debuff_text = "Burst recharge increased"
+ability_cooldown_multiplier = 1.18
+ability_radius_multiplier = 1.0
+ability_damage_multiplier = 1.0
+ability_duration_multiplier = 1.4
