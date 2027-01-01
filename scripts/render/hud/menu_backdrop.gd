@@ -5,17 +5,31 @@ const Art := preload("res://scripts/render/hud/hud_art.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Body := preload("res://scripts/render/test_player_body.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
-## Where the robot stands, as a share of the screen.
-const SPOT := Vector2(0.73, 0.86)
+## Where the robot stands, as a share of the screen. Feet sit nearer the back wall, a little left of centre.
+const SPOT := Vector2(0.57, 0.70)
 const VIEW := Vector2(520, 620)
 ## With a run to show beside it, the robot steps left and shrinks a little.
-const ASIDE := Vector2(0.62, 0.88)
+const ASIDE := Vector2(0.47, 0.72)
 const ASIDE_SIZE := 0.84
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
-const Plant := preload("res://scripts/render/env/plant_kit.gd")
-const Tiles := preload("res://scripts/render/env/env_tiles.gd")
+const Props := preload("res://scripts/render/test_prop_models.gd")
+const Join := preload("res://scripts/render/mesh_join.gd")
+## Extra set dressing in the menu view, as [model, x, z, yaw degrees].
+## Pieces stand beside the robot, clear of the menu and of the figure.
+const STAGE := {
+	"plant": [["plant-console", -1.35, -3.45, 24.0], ["plant-crate", 2.85, -4.15, -14.0]],
+	"forge": [["forge-ingots", -0.45, -3.85, 16.0], ["forge-toolbox", 2.75, -3.95, -18.0]],
+	"undercity": [["sewer-firebarrel", 2.55, -4.15, 0.0], ["sewer-valve", 3.15, -5.05, -8.0]],
+	"clinic": [["clinic-shelf", -1.15, -4.85, 6.0], ["clinic-cabinet", -0.55, -5.05, 0.0], ["clinic-cart", 2.65, -4.05, -16.0], ["clinic-monitor", 3.15, -4.95, -4.0]],
+	"vault": [["vault-cart", -0.85, -3.65, 18.0], ["vault-cases", 2.35, -3.85, -12.0]],
+	"market": [["market-fruit", -0.35, -3.75, 8.0], ["market-vend1", 2.85, -4.25, -6.0]],
+	"transit": [["transit-bench", -0.65, -4.85, 0.0], ["transit-bin", 2.75, -3.95, 0.0]],
+	"casino": [["casino-planter", -0.35, -3.55, 10.0], ["casino-kiosk", 2.75, -3.65, -12.0]],
+	"station": [["station-bench", -0.95, -4.65, 8.0], ["station-pot", 2.85, -3.95, 0.0]],
+	"dojo": [["dojo-toro", -0.35, -4.25, 8.0], ["dojo-bonsai", 2.75, -3.75, -10.0]],
+}
 ## Same pink as the NETJACKER logo type.
 const LOGO_PINK := Color(239.0 / 255.0, 0.0, 145.0 / 255.0)
 ## Floors a run can visit. The menu before any run uses the assembly plant.
@@ -218,26 +232,18 @@ func _ensure_room() -> void:
 	Graphics.follow(_room_view, Graphics.VIEW_GROUP)
 	add_child(_room_view)
 	_room_cam = Camera3D.new()
-	_room_cam.fov = 46.0
-	_room_cam.position = Vector3(0.0, 3.15, 6.6)
+	# Inside the room, aimed at the back wall so the wall fills the top of the frame.
+	_room_cam.fov = 48.0
+	_room_cam.position = Vector3(1.15, 1.48, 0.55)
 	_room_view.add_child(_room_cam)
-	_room_cam.look_at(Vector3(0.0, 0.85, -3.4))
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.15
-	_room_view.add_child(sun)
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0.0, 2.4, 3.2)
-	fill.light_energy = 2.4
-	fill.omni_range = 14.0
-	_room_view.add_child(fill)
+	_room_cam.look_at(Vector3(0.15, -0.62, -6.0))
 	var world := Environment.new()
 	world.background_mode = Environment.BG_COLOR
 	world.background_color = Color(0.015, 0.016, 0.02)
 	world.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world.ambient_light_color = Color(0.78, 0.80, 0.84)
-	world.ambient_light_energy = 1.25
-	world.tonemap_exposure = 1.15
+	world.ambient_light_color = Color(0.55, 0.56, 0.58)
+	world.ambient_light_energy = 0.7
+	world.tonemap_exposure = 1.05
 	var env := WorldEnvironment.new()
 	env.environment = world
 	_room_view.add_child(env)
@@ -256,7 +262,7 @@ func _fit_room() -> void:
 		return
 	_room_view.size = Vector2i(int(size.x), int(size.y))
 
-## Builds the same wall panels and floor tiles the rooms of this floor use. No doors, so no door labels.
+## Builds a dressed fight room for this floor. No doors, so no door labels.
 func _rebuild_room() -> void:
 	if _room_view == null:
 		return
@@ -267,40 +273,88 @@ func _rebuild_room() -> void:
 		_room_root.free()
 	_room_root = Node3D.new()
 	_room_view.add_child(_room_root)
+	# Same key and fill the rooms use, so EnvLights can set this floor's mood.
+	var key := DirectionalLight3D.new()
+	key.name = "KeyLight"
+	key.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	key.light_energy = 0.7
+	key.shadow_enabled = true
+	_room_root.add_child(key)
+	var fill := OmniLight3D.new()
+	fill.name = "FillLight"
+	fill.position = Vector3(-4.0, 2.6, 1.5)
+	fill.light_energy = 1.4
+	fill.omni_range = 12.0
+	_room_root.add_child(fill)
 	var biome := theme_id
-	var theme := "fight" if biome == "forge" else biome
-	EnvPanels.use_biome(biome)
-	EnvPanels.Later.arena = ""
-	EnvBiome.fittings.clear()
-	EnvFloor.drains.clear()
-	EnvPanels.set_lamps(EnvLights.colours(theme)[0])
+	# Forge and the plant dress their fight rooms. Other floors use the biome as the theme.
+	var theme := "fight" if biome == "forge" or biome == "plant" else biome
 	var outline := EnvRoom.rectangle(16.0, 12.0)
-	var doors: Array = []
-	var seed_value := 11
-	var middle := Vector2.ZERO
-	var spots := {"middle": middle, "stash": Vector2(-6.0, -4.0)}
-	var walls := EnvEdge.outer(outline)
-	var ground: Dictionary = EnvFloor.build(_room_root, outline, doors, seed_value, theme, spots, biome)
-	var lamps: Array[Dictionary] = []
-	if biome == "plant":
-		Plant.floor(_room_root.get_node("EnvFloor"), outline, seed_value)
-		lamps = Plant.walls(_room_root, walls, doors, seed_value)
+	# Seed 2 keeps the undercity channel beside the robot, with its curb, grate and bridge.
+	var seed_value := 2 if biome == "undercity" else 11
+	EnvRoom.build(_room_root, outline, [], seed_value, theme, biome)
+	_stage(biome)
+	_lift_forge(biome)
+	_lift_vault(biome)
+
+## Places this floor's own props where the menu camera can see them.
+func _stage(biome: String) -> void:
+	if not STAGE.has(biome):
+		return
+	for item in STAGE[biome]:
+		_stand(biome, str(item[0]), float(item[1]), float(item[2]), float(item[3]))
+
+func _stand(biome: String, stem: String, x: float, z: float, yaw: float) -> void:
+	var piece: Node3D
+	if stem.begins_with("plant-") or Props.Later.FITTINGS.has(stem):
+		piece = Props.later(stem)
+		piece.scale = Vector3.ONE * (1.0 if stem.begins_with("plant-") else 1.15)
+	elif Props.has(stem):
+		piece = Props.build(stem)
+		piece.scale = Vector3.ONE * 1.15
 	else:
-		EnvEdge.build(_room_root, outline, doors, EnvFloor.drains)
-		lamps = EnvWalls.build(_room_root, walls, doors, seed_value)
-		for lamp in ground.lamps:
-			lamps.append(lamp)
-		var floor_root: Node3D = _room_root.get_node("EnvFloor")
-		if EnvPanels.Later.has(biome):
-			EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
-			EnvPanels.Later.floor_build(floor_root, biome, theme, outline, [], seed_value)
-		elif Tiles.has(biome):
-			Tiles.Vault.clear()
-			if biome == "vault":
-				Tiles.Vault.plan(outline, doors, middle, true)
-			Tiles.build(floor_root, biome, theme, outline, doors, middle, ground.lamps, [], seed_value)
-	EnvLights.build(_room_root, lamps, theme, biome, outline)
-	EnvLights.bake(_room_root)
+		var packed: PackedScene = Join.scene("res://assets/models/props/%s.glb" % stem)
+		if packed == null:
+			return
+		piece = packed.instantiate() as Node3D
+		# Same paints the fight rooms use for this floor's furniture.
+		Props.paint_kit(piece, stem.begins_with("vault-"), biome == "forge")
+		piece.scale = Vector3.ONE * 1.15
+	piece.position = Vector3(x, 0.0, z)
+	piece.rotation_degrees.y = yaw
+	_room_root.add_child(piece)
+
+## Forge walls stay readable on the menu without new panels.
+func _lift_forge(biome: String) -> void:
+	if biome != "forge":
+		return
+	var lit: Vector4 = EnvLights.shown
+	EnvLights.shown = Vector4(maxf(lit.x, 1.05), maxf(lit.y, 0.98), maxf(lit.z, 0.92), lit.w)
+	RenderingServer.global_shader_parameter_set("room_light", EnvLights.shown)
+	var world := _room_view.get_world_3d()
+	if world != null and world.environment != null:
+		world.environment.ambient_light_energy = maxf(world.environment.ambient_light_energy, 0.95)
+		world.environment.ambient_light_color = Color(0.42, 0.36, 0.32)
+	var key := _room_root.get_node_or_null("KeyLight") as DirectionalLight3D
+	if key != null:
+		key.light_energy = maxf(key.light_energy, 0.85)
+		key.light_color = Color(1.0, 0.86, 0.72)
+
+## Vault racks stay dark in play. The menu lifts them so the staged cart and cases read.
+func _lift_vault(biome: String) -> void:
+	if biome != "vault":
+		return
+	var lit: Vector4 = EnvLights.shown
+	EnvLights.shown = Vector4(maxf(lit.x, 0.92), maxf(lit.y, 0.86), maxf(lit.z, 0.8), lit.w)
+	RenderingServer.global_shader_parameter_set("room_light", EnvLights.shown)
+	var world := _room_view.get_world_3d()
+	if world != null and world.environment != null:
+		world.environment.ambient_light_energy = maxf(world.environment.ambient_light_energy, 0.88)
+		world.environment.ambient_light_color = Color(0.42, 0.5, 0.62)
+	var key := _room_root.get_node_or_null("KeyLight") as DirectionalLight3D
+	if key != null:
+		key.light_energy = maxf(key.light_energy, 0.8)
+		key.light_color = Color(0.78, 0.86, 1.0)
 
 func _draw_bay() -> void:
 	# The room view draws the real walls and floor. This layer stays clear.
