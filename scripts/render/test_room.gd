@@ -11,6 +11,7 @@ const HatchScript := preload("res://scripts/render/test_hatch.gd")
 const ChallengeScript := preload("res://scripts/render/test_challenge.gd")
 const Merchant := preload("res://scripts/render/test_merchant.gd")
 const ItemPopup := preload("res://scripts/render/hud/item_popup.gd")
+const BossCase := preload("res://scripts/render/hud/boss_case.gd")
 const PauseScript := preload("res://scripts/render/test_pause.gd")
 const TouchControls := preload("res://scripts/render/hud/touch_controls.gd")
 const PortalScript := preload("res://scripts/render/test_portal.gd")
@@ -35,8 +36,12 @@ const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
 const RobotParts := preload("res://scripts/render/robot/robot_parts.gd")
 const PART_PRICE: int = 10
 const REROLL_PRICE := 3
+## Extra heart container from a dead boss.
+const BOSS_HEART_CHANCE := 0.5
+## Uncommon malware pedestal after a boss. Taking it costs a heart slot.
+const BOSS_MALWARE_CHANCE := 0.12
 ## What the touch button says at each kind of stand. The rest are for sale.
-const STAND_VERBS: Dictionary = {"item": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
+const STAND_VERBS: Dictionary = {"item": "TAKE", "malware": "TAKE", "reroll": "REROLL", "merchant": "TALK"}
 const ENEMY_DROPS: DropTable = preload("res://data/drops/enemy_basic.tres")
 const BREAK_DROPS: DropTable = preload("res://data/drops/breakable_basic.tres")
 ## Rooms with more props than this drop loot less often from each one, so a full room pays about the same.
@@ -139,7 +144,10 @@ var _stash: Vector3 = Vector3.ZERO
 var _death_left: float = -1.0
 var _pause: CanvasLayer
 var _popup: ItemPopup
+var _case: BossCase
 var _notice: HubNotice
+## True while a boss drop is waiting for the case overlay and the collect screen.
+var _boss_payout := false
 var _intro: BossIntro
 var _menu: CanvasLayer
 var _touch: TouchControls
@@ -203,6 +211,10 @@ func _ready() -> void:
 	_popup.name = "ItemPopup"
 	add_child(_popup)
 	_popup.closed.connect(_on_popup_closed)
+	_case = BossCase.new()
+	_case.name = "BossCase"
+	add_child(_case)
+	_case.finished.connect(_on_boss_case_finished)
 	_notice = HubNotice.new()
 	_notice.name = "HubNotice"
 	add_child(_notice)
@@ -255,7 +267,9 @@ func _show_main_menu() -> void:
 		_tutorial.visible = false
 	_in_lounge = false
 	_death_left = -1.0
+	_boss_payout = false
 	_popup.close()
+	_case.close()
 	_notice.close()
 	_ended = {}
 	_wing = ""
@@ -398,6 +412,7 @@ func _on_touch_changed(on: bool) -> void:
 	$Hud.set_touch(on)
 	_pause.set_touch(on)
 	_popup.touch = on
+	_case.touch = on
 	_notice.touch = on
 	_archive.touch = on
 	_armoury.touch = on
@@ -707,7 +722,10 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 		_spawn_enemies(spec.outline, int(spec.seed))
 	_spawn_room_content(spec.outline, int(spec.seed), kind)
 	if kind == "boss" and bool(_room_state().get("boss_drop", false)):
-		_raise_portal(true)
+		if not bool(_room_state().get("boss_paid", false)):
+			_finish_boss_payout()
+		else:
+			_raise_portal(true)
 	$Hud.set_room("ASSEMBLY PLANT" if _lesson >= 0 else "%s  %s %d,%d" % [EnvBiome.title(_biome), kind.to_upper(), _cell.x, _cell.y])
 	_refresh_map()
 	$Hud.show_prompt("")
@@ -1244,26 +1262,15 @@ func _on_room_cleared() -> void:
 		if not bool(saved.get("boss_drop", false)):
 			saved["boss_drop"] = true
 			var choices: Array = _roll(1)
-			if not choices.is_empty():
-				var prize_at: Vector3 = _player.global_position + Vector3(1.2, 0, 0)
-				for way: Vector3 in [Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT]:
-					prize_at = _player.global_position + way * 1.2
-					if debris_fits(prize_at + way * 0.4) and debris_fits(prize_at):
-						break
-				_spawn_item(prize_at, choices[0])
-			# Every dead boss leaves a heart container opposite its item.
-			var spot: Vector3 = _player.global_position + Vector3(-1.2, 0, 0)
-			for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
-				spot = _player.global_position + way * 1.2
-				if debris_fits(spot + way * 0.4) and debris_fits(spot):
-					break
-			_spawn_pickup(spot, "container", 1)
-			var core: Vector3 = _player.global_position + Vector3(0, 0, 1.4)
-			for way: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
-				core = _player.global_position + way * 1.4
-				if debris_fits(core + way * 0.4) and debris_fits(core):
-					break
-			_spawn_pickup(core, "data", Records.boss_data(_depth()))
+			saved["boss_prize"] = choices[0] if not choices.is_empty() else {}
+			saved["boss_heart"] = Run.rng.randf() < BOSS_HEART_CHANCE
+			saved["boss_paid"] = false
+			saved["malware"] = Run.rng.randf() < BOSS_MALWARE_CHANCE
+			saved["malware_offer"] = _roll_malware() if bool(saved["malware"]) else {}
+			saved["malware_taken"] = false
+			_state[_cell] = saved
+			_open_boss_case(saved.get("boss_prize", {}))
+			return
 		_state[_cell] = saved
 		_raise_portal(false)
 		return
@@ -1328,6 +1335,8 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 		_spawn_curse(saved)
 	elif kind == "challenge":
 		_spawn_challenge(seed_value)
+	elif kind == "boss":
+		_spawn_boss_malware(saved)
 	if not kind in ["shop", "item", "cache", "curse", "challenge"]:
 		_spawn_secret(seed_value, saved)
 		_spawn_mimic(outline, seed_value, saved)
@@ -1340,7 +1349,7 @@ func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: Str
 
 func _room_state() -> Dictionary:
 	if not _state.has(_cell):
-		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
+		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "boss_paid": false, "boss_prize": {}, "boss_heart": false, "malware": false, "malware_offer": {}, "malware_taken": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
 
 ## Chooses which of the room's planned prop groups stand in it.
@@ -1680,11 +1689,9 @@ func _reroll_shop() -> void:
 		return
 	var sold: Array = saved.get("sold", [])
 	var weapon_left: bool = int(saved.get("weapon_offer", -1)) >= 0 and not sold.has(STOCK.items.size())
-	var market: Dictionary = saved.get("market", {})
-	var market_left: bool = not market.is_empty() and not bool(saved.get("market_sold", false))
 	var part_slot: int = _part_slot()
 	var part_left: bool = saved.get("part_offer") != null and not sold.has(part_slot)
-	if not weapon_left and not market_left and not part_left:
+	if not weapon_left and not part_left:
 		_flash("NOTHING TO REROLL")
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
@@ -1697,11 +1704,6 @@ func _reroll_shop() -> void:
 		saved["part_offer"] = _part_offer((saved["part_offer"] as Resource).get("cybernetic"))
 	if weapon_left:
 		saved["weapon_offer"] = _pick_shop_weapon(int(saved["weapon_offer"]))
-	if market_left:
-		for choice in _roll(2):
-			if choice.get("data") != market.get("data"):
-				saved["market"] = choice
-				break
 	_state[_cell] = saved
 	for stand in _stands:
 		var node: Node = stand.get("node") as Node
@@ -1735,64 +1737,6 @@ func _sink_stand(stand: Dictionary) -> void:
 	if node != null and is_instance_valid(node):
 		node.call("lower", stand.get("hatch"), true, 0.0)
 	_stands.erase(stand)
-
-
-func _spawn_market(saved: Dictionary) -> void:
-	if bool(saved.get("market_sold", false)):
-		_shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, true)
-		return
-	var choice: Dictionary = _freshen(saved.get("market", {}))
-	if not choice.is_empty():
-		saved["market"] = choice
-	if choice.is_empty():
-		var picks: Array = _roll(1)
-		if picks.is_empty():
-			return
-		choice = picks[0]
-		saved["market"] = choice
-		_state[_cell] = saved
-	var stand: Node3D = StandScript.new() as Node3D
-	stand.set("biome", _biome)
-	var look: String = "chip" if str(choice.get("kind", "")) != "weapon" else "weapon"
-	var weapon_id: String = ""
-	var data: Resource = choice.get("data") as Resource
-	if data != null:
-		weapon_id = data.resource_path.get_file().get_basename()
-	stand.call("setup", look, "%s  1 HEART" % str(choice.get("display_name", "ITEM")).to_upper(), weapon_id)
-	stand.call("set_price", 1, true)
-	add_child(stand)
-	stand.global_position = EnvInterior.MARKET_SPOT
-	_content.append(stand)
-	var hatch: Node3D = _shop_hatch(EnvInterior.SHOP_SLOTS, EnvInterior.MARKET_SPOT, false)
-	_stands.append({"node": stand, "kind": "market", "choice": choice, "hatch": hatch})
-
-
-func _buy_market(stand: Dictionary) -> void:
-	if int(_player.get("health")) <= 2:
-		_flash("NEED MORE HEALTH")
-		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
-		return
-	var choice: Dictionary = stand.get("choice", {})
-	var pickup: Area3D = PickupScript.new() as Area3D
-	pickup.call("setup", "item", 1, true, choice)
-	if not pickup.call("_grant", _player):
-		pickup.free()
-		_flash("CAN'T TAKE")
-		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
-		return
-	pickup.free()
-	var bought: Resource = choice.get("data")
-	var shields: bool = bought is ChipData and (bought as ChipData).part_slot != "" and RobotParts.info(bought.part_slot, bought.id).effects.has("floor_shield")
-	if shields:
-		_player.set("shielded", false)
-	_player.call("take_damage", 2, Vector2.ZERO)
-	if shields:
-		_player.call("grant_shield")
-	var saved: Dictionary = _room_state()
-	saved["market_sold"] = true
-	_state[_cell] = saved
-	_sink_stand(stand)
-	_reveal(choice)
 
 
 func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
@@ -1863,8 +1807,8 @@ func _note_offers(also: Array = []) -> void:
 		if int(saved.get("taken", -1)) < 0:
 			for choice in saved.get("choices", []):
 				seen.append(choice.get("data"))
-		if not bool(saved.get("market_sold", false)):
-			seen.append((saved.get("market", {}) as Dictionary).get("data"))
+		if not bool(saved.get("malware_taken", false)):
+			seen.append((saved.get("malware_offer", {}) as Dictionary).get("data"))
 		var sold: Array = saved.get("sold", [])
 		var gun := int(saved.get("weapon_offer", -1))
 		if gun >= 0 and not sold.has(STOCK.items.size()):
@@ -1986,8 +1930,6 @@ func _spawn_shop(saved: Dictionary) -> void:
 		stand.global_position = EnvInterior.shop_slot(i)
 		_content.append(stand)
 		_stands.append({"node": stand, "kind": "shop", "index": i, "data": data, "hatch": hatch})
-	if _is_boss_shop():
-		_spawn_market(saved)
 	_stands.append({"node": get_node("EnvInterior/Merchant"), "kind": "merchant", "reach": TALK_RANGE})
 	_reroll_dismissed = false
 	_sync_reroll()
@@ -2069,8 +2011,10 @@ func _stand_prompt(stand: Dictionary, node: Node3D) -> String:
 		return "\n".join(lines)
 	var text: String = str(node.get("label_text"))
 	var detail: String = ""
-	if stand_kind == "item" or stand_kind == "market":
+	if stand_kind == "item" or stand_kind == "malware":
 		detail = str(stand.get("choice", {}).get("description", ""))
+		if stand_kind == "malware":
+			detail = ("%s\nCosts 1 heart. That heart slot is gone." % detail).strip_edges()
 	else:
 		var data: Resource = stand.get("data") as Resource
 		if data != null:
@@ -2104,7 +2048,7 @@ func drop_weapon(data: Resource, at: Vector3) -> void:
 
 
 func _use_stand(stand: Dictionary) -> void:
-	if _popup.is_open() or _notice.is_open() or _archive.is_open() or _armoury.is_open() or _bench.is_open():
+	if _popup.is_open() or _case.is_open() or _notice.is_open() or _archive.is_open() or _armoury.is_open() or _bench.is_open():
 		return
 	var stand_kind: String = str(stand.get("kind", ""))
 	if stand_kind in ["archive", "showcase", "armoury"]:
@@ -2127,8 +2071,8 @@ func _use_stand(stand: Dictionary) -> void:
 		_buy(stand)
 	elif stand_kind == "merchant":
 		$Hud.say(Merchant.line())
-	elif stand_kind == "market":
-		_buy_market(stand)
+	elif stand_kind == "malware":
+		_take_malware(stand)
 	else:
 		_take_choice(stand)
 
@@ -2233,8 +2177,162 @@ func _take_choice(stand: Dictionary) -> void:
 
 func on_item_taken(item: Dictionary) -> void:
 	# Swapping back to a weapon already held this run needs no second reveal.
-	if not bool(item.get("dropped", false)):
+	if not bool(item.get("dropped", false)) and not bool(item.get("shown", false)):
 		_reveal(item)
+
+## Opens the boss case, then the usual collect screen.
+func _open_boss_case(prize: Dictionary) -> void:
+	_boss_payout = true
+	_hush()
+	_pause.call("set_allow_pause", false)
+	$Hud.visible = false
+	if prize.get("data") == null:
+		_finish_boss_payout()
+		return
+	_case.open(prize, POOL.list_items())
+
+
+func _on_boss_case_finished() -> void:
+	if not _boss_payout:
+		return
+	var prize: Dictionary = _room_state().get("boss_prize", {})
+	if prize.get("data") != null:
+		_reveal(prize)
+		if _popup.is_open():
+			return
+	_finish_boss_payout()
+
+
+## Drops the boss prize, a possible heart, data, and a rare malware pedestal.
+func _finish_boss_payout() -> void:
+	_boss_payout = false
+	_pause.call("set_allow_pause", true)
+	if not _on_main_menu and not _pause.visible:
+		$Hud.visible = true
+	var saved: Dictionary = _room_state()
+	if bool(saved.get("boss_paid", false)):
+		_raise_portal(false)
+		return
+	saved["boss_paid"] = true
+	var prize: Dictionary = saved.get("boss_prize", {})
+	if prize.get("data") != null:
+		prize["shown"] = true
+		saved["boss_prize"] = prize
+		if str(prize.get("kind", "")) == "weapon":
+			var prize_at: Vector3 = _player.global_position + Vector3(1.2, 0, 0)
+			for way: Vector3 in [Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT]:
+				prize_at = _player.global_position + way * 1.2
+				if debris_fits(prize_at + way * 0.4) and debris_fits(prize_at):
+					break
+			_spawn_item(prize_at, prize)
+		elif not _grant_choice(prize):
+			_spawn_item(_player.global_position + Vector3(1.2, 0, 0), prize)
+	if bool(saved.get("boss_heart", false)):
+		var spot: Vector3 = _player.global_position + Vector3(-1.2, 0, 0)
+		for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			spot = _player.global_position + way * 1.2
+			if debris_fits(spot + way * 0.4) and debris_fits(spot):
+				break
+		_spawn_pickup(spot, "container", 1)
+	var core: Vector3 = _player.global_position + Vector3(0, 0, 1.4)
+	for way: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+		core = _player.global_position + way * 1.4
+		if debris_fits(core + way * 0.4) and debris_fits(core):
+			break
+	_spawn_pickup(core, "data", Records.boss_data(_depth()))
+	_state[_cell] = saved
+	_spawn_boss_malware(saved)
+	_raise_portal(false)
+
+
+func _grant_choice(choice: Dictionary) -> bool:
+	var pickup: Area3D = PickupScript.new() as Area3D
+	pickup.call("setup", "item", 1, true, choice)
+	var granted: bool = bool(pickup.call("_grant", _player))
+	pickup.free()
+	return granted
+
+
+## Body mod, weapon or circuit. Pulse implants stay out of this offer.
+func _roll_malware() -> Dictionary:
+	for _i in 16:
+		var picks: Array = _roll(1)
+		if picks.is_empty():
+			return {}
+		var choice: Dictionary = picks[0]
+		var data: Resource = choice.get("data") as Resource
+		if str(choice.get("kind", "")) == "weapon" or data is ChipData:
+			return choice
+	return {}
+
+
+func _spawn_boss_malware(saved: Dictionary) -> void:
+	if not bool(saved.get("boss_paid", false)) or not bool(saved.get("malware", false)):
+		return
+	if bool(saved.get("malware_taken", false)):
+		return
+	var choice: Dictionary = saved.get("malware_offer", {})
+	if choice.get("data") == null:
+		return
+	for stand in _stands:
+		if str(stand.get("kind", "")) == "malware":
+			return
+	# South of the arena centre, clear of the boss portals.
+	var at := _middle + Vector3(-4.2, 0.0, 3.6)
+	if not debris_fits(at):
+		at = _middle + Vector3(4.2, 0.0, 3.6)
+	var hatch: Node3D = HatchScript.new() as Node3D
+	add_child(hatch)
+	hatch.call("setup", 0, _biome, at)
+	_content.append(hatch)
+	var stand: Node3D = StandScript.new() as Node3D
+	stand.set("biome", _biome)
+	stand.set("malware", true)
+	var look: String = "weapon" if str(choice.get("kind", "")) == "weapon" else "chip"
+	var weapon_id: String = ""
+	var data: Resource = choice.get("data") as Resource
+	if data != null:
+		weapon_id = data.resource_path.get_file().get_basename()
+	stand.call("setup", look, "MALWARE  %s  -1 HEART" % str(choice.get("display_name", "ITEM")).to_upper(), weapon_id)
+	stand.call("set_price", -1, true)
+	var cost := Label3D.new()
+	cost.text = "-1 HEART"
+	cost.font = preload("res://scripts/render/hud/hud_art.gd").FONT_BOLD
+	cost.font_size = 64
+	cost.pixel_size = 0.008
+	cost.modulate = Color(1.0, 0.28, 0.55)
+	cost.outline_size = 12
+	cost.outline_modulate = Color(0.02, 0.01, 0.04)
+	cost.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cost.position = Vector3(0, 2.85, 0)
+	var lift: Node3D = stand.get("_lift") as Node3D
+	if lift != null:
+		lift.add_child(cost)
+	else:
+		stand.add_child(cost)
+	add_child(stand)
+	stand.global_position = at
+	_content.append(stand)
+	_stands.append({"node": stand, "kind": "malware", "choice": choice, "hatch": hatch, "verb": "TAKE"})
+
+
+func _take_malware(stand: Dictionary) -> void:
+	if int(_player.get("health")) <= 2 or int(_player.get("max_health")) <= 2:
+		_flash("NEED MORE HEALTH")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
+		return
+	var choice: Dictionary = stand.get("choice", {})
+	if not _grant_choice(choice):
+		_flash("CAN'T TAKE")
+		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
+		return
+	_player.call("lose_heart_slot")
+	var saved: Dictionary = _room_state()
+	saved["malware_taken"] = true
+	_state[_cell] = saved
+	_sink_stand(stand)
+	_reveal(choice)
+
 
 ## Pauses the run on a big look at what was just picked up.
 func _reveal(item: Dictionary) -> void:
@@ -2264,6 +2362,8 @@ func _on_popup_closed() -> void:
 	_music.process_mode = Node.PROCESS_MODE_INHERIT
 	$Hud.set_messages_shown(true)
 	_lesson_wait = 0.0
+	if _boss_payout:
+		_finish_boss_payout()
 	if not _owed_reveals.is_empty():
 		_reveal_currency.call_deferred()
 

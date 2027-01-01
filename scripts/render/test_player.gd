@@ -547,6 +547,24 @@ func next_floor() -> void:
 func add_heart_container() -> bool:
 	return _add_heart(2)
 
+
+## Drops current health and the heart slot itself. Healing cannot restore the lost slot.
+func lose_heart_slot() -> bool:
+	if dead or max_health <= 2:
+		return false
+	max_health -= 2
+	health = mini(health - 2, max_health)
+	if health <= 0:
+		health = 0
+		dead = true
+		invulnerable = true
+		health_changed.emit(health, max_health)
+		died.emit()
+		return true
+	Sfx.cue(self, "curse", -4.0, 0.9, 0.0, 0.2)
+	health_changed.emit(health, max_health)
+	return true
+
 ## Adds one empty heart, then heals a single half heart.
 func add_health_module() -> bool:
 	return _add_heart(1)

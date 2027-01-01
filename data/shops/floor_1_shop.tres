@@ -87,7 +87,7 @@ script = ExtResource("2_item")
 kind = 3
 display_name = "Health Module"
 price = 10
-chance = 0.5
+chance = 0.15
 
 [sub_resource type="Resource" id="Resource_revolver"]
 script = ExtResource("2_item")
