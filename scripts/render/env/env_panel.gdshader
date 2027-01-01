@@ -36,7 +36,7 @@ void fragment() {
 	int shade = lit > 0.95 ? 3 : (lit > 0.77 ? 2 : (lit > 0.45 ? 1 : 0));
 	vec3 tone = paint == LAMP ? lamp.rgb : tones[paint * 4 + shade].rgb;
 	ALBEDO = tone;
-	EMISSION = tone * (paint == LAMP ? vec3(1.0) : self_light * mood(world_at));
+	EMISSION = tone * (paint == LAMP ? vec3(lamp_flicker) : self_light * mood(world_at));
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

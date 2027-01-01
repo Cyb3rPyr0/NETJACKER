@@ -52,7 +52,7 @@ void fragment() {
 	}
 	if (COLOR.g > 0.5) {
 		ALBEDO = lamp.rgb;
-		EMISSION = lamp.rgb;
+		EMISSION = lamp.rgb * lamp_flicker;
 	} else {
 		float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
 		float shade = lit > 0.95 ? 1.25 : (lit > 0.77 ? 1.0 : 0.75);

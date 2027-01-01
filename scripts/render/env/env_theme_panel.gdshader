@@ -163,7 +163,7 @@ void fragment() {
 			tone *= 0.7 + 0.3 * k;
 		}
 		ALBEDO = tone;
-		EMISSION = tone * k;
+		EMISSION = tone * k * lamp_flicker;
 	} else {
 		vec3 tone = palette[slot].rgb;
 		float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;

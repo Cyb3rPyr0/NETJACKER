@@ -225,3 +225,7 @@ live_col5={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+lamp_flicker={
+"type": "float",
+"value": 1.0
+}

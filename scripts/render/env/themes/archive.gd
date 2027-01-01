@@ -9,11 +9,11 @@ const TONES: Dictionary = {
 	"screen": "1a5f86", "glass": "4a8ea0", "verdigris": "4a6a62",
 }
 const LAMP: Array = [Color("d8f4ff"), Color(0.72, 0.88, 1.0)]
-const MOOD: Dictionary = {"baked": Vector3(0.84, 0.86, 0.92), "edge": 0.3, "ambient": [Color(0.28, 0.32, 0.4), 0.7],
-	"key": [Color(0.92, 0.95, 1.0), 0.5], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 1.2], "lamps": 1.1, "bloom": 0.45}
+const MOOD: Dictionary = {"baked": Vector3(0.74, 0.76, 0.82), "edge": 0.34, "ambient": [Color(0.24, 0.28, 0.36), 0.58],
+	"key": [Color(0.92, 0.95, 1.0), 0.43], "shade": 0.9, "fill": [Color(0.75, 0.88, 1.0), 1.02], "lamps": 0.94, "bloom": 0.4}
 const LOOK: Dictionary = {
 	"walk": {"half": 1.2}, "base": [], "zones": {},
-	"rush": "verdigris", "view": 3, "chase": "glow_cyan", "wear": 0.08, "wall_light": 0.65, "lamp_off": "grey",
+	"rush": "verdigris", "view": 3, "chase": "glow_cyan", "wear": 0.08, "wall_light": 0.56, "lamp_off": "grey",
 	"gain": 0.9, "lane": 0.0,
 	"painting": Rect2(-11.0, -8.0, 22.0, 16.0),
 }
