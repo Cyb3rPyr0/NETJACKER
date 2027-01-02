@@ -743,18 +743,16 @@ func _move_body(delta: float) -> void:
 
 ## Opens the hand, turns it onto the grip, then closes as the gun arrives.
 func _catch_hand() -> void:
-	# The raised hand is out and open at 25.67. Start closing on that pose, and finish when the gun stops.
-	var close_from := 25.65
-	var shut := 0.92
-	if t >= T_GUN - 0.55:
-		shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, close_from))
-	var curl := 0.0
-	if t >= close_from:
-		# Fingers bend on the raised-hand frame, then keep closing until the gun stops.
-		curl = lerpf(0.52, 1.0, _k(close_from, T_GUN))
-	_pistol_fingers(curl)
-	if curl <= 0.0:
+	# The raised hand is out and open at 25.67. Start closing on that pose, and finish shut when the gun stops.
+	var close_from := 25.67
+	if t < close_from:
+		var shut := 0.92
+		if t >= T_GUN - 0.55:
+			shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, close_from))
 		_me.fist("R", shut)
+	else:
+		# Fold the fist closed while the gun is still coming in, and finish shut when it stops.
+		_me.fist("R", _out(_k(close_from, T_GUN)))
 	var turn := _s(T_GUN - 0.5, T_GUN - 0.12)
 	if t >= T_GUN - 0.12:
 		turn = 1.0
@@ -797,19 +795,6 @@ func _sole_y(id: String) -> float:
 			posed /= total
 		low = minf(low, (sk.global_transform * posed).y)
 	return low
-
-## Finger curl of the live pistol hold: the handle sits in the fist, the index stays on the trigger.
-func _pistol_fingers(k: float) -> void:
-	if k <= 0.0:
-		return
-	var o := -1.0
-	for i in 4:
-		var first := 8.0 if i == 0 else 30.0
-		var second := 6.0 if i == 0 else 62.0
-		_me._curl("f%da.R" % i, Vector3.BACK, -o * first * k)
-		_me._curl("f%db.R" % i, Vector3.BACK, -o * second * k)
-	_me._curl("tha.R", Vector3.RIGHT, 40.0 * k)
-	_me._curl("thb.R", Vector3.BACK, -o * 20.0 * k)
 
 ## Turns the right hand so the pistol grip sits where the live hold puts it.
 func _face_grip(weight: float) -> void:
