@@ -14,6 +14,8 @@ var _held: Array[Dictionary] = []
 var _overlay: ColorRect
 var _impact := 0.0
 var _kill := 0
+var _boss_mark: Node3D
+var _boss_aim := Vector2.RIGHT
 ## Two drawn frames of white, counted on the engine clock so hit-stop cannot stretch it.
 const FLASH_FRAMES := 2
 
@@ -106,8 +108,9 @@ func _boss_kill(at: Vector3, dir: Vector3) -> void:
 	var mark := Node3D.new()
 	host.add_child(mark)
 	mark.global_position = Vector3(at.x, 0.0, at.z)
-	Slash.spawn(mark, aim.normalized(), 1.0, 3.4, Color(1.0, 1.0, 1.0, 1.0), deg_to_rad(70.0), 0.35)
-	get_tree().create_timer(0.4).timeout.connect(mark.queue_free)
+	_boss_mark = mark
+	_boss_aim = aim.normalized()
+	get_tree().create_timer(0.55).timeout.connect(mark.queue_free)
 	_kick(dir if dir.length() > 0.05 else Vector3.BACK, 0.34)
 	_paint()
 	# Stay up through this draw, then drop before the next frame.
@@ -117,6 +120,13 @@ func _boss_kill(at: Vector3, dir: Vector3) -> void:
 func _end_kill_flash() -> void:
 	_kill = 0
 	_paint()
+	# The slash starts after the one-frame flash, drawn in front of the blast.
+	if is_instance_valid(_boss_mark):
+		# Same cyan crescent as a melee hit, sized to read across the death blast.
+		var slash := Slash.spawn(_boss_mark, _boss_aim, 1.0, 3.2, Color(0, 0, 0, 0), deg_to_rad(78.0), 0.62)
+		if slash != null and slash.has_method("draw_in_front"):
+			slash.draw_in_front()
+	_boss_mark = null
 
 func _frames(damage: float, melee: bool) -> int:
 	if melee or damage >= 2.4:

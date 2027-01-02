@@ -2,6 +2,7 @@ extends MeshInstance3D
 ## Blade sweep effect. Follows the player for its short life.
 
 const SHADER: Shader = preload("res://scripts/render/test_slash.gdshader")
+const FRONT: Shader = preload("res://scripts/render/test_slash_front.gdshader")
 const SWEEP_TIME: float = 0.13
 const FADE_TIME: float = 0.15
 const HALF_ANGLE: float = deg_to_rad(88.0)
@@ -14,7 +15,7 @@ var _time: float = 0.0
 var _material: ShaderMaterial
 
 ## `side` is 1 for a right to left cut and -1 for left to right.
-static func spawn(host: Node3D, aim: Vector2, side: float, reach: float, tint := Color(0, 0, 0, 0), half := HALF_ANGLE, inner := INNER) -> void:
+static func spawn(host: Node3D, aim: Vector2, side: float, reach: float, tint := Color(0, 0, 0, 0), half := HALF_ANGLE, inner := INNER) -> MeshInstance3D:
 	var slash = new()
 	slash.name = "Slash"
 	slash._build(side, reach, half, inner)
@@ -25,6 +26,14 @@ static func spawn(host: Node3D, aim: Vector2, side: float, reach: float, tint :=
 	slash.global_position = host.global_position + Vector3(0.0, HEIGHT, 0.0)
 	slash.global_rotation = Vector3(0.0, atan2(aim.x, aim.y), 0.0)
 	slash.rotate_object_local(Vector3.BACK, -TILT * side)
+	return slash
+
+## Keep the crescent readable over a death blast.
+func draw_in_front() -> void:
+	if _material == null:
+		return
+	_material.shader = FRONT
+	_material.render_priority = 16
 
 func _build(side: float, reach: float, half: float, inner: float) -> void:
 	var strip := SurfaceTool.new()

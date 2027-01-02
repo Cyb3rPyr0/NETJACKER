@@ -80,6 +80,8 @@ func _stage() -> void:
 			zoom = 160
 		elif _clip == "sparks":
 			zoom = 180
+		elif _clip == "boss":
+			zoom = 110
 		settings.get("graphics").values.zoom = zoom
 		settings.get("graphics").values.debris = true
 		settings.call("graphics_changed")
