@@ -30,27 +30,8 @@ func _ready() -> void:
 	$Mesh.visible = false
 	_body = Node3D.new()
 	add_child(_body)
-	var Combat := preload("res://scripts/render/combat_mesh.gd")
-	var core_paint := Combat.solid(GLOW, Color(1.0, 0.95, 0.78))
-	core_paint.set_shader_parameter("half_len", 1.0)
-	var core := Combat.drawn(Combat.bolt(), core_paint)
-	core.scale = Vector3(0.16, 0.34, 0.16)
-	core.rotation.x = PI * 0.5
-	_body.add_child(core)
-	var hull_paint := Combat.solid(GLOW, Color(1.0, 0.95, 0.78))
-	hull_paint.set_shader_parameter("half_len", 1.0)
-	var hull := Combat.drawn(Combat.bolt(), hull_paint)
-	hull.name = "ShotHull"
-	hull.scale = Vector3(0.26, 0.4, 0.26)
-	hull.rotation.x = PI * 0.5
-	_body.add_child(hull)
-	var halo_paint := Combat.shell(GLOW, Color(1.0, 0.95, 0.78))
-	halo_paint.set_shader_parameter("half_len", 1.0)
-	var halo := Combat.drawn(Combat.bolt(), halo_paint)
-	halo.scale = Vector3(0.34, 0.48, 0.34)
-	halo.rotation.x = PI * 0.5
-	_body.add_child(halo)
-	_trail = ShotFx.trail(_body, ShotFx.FLAME, GLOW, 0.42, 1.5, 0.05)
+	ShotFx.glow(_body, ShotFx.PLASMA, GLOW, 1.0)
+	_trail = ShotFx.trail(_body, ShotFx.FLAME, GLOW, 0.5, 1.5, 0.05)
 	ShotFx.grow(_trail, 0.0)
 	_light = OmniLight3D.new()
 	_light.name = "ShotLight"

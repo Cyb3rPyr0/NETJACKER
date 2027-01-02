@@ -4,9 +4,8 @@ extends RefCounted
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Kit := preload("res://scripts/render/foes/shot_kit.gd")
 const Prop := preload("res://scripts/render/foes/clinic_prop.gd")
+const BEAM: Shader = preload("res://scripts/render/foes/clinic_beam.gdshader")
 const FLAT: Shader = preload("res://scripts/render/foes/clinic_flat.gdshader")
-const Combat := preload("res://scripts/render/combat_mesh.gd")
-const ROD: Shader = preload("res://scripts/render/foes/foe_beam.gdshader")
 
 enum { INCISION, GUIDE, FAN, BOLT, INFUSE, GLINT, CROSS, CHARGE }
 enum { LANE, TARGET, CHARGE_MARK, PULSE, PULSE_WALL, SEAL, SEAL_WALL, SCAR, SHOCK, WHIRL, SHADOW, RETICLE }
@@ -29,22 +28,10 @@ static func paint(shader: Shader, kind: int, c: Color, c2 := CYAN, shared := fal
 	return m
 
 static func beam(parent: Node, kind: int, c: Color, width: float, length := 1.0, c2 := CYAN) -> MeshInstance3D:
-	var n := Fx.drawn(parent, "orb", Fx.paint(ROD, kind, c, false, 1.0), Vector3(width, width, length))
-	n.mesh = Combat.taper()
-	n.material_override = Combat.solid(c, c.lerp(Color.WHITE, 0.55))
-	var core := Combat.drawn(Combat.rod(), Combat.solid(c.lerp(Color.WHITE, 0.8), Color.WHITE))
-	core.name = "BeamCore"
-	core.scale = Vector3(0.08, 0.10, 0.94)
-	core.visible = false
-	n.add_child(core)
-	return n
+	return Fx.drawn(parent, "quad", paint(BEAM, kind, c, c2), Vector3(width, width, length))
 
 static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.ZERO, c2 := CYAN) -> MeshInstance3D:
-	var n := Combat.drawn(Combat.sphere(), Combat.shell(c, c.lerp(c2, 0.35)))
-	n.scale = Vector3.ONE * size
-	n.position = at
-	parent.add_child(n)
-	return n
+	return Fx.drawn(parent, "quad", paint(BEAM, kind, c, c2), Vector3.ONE * size, at)
 
 static func disc(parent: Node, kind: int, c: Color, radius: float, y := 0.1, c2 := CYAN) -> MeshInstance3D:
 	var m := paint(FLAT, kind, c, c2)
@@ -68,16 +55,7 @@ static func burst(host: Node, at: Vector3, kind: int, c: Color, size: float, t :
 	Fx._play(host, at, t, {"delay": delay}, func(b): return glow(b, kind, c, size, Vector3.ZERO, c2))
 
 static func shock(host: Node, at: Vector3, c: Color, radius: float, t := 0.45, c2 := CYAN, delay := 0.0) -> void:
-	Fx._play(host, Fx.flat(at), t, {"delay": delay, "grow": Vector2(0.28, 1.0), "fade": true}, func(b):
-		var ring := Combat.drawn(Combat.band(), Combat.solid(c, c.lerp(c2, 0.45)))
-		ring.scale = Vector3(radius * 0.88, 1.15, radius * 0.88)
-		ring.position = Vector3(0.0, 0.34, 0.0)
-		b.add_child(ring)
-		var heart := Combat.drawn(Combat.band(), Combat.solid(c.lerp(Color.WHITE, 0.4), Color.WHITE))
-		heart.scale = Vector3(0.76, 0.5, 0.76)
-		ring.add_child(heart)
-		return ring
-	)
+	Fx._play(host, Fx.flat(at), t, {"delay": delay}, func(b): return disc(b, SHOCK, c, radius, 0.12, c2))
 
 static func bolt(host: Node, from: Vector3, to: Vector3, width := 1.8, t := 0.3, delay := 0.0) -> void:
 	Fx._play(host, from, t, {"delay": delay, "fade": true}, func(b):
@@ -187,9 +165,10 @@ static func ignite(z) -> void:
 			Fx.jolt(z, 0.08)
 		"defib":
 			if z.shape == z.RING:
-				z._wall = Combat.drawn(Combat.ring_wall(z.gaps), Combat.solid(BLUE, GOLD))
-				z._wall.scale = Vector3(z.radius, 1.6, z.radius)
-				z.add_child(z._wall)
+				var m := paint(FLAT, PULSE_WALL, BLUE, GOLD)
+				m.set_shader_parameter("gaps", z.gaps)
+				m.set_shader_parameter("span", 40.0)
+				z._wall = Fx.drawn(z, "tube", m, Vector3(z.radius, 1.6, z.radius))
 			else:
 				arcs(host, at + Vector3.UP * 2.5, z.radius * 1.2, 10)
 				shock(host, at, BLUE, z.radius * 1.6, 0.45, GOLD)

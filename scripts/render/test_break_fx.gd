@@ -4,7 +4,9 @@ extends Node3D
 
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Models := preload("res://scripts/render/test_prop_models.gd")
-const Combat := preload("res://scripts/render/combat_mesh.gd")
+const PUFF: Shader = preload("res://scripts/render/test_puff.gdshader")
+const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
+const SHOCK: Shader = preload("res://scripts/render/test_shock.gdshader")
 const WARP: Shader = preload("res://scripts/render/test_warp.gdshader")
 const DRAW_LAYER: int = 2
 
@@ -205,29 +207,23 @@ func _spill(push: Vector3, toxic: bool = false) -> void:
 		var drop: Puff = _puff(Vector3(0.0, 0.5, 0.0), randf_range(0.10, 0.26), out * randf_range(0.8, 2.8) + push * 0.6 + Vector3.UP * randf_range(2.0, 4.6), randf_range(0.5, 0.75), liquid)
 		drop.fire = false
 
-## Explosive barrel: a short hot flash, stacked fire, and shards. No floor ring.
+## Explosive barrel: a white-hot flash, a rolling fireball, a ring over the floor, then dark smoke.
 func _fireball(blast: float) -> void:
-	_flash(Vector3(0.0, 0.85, 0.0), blast * 0.55, 9.0, 0.08, Color("ffe7a0"))
+	_flash(Vector3(0.0, 0.6, 0.0), blast * 1.9, 9.0, 0.13, Color("ffcf6a"))
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.55, 0.18)
 	_light.omni_range = blast * 2.6
 	_light.position = Vector3(0.0, 1.2, 0.0)
 	add_child(_light)
 	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
-	_fire_puff(Vector3(0.0, 0.48, 0.0), 1.55, Vector3.UP * 0.55, 0.62)
-	_fire_puff(Vector3(0.42, 0.92, -0.16), 1.15, Vector3(0.35, 1.05, -0.1), 0.54)
-	_fire_puff(Vector3(-0.40, 1.08, 0.20), 1.05, Vector3(-0.32, 0.95, 0.14), 0.5)
-	_fire_puff(Vector3(0.08, 1.55, 0.02), 0.88, Vector3(0.04, 1.25, 0.02), 0.44)
-	_fire_puff(Vector3(-0.12, 0.70, -0.32), 0.95, Vector3(-0.1, 0.62, -0.28), 0.42)
-	_fire_puff(Vector3(0.18, 1.95, -0.08), 0.68, Vector3(0.06, 1.4, -0.04), 0.36)
-	_fire_puff(Vector3(-0.22, 1.72, 0.10), 0.62, Vector3(-0.08, 1.3, 0.06), 0.32)
-	for i in (4 if Graphics.full_effects else 2):
-		var out := Vector3.FORWARD.rotated(Vector3.UP, float(i) * TAU / 4.0 + 0.4)
-		var bit := Combat.drawn(Combat.ember(), Combat.flame(FIRE[1], FIRE[0]), DRAW_LAYER)
-		bit.position = out * 0.32 + Vector3(0.0, 0.85, 0.0)
-		bit.scale = Vector3(0.32, 0.38, 0.3)
-		add_child(bit)
-		_flashes.append({"node": bit, "born": 0.0, "life": 0.24})
+	_ring(blast)
+	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.78)
+	var bits := 9 if Graphics.full_effects else 4
+	for i in bits:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / float(bits) + randf() * 0.4)
+		_fire_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, 0.9), 0.0), randf_range(0.9, 1.4), out * blast * randf_range(2.4, 3.6) + Vector3.UP * randf_range(0.3, 1.8), randf_range(0.5, 0.78))
+	for i in (5 if Graphics.full_effects else 2):
+		_fire_puff(Vector3(randf_range(-0.3, 0.3), 1.0 + 0.25 * i, randf_range(-0.3, 0.3)), randf_range(0.8, 1.2), Vector3(randf_range(-0.6, 0.6), randf_range(2.2, 3.6), randf_range(-0.6, 0.6)), randf_range(0.7, 1.05))
 	for i in 12:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.3)
 		var hot: bool = i % 3 == 0
@@ -237,22 +233,24 @@ func _fireball(blast: float) -> void:
 		_throw(chunk, out * 0.3 + Vector3(0.0, 0.5, 0.0), out * randf_range(3.5, 6.5) + Vector3.UP * randf_range(2.5, 5.0), Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), 0.04)
 
 func _ring(blast: float, cold: bool = false) -> void:
-	var body := Color("9cc8e8") if cold else Color("f0660f")
-	var core := Color("ffffff") if cold else Color("fff2b8")
-	var ring := Combat.drawn(Combat.shock(), Combat.solid(body, core), DRAW_LAYER)
-	ring.position = Vector3(0.0, 0.12, 0.0)
-	ring.scale = Vector3(blast * 0.34, 0.7, blast * 0.34)
-	ring.set_meta("span", blast * 0.55)
+	var ring := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * blast * 2.15
+	ring.mesh = plane
+	var paint := ShaderMaterial.new()
+	paint.shader = SHOCK
+	paint.set_shader_parameter("seed", randf() * TAU)
+	if cold:
+		paint.set_shader_parameter("hot", Color("ffffff"))
+		paint.set_shader_parameter("body", Color("9cc8e8"))
+	ring.material_override = paint
+	ring.layers = DRAW_LAYER
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(0.0, 0.05, 0.0)
 	add_child(ring)
-	var heart := Combat.drawn(Combat.shock(), Combat.solid(core, Color.WHITE), DRAW_LAYER)
-	heart.name = "RingCore"
-	heart.scale = Vector3(0.92, 0.7, 0.92)
-	ring.add_child(heart)
 	_flashes.append({"node": ring, "born": 0.0, "life": 0.42})
 	if Graphics.full_effects and not cold:
 		var warp := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = Vector2.ONE * blast * 2.15
 		warp.mesh = plane
 		var haze := ShaderMaterial.new()
 		haze.shader = WARP
@@ -354,55 +352,47 @@ func _fire_puff(at: Vector3, size: float, speed: Vector3, life: float) -> void:
 
 func _puff(at: Vector3, size: float, speed: Vector3, life: float, tones: Array[Color]) -> Puff:
 	var puff := Puff.new()
-	var puff_paint := Combat.flame(tones[1], tones[0]) if size >= 0.35 else Combat.solid(tones[1], tones[0])
-	puff.node = Combat.drawn(Combat.blast() if size >= 0.35 else Combat.ember(), puff_paint)
-	add_child(puff.node)
+	puff.node = _quad(PUFF)
 	puff.node.position = at
 	puff.speed = speed
 	puff.born = _age
 	puff.life = life
 	puff.size = size
 	_tone(puff, tones, tones, 0.0)
-	if size >= 0.35:
-		var heart := Combat.drawn(Combat.ember(), Combat.flame(tones[1], tones[0]))
-		heart.name = "Core"
-		heart.position = Vector3(0.02, 0.18, -0.02)
-		heart.scale = Vector3(0.34, 0.4, 0.34)
-		puff.node.add_child(heart)
-		if Graphics.full_effects:
-			var lobe := Combat.drawn(Combat.blast(), Combat.flame(tones[2].darkened(0.15), tones[0]))
-			lobe.name = "Lobe"
-			lobe.position = Vector3(0.28, 0.22, -0.16)
-			lobe.rotation = Vector3(0.4, 1.1, -0.2)
-			lobe.scale = Vector3(0.62, 0.78, 0.58)
-			puff.node.add_child(lobe)
-	if puff.fire:
-		# Keep the fire upright so the stacked lobes stay a volume from the gameplay camera.
-		puff.node.rotation = Vector3(randf_range(-0.08, 0.08), randf() * TAU, randf_range(-0.08, 0.08))
-		puff.node.scale = Vector3(size * 1.12, size * 1.18, size * 1.06)
-	else:
-		puff.node.scale = Vector3.ONE * size * 0.4
+	(puff.node.material_override as ShaderMaterial).set_shader_parameter("seed", randf())
+	(puff.node.material_override as ShaderMaterial).set_shader_parameter("ink_width", clampf(0.045 / size, 0.03, 0.12))
+	puff.node.scale = Vector3.ONE * size * (0.72 if puff.fire else 0.3)
 	_puffs.append(puff)
 	return puff
 
 func _tone(puff: Puff, from: Array[Color], to: Array[Color], share: float) -> void:
-	_tone_node(puff.node, from, to, share)
-
-func _tone_node(node: Node, from: Array[Color], to: Array[Color], share: float) -> void:
-	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
-		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
-		paint.set_shader_parameter("core_color", from[0].lerp(to[0], share))
-		paint.set_shader_parameter("body_color", from[1].lerp(to[1], share))
-	for child in node.get_children():
-		_tone_node(child, from, to, share)
+	var paint: ShaderMaterial = puff.node.material_override as ShaderMaterial
+	var names: Array[String] = ["light_tone", "mid_tone", "dark_tone"]
+	for i in 3:
+		paint.set_shader_parameter(names[i], from[i].lerp(to[i], share))
 
 func _flash(at: Vector3, size: float, points: float, life: float, tone: Color) -> void:
-	# A short fire lump. A bright ember on top reads as a leftover star.
-	var star: MeshInstance3D = Combat.drawn(Combat.blast(), Combat.flame(tone.darkened(0.15), tone.lerp(Color.WHITE, 0.35)))
+	var star: MeshInstance3D = _quad(STAR)
+	var paint: ShaderMaterial = star.material_override as ShaderMaterial
+	paint.set_shader_parameter("core_color", Color(1.0, 0.98, 0.92))
+	paint.set_shader_parameter("body_color", tone)
+	paint.set_shader_parameter("points", points)
+	paint.set_shader_parameter("turn", randf() * TAU)
 	star.position = at
-	star.scale = Vector3(size * 0.42, size * 0.5, size * 0.4)
-	add_child(star)
+	star.scale = Vector3.ONE * size
 	_flashes.append({"node": star, "born": _age, "life": life})
+
+func _quad(shader: Shader) -> MeshInstance3D:
+	var quad := MeshInstance3D.new()
+	quad.mesh = QuadMesh.new()
+	quad.layers = DRAW_LAYER
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quad.extra_cull_margin = 1.0
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	quad.material_override = paint
+	add_child(quad)
+	return quad
 
 func _later(wait: float, action: Callable) -> void:
 	_waiting.append({"at": _age + wait, "do": action})
@@ -420,12 +410,7 @@ func _process(delta: float) -> void:
 			_flashes.erase(flash)
 			node.queue_free()
 		else:
-			if node.has_meta("span"):
-				var span: float = float(node.get_meta("span"))
-				var grow: float = lerpf(0.28, 1.0, 1.0 - pow(1.0 - t, 3.0))
-				node.scale = Vector3(span * grow, 0.95 + 0.3 * (1.0 - t), span * grow)
-				node.rotation.y += 0.08
-			_fade_solid(node, t)
+			(node.material_override as ShaderMaterial).set_shader_parameter("age", t)
 	for piece in _pieces.duplicate():
 		_move_piece(piece, delta)
 	for puff in _puffs.duplicate():
@@ -552,6 +537,7 @@ func _move_puff(puff: Puff, delta: float) -> void:
 		_puffs.erase(puff)
 		puff.node.queue_free()
 		return
+	var paint: ShaderMaterial = puff.node.material_override as ShaderMaterial
 	var drop: bool = puff.speed.y != 0.0 and not puff.fire and puff.size < 0.3
 	if drop:
 		puff.speed.y -= GRAVITY * delta
@@ -567,30 +553,13 @@ func _move_puff(puff: Puff, delta: float) -> void:
 	if puff.fire:
 		# Snap out fast, then linger while the noise eats the cloud.
 		var snap: float = 1.0 - pow(1.0 - minf(t * 8.0, 1.0), 4.0)
-		var grow: float = lerpf(0.75, 1.1, snap)
-		puff.node.scale = Vector3(puff.size * 1.08, puff.size * 1.12, puff.size * 1.02) * grow
-		_wear(puff.node, smoothstep(0.55, 1.0, t), t, lerpf(1.7, 0.95, minf(t * 1.4, 1.0)))
-		if t < 0.52:
-			_tone(puff, FIRE, EMBER, smoothstep(0.18, 0.52, t))
+		puff.node.scale = Vector3.ONE * puff.size * lerpf(0.72, 1.05, snap)
+		paint.set_shader_parameter("worn", smoothstep(0.38, 1.0, t))
+		if t < 0.32:
+			_tone(puff, FIRE, EMBER, smoothstep(0.08, 0.32, t))
 		else:
-			_tone(puff, EMBER, SMOKE, smoothstep(0.52, 0.92, t))
+			_tone(puff, EMBER, SMOKE, smoothstep(0.32, 0.78, t))
+		paint.set_shader_parameter("power", lerpf(1.6, 0.85, minf(t * 1.4, 1.0)))
 	else:
 		puff.node.scale = Vector3.ONE * puff.size * (0.3 + 0.7 * (1.0 - pow(1.0 - minf(t * 2.2, 1.0), 3.0)))
-		_wear(puff.node, smoothstep(0.45, 1.0, t), t, 1.0)
-
-func _wear(node: Node, worn: float, age: float, power: float) -> void:
-	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
-		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
-		paint.set_shader_parameter("worn", worn)
-		paint.set_shader_parameter("age", age)
-		paint.set_shader_parameter("power", power)
-		paint.set_shader_parameter("fade", 1.0 - age * 0.65)
-	for child in node.get_children():
-		_wear(child, worn, age, power)
-
-func _fade_solid(node: Node, t: float) -> void:
-	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
-		((node as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("age", t)
-		((node as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 - t)
-	for child in node.get_children():
-		_fade_solid(child, t)
+		paint.set_shader_parameter("worn", smoothstep(0.45, 1.0, t))

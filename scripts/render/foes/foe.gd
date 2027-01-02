@@ -689,12 +689,9 @@ func _build_barrier() -> void:
 	_barrier.collision_layer = 16
 	_barrier.collision_mask = 0
 	add_child(_barrier)
-	var Combat := preload("res://scripts/render/combat_mesh.gd")
-	var wall := Combat.drawn(Combat.slab(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.65)))
-	wall.scale = Vector3(1.0, 1.5, 3.6)
-	wall.position = Vector3(0.0, 0.9, 1.0)
+	var wall := Fx.drawn(_barrier, "sheet", Fx.paint(Fx.WAVE, Fx.CURTAIN, colour, false, 0.7), Vector3(1, 1.5, 3.6), Vector3(-1.8, 0.15, 1.0))
 	wall.rotation.y = PI / 2
-	_barrier.add_child(wall)
+	wall.material_override.set_shader_parameter("span", 3.6)
 	for y in [0.15, 0.9, 1.65]:
 		Fx.bit(_barrier, "box", Vector3(3.6, 0.05, 0.07), colour, Vector3(0, y, 1.0))
 	for x in [-1.8, 1.8]:

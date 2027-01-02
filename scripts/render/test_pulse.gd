@@ -4,9 +4,9 @@ extends Node3D
 const DURATION: float = 0.28
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
-const Combat := preload("res://scripts/render/combat_mesh.gd")
+const PULSE: Shader = preload("res://scripts/render/test_pulse.gdshader")
+const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
 const DRAW_LAYER: int = 2
-const WALLS: int = 5
 
 var radius: float = 2.2
 var damage: float = 2.0
@@ -25,35 +25,41 @@ func execute(params: Dictionary) -> void:
 	chain = bool(params.get("chain", false))
 	duration = maxf(float(params.get("duration", DURATION)), 0.08)
 	var colour: Color = params.get("colour", Color(0.25, 0.95, 1.0))
-	# Thick faceted walls with gaps. A closed hoop still reads as a flat cyan ring.
-	_ring = Combat.drawn(Combat.pulse_wall(0.78), Combat.solid(colour.darkened(0.18), colour.lerp(Color.WHITE, 0.42)), DRAW_LAYER)
-	_ring.name = "PulseSeg0"
-	_ring.position = Vector3(0, 0.04, 0)
-	_ring.scale = Vector3(radius * 0.34, 1.15, radius * 0.34)
+	_ring = _plane(radius * 2.05)
+	var mat := ShaderMaterial.new()
+	mat.shader = PULSE
+	mat.set_shader_parameter("colour", Color(colour.r, colour.g, colour.b))
+	mat.set_shader_parameter("seed", randf() * TAU)
+	mat.set_shader_parameter("cheap", 0.0 if Graphics.full_effects else 1.0)
+	_ring.material_override = mat
+	_ring.position = Vector3(0, 0.12, 0)
 	add_child(_ring)
-	for i in range(1, WALLS):
-		var seg := Combat.drawn(Combat.pulse_wall(0.70), Combat.solid(colour.darkened(0.12 + 0.04 * float(i % 2)), colour.lerp(Color.WHITE, 0.46)), DRAW_LAYER)
-		seg.name = "PulseSeg%d" % i
-		seg.rotation.y = float(i) * TAU / float(WALLS)
-		seg.position = Vector3(0, 0.02 + 0.10 * float(i % 2), 0)
-		seg.scale = Vector3(radius * 0.34, 1.02 + 0.16 * float(i % 3), radius * 0.34)
-		add_child(seg)
-	if Graphics.full_effects:
-		for i in WALLS:
-			var plate := Combat.drawn(Combat.plate(), Combat.solid(colour.darkened(0.08), colour.lerp(Color.WHITE, 0.55)), DRAW_LAYER)
-			plate.name = "PulsePlate%d" % i
-			var yaw := float(i) * TAU / float(WALLS) + 0.18
-			plate.position = Vector3(sin(yaw), 0.0, cos(yaw)) * radius * 0.30 + Vector3(0.0, 0.86 + 0.14 * float(i % 2), 0.0)
-			plate.rotation = Vector3(0.22, yaw, 0.18)
-			plate.scale = Vector3(0.78, 0.92, 0.74)
-			add_child(plate)
 	_flash = _peak(colour)
 	_hit()
 
+func _plane(span: float) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * span
+	ring.mesh = plane
+	ring.layers = DRAW_LAYER
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
+
 func _peak(colour: Color) -> MeshInstance3D:
-	var q := Combat.drawn(Combat.ember(), Combat.solid(colour.darkened(0.08), colour.lerp(Color.WHITE, 0.42)), DRAW_LAYER)
-	q.position = Vector3(0, 0.62, 0)
-	q.scale = Vector3(0.52, 0.46, 0.50)
+	var q := MeshInstance3D.new()
+	q.mesh = QuadMesh.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = STAR
+	mat.set_shader_parameter("core_color", Color(1.0, 1.0, 1.0))
+	mat.set_shader_parameter("body_color", colour)
+	mat.set_shader_parameter("points", 6.0)
+	mat.set_shader_parameter("turn", randf() * TAU)
+	q.material_override = mat
+	q.layers = DRAW_LAYER
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = Vector3(0, 0.7, 0)
+	q.scale = Vector3.ONE * 1.6
 	add_child(q)
 	return q
 
@@ -61,40 +67,13 @@ func _process(delta: float) -> void:
 	_age += delta
 	var t: float = clampf(_age / duration, 0.0, 1.0)
 	if _ring != null:
-		var grow: float = lerpf(0.34, 1.0, 1.0 - pow(1.0 - t, 3.0))
-		# Keep the wall tall while it fades, so the pulse does not collapse into a flat ring.
-		var lift: float = lerpf(1.28, 0.92, t)
-		var fade: float = 1.0 - smoothstep(0.18, 0.98, t)
-		for i in WALLS:
-			var seg := get_node_or_null("PulseSeg%d" % i) as MeshInstance3D
-			if seg == null:
-				continue
-			seg.rotation.y = float(i) * TAU / float(WALLS) + _age * 1.4
-			seg.scale = Vector3(radius * grow, lift * (0.90 + 0.12 * float(i % 3)), radius * grow)
-			seg.position.y = 0.04 + 0.08 * sin(t * PI + float(i))
-			_fade(seg, 1.0 - fade)
-		for i in WALLS:
-			var plate := get_node_or_null("PulsePlate%d" % i) as MeshInstance3D
-			if plate == null:
-				continue
-			var yaw := float(i) * TAU / float(WALLS) + 0.28 + _age * 2.2
-			plate.position = Vector3(sin(yaw) * radius * grow * 0.96, 0.78 + 0.42 * (1.0 - t), cos(yaw) * radius * grow * 0.96)
-			plate.rotation = Vector3(0.22, yaw, 0.28)
-			plate.scale = Vector3(0.74, 0.88 + 0.18 * (1.0 - t), 0.70)
-			_fade(plate, 1.0 - fade)
+		(_ring.material_override as ShaderMaterial).set_shader_parameter("age", t)
+		_ring.rotation.y += delta * 4.0
 	if _flash != null:
-		_fade(_flash, minf(t * 4.5, 1.0))
+		(_flash.material_override as ShaderMaterial).set_shader_parameter("age", minf(t * 4.5, 1.0))
 		_flash.visible = t < 0.18
 	if _age >= duration:
 		queue_free()
-
-func _fade(node: Node, t: float) -> void:
-	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
-		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
-		paint.set_shader_parameter("age", t)
-		paint.set_shader_parameter("fade", 1.0 - t)
-	for child in node.get_children():
-		_fade(child, t)
 
 func _hit() -> void:
 	var origin := Vector2(global_position.x, global_position.z)

@@ -821,8 +821,8 @@ func a_scan(_o: Dictionary) -> void:
 		_rig.charge = 0.5
 		var from := global_position + eye
 		var to: Vector3 = player.global_position + Vector3.UP * 0.2
-		Fx.lay(b, from, to, 1.15)
-		Fx.lay(core, from, to, 0.42)
+		Fx.lay(b, from, to, 3.6)
+		Fx.lay(core, from, to, 0.6)
 		dot.global_position = Fx.flat(player.global_position)
 		dot.rotation.y += dt * 4.0
 		if marks.size() < int((1.2 - left) / 0.4) + 1 and marks.size() < 3:
@@ -920,10 +920,8 @@ func a_mend(_o: Dictionary) -> void:
 	var green: Color = Clinic.GREEN
 	_rig.tint = Color(green, 0.3)
 	var z = zone(global_position, aim, {"radius": 3.5, "warn": 4.0, "live": 0.1, "harmless": true, "colour": green, "owner_foe": self, "look": "mend"})
-	var Combat := preload("res://scripts/render/combat_mesh.gd")
-	var aura := Combat.drawn(Combat.ring_wall(), Combat.solid(green, green.lerp(Color.WHITE, 0.55)))
-	aura.scale = Vector3(3.3, 3.0, 3.3)
-	z.add_child(aura)
+	var aura := Fx.drawn(z, "tube", Clinic.paint(Clinic.FLAT, Clinic.SEAL_WALL, green), Vector3(3.3, 3.0, 3.3))
+	aura.material_override.set_shader_parameter("span", 20.0)
 	var drips: Array = []
 	for i in 3:
 		var can := Node3D.new()

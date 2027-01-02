@@ -120,19 +120,9 @@ func _build() -> void:
 			Fx.glow(_spin, Fx.ORB, Color("ffb040"), 0.6, Vector3(0, 0, -0.5))
 			_trail(Color("ffb040"), 0.45 * k, 2.5 * k, -0.4 * k)
 		"wave":
-			var Combat := preload("res://scripts/render/combat_mesh.gd")
-			var w := Combat.drawn(Combat.blade(1.7), Combat.solid(colour, colour.lerp(Color.WHITE, 0.7)))
-			w.scale = Vector3(wide * 0.86, 1.2, wide * 0.86)
-			w.position = Vector3(0, 0, 0.15)
-			add_child(w)
-			var edge := Combat.drawn(Combat.blade(1.7), Combat.solid(colour.lerp(Color.WHITE, 0.55), Color.WHITE))
-			edge.scale = Vector3(1.02, 0.28, 1.02)
-			w.add_child(edge)
-			if Fx.Bits.Graphics.full_effects:
-				var trail := Combat.drawn(Combat.blade(1.35), Combat.solid(colour.darkened(0.15), colour.lerp(Color.WHITE, 0.45)))
-				trail.scale = Vector3(wide * 0.7, 0.9, wide * 0.7)
-				trail.position = Vector3(0, 0.04, -0.85)
-				add_child(trail)
+			var w := Fx.drawn(self, "plane", Fx.paint(Fx.WAVE, Fx.CRESCENT, colour, true), Vector3(wide * 2.2, 1, 2.8), Vector3(0, 0, -0.6))
+			w.extra_cull_margin = 2.0
+			Fx.drawn(self, "plane", Fx.paint(Fx.WAVE, Fx.CRESCENT, colour, true), Vector3(wide * 1.8, 1, 2.0), Vector3(0, 0.05, -1.9))
 		"bit":
 			Fx.bit(_spin, "box", Vector3.ONE * r * 0.8, colour)
 			Fx.bit(_spin, "box", Vector3.ONE * r * 0.5 + Vector3(0, r * 0.4, 0), core)

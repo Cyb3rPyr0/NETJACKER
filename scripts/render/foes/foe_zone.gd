@@ -121,18 +121,8 @@ func _build_beam() -> void:
 	_bar.visible = false
 	match look:
 		"wall":
-			var Combat := preload("res://scripts/render/combat_mesh.gd")
-			_beam = Combat.drawn(Combat.slab(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.7)))
-			_beam.scale = Vector3(0.82, 1.85, length)
-			_beam.position = Vector3(0.0, 1.0, length * 0.5)
-			_bar.add_child(_beam)
-			var wall_core := Combat.drawn(Combat.slab(), Combat.solid(colour.lerp(Color.WHITE, 0.55), Color.WHITE))
-			wall_core.scale = Vector3(0.35, 0.72, 0.96)
-			_beam.add_child(wall_core)
-			if not Combat.cheap():
-				var wall_shell := Combat.drawn(Combat.slab(), Combat.husk(colour, colour.lerp(Color.WHITE, 0.3)))
-				wall_shell.scale = Vector3(1.15, 1.04, 1.02)
-				_beam.add_child(wall_shell)
+			_beam = Fx.drawn(_bar, "sheet", Fx.paint(Fx.WAVE, Fx.CURTAIN, colour), Vector3(1, 2.2, length))
+			_beam.material_override.set_shader_parameter("span", length)
 			Fx.beam(_bar, Fx.LASER, colour, width * 1.6, length, Vector3(0, 0.3, 0), true)
 			for z in [0.0, length]:
 				Fx.glow(_bar, Fx.FLARE, colour, 2.2, Vector3(0, 1.0, z))
@@ -324,14 +314,9 @@ func _ignite() -> void:
 				Fx.impact(host, at, colour, radius)
 		RING:
 			if grand:
-				var Combat := preload("res://scripts/render/combat_mesh.gd")
-				_wall = Combat.drawn(Combat.ring_wall(gaps), Combat.solid(colour, colour.lerp(Color.WHITE, 0.7)))
-				_wall.scale = Vector3(radius * 0.92, 1.1, radius * 0.92)
-				add_child(_wall)
-				var wall_core := Combat.drawn(Combat.hoop(), Combat.solid(colour.lerp(Color.WHITE, 0.4), Color.WHITE))
-				wall_core.position = Vector3(0.0, 0.55, 0.0)
-				wall_core.scale = Vector3(0.96, 0.45, 0.96)
-				_wall.add_child(wall_core)
+				_wall = Fx.drawn(self, "tube", Fx.paint(Fx.WAVE, Fx.WALL, colour), Vector3(radius, 1.3, radius))
+				_wall.material_override.set_shader_parameter("gaps", gaps)
+				_wall.material_override.set_shader_parameter("span", 40.0)
 
 ## What keeps showing while the zone is live.
 func _burn(delta: float, left: float) -> void:
