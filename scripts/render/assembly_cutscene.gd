@@ -649,6 +649,8 @@ func _move_body(delta: float) -> void:
 			_body.get("_hold").steady(0.35)
 		var moving := t > T_DOWN - 0.1 and t < T_DOWN + 0.6
 		_body.call("animate", delta, Vector2(0, 3.5) if moving else Vector2.ZERO, false)
+		# The live idle plants the feet on y = 0. Keep him on the deck until the hop lands.
+		_body.position = Vector3(_x, _lift, _step)
 		return
 	var P := _poses
 	if t < T_CHARGE:
