@@ -6,13 +6,13 @@ uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 const vec3 PINK = vec3(0.9372549, 0.0, 0.5686275);
-const float TRACES = 30.0;
-const float LANES = 5.0;
+const float TRACES = 24.0;
+const float LANES = 4.0;
 const float LINE_R = 0.00175;
 const float LINE_AA = 0.0006;
 const float PAD_R = 0.0082;
 const float PAD_W = 0.00235;
-const float MAX_IN = 0.31;
+const float MAX_IN = 0.21;
 const float CENTER_LO = 0.34;
 const float CENTER_HI = 0.66;
 
@@ -81,13 +81,13 @@ float bundle_id(float idx) {
 }
 
 float peel_cap() {
-	return min(MAX_IN, CENTER_LO - PAD_R - 0.008);
+	return min(MAX_IN, CENTER_LO - PAD_R - 0.022);
 }
 
 float peel_depth(float idx, float side) {
 	float h = hash(vec2(idx * 2.31 + side * 7.0, idx + side * 19.0));
 	float h2 = hash1(idx * 1.9 + side * 43.0);
-	float d = 0.1 + h * 0.19 + h2 * 0.05;
+	float d = 0.082 + h * 0.11 + h2 * 0.035;
 	return min(d, peel_cap());
 }
 
