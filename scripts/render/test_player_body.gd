@@ -330,6 +330,10 @@ func set_tint(color: Color) -> void:
 	if rig != null:
 		rig.set_tint(Vector3(color.r, color.g, color.b))
 
+func set_flash(on: bool) -> void:
+	if rig != null:
+		rig.set_flash(on)
+
 func die() -> void:
 	_dead = true
 	_fall = 0.0

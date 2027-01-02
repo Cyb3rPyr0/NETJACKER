@@ -74,6 +74,10 @@ var _barrier_left := BARRIER_UP
 var grand := false
 const GOLD := Color("ffc840")
 var _puffed := 0.0
+## Seconds left of a heavy-hit freeze. Only this body stops; sparks and the camera keep going.
+var hitch := 0.0
+## A few frames at 60 Hz.
+const HITCH := 0.07
 
 static func make(what: String) -> CharacterBody3D:
 	var path := "res://scripts/render/foes/foe.gd" if Data.FOES.has(what) else "res://scripts/render/foes/foe_boss.gd"
@@ -166,6 +170,21 @@ func wait(t: float) -> void:
 	while t > 0.0:
 		t -= await tick
 
+## Holds the charged pose for a short beat, then plays the strike cue.
+func hold_tell(orb: MeshInstance3D = null) -> void:
+	if not grand:
+		return
+	_rig.recover = 0.0
+	_rig.charge = 1.0
+	Fx.sound(host, "boss-hold", false, -7.0, 0.18)
+	var left := 0.2
+	while left > 0.0:
+		_rig.charge = 1.0
+		if orb != null:
+			orb.position = muzzle() - global_position
+			orb.scale = Vector3.ONE * 2.6
+		left -= await tick
+
 ## `lock` holds the aim still for the last part.
 func wind(t: float, track := true, lock := 0.0) -> void:
 	var left := t
@@ -174,6 +193,7 @@ func wind(t: float, track := true, lock := 0.0) -> void:
 		Fx.sound(host, "boss-wind" if grand else "foe-wind", false, -11.0 if grand else -13.0, 0.4, clampf((0.8 if grand else 0.5) / t, 0.6, 1.6))
 	if grand:
 		orb = Fx.glow(self, Fx.ORB, colour, 0.1)
+		_rig.recover = 0.0
 	while left > 0.0:
 		if track and left > lock:
 			look()
@@ -184,6 +204,8 @@ func wind(t: float, track := true, lock := 0.0) -> void:
 			if Graphics.full_effects or randf() < 0.5:
 				Fx.gather(host, muzzle(), colour, 3.5, 1)
 		left -= await tick
+	if grand:
+		await hold_tell(orb)
 	_rig.charge = 0.0
 	_rig.kick()
 	if orb != null:
@@ -226,6 +248,8 @@ func tell(way: Vector3, length: float, width: float, t: float, o: Dictionary = {
 func shoot(way: Vector3, o: Dictionary = {}, from := Vector3.INF):
 	var s := {"colour": colour, "grand": grand}
 	s.merge(o, true)
+	if not s.has("thrower"):
+		s["thrower"] = self
 	if haste != 1.0:
 		s["speed"] = float(s.get("speed", 7.0)) * haste
 	if from == Vector3.INF:
@@ -268,7 +292,7 @@ func hit_near(reach: float, dmg := 1, arc := 4.0) -> bool:
 	var t := to_player()
 	if t.length() > reach + Fx.bulk(player) or (t.length() > 0.3 and aim.angle_to(t) > arc):
 		return false
-	return Fx.hurt(player, dmg, t)
+	return Fx.hurt(player, dmg, t, self)
 
 func throw(way: Vector3, power: float) -> void:
 	player.fling(Vector2(way.x, way.z).normalized() * power)
@@ -301,8 +325,16 @@ func hide_body(on: bool) -> void:
 
 # --- loop ---
 
+func hitch_for(time := HITCH) -> void:
+	hitch = maxf(hitch, time)
+
 func _physics_process(delta: float) -> void:
 	if health <= 0.0 or player == null:
+		return
+	if hitch > 0.0:
+		hitch = maxf(hitch - delta, 0.0)
+		velocity = Vector3.ZERO
+		_rig.speed = 0.0
 		return
 	if drag <= 0.0:
 		_knock = _knock.move_toward(Vector3.ZERO, 20.0 * delta)
@@ -339,7 +371,7 @@ func _physics_process(delta: float) -> void:
 	_rig.face = Vector2(aim.x, aim.z)
 	_rig.speed = move.length()
 	if not hidden and touch > 0 and dist() < radius + 0.55 + Fx.bulk(player):
-		Fx.hurt(player, touch, to_player())
+		Fx.hurt(player, touch, to_player(), self)
 	_follow_trail()
 
 func _think(delta: float) -> void:
@@ -576,6 +608,8 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	_rig.hit()
 	if not d.get("heavy", false) and not busy and knockback > 0.0:
 		_knock = Vector3(dir.x, 0, dir.y).normalized() * Scale.metres(knockback)
+	if grand:
+		Fx.hitch_pair(self, player)
 	_on_hurt(amount)
 	health_changed.emit(maxf(health, 0.0), max_health)
 	if health <= 0.0:
@@ -784,7 +818,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 			if o.get("grab", false):
 				if not Fx.guarded(player):
 					return true
-			elif Fx.hurt(player, dmg, way):
+			elif Fx.hurt(player, dmg, way, self):
 				struck = true
 		if o.has("drop") and mark > 2.5:
 			mark = 0.0
@@ -798,7 +832,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 				if o.get("grab", false) and not Fx.guarded(player):
 					return true
 				if not struck:
-					struck = Fx.hurt(player, dmg, way)
+					struck = Fx.hurt(player, dmg, way, self)
 				add_collision_exception_with(player)
 				continue
 			if who.is_in_group("enemy"):
@@ -969,7 +1003,7 @@ func grab_throw(hold := 0.5, power := 1300.0) -> void:
 	var way := aim.rotated(Vector3.UP, randf_range(-0.8, 0.8))
 	face(way)
 	_rig.kick()
-	Fx.hurt(player, 1, way)
+	Fx.hurt(player, 1, way, self)
 	throw(way, power)
 	thump(0.1)
 	if grand:

@@ -28,7 +28,7 @@ static var _paints: Dictionary = {}
 static var _meshes: Dictionary = {}
 
 ## The hideout and its side rooms have arrows of their own painted on the floor.
-static func wanted(biome: String) -> bool:
+static func wanted(biome: String, _theme: String = "fight") -> bool:
 	return not EnvPanels.Later.HOMES.has(biome)
 
 static func build(biome: String, near: bool, place: Transform3D) -> MeshInstance3D:

@@ -17,6 +17,8 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FoeData := preload("res://scripts/render/foes/foe_data.gd")
 const FoeBoss := preload("res://scripts/render/foes/foe_boss.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
+## Right edge of the left menu column. The backdrop centres the robot in the space to the right.
+const MENU_COL_RIGHT := 600.0
 ## Floor order for the boss list.
 const BOSS_FLOORS: Array[String] = ["forge", "market", "vault", "clinic", "undercity", "transit", "casino", "station", "dojo", "plant"]
 
@@ -51,7 +53,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.anchor_bottom = 1.0
 	col.offset_left = 70
-	col.offset_right = 600
+	col.offset_right = MENU_COL_RIGHT
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 18)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE

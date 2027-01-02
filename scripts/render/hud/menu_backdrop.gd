@@ -9,9 +9,9 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const SPOT := Vector2(0.50, 0.80)
 const SPOT_SIZE := 1.12
 const VIEW := Vector2(520, 620)
-## With a run to show beside it, the robot stays on the horizontal centre and close to the camera.
-const ASIDE := Vector2(0.50, 0.82)
-const ASIDE_SIZE := 1.0
+## With a run to show beside it, feet centred on the red mark in title-menu-robot-mark.jpg (x=646), nudged so the mesh clears the menu.
+const ASIDE := Vector2(662.0 / 1280.0, 0.85)
+const ASIDE_SIZE := 1.06
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")

@@ -30,6 +30,8 @@ const COOL := Color(0.8, 0.9, 1.0)
 
 static var _built: Dictionary = {}
 static var _exit := false
+## Wreck bodies to keep clear of tutorial pickups and the exit portal.
+static var _solids: Array[Dictionary] = []
 ## South-wall door, local to the line. The hallway sits beyond it.
 const DOOR := Vector2(-1.5, SOUTH)
 const SPUR := 1.0
@@ -128,6 +130,9 @@ static func build(room: Node3D, exit: bool = false) -> Dictionary:
 		doors.append(EnvRoom._door(room, way, 0))
 	EnvLights.bake(room)
 	var blocked: Array[Dictionary] = []
+	for s: Dictionary in _built.get("solids", []):
+		var local: Vector3 = s.at
+		blocked.append({"at": Vector3(LINE.x + local.x, 0.0, LINE.z + local.z), "radius": s.radius})
 	return {"doors": doors, "blocked": blocked, "middle": Vector2(LINE.x + ARENA.x, LINE.z + ARENA.y), "stash": Vector2.ZERO}
 
 func _make() -> void:
@@ -170,6 +175,7 @@ func _make() -> void:
 		add_child(l)
 		_signs.append(l)
 
+	preload("res://scripts/render/env/screen_detail.gd").attach(self, "factory")
 	_ram = F.make(self, "ram", PRESS + Vector3(0, 2.2, 0))
 	for i in ARMS.size():
 		var a: Array = ARMS[i]
@@ -298,9 +304,11 @@ func _cast(t: Transform3D, b: AABB) -> void:
 
 func _wreck(missing: Array, pose: String, x: float, z: float, yaw := 0.0, y := 0.0) -> void:
 	_count += 1
-	var r := Pose.wreck(self, missing, pose, _count * 7 + 3)
+	var seed := _count * 7 + 3 + int(x * 17 + z * 31)
+	var r := Pose.wreck(self, missing, pose, seed)
 	r.position = Vector3(x, y, z)
 	r.rotation.y = yaw
+	_solids.append({"at": Vector3(x, 0.0, z), "radius": 1.15})
 	var st := _block("f", x, z)
 	Pose.freeze(r, st[0], st[1])
 
@@ -330,6 +338,7 @@ func _block(kind: String, x: float, z: float) -> Array:
 	return _blocks[key]
 
 func _plan() -> void:
+	_solids.clear()
 	_walls()
 	_line()
 	_rejects()
@@ -348,7 +357,7 @@ func _plan() -> void:
 			solid.surface_set_material(1, Kit._ink())
 		meshes.append(solid)
 	_blocks.clear()
-	_built = {"ground": _ground(), "meshes": meshes, "shade": Batch._shade_mesh(_shade), "lamps": _lamps, "words": _words}
+	_built = {"ground": _ground(), "meshes": meshes, "shade": Batch._shade_mesh(_shade), "lamps": _lamps, "words": _words, "solids": _solids}
 	_shade = PackedVector3Array()
 
 func _walls() -> void:

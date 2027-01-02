@@ -36,8 +36,6 @@ const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
 const RobotParts := preload("res://scripts/render/robot/robot_parts.gd")
-const PART_PRICE: int = 10
-const REROLL_PRICE := 3
 ## Extra heart container from a dead boss.
 const BOSS_HEART_CHANCE := 0.5
 ## Uncommon malware pedestal after a boss. Taking it costs a heart slot.
@@ -251,6 +249,9 @@ func _ready() -> void:
 	_loader.name = "Loader"
 	add_child(_loader)
 	Graphics.live.attach(self)
+	var feel = load("res://scripts/render/hit_feel.gd").new()
+	feel.name = "HitFeel"
+	add_child(feel)
 	get_viewport().gui_focus_changed.connect(Sfx.hover)
 	get_tree().node_added.connect(_use_hand_cursor)
 	_mark_hand_cursors(self)
@@ -634,6 +635,7 @@ func _sample_room(cell: Vector2i) -> Dictionary:
 	var spec := _room_spec(cell)
 	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_plan_props(spec.outline, int(spec.seed), true)
+	_dress_clutter(spec, built)
 	var at := Vector3(built.middle.x, 0.0, built.middle.y)
 	_player.global_position = at
 	$Camera.call("_snap")
@@ -713,6 +715,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_player.set("safe", true)
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
+	_dress_clutter(spec, built)
 	if _kind_for(_cell) == "malware" or _kind_for(_cell) == "curse":
 		for hole in MalwareRoom.dress(self, _middle, spec.doors):
 			_blocked.append(hole)
@@ -1206,6 +1209,14 @@ func _move_doors(delta: float) -> void:
 		var shown: float = 1.0 - pow(1.0 - float(door.open), 2.0)
 		shown += 0.05 * float(door.shock) * absf(sin(float(door.shock) * TAU))
 		door.door.position = door.closed + Vector3.UP * DOOR_LIFT * shown
+		if door.has("rim"):
+			var glow: bool = float(door.open) > 0.18
+			if glow != bool(door.get("glow_on", false)):
+				door.glow_on = glow
+				EnvDoorGlow.set_rim_visible(door.rim, glow)
+				var leaf_paint := door.door.material_override as ShaderMaterial
+				if leaf_paint != null:
+					EnvPanels.set_door_ceiling(leaf_paint, glow)
 		# Solid from the moment the room locks, so nobody is caught in the doorway.
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
 		if door.has("mark"):
@@ -1372,6 +1383,12 @@ func _room_state() -> Dictionary:
 	if not _state.has(_cell):
 		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "boss_paid": false, "boss_prize": {}, "boss_heart": false, "malware": false, "malware_offer": {}, "malware_taken": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
+
+## A few tiny floor pieces. They do not block walking, doors or attack tells.
+func _dress_clutter(spec: Dictionary, built: Dictionary) -> void:
+	if _tutorial_run:
+		return
+	preload("res://scripts/render/env/env_clutter.gd").dress(self, _biome, spec.outline, spec.doors, built.middle, built.stash, _props, built.blocked, _theme(), int(spec.seed))
 
 ## Chooses which of the room's planned prop groups stand in it.
 func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> void:
@@ -1765,7 +1782,7 @@ func _sync_reroll() -> void:
 	if _reroll_dismissed or bool(saved.get("rerolled", false)):
 		$Hud.hide_reroll()
 		return
-	$Hud.show_reroll(REROLL_PRICE)
+	$Hud.show_reroll(STOCK.reroll_price)
 
 func _dismiss_reroll() -> void:
 	_reroll_dismissed = true
@@ -1786,8 +1803,8 @@ func _reroll_shop() -> void:
 		_flash("NOTHING TO REROLL")
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
-	if not Run.spend_scrap(REROLL_PRICE):
-		_flash("NEED %d SCRAP" % REROLL_PRICE)
+	if not Run.spend_scrap(STOCK.reroll_price):
+		_flash("NEED %d SCRAP" % STOCK.reroll_price)
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	saved["rerolled"] = true
@@ -1963,7 +1980,7 @@ func _part_offer(skip: Resource = null) -> Resource:
 	var offer := ShopItemData.new()
 	offer.kind = ShopItemData.Kind.CYBERNETIC
 	offer.display_name = str(part.get("display_name"))
-	offer.price = PART_PRICE
+	offer.price = STOCK.part_price
 	offer.cybernetic = part
 	return offer
 
@@ -3367,9 +3384,9 @@ func _lesson_items() -> void:
 	Sfx.cue(self, "hatch-open", -7.0, 1.0, 0.0)
 
 func _raise_lesson_portal() -> void:
-	var at := _middle + Vector3(0, 0, -3.0)
-	if _flat_distance(at) < 3.5:
-		at = _middle + Vector3(0, 0, 3.5)
+	var at := _lesson_spot(Vector3(0, 0, -3.0), 3.5)
+	if not _drop_fits(at, 1.4):
+		at = _lesson_spot(Vector3(0, 0, 3.5), 3.5)
 	_portal = _make_portal("ExitPortal", at, false, false)
 	_home = _portal
 	_portal.call("label", "WORKSHOP", "FINISH TUTORIAL", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])

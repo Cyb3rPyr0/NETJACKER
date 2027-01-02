@@ -186,6 +186,16 @@ func set_tint(tint: Vector3) -> void:
 		for i in body.get_surface_override_material_count():
 			(body.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("tint", dye)
 
+func set_flash(on: bool) -> void:
+	for mount in _mounts.values():
+		if (mount.meshes as Array).is_empty():
+			continue
+		var body: MeshInstance3D = mount.meshes[0]
+		for i in body.get_surface_override_material_count():
+			var paint := body.get_surface_override_material(i) as ShaderMaterial
+			if paint != null:
+				paint.set_shader_parameter("hit_flash", 1.0 if on else 0.0)
+
 ## Takes up the colours the player chose.
 func repaint() -> void:
 	for mount: Dictionary in _mounts.values():

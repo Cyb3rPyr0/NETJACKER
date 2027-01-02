@@ -27,6 +27,7 @@ const PYLON_LIGHT := {"energy": 1.7, "reach": 5.0}
 const PILLAR_LIGHT := {"energy": 1.9, "reach": 5.6}
 const COUNTER_LIGHT := {"energy": 1.5, "reach": 4.4}
 static var biome: String = "forge"
+static var theme: String = "fight"
 
 ## Crates and barrels with a set place, as [kind, x, z, yaw].
 const PROPS: Dictionary = {
@@ -104,7 +105,6 @@ static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary],
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
-	_sign(root, "SHOP", Vector3(0.0, 2.84, -7.5))
 
 static func _merchant(root: Node3D, at: Vector3, solid: Array[Dictionary]) -> void:
 	var model: Node3D = Merchant.build()

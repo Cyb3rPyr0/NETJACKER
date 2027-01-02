@@ -44,6 +44,12 @@ var twirl := 0.0
 var whirl := 1.0
 var stride_size := 1.0
 var floats := false
+## 0 to 1: open recovery pose after a heavy attack.
+var recover := 0.0
+## 0 to 1: light wear on the body before phase 2.
+var worn := 0.0
+var _recover := 0.0
+var _cracks: Array = []
 var _open := 1.0
 var _swing := 0.0
 var _whirl := 0.0
@@ -116,6 +122,8 @@ func _make(id: String) -> void:
 		_add_lava(id)
 	if _plant_enemy(id):
 		_collect_lamps(model)
+	preload("res://scripts/render/env/screen_detail.gd").attach(self, "foe-casino-slots" if id == "casino-slots" else id)
+	_make_cracks()
 	phase(1)
 
 ## Assembly-bench body colours, mapped onto the enemy palette slots.
@@ -347,11 +355,58 @@ func phase(n: int) -> void:
 			_parts[part].visible = n == 1
 		elif part.begins_with("p2"):
 			_parts[part].visible = n == 2
+	if n == 2:
+		wear_look(0.0)
+
+func wear_look(amount: float) -> void:
+	worn = clampf(amount, 0.0, 1.0)
+	var base: float = float(THEMES[kind.get_slice("-", 0)].wear)
+	_shade("wear", maxf(base, lerpf(base, minf(base + 0.55, 1.0), worn)))
+	for crack: MeshInstance3D in _cracks:
+		crack.visible = worn > 0.12
+		var mat := crack.material_override as StandardMaterial3D
+		if mat != null:
+			mat.emission_energy_multiplier = 0.35 + worn * 1.6
+
+func _make_cracks() -> void:
+	if not _parts.has("hull"):
+		return
+	var hull: MeshInstance3D = _parts["hull"]
+	var hull_box := hull.get_aabb()
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color(0.04, 0.04, 0.05)
+	dark.emission_enabled = true
+	dark.emission = light
+	dark.emission_energy_multiplier = 0.2
+	var spots := [
+		[Vector3(-0.22, 0.18, 0.38), Vector3(0.0, 0.0, 0.55)],
+		[Vector3(0.28, 0.08, 0.32), Vector3(0.4, 0.0, -0.3)],
+		[Vector3(-0.08, -0.16, 0.4), Vector3(0.2, 0.0, 0.9)],
+	]
+	for i in spots.size():
+		var crack := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(hull_box.size.x * 0.62, maxf(hull_box.size.y * 0.055, 0.07), maxf(hull_box.size.z * 0.06, 0.05))
+		crack.mesh = mesh
+		crack.material_override = dark
+		crack.layers = Toon.DRAW_LAYER
+		crack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crack.position = hull_box.get_center() + Vector3(spots[i][0].x * hull_box.size.x, spots[i][0].y * hull_box.size.y, spots[i][0].z * hull_box.size.z)
+		crack.rotation = spots[i][1]
+		crack.visible = false
+		hull.add_child(crack)
+		_cracks.append(crack)
 
 func part(what: String) -> Node3D:
 	return _parts.get(what)
 
 func _process(delta: float) -> void:
+	var owner_foe := get_parent()
+	if owner_foe != null and owner_foe.get("hitch") != null and float(owner_foe.get("hitch")) > 0.0:
+		if flashing():
+			_shade("flash", Color(1, 1, 1, 1))
+		return
 	_time += delta
 	if _dead >= 0.0:
 		return
@@ -364,10 +419,16 @@ func _process(delta: float) -> void:
 	_swing = move_toward(_swing, _kick, delta * 14.0)
 	_crouch = move_toward(_crouch, charge, delta * 8.0)
 	_open = move_toward(_open, open, delta * 2.5)
+	_recover = move_toward(_recover, recover, delta * 8.0)
 	_whirl += delta * whirl * (1.0 + _crouch * 3.0)
-	_flash -= delta
-	if _flash > 0.0:
-		_shade("flash", Color(1, 1, 1, 0.45))
+	if worn > 0.15 and randf() < worn * 0.18:
+		var host_node: Node = owner_foe.get("host") if owner_foe != null else null
+		if host_node != null:
+			var at: Vector3 = global_position + Vector3(randf_range(-0.4, 0.4), randf_range(1.2, 2.6), randf_range(-0.4, 0.4)) * _size
+			preload("res://scripts/render/foes/foe_fx.gd").mote(host_node, at, Vector3.UP * 1.4, light, 0.45, 0.22)
+	_flash = 1.0 if flashing() else 0.0
+	if flashing():
+		_shade("flash", Color(1, 1, 1, 1))
 	elif tint.a > 0.0:
 		_shade("flash", tint)
 	else:
@@ -382,22 +443,22 @@ func _process(delta: float) -> void:
 		var side := signf(rest.x) if absf(rest.x) > 0.001 else 1.0
 		if p == "hull":
 			var bob := absf(step) * 0.04 * _size + (sin(_time * 2.5) * 0.06 if floats else sin(_time * 2.0) * 0.01) * _size
-			_pose(p, Vector3(sin(_time * 70.0) * 0.012 * c, bob - 0.06 * c * _size, -0.08 * _kick * _size), Vector3(0.08 * _walk - 0.08 * c + 0.1 * _kick, twirl, step * 0.03))
+			_pose(p, Vector3(sin(_time * 70.0) * 0.012 * c, bob - 0.06 * c * _size + 0.04 * _recover * _size, -0.08 * _kick * _size - 0.16 * _recover * _size), Vector3(0.08 * _walk - 0.08 * c + 0.1 * _kick - 0.38 * _recover, twirl, step * 0.03))
 		elif p.begins_with("leg") or p.begins_with("shedleg"):
 			var tail := p.trim_prefix("shed").trim_prefix("leg")
 			if tail.begins_with("_"):
 				var s := step * (1.0 if tail == "_l" else -1.0)
-				_pose(p, Vector3(0, maxf(s, 0.0) * 0.06 * _size, 0), Vector3(-s * 0.45, 0, 0))
+				_pose(p, Vector3(0, maxf(s, 0.0) * 0.06 * _size, -0.08 * _recover * _size), Vector3(-s * 0.45 + 0.25 * _recover, 0, side * 0.28 * _recover))
 			else:
 				var i := int(tail)
 				var s := sin(_stride * 1.6 + (i % 2) * PI + (i / 2) * PI * 0.8) * _walk
-				_pose(p, Vector3(0, maxf(s, 0.0) * 0.08 * _size, 0), Vector3(0, s * 0.3, maxf(cos(_stride * 1.6 + (i % 2) * PI), 0.0) * 0.15 * side * _walk))
+				_pose(p, Vector3(side * 0.06 * _recover * _size, maxf(s, 0.0) * 0.08 * _size, 0), Vector3(0, s * 0.3, maxf(cos(_stride * 1.6 + (i % 2) * PI), 0.0) * 0.15 * side * _walk + side * 0.35 * _recover))
 		elif p.begins_with("pod"):
 			var bob := sin(_time * 4.0 + side) * 0.03
-			_pose(p, Vector3(side * 0.04 * c, bob, 0.06 * k), Vector3(0.12 * c + 0.2 * k, 0.0, side * 0.08 * sin(_time * 3.0)))
+			_pose(p, Vector3(side * 0.04 * c + side * 0.22 * _recover, bob + 0.06 * _recover, 0.06 * k - 0.08 * _recover), Vector3(0.12 * c + 0.2 * k - 0.45 * _recover, 0.0, side * 0.08 * sin(_time * 3.0) + side * 0.55 * _recover))
 		elif p.begins_with("arm"):
 			var lag := 1.0 if side < 0 else 0.75
-			_pose(p, Vector3(0, 0, 0.1 * k * _size), Vector3(-1.0 * c * lag + 0.35 * k + step * 0.15 * side + sin(_time * 2.0 + side) * 0.04, -side * 0.3 * k, side * 0.15 * c))
+			_pose(p, Vector3(side * 0.18 * _recover * _size, 0.08 * _recover * _size, 0.1 * k * _size - 0.06 * _recover * _size), Vector3(-1.0 * c * lag + 0.35 * k + step * 0.15 * side + sin(_time * 2.0 + side) * 0.04 + 0.85 * _recover, -side * 0.3 * k - side * 0.7 * _recover, side * 0.15 * c + side * 0.7 * _recover))
 		elif p == "gun":
 			var sink := (1.0 - _open) * 0.55 if kind == "vault-turret" else 0.0
 			_pose(p, Vector3(0, -sink, -0.12 * _kick * _size), Vector3(-0.08 * _kick, 0, 0))
@@ -421,7 +482,7 @@ func _process(delta: float) -> void:
 			node.rotation.z = sin(_time * 6.0) * 0.35 * side
 		elif p.begins_with("jaw"):
 			var out := Vector2(rest.x, rest.y).normalized()
-			var gape := 0.1 + sin(_time * 4.0) * 0.08 + 0.5 * maxf(c, _kick)
+			var gape := 0.1 + sin(_time * 4.0) * 0.08 + 0.5 * maxf(c, _kick) + 0.55 * _recover
 			node.basis = Basis(Vector3(-out.y, out.x, 0), gape)
 		elif p == "lift":
 			_pose(p, Vector3(0, 0.4 * c + absf(step) * 0.03, 0), Vector3.ZERO)

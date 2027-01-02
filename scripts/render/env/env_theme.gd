@@ -49,6 +49,8 @@ static func mesh(biome: String, part: String, lit: bool = true) -> ArrayMesh:
 	if arena != "" and part.begins_with("wall-"):
 		part = arena + part
 	var key := "%s-%s-%s" % [biome, part, lit]
+	if EnvPanels.standard_door_stem(part):
+		key += "-rim"
 	if not _meshes.has(key):
 		_meshes[key] = _build(biome, part, lit)
 	return _meshes[key]
@@ -82,14 +84,16 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 				continue
 			if slot == LAMP and not lit:
 				slot = off
-			st.set_color(Color8(slot * 8, 255 if uv[index[i]].y > 0.5 else 0, 0))
+			var rim: bool = EnvPanels.standard_door_stem(part) and slot != INK
+			st.set_color(Color8(slot * 8, 255 if rim or uv[index[i]].y > 0.5 else 0, 0))
 			st.set_normal(flat)
 			for j in 3:
 				st.add_vertex(points[index[i + j]])
 		if not inked.is_empty() and not part.ends_with("corner"):
 			var ink := SurfaceTool.new()
 			ink.begin(Mesh.PRIMITIVE_TRIANGLES)
-			EnvPanels._ink(ink, points, normals, inked, face, 0.016)
+			var ink_w: float = EnvPanels.DOOR_INK_WIDTH if EnvPanels.standard_door_stem(part) else 0.016
+			EnvPanels._ink(ink, points, normals, inked, face, ink_w)
 			var lines: Array = ink.commit_to_arrays()
 			if lines.size() > 0 and lines[Mesh.ARRAY_VERTEX] != null:
 				st.set_color(Color8(INK * 8, 0, 0))
@@ -106,20 +110,21 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 	var walk: Dictionary = l.walk
 	Path.clear()
 	if theme == biome:
-		Path.plan(outline, doors, middle, walk, seed_value)
-	elif theme == "shop":
-		Path.spokes(doors, walk, 0.0)
-		Path.plaza = l.get("plaza", Rect2(-6.6, -3.4, 13.2, 7.2))
-		for run in Path.runs:
-			run[1] = Vector2(0.0, -1.0) if run[0].y != 0.0 else Vector2.ZERO
-	elif theme == "item" or theme == "malware":
-		Path.spokes(doors, walk, 0.0, 2.0)
-	elif theme == "challenge":
-		Path.spokes(doors, walk, 0.0, 3.5)
-	elif theme == "cache":
-		Path.spokes(doors, walk, 2.0)
-	elif theme == "boss" and l.get("arena_walk", true):
-		Path.spokes(doors, walk, 0.0, 4.0)
+		pass # Combat and clinic fight keep the atlas floor; clinic guides live in env_tiles, not Path.
+	elif theme in EnvShapes.SPECIAL:
+		pass # No door spokes, hub medallion, or plaza walkway overlay on special rooms.
+
+static func _quiet_walk(paint: ShaderMaterial, look: Dictionary) -> void:
+	var quiet := PackedVector4Array()
+	quiet.resize(Path.MOST)
+	paint.set_shader_parameter("runs", quiet)
+	paint.set_shader_parameter("run_count", 0)
+	paint.set_shader_parameter("half_width", float(look.walk.get("half", 1.2)))
+	paint.set_shader_parameter("hub", Vector4.ZERO)
+	paint.set_shader_parameter("plaza", Vector4.ZERO)
+	paint.set_shader_parameter("chase", 0.0)
+	paint.set_shader_parameter("lane", 0.0)
+	paint.set_shader_parameter("scroll", Vector2.ZERO)
 
 static func floor_build(root: Node3D, biome: String, theme: String, outline: PackedVector2Array, fittings: Array, seed_value: int) -> void:
 	var l := look(biome)
@@ -190,7 +195,8 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 			made += 1
 	var base: Array = l.get("rooms", {}).get(theme, l.base)
 	var paint := _floor_paint(biome).duplicate() as ShaderMaterial
-	Path.paint(paint, l.walk)
+	Path.clear()
+	_quiet_walk(paint, l)
 	var chunks: Dictionary = {}
 	var spin: bool = l.get("spin", false)
 	for cell in cells:

@@ -65,7 +65,10 @@ void fragment() {
 	e = mix(e, flash.rgb, flash.a);
 	ALBEDO = c;
 	EMISSION = e;
-	if (room_lit) {
+	if (flash.a > 0.9) {
+		ALBEDO = vec3(1.0);
+		EMISSION = vec3(1.0);
+	} else if (room_lit) {
 		EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	}
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);

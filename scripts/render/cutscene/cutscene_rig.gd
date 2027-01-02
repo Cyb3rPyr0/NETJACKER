@@ -209,6 +209,8 @@ static func wreck(parent: Node, missing: Array, pose: String, seed_value: int) -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var j := func(a: float) -> float: return rng.randf_range(-a, a)
+	var leg_v := func(v: Vector3) -> Vector3:
+		return v + Vector3(j.call(0.09), j.call(0.06), j.call(0.11))
 	for id: String in me.mounts:
 		var slot := id.get_slice(".", 0)
 		var side := id.get_slice(".", 1) if id.contains(".") else ""
@@ -229,8 +231,8 @@ static func wreck(parent: Node, missing: Array, pose: String, seed_value: int) -
 			me.turn("spine", Vector3(-0.12, j.call(0.2), j.call(0.1)))
 			me.turn("chest", Vector3(0.3, j.call(0.2), j.call(0.15)))
 			me.turn("head", Vector3(0.55, j.call(0.5), j.call(0.35)))
-			me.leg("L", Vector3(0.25, 0.55 + j.call(0.2), 1), Vector3(0.1, -1, 0.5))
-			me.leg("R", Vector3(0.3, 0.05, 1), Vector3(0.2, -0.05, 1))
+			me.leg("L", leg_v.call(Vector3(0.25, 0.55, 1)), leg_v.call(Vector3(0.1, -1, 0.5)))
+			me.leg("R", leg_v.call(Vector3(0.3, 0.05, 1)), leg_v.call(Vector3(0.2, -0.05, 1)))
 			me.arm("L", Vector3(0.35, -1, 0.3), Vector3(0.1, -0.3, 1))
 			me.arm("R", Vector3(0.5, -1, 0.0), Vector3(0.4, -0.6, 0.7))
 		"lie":
@@ -266,6 +268,78 @@ static func wreck(parent: Node, missing: Array, pose: String, seed_value: int) -
 			me.leg("R", Vector3(0.25, -1, 0.3), Vector3(0, -0.1, -1))
 			me.arm("L", Vector3(0.2, -1, 0.5), Vector3(0.1, -0.5, 1))
 			me.arm("R", Vector3(0.3, -1, 0.4), Vector3(0.2, -0.4, 1))
+		"seated":
+			# Floor sit: hips on the floor, both legs flat and stretched forward.
+			me.drop(Vector3(0, -0.88, 0.02))
+			me.turn("spine", Vector3(-0.36, j.call(0.04), j.call(0.03)))
+			me.turn("chest", Vector3(-0.1, j.call(0.05), j.call(0.03)))
+			me.turn("head", Vector3(0.08, j.call(0.1), j.call(0.06)))
+			me.leg("L", leg_v.call(Vector3(0.7, 0.08, 0.88)), leg_v.call(Vector3(0.38, 0.06, 0.96)))
+			me.leg("R", leg_v.call(Vector3(0.74, 0.08, 0.84)), leg_v.call(Vector3(0.3, 0.06, 0.96)))
+			me.arm("L", Vector3(0.42, -0.55, 0.28), Vector3(0.16, -0.15, 0.9))
+			me.arm("R", Vector3(0.44, -0.58, 0.24), Vector3(0.14, -0.12, 0.88))
+			me.flat_foot("L")
+			me.flat_foot("R")
+		"seated-fold":
+			# Floor sit with the knees eased out. Feet stay in front of the hips.
+			me.drop(Vector3(0, -0.88, 0.02))
+			me.turn("spine", Vector3(-0.22, j.call(0.04), j.call(0.03)))
+			me.turn("chest", Vector3(-0.04, j.call(0.05), j.call(0.03)))
+			me.turn("head", Vector3(0.1, j.call(0.1), j.call(0.06)))
+			me.leg("L", leg_v.call(Vector3(0.82, 0.1, 0.74)), leg_v.call(Vector3(0.28, 0.05, 1.0)))
+			me.leg("R", leg_v.call(Vector3(0.88, 0.08, 0.7)), leg_v.call(Vector3(0.22, 0.05, 1.0)))
+			me.arm("L", Vector3(0.36, -0.5, 0.34), Vector3(0.12, -0.12, 0.92))
+			me.arm("R", Vector3(0.34, -0.52, 0.3), Vector3(0.1, -0.1, 0.9))
+			me.flat_foot("L")
+			me.flat_foot("R")
+		"seated-wide":
+			# Floor sit with the legs opened wide and still reaching forward.
+			me.drop(Vector3(0, -0.88, 0.02))
+			me.turn("spine", Vector3(-0.24, j.call(0.04), -0.03))
+			me.turn("chest", Vector3(-0.06, j.call(0.04), j.call(0.03)))
+			me.turn("head", Vector3(0.08, -0.12, j.call(0.05)))
+			me.leg("L", leg_v.call(Vector3(0.95, 0.08, 0.7)), leg_v.call(Vector3(0.55, 0.06, 0.9)))
+			me.leg("R", leg_v.call(Vector3(1.0, 0.08, 0.66)), leg_v.call(Vector3(0.42, 0.06, 0.92)))
+			me.arm("L", Vector3(0.7, -0.35, 0.15), Vector3(0.28, -0.2, 0.6))
+			me.arm("R", Vector3(0.66, -0.38, 0.12), Vector3(0.22, -0.18, 0.55))
+			me.flat_foot("L")
+			me.flat_foot("R")
+		"slumped":
+			# Floor sit, shoulders dropped and head down. Legs stay flat and forward.
+			me.drop(Vector3(0, -0.88, 0.02))
+			me.turn("spine", Vector3(0.46, j.call(0.04), 0.08))
+			me.turn("chest", Vector3(0.28, 0.06, j.call(0.04)))
+			me.turn("head", Vector3(0.5, j.call(0.1), 0.08))
+			me.leg("L", leg_v.call(Vector3(0.68, 0.08, 0.9)), leg_v.call(Vector3(0.34, 0.06, 0.96)))
+			me.leg("R", leg_v.call(Vector3(0.72, 0.08, 0.86)), leg_v.call(Vector3(0.28, 0.06, 0.96)))
+			me.arm("L", Vector3(0.28, -0.45, 0.42), Vector3(0.1, -0.12, 0.85))
+			me.arm("R", Vector3(0.3, -0.48, 0.38), Vector3(0.08, -0.1, 0.8))
+			me.flat_foot("L")
+			me.flat_foot("R")
+		"slumped-fold":
+			# Bowed forward over legs that still lie flat in front of the hips.
+			me.drop(Vector3(0, -0.88, 0.0))
+			me.turn("spine", Vector3(0.52, j.call(0.04), 0.06))
+			me.turn("chest", Vector3(0.32, 0.06, j.call(0.04)))
+			me.turn("head", Vector3(0.54, j.call(0.08), 0.06))
+			me.leg("L", leg_v.call(Vector3(0.78, 0.1, 0.76)), leg_v.call(Vector3(0.26, 0.05, 1.0)))
+			me.leg("R", leg_v.call(Vector3(0.84, 0.08, 0.72)), leg_v.call(Vector3(0.2, 0.05, 1.0)))
+			me.arm("L", Vector3(0.22, -0.4, 0.5), Vector3(0.08, -0.1, 0.8))
+			me.arm("R", Vector3(0.24, -0.42, 0.46), Vector3(0.06, -0.08, 0.76))
+			me.flat_foot("L")
+			me.flat_foot("R")
+		"slumped-side":
+			# Floor sit, weight on one hip, head tipped, both legs still forward.
+			me.drop(Vector3(0, -0.88, 0.02))
+			me.turn("spine", Vector3(0.26, 0.06, 0.38))
+			me.turn("chest", Vector3(0.14, 0.08, 0.22))
+			me.turn("head", Vector3(0.32, 0.1, 0.26))
+			me.leg("L", leg_v.call(Vector3(0.58, 0.08, 0.92)), leg_v.call(Vector3(0.28, 0.06, 0.98)))
+			me.leg("R", leg_v.call(Vector3(0.9, 0.08, 0.7)), leg_v.call(Vector3(0.42, 0.06, 0.92)))
+			me.arm("L", Vector3(0.4, -0.42, 0.26), Vector3(0.14, -0.12, 0.7))
+			me.arm("R", Vector3(0.22, -0.5, 0.28), Vector3(0.08, -0.12, 0.66))
+			me.flat_foot("L")
+			me.flat_foot("R")
 	root.set_meta("rig", me)
 	return root
 
@@ -308,29 +382,45 @@ static func _cut_up(key: String, layer: int) -> Array:
 		for k in uv.size():
 			uv[k].x = maxi(_still_keys.find(keys[int(uv[k].x)]), 0) + 0.25
 	var skin: Skin = made.skin
+	# Parts are joined by colour, so one bone's vertices are split across the mesh.
+	# Take every vertex for that bone, not only the first run.
 	for bind in skin.get_bind_count():
-		var lo := -1
-		var hi := -1
+		var remap := PackedInt32Array()
+		remap.resize(v.size())
+		remap.fill(-1)
+		var pv := PackedVector3Array()
+		var pn := PackedVector3Array()
+		var puv := PackedVector2Array()
 		for k in v.size():
-			if b[k * 4] == bind:
-				if lo < 0:
-					lo = k
-				hi = k + 1
-			elif lo >= 0:
-				break
-		if lo < 0:
+			if b.size() < (k + 1) * 4 or b[k * 4] != bind:
+				continue
+			remap[k] = pv.size()
+			pv.append(v[k])
+			pn.append(n[k])
+			if layer == 0:
+				puv.append(uv[k])
+		if pv.is_empty():
 			continue
 		var ii := PackedInt32Array()
-		for k in idx:
-			if k >= lo and k < hi:
-				ii.append(k - lo)
+		var step := 3 if idx.size() >= 3 else 1
+		for t in range(0, idx.size() - 2, step):
+			var a0: int = remap[idx[t]]
+			var a1: int = remap[idx[t + 1]]
+			var a2: int = remap[idx[t + 2]]
+			if a0 < 0 or a1 < 0 or a2 < 0:
+				continue
+			ii.append(a0)
+			ii.append(a1)
+			ii.append(a2)
+		if ii.is_empty():
+			continue
 		var c := []
 		c.resize(Mesh.ARRAY_MAX)
-		c[Mesh.ARRAY_VERTEX] = v.slice(lo, hi)
-		c[Mesh.ARRAY_NORMAL] = n.slice(lo, hi)
+		c[Mesh.ARRAY_VERTEX] = pv
+		c[Mesh.ARRAY_NORMAL] = pn
 		c[Mesh.ARRAY_INDEX] = ii
 		if layer == 0:
-			c[Mesh.ARRAY_TEX_UV] = uv.slice(lo, hi)
+			c[Mesh.ARRAY_TEX_UV] = puv
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, c)
 		out.append({"bone": str(skin.get_bind_name(bind)), "bind": skin.get_bind_pose(bind), "mesh": m})

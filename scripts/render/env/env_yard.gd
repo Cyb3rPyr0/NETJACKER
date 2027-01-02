@@ -36,15 +36,17 @@ const LOOKS: Dictionary = {
 static var _look: Dictionary = {}
 static var _mode := "panel"
 static var _biome := "forge"
+static var _doors: Array = []
 static var _st: SurfaceTool
 static var _rng := RandomNumberGenerator.new()
 
 
 ## Builds the yard. Returns extra lamps for the room lights.
-static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, biome: String, seed_value: int) -> Array[Dictionary]:
+static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, biome: String, seed_value: int, theme: String = "fight") -> Array[Dictionary]:
 	_biome = biome if LOOKS.has(biome) else "forge"
 	_look = LOOKS[_biome]
 	_mode = str(_look.mode)
+	_doors = doors
 	_rng.seed = seed_value + 91
 	var root := Node3D.new()
 	root.name = "EnvYard"
@@ -99,7 +101,7 @@ static func _ground(box: Rect2, outline: PackedVector2Array) -> void:
 	while x < x1 - 0.05:
 		var z: float = z0
 		while z < z1 - 0.05:
-			if not _tile_inside(outline, x, z):
+			if _tile_outside(outline, x, z) and not _in_door_corridor(x, z):
 				var tone: String = str(_look.plate) if _rng.randf() < 0.72 else str(_look.alt)
 				var inset := 0.05
 				_quad_y(Vector2(x + inset, z + inset), Vector2(x + TILE - inset, z + TILE - inset), DECK, tone)
@@ -109,10 +111,24 @@ static func _ground(box: Rect2, outline: PackedVector2Array) -> void:
 		x += TILE
 
 
-## Keep a plate when any corner sits outside the room, so the deck meets the wall.
-static func _tile_inside(outline: PackedVector2Array, x: float, z: float) -> bool:
+## True when a deck plate would read as a lit spoke through a doorway seen from inside.
+static func _in_door_corridor(x: float, z: float) -> bool:
+	var center := Vector2(x + TILE * 0.5, z + TILE * 0.5)
+	for door in _doors:
+		var out := Vector2(door.dir)
+		var along := Vector2(out.y, -out.x)
+		var off: Vector2 = center - door.position
+		var side: float = absf(off.dot(along))
+		var front: float = off.dot(out)
+		if side < EnvPanels.DOOR_OPENING * 0.55 and front > -TILE * 0.25 and front < PAD + 2.0:
+			return true
+	return false
+
+
+## True when the whole 2 m plate sits outside the room, so no deck leaks in through a doorway.
+static func _tile_outside(outline: PackedVector2Array, x: float, z: float) -> bool:
 	for p in [Vector2(x, z), Vector2(x + TILE, z), Vector2(x + TILE, z + TILE), Vector2(x, z + TILE)]:
-		if not Geometry2D.is_point_in_polygon(p, outline):
+		if Geometry2D.is_point_in_polygon(p, outline):
 			return false
 	return true
 
@@ -157,11 +173,8 @@ static func _wall_run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors
 	var outward: Vector2 = -inward
 	var south: bool = inward.y < -0.7
 	var yaw: float = atan2(dir.x, dir.y)
-	# Apron and a lit service strip just outside the wall, so the border is never a dark gap.
-	var apron: Vector2 = (a + b) * 0.5 + outward * 0.7
-	_box(Vector3(apron.x, DECK + 0.02, apron.y), Vector3(length + 0.4, 0.04, 1.4), str(_look.plate), yaw)
-	_box(Vector3(apron.x, DECK + 0.05, apron.y), Vector3(length - 0.2, 0.03, 0.16), str(_look.glow), yaw)
 	var gaps: Array = EnvWalls.gaps_on(a, b, doors)
+	var lip: float = EnvPanels.TILE * 0.5
 	var cursor := 0.8
 	while cursor < length - 0.8:
 		var at: Vector2 = a + dir * cursor + outward * 1.35
@@ -172,12 +185,37 @@ static func _wall_run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors
 		if not south and int(cursor) % 6 == 0:
 			lamps.append({"at": Vector3(at.x, 1.6, at.y), "kind": EnvLights.FLOOR})
 		cursor += 2.4 if south else 2.0
-	# Pipe or rail running the length of the wall.
-	var pipe_at: Vector2 = (a + b) * 0.5 + outward * 0.95
+
+
+## Pipe or rail outside the wall, broken at doors like the service strips.
+static func _pipe_run(origin: Vector2, dir: Vector2, outward: Vector2, south: bool, length: float, gaps: Array, yaw: float) -> void:
+	var lip: float = EnvPanels.TILE * 0.5
+	var seg := 0.0
 	var pipe_h: float = 0.16 if south else 0.28
-	_box(Vector3(pipe_at.x, DECK + 0.22, pipe_at.y), Vector3(length - 0.4, pipe_h, 0.16), str(_look.trim), yaw)
+	for gap in gaps:
+		_pipe_piece(origin, dir, outward, south, seg, float(gap.at) - lip, pipe_h, yaw)
+		seg = float(gap.at) + lip
+	_pipe_piece(origin, dir, outward, south, seg, length, pipe_h, yaw)
+
+
+static func _pipe_piece(origin: Vector2, dir: Vector2, outward: Vector2, south: bool, start: float, end: float, pipe_h: float, yaw: float) -> void:
+	var span: float = end - start
+	if span < 0.35:
+		return
+	var at: Vector2 = origin + dir * (start + span * 0.5) + outward * 0.95
+	_box(Vector3(at.x, DECK + 0.22, at.y), Vector3(span - 0.2, pipe_h, 0.16), str(_look.trim), yaw)
 	if not south:
-		_box(Vector3(pipe_at.x, DECK + 0.55, pipe_at.y) + Vector3(outward.x, 0.0, outward.y) * 0.22, Vector3(length - 0.6, 0.12, 0.12), str(_look.accent), yaw)
+		_box(Vector3(at.x, DECK + 0.55, at.y) + Vector3(outward.x, 0.0, outward.y) * 0.22, Vector3(span - 0.4, 0.12, 0.12), str(_look.accent), yaw)
+
+
+## Apron and glow outside the wall, broken at every door so nothing reads as a spoke across the floor.
+static func _service_strip(origin: Vector2, dir: Vector2, outward: Vector2, start: float, end: float, yaw: float) -> void:
+	var span: float = end - start
+	if span < 0.35:
+		return
+	var at: Vector2 = origin + dir * (start + span * 0.5) + outward * 0.7
+	_box(Vector3(at.x, DECK + 0.02, at.y), Vector3(span + 0.4, 0.04, 1.4), str(_look.plate), yaw)
+	_box(Vector3(at.x, DECK + 0.05, at.y), Vector3(span - 0.2, 0.03, 0.16), str(_look.glow), yaw)
 
 
 static func _fitting(at: Vector2, dir: Vector2, outward: Vector2, south: bool, cursor: float) -> void:

@@ -126,6 +126,8 @@ func _physics_process(delta: float) -> void:
 	if player.dead:
 		_reset()
 		return
+	if float(player.get("hitch")) > 0.0:
+		return
 	_combo_left -= delta
 	if _combo_left <= 0.0:
 		_combo = 0

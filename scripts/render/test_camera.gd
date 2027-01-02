@@ -6,10 +6,15 @@ extends Camera3D
 
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const JOLT_TIME: float = 0.22
+const BASE_FOV: float = 40.0
 
 var _target: Node3D
 var _jolt: float = 0.0
 var _jolt_size: float = 0.0
+var _kick := Vector3.ZERO
+var _kick_size := 0.0
+var _fov_punch := 0.0
+var _fov_size := 0.0
 var _frame_point: Vector3 = Vector3.ZERO
 var _frame_weight: float = 0.0
 var _frame_left: float = 0.0
@@ -50,6 +55,8 @@ func _physics_process(delta: float) -> void:
 		want = float(settings.get("graphics").values.zoom) / 100.0
 	_zoom = lerpf(_zoom, want, 1.0 - exp(-delta * 10.0))
 	_jolt = maxf(_jolt - delta / JOLT_TIME, 0.0)
+	_kick_size = maxf(_kick_size - delta / 0.16, 0.0)
+	_fov_punch = maxf(_fov_punch - delta / 0.14, 0.0)
 	if _frame_left > 0.0:
 		_frame_left -= delta
 		_frame_weight = minf(_frame_weight + delta / 0.45, 1.0)
@@ -78,6 +85,21 @@ func jolt(size: float) -> void:
 		return
 	_jolt = 1.0
 	_jolt_size = size
+
+## Camera kicks along the hit vector and decays. Screen shake off skips this.
+func kick(dir: Vector3, size: float) -> void:
+	if not Graphics.shake:
+		return
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.05:
+		flat = Vector3.BACK
+	_kick = flat.normalized()
+	_kick_size = size
+
+## Short FOV punch when the player is hit. Gunshots do not call this.
+func fov_punch(size: float) -> void:
+	_fov_punch = 1.0
+	_fov_size = size
 
 ## Holds the view on a point in front of the boss portal, then returns to the player.
 func frame_rise(at: Vector3, into_room: Vector3, seconds: float) -> void:
@@ -117,5 +139,8 @@ func _snap() -> void:
 	if _frame_weight > 0.0:
 		aim = aim.lerp(focus + Vector3(0.0, 0.4, 0.0), _frame_weight)
 	look_at(aim, Vector3.UP)
+	fov = BASE_FOV + _fov_size * _fov_punch * _fov_punch
 	if _jolt > 0.0:
 		global_position += basis.y * sin(_jolt * TAU * 2.0) * _jolt * _jolt * _jolt_size
+	if _kick_size > 0.0:
+		global_position += _kick * _kick_size

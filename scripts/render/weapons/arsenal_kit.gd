@@ -53,6 +53,8 @@ static func hit(n: Node3D, amount: float, d: Vector3, push := 0.0) -> bool:
 	if not alive(n):
 		return false
 	n.call("take_damage", amount, v2(d).normalized(), push)
+	if n.is_in_group("enemy"):
+		preload("res://scripts/render/hit_feel.gd").struck(n.get_parent(), n, n.get_tree().get_first_node_in_group("player"), d, amount, push >= 80.0)
 	if not is_instance_valid(n):
 		return true
 	var hp = n.get("health")

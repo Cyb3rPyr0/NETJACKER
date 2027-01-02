@@ -19,6 +19,8 @@ const WALL_HEIGHT := 2.4
 const WALL_THICK := 0.16
 const DOOR_OPENING := 1.1
 const DOOR_HEIGHT := 2.08
+## Matches test_room; used so the lifted leaf is not shader-clipped.
+const DOOR_LIFT := 2.12
 ## Drops a floor tile so its raised plates sit level with the ground.
 const FLOOR_DROP := 0.092
 const FLOOR_THICK := 0.08
@@ -28,6 +30,8 @@ const VOID_DEPTH := 0.5
 const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "ink", "black", "orange", "water"]
 const INK := 5
 const INK_WIDTH := 0.02
+## Standard door leaves (a/b) get a heavier ink line so they read in combat rooms.
+const DOOR_INK_WIDTH := 0.034
 const INK_DROP := 0.005
 ## Trim is grown by this much, so it never flickers against the slab it sits on.
 const TRIM_LIFT := 0.003
@@ -316,11 +320,27 @@ static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 static func door_mesh(id: String) -> ArrayMesh:
 	return _mesh("door-" + id, Vector3.BACK, true)
 
+static func standard_door_stem(stem: String) -> bool:
+	return stem == "door-a" or stem == "door-b"
+
 ## A door rises into the wall above it. Whatever would stick out over the top is not drawn.
 static func door_material(base: ShaderMaterial) -> ShaderMaterial:
 	var paint: ShaderMaterial = base.duplicate() as ShaderMaterial
-	paint.set_shader_parameter("ceiling", WALL_HEIGHT - 0.06)
+	paint.set_shader_parameter("ceiling", _door_ceiling_closed())
 	return paint
+
+
+## Clip hidden when the leaf is lifted clear of the doorway.
+static func _door_ceiling_closed() -> float:
+	return WALL_HEIGHT - 0.06
+
+
+static func _door_ceiling_open() -> float:
+	return WALL_HEIGHT + DOOR_LIFT + DOOR_HEIGHT + 0.35
+
+
+static func set_door_ceiling(paint: ShaderMaterial, open: bool) -> void:
+	paint.set_shader_parameter("ceiling", _door_ceiling_open() if open else _door_ceiling_closed())
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.
 static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D], paint: Material = null) -> void:
@@ -380,6 +400,8 @@ static func _mesh(stem: String, face: Vector3, lit: bool = false) -> ArrayMesh:
 	if Later.has(biome) and not stem.begins_with("floor-"):
 		return Later.mesh(biome, stem, lit or stem.begins_with("edge"))
 	var key: String = stem + " lit" if lit else stem
+	if standard_door_stem(stem):
+		key += "-rim"
 	if not _meshes.has(key):
 		_meshes[key] = _build(stem, face, lit)
 	return _meshes[key]
@@ -411,15 +433,19 @@ static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool
 			_deepen(points)
 		if paint == LAMP and not lit:
 			paint = LAMP_OFF
+		var rim: bool = standard_door_stem(stem)
 		for i in range(0, index.size(), 3):
 			var a: Vector3 = points[index[i]]
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
 			if face == Vector3.UP and flat.y < -0.5:
 				continue
 			for j in 3:
-				_vertex(st, points[index[i + j]], flat, paint)
+				_vertex(st, points[index[i + j]], flat, paint, rim and paint != INK)
 		if paint != INK:
-			_ink(st, points, normals, index, face, CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH)
+			var ink_w: float = CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH
+			if standard_door_stem(stem):
+				ink_w = DOOR_INK_WIDTH
+			_ink(st, points, normals, index, face, ink_w)
 	scene.free()
 	return st
 
@@ -612,7 +638,7 @@ static func _start() -> SurfaceTool:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st
 
-static func _vertex(st: SurfaceTool, at: Vector3, normal: Vector3, paint: int) -> void:
-	st.set_color(Color8(paint * 16, 0, 0))
+static func _vertex(st: SurfaceTool, at: Vector3, normal: Vector3, paint: int, shader_outline: bool = false) -> void:
+	st.set_color(Color8(paint * 16, 255 if shader_outline else 0, 0))
 	st.set_normal(normal)
 	st.add_vertex(at)

@@ -34,9 +34,9 @@ const KNOCKBACK_DECAY: float = 1400.0
 const HIT_INVULNERABLE_TIME: float = 1.0
 ## Slowest pace, in m/s, at which a doorway draws the player out.
 const GUIDE_PACE: float = 3.0
-const HIT_FLASH_TIME: float = 0.18
-const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
+const HIT_FLASH_TIME: float = 2.0 / 60.0
 const GHOST_TINT: Color = Color(0.55, 0.85, 1.45)
+const HitFeel := preload("res://scripts/render/hit_feel.gd")
 ## How much larger the body is drawn while it has extra bulk.
 const BULK_SIZE: float = 1.25
 
@@ -82,6 +82,8 @@ var dodge_max: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
+## Seconds left of a heavy-hit freeze. Sparks and the camera keep moving.
+var hitch: float = 0.0
 ## Nothing hurts in the lounge.
 var safe: bool = false
 var ability_ready: bool = true
@@ -108,6 +110,7 @@ var _move_velocity: Vector2 = Vector2.ZERO
 var _knockback: Vector2 = Vector2.ZERO
 var _hit_invuln_left: float = 0.0
 var _hit_flash_left: float = 0.0
+var _hit_flash_until: int = -1
 var _dodge_time_left: float = 0.0
 var _dodge_direction: Vector2 = Vector2.ZERO
 var _stride: float = 0.0
@@ -146,6 +149,21 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_body.animate(delta, Vector2.ZERO, false)
 		return
+	if hitch > 0.0:
+		hitch = maxf(hitch - delta, 0.0)
+		velocity = Vector3.ZERO
+		if hit_invulnerable:
+			_hit_invuln_left -= delta
+			if _hit_invuln_left <= 0.0:
+				hit_invulnerable = false
+		if _hit_flash_until >= 0:
+			var on := Engine.get_process_frames() <= _hit_flash_until
+			_body.set_flash(on)
+			if not on:
+				_hit_flash_until = -1
+				_hit_flash_left = 0.0
+				_paint_body(GHOST_TINT if _burst_safe_left > 0.0 else Color.WHITE)
+		return
 	_update_dodge_refresh(delta)
 	_update_ability(delta)
 	_update_aim()
@@ -156,21 +174,20 @@ func _physics_process(delta: float) -> void:
 		_try_pulse()
 	if _burst_safe_left > 0.0:
 		_burst_safe_left -= delta
-		if _burst_safe_left <= 0.0 and _hit_flash_left <= 0.0:
+		if _burst_safe_left <= 0.0 and _hit_flash_until < 0:
 			_paint_body(Color.WHITE)
 
 	if hit_invulnerable:
 		_hit_invuln_left -= delta
 		if _hit_invuln_left <= 0.0:
 			hit_invulnerable = false
-	if _hit_flash_left > 0.0:
-		_hit_flash_left -= delta
-		if _hit_flash_left > 0.0:
-			_paint_body(HIT_TINT)
-		elif _burst_safe_left > 0.0:
-			_paint_body(GHOST_TINT)
-		else:
-			_paint_body(Color.WHITE)
+	if _hit_flash_until >= 0:
+		var on := Engine.get_process_frames() <= _hit_flash_until
+		_body.set_flash(on)
+		if not on:
+			_hit_flash_until = -1
+			_hit_flash_left = 0.0
+			_paint_body(GHOST_TINT if _burst_safe_left > 0.0 else Color.WHITE)
 	elif _burst_safe_left > 0.0:
 		_paint_body(GHOST_TINT)
 	_fire_left = maxf(_fire_left - delta, 0.0)
@@ -263,7 +280,7 @@ func foe_hit(amount: int) -> int:
 func burst_safe() -> bool:
 	return _burst_safe_left > 0.0
 
-func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
+func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0, shooter: Node = null) -> void:
 	if dead or safe or invulnerable or hit_invulnerable or burst_safe() or amount <= 0:
 		return
 	if shielded:
@@ -279,6 +296,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	if health <= 0:
 		dead = true
 		invulnerable = true
+		_body.set_flash(false)
 		_paint_body(Color.WHITE)
 		_body.die()
 		Sfx.play(self, Sfx.DEATH, "DeathSfx")
@@ -289,9 +307,18 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 	hit_invulnerable = true
 	_hit_invuln_left = HIT_INVULNERABLE_TIME + float(parts.get("grace", 0.0))
 	_hit_flash_left = HIT_FLASH_TIME
-	_paint_body(HIT_TINT)
+	_hit_flash_until = Engine.get_process_frames() + 1
+	_body.set_flash(true)
 	Sfx.cue(self, "hurt", -2.0)
 	_beat = 0.8
+	HitFeel.player_hurt(self, from_direction, amount, shooter)
+
+func end_hit_flash() -> void:
+	_hit_flash_until = -1
+	_hit_flash_left = 0.0
+	if _body != null:
+		_body.set_flash(false)
+		_paint_body(GHOST_TINT if _burst_safe_left > 0.0 else Color.WHITE)
 
 func _on_shot_fired() -> void:
 	Run.stats.add("shots")
@@ -435,6 +462,8 @@ func revive() -> void:
 	hit_invulnerable = false
 	_hit_invuln_left = 0.0
 	_hit_flash_left = 0.0
+	_hit_flash_until = -1
+	_body.set_flash(false)
 	_knockback = Vector2.ZERO
 	_move_velocity = Vector2.ZERO
 	_dodge_time_left = 0.0

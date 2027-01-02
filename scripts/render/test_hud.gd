@@ -34,6 +34,8 @@ const HEARTS_PER_ROW: int = 8
 const PROMPT_LIFT: int = 128
 ## On a touch screen the item list hangs this far down the left side, below the scrap and keys.
 const TOUCH_LIST_DROP: float = 160.0
+## Above the combat hurt overlay (hit_feel.gd OVERLAY_LAYER).
+const LAYER := 10
 
 var _health: int = 6
 var _max_health: int = 6
@@ -102,6 +104,8 @@ var _dodge_box: VBoxContainer
 var _docks: Dictionary = {}
 
 func _ready() -> void:
+	layer = LAYER
+	add_to_group("game_hud")
 	_build()
 
 func bind(player: Node, weapon: Node) -> void:

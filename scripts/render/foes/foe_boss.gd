@@ -64,6 +64,8 @@ func _ready() -> void:
 		_base_tint = Color(colour, 0.35)
 		_rig.tint = _base_tint
 		cool = 0.8
+		if is_in_group("boss"):
+			remove_from_group("boss")
 		return
 	add_to_group("boss")
 	grand = true
@@ -97,9 +99,44 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if health <= 0.0 or d.get("decoy", false):
 		return
+	_wear_phase()
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and cam.has_method("watch"):
 		cam.watch(global_position)
+
+## Light wear before the half-health turn. The health bar stays.
+func _wear_phase() -> void:
+	if d.get("decoy", false) or phase != 1:
+		if _rig.has_method("wear_look"):
+			_rig.wear_look(0.0)
+		return
+	var left := clampf(health / maxf(max_health, 1.0), 0.0, 1.0)
+	var worn := 0.0
+	if left < 0.78:
+		worn = clampf((0.78 - left) / 0.28, 0.0, 1.0)
+	_rig.wear_look(worn)
+
+## Holds an open pose for the punish window, then settles.
+func recover(t: float) -> void:
+	_rig.recover = 1.0
+	_rig.charge = 0.0
+	await wait(t)
+	_rig.recover = 0.0
+
+## Steps away from the player while adds appear. Still bosses move for this beat.
+func step_back(t := 0.35) -> void:
+	var away := -toward()
+	if away.length() < 0.05:
+		away = -aim if aim.length() > 0.05 else Vector3.BACK
+	away = away.normalized()
+	var from := global_position
+	var to := Fx.keep(host, global_position, global_position + away * 2.6, radius)
+	var left := t
+	while left > 0.0:
+		left -= await tick
+		var k := clampf(1.0 - left / t, 0.0, 1.0)
+		global_position = from.lerp(to, k)
+		global_position.y = 0.0
 
 func _think(delta: float) -> void:
 	_tend()
@@ -114,7 +151,7 @@ func _think(delta: float) -> void:
 	if id == "undercity-leviathan" and not hidden:
 		for s in _segs:
 			if s.visible and Fx.flat(s.global_position - player.global_position).length() < 1.1 + Fx.bulk(player) and s.global_position.y > 0.5:
-				Fx.hurt(player, 1, s.global_position.direction_to(player.global_position))
+				Fx.hurt(player, 1, s.global_position.direction_to(player.global_position), self)
 	if busy or player.dead:
 		return
 	if _turning:
@@ -166,6 +203,8 @@ func _turn() -> void:
 		Fx.sound(host, "boss-pop", false, -11.0)
 		await wait(0.15)
 	_rig.charge = 0.0
+	_rig.recover = 0.0
+	_rig.wear_look(0.0)
 	_rig.phase(2)
 	thump(0.3)
 	if id == "clinic-chief":
@@ -387,7 +426,7 @@ func a_hammer(_o: Dictionary) -> void:
 			lane(at, w, 13.0, 1.0, 1.05, {"live": 0.5, "churn": 1.0, "glow": 0.8, "look": "quake"})
 		await wind(0.8, false)
 		thump(0.25)
-		await wait(0.7)
+		await recover(0.7)
 
 func a_ladle(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -395,7 +434,7 @@ func a_ladle(_o: Dictionary) -> void:
 		var at: Vector3 = player.global_position + (Vector3.ZERO if i == 0 else Fx.way(i * 1.6) * 3.5)
 		zone(Fx.keep(host, player.global_position, at), aim, {"radius": 1.6, "warn": 1.0, "live": 3.5, "churn": 1.0, "once": false, "glow": 0.85, "drop": "blob", "lob_from": global_position + Vector3.UP * 3.0})
 		await wait(0.2)
-	await wait(0.6)
+	await recover(0.6)
 
 func a_sweep(_o: Dictionary) -> void:
 	zone(global_position, aim, {"radius": 5.0, "warn": 0.9, "live": 0.1, "harmless": true, "follow": self})
@@ -409,7 +448,7 @@ func a_sweep(_o: Dictionary) -> void:
 		move = toward() * 3.0
 	_rig.twirl = 0.0
 	move = Vector3.ZERO
-	await wait(0.6)
+	await recover(0.6)
 
 func a_eruption(_o: Dictionary) -> void:
 	await wind(0.8)
@@ -421,14 +460,14 @@ func a_eruption(_o: Dictionary) -> void:
 	Fx.chunks(host, vent, colour, 16, 8.0, 0.45)
 	Fx.dust(host, global_position, 3.0, 10, Fx.SMOKE, 2.0)
 	await rain(14, 1.5, {"live": 0.6, "churn": 1.0, "glow": 0.8}, 0.14)
-	await wait(0.8)
+	await recover(0.8)
 
 func a_roll(_o: Dictionary) -> void:
 	for i in 2:
 		await charge_at(look(), 18.0, 16.0, 0.75, {"trail": 2.5, "dmg": 1})
 		thump(0.15)
 		await wait(0.3)
-	await wait(0.5)
+	await recover(0.5)
 
 # --- Kingpin ---
 
@@ -438,7 +477,7 @@ func a_signs(_o: Dictionary) -> void:
 		var w := look().rotated(Vector3.UP, (i - 1) * 0.5)
 		shoot(w, {"look": "sign", "radius": 0.8, "speed": 12.0, "back_after": 0.9, "thrower": self, "life": 4.0})
 		await wait(0.35)
-	await wait(1.4)
+	await recover(1.4)
 
 func a_crane(_o: Dictionary) -> void:
 	var way := look()
@@ -479,19 +518,19 @@ func a_crane(_o: Dictionary) -> void:
 			player.slow(0.0)
 			claw.global_position = player.global_position + Vector3.UP * 1.5
 			stretch(cable, top, claw.global_position)
-		Fx.hurt(player, 1, toward())
+		Fx.hurt(player, 1, toward(), self)
 		Fx.blast(host, player.global_position + Vector3.UP, colour, 4.0, 0.3)
 		Fx.spray(host, player.global_position + Vector3.UP, colour, 14, 12.0, toward())
 		throw(toward(), 1000.0)
 		thump(0.15)
 	claw.queue_free()
 	cable.queue_free()
-	await wait(0.6)
+	await recover(0.6)
 
 func a_crates(_o: Dictionary) -> void:
 	await wind(0.5)
 	await rain(9, 1.5, {"drop": "crate", "warn": 1.1}, 0.18, 7.0)
-	await wait(0.8)
+	await recover(0.8)
 
 func a_sign_dash(_o: Dictionary) -> void:
 	_clear_props()
@@ -535,7 +574,7 @@ func a_sign_dash(_o: Dictionary) -> void:
 		Fx.spray(host, p + Vector3.UP * 2.0, Color("30e0ff"), 14, 12.0)
 		ring(8, {"speed": 6.0, "life": 2.0})
 	_clear_props()
-	await wait(0.5)
+	await recover(0.5)
 
 func a_ricochet(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -543,13 +582,14 @@ func a_ricochet(_o: Dictionary) -> void:
 		fan(look(), 5, 1.4, {"speed": 9.0, "bounce": 3, "life": 5.0, "colour": Color("30e0ff") if i % 2 else colour})
 		_rig.kick()
 		await wait(0.5)
-	await wait(0.6)
+	await recover(0.6)
 
 func a_vendors(_o: Dictionary) -> void:
 	await wind(0.6)
 	for s in [-1.0, 1.0]:
 		summon("market-vendor", global_position + aim.rotated(Vector3.UP, s * 1.5) * 3.5)
-	await wait(0.6)
+	await step_back()
+	await recover(0.4)
 
 # --- Mainframe ---
 
@@ -572,14 +612,14 @@ func a_firewall(_o: Dictionary) -> void:
 			if l > 0.5:
 				lane(start + across * seg[0], across, l, 0.9, 1.0, {"live": run / 7.0, "drift": way * 7.0, "beam": 0.8, "colour": fire, "look": "wall", "style": 3})
 		await wait(2.2)
-	await wait(1.0)
+	await recover(1.0)
 
 func a_data(_o: Dictionary) -> void:
 	await wind(0.4)
 	for i in 6:
 		zone(player.global_position, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.3, "warn": 0.8, "live": 0.25, "drop": "pillar", "style": 3})
 		await wait(0.35)
-	await wait(0.6)
+	await recover(0.6)
 
 func a_shield(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -592,13 +632,14 @@ func a_shield(_o: Dictionary) -> void:
 	Fx.shock(host, global_position, colour, 5.0, 0.5)
 	shielded = true
 	Fx.Sfx.cue(host, "shield-up", -5.0, 0.7)
-	await wait(1.0)
+	await step_back()
+	await recover(0.6)
 
 func a_hunt(_o: Dictionary) -> void:
 	for i in 2:
 		await charge_at(look(), dist() + 3.0, 20.0, 0.6)
 		await wait(0.25)
-	await wait(0.5)
+	await recover(0.5)
 
 func a_decoys(_o: Dictionary) -> void:
 	await wind(0.5)
@@ -617,7 +658,8 @@ func a_decoys(_o: Dictionary) -> void:
 	Fx.shock(host, global_position, colour, 3.0, 0.4)
 	for i in [1, 2]:
 		summon("vault-decoy", spots[i])
-	await wait(1.0)
+	await step_back()
+	await recover(0.6)
 
 func a_decoy(_o: Dictionary) -> void:
 	await wind(0.5)
@@ -635,6 +677,7 @@ func a_overload(_o: Dictionary) -> void:
 				if (x + z + n) % 2 == 0 and Fx.inside(host, p, 0.5):
 					zone(p, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.4, "warn": 1.1, "live": 0.4, "churn": 2.0, "owner_foe": self, "style": 3})
 		await wait(1.5)
+	await recover(0.6)
 
 # --- Chief Surgeon ---
 
@@ -652,6 +695,7 @@ func _scrub_in(t: float, c: Color, c2 := Clinic.CYAN, track := true) -> void:
 		if Graphics.full_effects or randf() < 0.5:
 			Fx.gather(host, muzzle(), c, 3.5, 1)
 		left -= await tick
+	await hold_tell()
 	_rig.charge = 0.0
 	_rig.kick()
 	orb.queue_free()
@@ -703,6 +747,7 @@ func a_cross(_o: Dictionary) -> void:
 				b.rotation = Vector3(lerpf(-1.2, 0.0, fly), s[4] + (1.0 - fly) * TAU, 0)
 				b.scale = Vector3.ONE * maxf(minf(k * 4.0, 1.0), 0.01)
 				Fx.lay(s[1], muzzle(), b.global_position, 0.5)
+		await hold_tell()
 		held.queue_free()
 		_rig.charge = 0.0
 		_rig.kick()
@@ -712,7 +757,7 @@ func a_cross(_o: Dictionary) -> void:
 		Clinic.shock(host, c, Clinic.RED, 5.0, 0.45, Clinic.CYAN, 0.06)
 		Fx.jolt(self, 0.1)
 		await wait(0.3)
-	await wait(0.4)
+	await recover(0.4)
 
 func a_syringes(_o: Dictionary) -> void:
 	# Syringes fan out around the surgeon before each volley.
@@ -754,7 +799,7 @@ func a_syringes(_o: Dictionary) -> void:
 			if i < 2:
 				pose.call(clampf(1.0 - left / 0.45, 0.0, 1.0), 7 + (i + 1) % 2)
 	rack.queue_free()
-	await wait(0.4)
+	await recover(0.4)
 
 func a_scan(_o: Dictionary) -> void:
 	var eye := Vector3.UP * 4.0
@@ -792,7 +837,7 @@ func a_scan(_o: Dictionary) -> void:
 	core.queue_free()
 	lens.queue_free()
 	dot.queue_free()
-	await wait(1.3)
+	await recover(1.3)
 
 func a_defib(_o: Dictionary) -> void:
 	zone(global_position, aim, {"radius": 3.0, "warn": 0.8, "live": 0.2, "owner_foe": self, "look": "defib"})
@@ -837,6 +882,7 @@ func a_defib(_o: Dictionary) -> void:
 			place.call(3.5 + (k - 0.3) * 2.0, 1.0, 0.8 * (1.0 - (k - 0.3) / 0.5))
 			zap.call(dt)
 		Fx.gather(host, pads[randi() % 2][0].global_position, Clinic.BLUE, 2.5, 1)
+	await hold_tell()
 	up.kill()
 	_rig.charge = 0.0
 	for i in 3:
@@ -865,7 +911,7 @@ func a_defib(_o: Dictionary) -> void:
 				place.call(lerpf(0.3, 3.0, t), 1.0 - smoothstep(0.4, 1.0, t), 0.0)
 		_rig.charge = 0.0
 	rig.queue_free()
-	await wait(0.4)
+	await recover(0.4)
 
 func a_mend(_o: Dictionary) -> void:
 	_mended += 1
@@ -939,7 +985,7 @@ func a_mend(_o: Dictionary) -> void:
 		Fx.chunks(host, heart, green, 14, 8.0, 0.4)
 		Fx.spray(host, heart, Clinic.GOLD, 24, 13.0)
 		Fx.puff(host, heart, Vector3.UP * 2.0, Fx.SMOKE, 2.0, 0.8)
-		await wait(1.5)
+		await recover(1.5)
 	else:
 		heal(max_health * 0.15)
 		_rig.kick()
@@ -986,7 +1032,7 @@ func a_erupt(_o: Dictionary) -> void:
 		await _rise(at, toward() if dist() > 0.5 else aim)
 		ring(8, {"speed": 5.5, "life": 2.5}, randf())
 		await wait(0.7)
-	await wait(0.8)
+	await recover(0.8)
 
 func _orbit_at(a: float) -> Vector3:
 	var b := arena()
@@ -1015,7 +1061,7 @@ func a_coil(_o: Dictionary) -> void:
 			spit = 0.6 if phase == 2 else 0.8
 			_rig.kick()
 			fan(toward(), 3, 0.4, {"speed": 7.0, "radius": 0.28})
-	await wait(0.5)
+	await recover(0.5)
 
 func a_flood(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -1033,7 +1079,7 @@ func a_flood(_o: Dictionary) -> void:
 			k += 6.5
 		await wait(1.3)
 		thump(0.12)
-		await wait(1.4)
+		await recover(1.4)
 
 func a_suction(_o: Dictionary) -> void:
 	look()
@@ -1046,7 +1092,7 @@ func a_suction(_o: Dictionary) -> void:
 		await wait(0.5)
 		shoot(toward().rotated(Vector3.UP, randf_range(-0.6, 0.6)), {"speed": 6.0, "radius": 0.28})
 	_rig.charge = 0.0
-	await wait(0.5)
+	await recover(0.5)
 
 func a_brood(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -1054,7 +1100,8 @@ func a_brood(_o: Dictionary) -> void:
 		var s: Node3D = _segs[3 + i]
 		summon("undercity-spawn", Fx.keep(host, global_position, s.global_position, 1.5))
 	thump(0.15)
-	await wait(0.8)
+	await step_back()
+	await recover(0.5)
 
 # --- Juggernaut ---
 
@@ -1073,7 +1120,7 @@ func a_ram(_o: Dictionary) -> void:
 		thump(0.35)
 		Fx.impact(host, Vector3(x, 0, _edge + 2.5), colour, 3.5)
 		fan(Vector3.BACK, 7, 2.2, {"speed": 7.0})
-		await wait(0.7)
+		await recover(0.7)
 
 func a_missiles(_o: Dictionary) -> void:
 	await wind(0.5, false)
@@ -1090,6 +1137,7 @@ func a_missiles(_o: Dictionary) -> void:
 			lane(at, way, b.size.x - 1.0, w * 0.8, 1.1, {"harmless": true})
 			_later_missile(at, way, 1.1)
 		await wait(2.0)
+	await recover(0.5)
 
 func _later_missile(at: Vector3, way: Vector3, t: float) -> void:
 	await wait(t)
@@ -1103,7 +1151,7 @@ func a_cargo(_o: Dictionary) -> void:
 		var p := Vector3(clampf(player.global_position.x + (i - 1) * 7.0, -_span, _span), 0, randf_range(-1.5, 3.0))
 		lane(p - Vector3(0, 0, 1.5), Vector3.BACK, 3.0, 1.8, 1.0, {"drop": "container"})
 		_land_cargo(p, i)
-	await wait(1.3)
+	await recover(1.3)
 
 func _land_cargo(p: Vector3, which: int = 1) -> void:
 	await wait(1.0)
@@ -1136,7 +1184,7 @@ func a_deck(_o: Dictionary) -> void:
 			way = Vector3.LEFT if global_position.x > 0 else Vector3.RIGHT
 		await charge_at(way, 40.0, 22.0, 0.9, {"dmg": 1})
 		thump(0.25)
-		await wait(0.4)
+		await recover(0.4)
 
 func a_stomp(_o: Dictionary) -> void:
 	for i in 3:
@@ -1145,7 +1193,7 @@ func a_stomp(_o: Dictionary) -> void:
 		Fx.impact(host, global_position, colour, 3.0)
 		wave(global_position, 14.0, 9.0, {"thick": 0.8, "gaps": 5.0})
 		await wait(0.3)
-	await wait(0.5)
+	await recover(0.5)
 
 func a_steam(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -1164,7 +1212,7 @@ func a_steam(_o: Dictionary) -> void:
 	await wait(1.2)
 	for i in 3:
 		fan(look(), 5, 1.0, {"speed": 7.0})
-		await wait(0.8)
+		await recover(0.8)
 
 # --- The House ---
 
@@ -1201,7 +1249,7 @@ func a_double(_o: Dictionary) -> void:
 	var p := await _spin(2)
 	call("g_" + p[1])
 	await call("g_" + p[0])
-	await wait(0.6)
+	await recover(0.6)
 
 func g_cards() -> void:
 	for i in 4:
@@ -1229,7 +1277,7 @@ func a_jackpot(_o: Dictionary) -> void:
 	Fx.chunks(host, global_position + Vector3.UP * 3.0, Color("ffc840"), 30, 10.0, 0.4)
 	Fx.spray(host, global_position + Vector3.UP * 3.0, Color("ffc840"), 30, 14.0)
 	await rain(24, 1.2, {"drop": "coin", "colour": Color("ffc840"), "warn": 0.9}, 0.1, 8.0)
-	await wait(0.6)
+	await recover(0.6)
 
 func a_bets(_o: Dictionary) -> void:
 	await wind(0.5)
@@ -1243,14 +1291,14 @@ func a_bets(_o: Dictionary) -> void:
 						zone(p, Vector3.BACK, {"shape": Zone.SQUARE, "radius": 1.5, "warn": 1.0, "live": 0.3, "colour": Color("ff3040") if n % 2 == 0 else Color("ffc840"), "owner_foe": self})
 		await wait(1.0)
 		thump(0.1)
-	await wait(0.4)
+	await recover(0.4)
 
 # --- Overseer ---
 
 func a_orbital(_o: Dictionary) -> void:
 	await wind(0.6)
 	await rain(8, 2.0, {"drop": "pillar", "warn": 1.1, "live": 0.5}, 0.25, 7.0)
-	await wait(0.8)
+	await recover(0.8)
 
 func a_legs(_o: Dictionary) -> void:
 	for i in 2:
@@ -1266,7 +1314,7 @@ func a_legs(_o: Dictionary) -> void:
 		await wait(0.5)
 	Fx.impact(host, global_position, colour, 3.0)
 	wave(global_position, 10.0, 8.0, {"gaps": 4.0})
-	await wait(0.4)
+	await recover(0.4)
 
 func a_homing(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -1274,7 +1322,7 @@ func a_homing(_o: Dictionary) -> void:
 		var w := look().rotated(Vector3.UP, (1.4 if i % 2 else -1.4) + randf_range(-0.3, 0.3))
 		shoot(w, {"look": "missile", "speed": 6.5, "home": 2.0, "home_for": 2.5, "life": 4.5, "radius": 0.25})
 		await wait(0.25)
-	await wait(0.8)
+	await recover(0.8)
 
 func a_flip(_o: Dictionary) -> void:
 	var violet := Color(0.7, 0.4, 1.0)
@@ -1288,6 +1336,7 @@ func a_flip(_o: Dictionary) -> void:
 		for k in 3:
 			ring(14, {"speed": 5.0, "colour": violet, "life": 3.5}, k * 0.22)
 			await wait(0.65)
+	await recover(0.5)
 
 func a_cross_laser(_o: Dictionary) -> void:
 	await glide(mid().lerp(global_position, 0.4), 0.6)
@@ -1301,7 +1350,7 @@ func a_cross_laser(_o: Dictionary) -> void:
 	Fx.shock(host, global_position, colour, 8.0, 0.5)
 	await wait(4.0)
 	_rig.whirl = 1.0
-	await wait(0.4)
+	await recover(0.4)
 
 func a_mines(_o: Dictionary) -> void:
 	await wind(0.5)
@@ -1309,7 +1358,7 @@ func a_mines(_o: Dictionary) -> void:
 		var p := Fx.keep(host, player.global_position, player.global_position + Fx.way(i * 2.4) * (2.0 + i * 0.6), 1.0)
 		zone(p, aim, {"radius": 1.6, "warn": 2.0 + i * 0.15, "live": 0.25})
 		zone(p, aim, {"radius": 0.5, "warn": 0.8, "live": 1.2 + i * 0.15, "harmless": true, "drop": "mine", "lob_from": global_position + Vector3.UP * 3.0})
-	await wait(1.5)
+	await recover(1.5)
 
 # --- Shogun ---
 
@@ -1326,7 +1375,7 @@ func a_combo(_o: Dictionary) -> void:
 			thump(0.2)
 			Fx.dust(host, global_position + aim * 3.0, 2.5, 8, Fx.DUST, 1.4)
 		await wait(0.2)
-	await wait(0.7)
+	await recover(0.7)
 
 func _iaido_line() -> Array:
 	var way := look()
@@ -1341,7 +1390,7 @@ func a_iaido(_o: Dictionary) -> void:
 	_rig.tint = _base_tint
 	await glide(s[0] + s[1] * s[2], 0.12)
 	thump(0.15)
-	await wait(0.8)
+	await recover(0.8)
 
 func a_echo(_o: Dictionary) -> void:
 	var lines: Array = []
@@ -1371,7 +1420,7 @@ func a_echo(_o: Dictionary) -> void:
 			tw.tween_interval(0.2)
 			tw.tween_callback(func(): Fx.rise(host, g.global_position, Color("40d0ff"), 1.5, 10, 5.0))
 			tw.tween_callback(g.queue_free)
-	await wait(0.5)
+	await recover(0.5)
 
 func a_stance(_o: Dictionary) -> void:
 	look()
@@ -1398,7 +1447,7 @@ func a_stance(_o: Dictionary) -> void:
 		await wait(0.5)
 		_rig.kick()
 		await glide(global_position + way * l, 0.1)
-	await wait(0.7)
+	await recover(0.7)
 
 func a_crescent(_o: Dictionary) -> void:
 	for i in 3:
@@ -1407,7 +1456,7 @@ func a_crescent(_o: Dictionary) -> void:
 		Fx.slash(host, global_position, look(), colour, 4.0, 1.1)
 		fan(look(), n, 0.9, {"look": "wave", "wide": 1.8, "speed": 11.0, "pierce": true, "life": 2.5})
 		await wait(0.2)
-	await wait(0.4)
+	await recover(0.4)
 
 func a_leap(_o: Dictionary) -> void:
 	await wind(0.4)
@@ -1421,7 +1470,7 @@ func a_leap(_o: Dictionary) -> void:
 	_rig.kick()
 	thump(0.35)
 	wave(to, 13.0, 9.0, {"gaps": 4.0})
-	await wait(0.8)
+	await recover(0.8)
 
 # --- Line Heap ---
 
@@ -1433,7 +1482,7 @@ func a_rivets(_o: Dictionary) -> void:
 	await wait(0.45)
 	sfx("servo", -10.0, 0.2)
 	fan(look(), n - 2, 0.7, {"look": "rivet", "radius": 0.32, "speed": 15.0, "life": 2.2})
-	await wait(0.7)
+	await recover(0.7)
 
 func a_press(_o: Dictionary) -> void:
 	for n in (2 if phase == 2 else 1):
@@ -1446,7 +1495,7 @@ func a_press(_o: Dictionary) -> void:
 		thump(0.22)
 		Fx.shock(host, at, colour, 3.2, 0.35)
 		await wait(0.45)
-	await wait(0.35)
+	await recover(0.35)
 
 func a_weld(_o: Dictionary) -> void:
 	var way := look()
@@ -1456,7 +1505,7 @@ func a_weld(_o: Dictionary) -> void:
 	Fx.sound(host, "beam", false, -9.0, 0.15)
 	lane(global_position, aim, 12.0, 1.1, 0.0, {"live": 0.55, "glow": 0.85, "look": "beam"})
 	Fx.cut(host, global_position + Vector3.UP * 2.0, global_position + aim * 12.0 + Vector3.UP * 0.4, colour, 1.4)
-	await wait(0.7)
+	await recover(0.7)
 
 func a_chorus(_o: Dictionary) -> void:
 	await wind(0.6)
@@ -1465,7 +1514,7 @@ func a_chorus(_o: Dictionary) -> void:
 		sfx("foe-rivet", -8.0, 0.15)
 		ring(10, {"look": "rivet", "radius": 0.32, "speed": 9.0 + i, "life": 2.6}, i * 0.3)
 		await wait(0.35)
-	await wait(0.5)
+	await recover(0.5)
 
 func a_grab(_o: Dictionary) -> void:
 	var way := look()
@@ -1501,12 +1550,12 @@ func a_grab(_o: Dictionary) -> void:
 			player.slow(0.0)
 			claw.global_position = player.global_position + Vector3.UP * 1.4
 			stretch(cable, top, claw.global_position)
-		Fx.hurt(player, 1, toward())
+		Fx.hurt(player, 1, toward(), self)
 		throw(toward(), 900.0)
 		thump(0.15)
 	claw.queue_free()
 	cable.queue_free()
-	await wait(0.55)
+	await recover(0.55)
 
 func a_heap_stomp(_o: Dictionary) -> void:
 	zone(global_position, aim, {"radius": 5.2, "warn": 0.8, "live": 0.15, "harmless": true, "follow": self})
@@ -1515,4 +1564,4 @@ func a_heap_stomp(_o: Dictionary) -> void:
 	thump(0.3)
 	wave(global_position, 11.0, 8.0, {"gaps": 3.0})
 	Fx.shock(host, global_position, colour, 5.5, 0.4)
-	await wait(0.7)
+	await recover(0.7)

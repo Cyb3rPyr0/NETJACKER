@@ -4,11 +4,14 @@ extends RefCounted
 
 const Batch := preload("res://scripts/render/env/env_batch.gd")
 const DoorMark := preload("res://scripts/render/env/env_door_mark.gd")
+const DoorGlow := preload("res://scripts/render/env/env_door_glow.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
-## Assembly-plant walls and floor, used by the plant and the workshop side rooms.
-static func _factory_shell(biome: String) -> bool:
+## Assembly-plant kit for fight rooms, the workshop, and side wings. Special rooms use the later-floor shell instead.
+static func _factory_shell(biome: String, theme: String = "fight") -> bool:
+	if biome == "plant" and theme in EnvShapes.SPECIAL:
+		return false
 	return biome == "plant" or biome in ["armoury", "archive"]
 
 static func rectangle(width: float, depth: float) -> PackedVector2Array:
@@ -30,7 +33,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvPanels.use_biome(biome)
 	EnvPanels.Later.arena = EnvPanels.Later.look(biome).get("arena_walls", "") if theme == "boss" and EnvPanels.Later.has(biome) else ""
 	EnvInterior.biome = biome
+	EnvInterior.theme = theme
 	EnvDoors.biome = biome
+	EnvPanels.Later.Path.clear()
 	EnvPanels.set_lamps((EnvPanels.Later.HOMES[biome].LAMP if theme == "lounge" and EnvLights.own_home(biome) else EnvLights.colours(theme))[0])
 	var walls: PackedVector2Array = EnvEdge.outer(outline)
 	var ways: Array = []
@@ -74,7 +79,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var ground: Dictionary = EnvFloor.build(parent, outline, doors, seed_value, theme, spots, biome)
 		blocked = ground.holes
 		floor_lamps = ground.lamps.duplicate()
-		if _factory_shell(biome):
+		if _factory_shell(biome, theme):
 			# The plant, and the rooms off the workshop, keep the tutorial factory walls and floor.
 			var Plant := preload("res://scripts/render/env/plant_kit.gd")
 			Plant.floor(parent.get_node("EnvFloor"), outline, seed_value)
@@ -90,7 +95,6 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	Tiles.Vault.clear()
 	if biome == "vault":
 		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss", "challenge"])
-	EnvPanels.Later.Path.clear()
 	if EnvPanels.Later.has(biome):
 		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
@@ -99,7 +103,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	# Textured floors follow the furniture, so they are laid after it.
 	if Tiles.has(biome) and parent.has_node("EnvFloor"):
 		Tiles.build(parent.get_node("EnvFloor"), biome, theme, outline, doors, middle, floor_lamps, EnvBiome.fittings, seed_value)
-	if not _factory_shell(biome) and EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
+	if not _factory_shell(biome, theme) and EnvPanels.Later.has(biome) and parent.has_node("EnvFloor"):
 		EnvPanels.Later.floor_build(parent.get_node("EnvFloor"), biome, theme, outline, EnvBiome.fittings, seed_value)
 		if EnvPanels.Later.arena != "":
 			preload("res://scripts/render/env/env_ride.gd").build(parent, doors)
@@ -107,7 +111,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	for drain in EnvFloor.drains:
 		outer_ways.append({"position": drain.at + drain.out * EnvEdge.DEPTH, "culvert": true})
 	lamps.append_array(EnvOuter.build(parent, walls, outer_ways, biome, seed_value))
-	lamps.append_array(EnvYard.build(parent, outline, ways, biome, seed_value))
+	lamps.append_array(EnvYard.build(parent, outline, ways, biome, seed_value, theme))
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):
@@ -165,9 +169,10 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		frame.material_override = paint
 		parent.add_child(frame)
 	panel.name = "EnvDoor%d" % index
+	panel.set_meta("keep", true)
 	if kind == "malware":
 		panel.material_override = EnvPanels.door_material(paint)
-	elif _factory_shell(EnvDoors.biome):
+	elif _factory_shell(EnvDoors.biome, EnvInterior.theme):
 		var Plant := preload("res://scripts/render/env/plant_kit.gd")
 		panel.mesh = Plant.door_leaf()
 		panel.material_override = Plant.door_paint()
@@ -193,9 +198,18 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	body.position = closed
 	parent.add_child(body)
 	var made := {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
-	if kind == "" and DoorMark.wanted(EnvDoors.biome):
+	if kind == "" and DoorMark.wanted(EnvDoors.biome, EnvInterior.theme):
 		var mark := DoorMark.build(EnvDoors.biome, dir.y > 0, place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5))
 		mark.name = "EnvDoorMark%d" % index
 		parent.add_child(mark)
 		made["mark"] = mark
+	var plain: bool = kind == "" and not _factory_shell(EnvDoors.biome, EnvInterior.theme)
+	if plain:
+		made["plain"] = true
+		var rim: MeshInstance3D = DoorGlow.build_rim(EnvDoors.biome)
+		rim.name = "EnvDoorRim"
+		rim.position = Vector3(0.0, 0.0, 0.14)
+		rim.set_meta("keep", true)
+		panel.add_child(rim)
+		made["rim"] = rim
 	return made
