@@ -12,6 +12,7 @@ uniform vec4 lamp : source_color = vec4(0.984, 0.635, 0.11, 1.0);
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 const int LAMP = 7;
+const int INK = 5;
 
 varying flat int paint;
 varying vec3 world_at;
@@ -25,6 +26,7 @@ void vertex() {
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
 #include "res://scripts/render/pbr_maps.gdshaderinc"
+#include "res://scripts/render/mat_proc.gdshaderinc"
 
 void fragment() {
 	if (in_hatch(world_at)) {
@@ -40,6 +42,7 @@ void fragment() {
 	EMISSION = tone * (paint == LAMP ? vec3(lamp_flicker) : self_light * mood(world_at));
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	mp_room(world_at, pbr_n, paint == LAMP || paint == INK, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
 	vec3 pbr_mapped;
 	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), paint == LAMP, 0, false, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
 	if (dot(pbr_mapped, pbr_mapped) > 0.0) {

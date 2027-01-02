@@ -46,6 +46,7 @@ float guide_gap(vec2 p) {
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
 #include "res://scripts/render/pbr_maps.gdshaderinc"
+#include "res://scripts/render/mat_proc.gdshaderinc"
 
 void fragment() {
 	if (in_hatch(vec3(ground.x, 0.0, ground.y))) {
@@ -72,6 +73,7 @@ void fragment() {
 	}
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0, 1.0, 0.0)));
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	mp_floor(vec3(ground.x, 0.0, ground.y), pbr_n, COLOR.g > 0.5, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
 	vec3 pbr_mapped;
 	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), COLOR.g > 0.5, 0, true, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
 	if (dot(pbr_mapped, pbr_mapped) > 0.0) {

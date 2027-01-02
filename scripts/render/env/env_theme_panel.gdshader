@@ -42,6 +42,7 @@ float noise(vec2 p) {
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
 #include "res://scripts/render/pbr_maps.gdshaderinc"
+#include "res://scripts/render/mat_proc.gdshaderinc"
 
 void fragment() {
 	if (world_at.y > ceiling) {
@@ -182,6 +183,7 @@ void fragment() {
 	}
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	mp_room(world_at, pbr_n, slot == 28 || slot == 29 || slot == rush || (slot >= 12 && slot <= 16), ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
 	vec3 pbr_mapped;
 	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), slot == 28 || slot == 29 || slot == rush || (slot >= 12 && slot <= 16), 0, false, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
 	if (dot(pbr_mapped, pbr_mapped) > 0.0) {
