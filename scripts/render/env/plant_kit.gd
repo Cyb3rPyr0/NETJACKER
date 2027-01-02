@@ -606,7 +606,7 @@ static func paint_scrap_robots(parent: Node3D) -> void:
 	if parent == null:
 		return
 	refresh_scrap_paint()
-	for host_name in ["EnvPlant", "EnvInterior"]:
+	for host_name in ["EnvPlant", "EnvInterior", "EnvWalls"]:
 		var host := parent.get_node_or_null(host_name)
 		if host == null:
 			continue
@@ -721,8 +721,9 @@ static func _show_wreck(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float, 
 	drawn.position = at
 	drawn.rotation.y = yaw
 	drawn.layers = Kit.Toon.DRAW_LAYER
-	drawn.material_override = wreck_paint()
 	root.add_child(drawn)
+	# Override hides the ink line. Wear the same body paint, shine and outline as the player.
+	wear_player_textures(drawn)
 	_mark_damage(root, mesh, at, yaw)
 
 static func _wreck_on(root: Node3D, missing: Array, pose: String, seed_value: int, y: float) -> void:
@@ -932,7 +933,8 @@ static func _is_floor_wreck(node: Node) -> bool:
 		return true
 	if not node_name.begins_with("@"):
 		return false
-	if (child as MeshInstance3D).material_override != wreck_paint():
+	var worn: Material = (child as MeshInstance3D).material_override
+	if worn != wreck_paint() and worn != _player_scrap_paint and (child as MeshInstance3D).get_surface_override_material(0) != _player_scrap_paint:
 		return false
 	var box: AABB = (child as MeshInstance3D).mesh.get_aabb()
 	return box.size.y > 0.7 and box.size.y < 1.85 and box.size.x < 1.45

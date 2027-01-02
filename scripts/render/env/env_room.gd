@@ -124,7 +124,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		_space_tutorial_scrap(parent, blocked)
 		_stand_tutorial_crate(parent, blocked)
 		tutorial_clear_press = false
-	if parent.get_node_or_null("EnvPlant") != null:
+	if parent.get_node_or_null("EnvPlant") != null or parent.get_node_or_null("EnvWalls") != null:
+		preload("res://scripts/render/env/plant_kit.gd").paint_scrap_robots(parent)
 		_paint_scrap_later(parent)
 	EnvLights.bake(parent)
 	Batch.merge(parent)
