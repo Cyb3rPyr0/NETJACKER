@@ -74,11 +74,11 @@ void mp_floor(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emiss
 	albedo *= 1.0 - blot * 0.13;
 	float grit = mp_noise(uv * 3.4 + tile * 8.0);
 	albedo *= 1.0 - smoothstep(0.72, 0.92, grit) * 0.05;
-	float wear = mp_seam(uv, 2.0, 0.12) * (0.4 + tile * 0.6);
-	albedo = mix(albedo, min(albedo * 1.08 + vec3(0.012), vec3(1.0)), wear * 0.18);
+	float edge_wear = mp_seam(uv, 2.0, 0.12) * (0.4 + tile * 0.6);
+	albedo = mix(albedo, min(albedo * 1.08 + vec3(0.012), vec3(1.0)), edge_wear * 0.18);
 	mp_tint(albedo, emission, was);
 	normal = mp_bump(normal, seam * 0.55 + blot * 0.2 + grit * 0.08, 0.55);
-	roughness = mix(roughness, clamp(0.78 + blot * 0.08 - wear * 0.06, 0.45, 0.95), 0.55);
+	roughness = mix(roughness, clamp(0.78 + blot * 0.08 - edge_wear * 0.06, 0.45, 0.95), 0.55);
 	metallic = mix(metallic, 0.12 + tile * 0.08, 0.35);
 }
 

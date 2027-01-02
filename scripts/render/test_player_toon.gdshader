@@ -21,14 +21,17 @@ uniform float hit_flash = 0.0;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
+varying vec3 local_at;
 
 void vertex() {
 	slot = int(UV.x);
+	local_at = VERTEX;
 	// hatch_hook
 }
 
 #include "res://scripts/render/env/env_lamps.gdshaderinc"
 #include "res://scripts/render/pbr_maps.gdshaderinc"
+#include "res://scripts/render/mat_proc.gdshaderinc"
 
 void fragment() {
 	float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
@@ -59,6 +62,7 @@ void fragment() {
 		lit_part = shine[slot] < 0.0 || shine[slot] > 1.0;
 	}
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	mp_plate(local_at, pbr_n, length(fwidth(pbr_n)), lit_part, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
 	vec3 pbr_mapped;
 	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), lit_part, 0, false, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
 	if (dot(pbr_mapped, pbr_mapped) > 0.0) {
