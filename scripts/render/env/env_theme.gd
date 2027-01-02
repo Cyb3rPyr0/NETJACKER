@@ -74,14 +74,6 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 		for i in range(0, index.size(), 3):
 			var slot := int(uv[index[i]].x)
 			var a: Vector3 = points[index[i]]
-			if part.begins_with("frame-"):
-				var low := true
-				for j in 3:
-					if points[index[i + j]].y > 0.5:
-						low = false
-						break
-				if low:
-					continue
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
 			var glows := slot == LAMP or (slot >= 12 and slot <= 16)
 			if slot != INK and not glows and slot != rush:

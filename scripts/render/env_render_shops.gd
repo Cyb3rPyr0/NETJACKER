@@ -52,11 +52,34 @@ func _ready() -> void:
 	await _capture_env("%s/clinic-fight-guides.png" % MEDIA, "clinic", "fight", 91)
 	await _capture_factory_wrecks("%s/factory-wrecks.png" % MEDIA)
 	await _capture_factory_portal("%s/factory-tutorial-portal.png" % MEDIA)
+	await _capture_door_close("%s/door-close-market-shop.png" % MEDIA, "market", "shop", 95)
+	await _capture_door_close("%s/door-close-forge-fight.png" % MEDIA, "forge", "fight", 71)
 	get_tree().quit()
 
 ## Matches gameplay: Forge and plant keep theme fight; every other floor uses its biome id.
 func _fight_theme(biome: String) -> String:
 	return "fight" if biome == "forge" or biome == "plant" else biome
+
+## Tight framing on the north doorway for threshold and frame checks.
+func _capture_door_close(path: String, biome: String, theme: String, seed_value: int) -> void:
+	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
+	var outline := EnvShapes.outline(shape, biome)
+	var door: Dictionary = _doors(outline, theme)[0]
+	var focus := Vector3(door.position.x, 1.2, door.position.y)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.world_3d = World3D.new()
+	add_child(vp)
+	var world := Node3D.new()
+	vp.add_child(world)
+	_place_gameplay_cam(world, focus, Vector3(0.0, 5.5, 6.8))
+	_add_light(world)
+	EnvRoom.build(world, outline, _doors(outline, theme), seed_value, theme, biome)
+	await _frames(24)
+	if await _write(vp, path):
+		print("saved ", path)
+	vp.queue_free()
 
 func _capture_env(path: String, biome: String, theme: String, seed_value: int) -> void:
 	var shape := theme if theme in EnvShapes.SPECIAL else "fight"

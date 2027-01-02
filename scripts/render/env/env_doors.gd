@@ -85,9 +85,8 @@ static func frame(kind: String) -> ArrayMesh:
 	var width: float = 1.16 + post * 2.0
 	parts.append([Vector3(0.0, 2.32, 0.12), Vector3(width + 0.08, 0.24, 0.30), "gun"])
 	parts.append([Vector3(0.0, 2.45, 0.12), Vector3(width - 0.2, 0.04, 0.09), "orange"])
-	# Floor threshold strip. Special rooms skip it so nothing reads as a walkway spoke.
-	if kind not in EnvShapes.SPECIAL:
-		parts.append([Vector3(0.0, 0.012, 0.62), Vector3(1.10, 0.03, 0.10), "orange"])
+	# Lies on the floor in front, where it shows from every side of the room.
+	parts.append([Vector3(0.0, 0.012, 0.62), Vector3(1.10, 0.03, 0.10), "orange"])
 	if biome == "undercity":
 		parts.append([Vector3(0.0, 2.62, 0.16), Vector3(0.7, 0.12, 0.12), "metal"])
 	elif biome == "clinic":
@@ -111,6 +110,7 @@ static func frame(kind: String) -> ArrayMesh:
 			# One mark for each wave.
 			for i in 3:
 				parts.append([Vector3((i - 1) * 0.42, 2.32, 0.29), Vector3(0.2, 0.2, 0.05), "orange", _roll(45.0)])
+				parts.append([Vector3((i - 1) * 0.4, 0.014, 0.95), Vector3(0.26, 0.03, 0.26), "orange", 45.0])
 		"cache":
 			parts.append([Vector3(0.0, 2.32, 0.30), Vector3(0.34, 0.20, 0.10), "gunlight"])
 			_keyhole(parts, Vector3(0.0, 2.33, 0.36), 0.5)
