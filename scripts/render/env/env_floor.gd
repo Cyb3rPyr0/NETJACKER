@@ -64,6 +64,8 @@ static var tube_cells: Array[Vector2] = []
 ## Flooring kept for the crushers of the room just built, and where each crusher stands on it.
 static var pad := Rect2()
 static var crushers: Array[Vector2] = []
+## Door-to-middle tile bands read as spokes and are off; clinic guides use env_tiles instead.
+static var DOOR_WALK := false
 ## Cells across that flooring.
 const PAD_WIDE := 3
 
@@ -131,7 +133,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 				if biome in ["clinic", "vault"]:
 					continue
 				_cut_tile(root, _place(at, rng.randi_range(0, 3), step), at, outline)
-			elif theme not in EnvShapes.SPECIAL and on_path(at, doors, spots.middle):
+			elif DOOR_WALK and theme not in EnvShapes.SPECIAL and on_path(at, doors, spots.middle):
 				_lay(places, PATH_TILE, _place(at, rng.randi_range(0, 3), step))
 				walk[Vector2i(x, y)] = true
 			else:

@@ -114,9 +114,21 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 	var walk: Dictionary = l.walk
 	Path.clear()
 	if theme == biome:
-		Path.plan(outline, doors, middle, walk, seed_value)
-	elif theme in ["shop", "item", "malware", "challenge", "cache", "boss"]:
+		pass # Combat and clinic fight keep the atlas floor; clinic guides live in env_tiles, not Path.
+	elif theme in EnvShapes.SPECIAL:
 		pass # No door spokes, hub medallion, or plaza walkway overlay on special rooms.
+
+static func _quiet_walk(paint: ShaderMaterial, look: Dictionary) -> void:
+	var quiet := PackedVector4Array()
+	quiet.resize(Path.MOST)
+	paint.set_shader_parameter("runs", quiet)
+	paint.set_shader_parameter("run_count", 0)
+	paint.set_shader_parameter("half_width", float(look.walk.get("half", 1.2)))
+	paint.set_shader_parameter("hub", Vector4.ZERO)
+	paint.set_shader_parameter("plaza", Vector4.ZERO)
+	paint.set_shader_parameter("chase", 0.0)
+	paint.set_shader_parameter("lane", 0.0)
+	paint.set_shader_parameter("scroll", Vector2.ZERO)
 
 static func floor_build(root: Node3D, biome: String, theme: String, outline: PackedVector2Array, fittings: Array, seed_value: int) -> void:
 	var l := look(biome)
@@ -187,23 +199,8 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 			made += 1
 	var base: Array = l.get("rooms", {}).get(theme, l.base)
 	var paint := _floor_paint(biome).duplicate() as ShaderMaterial
-	if theme != biome:
-		Path.clear()
-		if theme in EnvShapes.SPECIAL:
-			var quiet := PackedVector4Array()
-			quiet.resize(Path.MOST)
-			paint.set_shader_parameter("runs", quiet)
-			paint.set_shader_parameter("run_count", 0)
-			paint.set_shader_parameter("half_width", float(l.walk.get("half", 1.2)))
-			paint.set_shader_parameter("hub", Vector4.ZERO)
-			paint.set_shader_parameter("plaza", Vector4.ZERO)
-			paint.set_shader_parameter("chase", 0.0)
-			paint.set_shader_parameter("lane", 0.0)
-			paint.set_shader_parameter("scroll", Vector2.ZERO)
-		else:
-			Path.paint(paint, l.walk)
-	else:
-		Path.paint(paint, l.walk)
+	Path.clear()
+	_quiet_walk(paint, l)
 	var chunks: Dictionary = {}
 	var spin: bool = l.get("spin", false)
 	for cell in cells:

@@ -104,7 +104,7 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 		for cell in cells:
 			if absf(cells[cell].x) < 7.0 and cells[cell].y > -1.0 and cells[cell].y < 4.0:
 				laid[cell] = [4, 0, true]
-	elif not special or theme == "boss":
+	elif EnvFloor.DOOR_WALK and (not special or theme == "boss"):
 		for cell in cells:
 			if EnvFloor.on_path(cells[cell], doors, middle):
 				laid[cell] = [WALK[biome], 0]

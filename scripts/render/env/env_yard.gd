@@ -47,7 +47,6 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, bio
 	_look = LOOKS[_biome]
 	_mode = str(_look.mode)
 	_doors = doors
-	var special: bool = theme in EnvShapes.SPECIAL
 	_rng.seed = seed_value + 91
 	var root := Node3D.new()
 	root.name = "EnvYard"
@@ -61,7 +60,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, bio
 	_rim(box)
 	var lamps: Array[Dictionary] = []
 	for i in walls.size():
-		_wall_run(walls[i], walls[(i + 1) % walls.size()], walls, doors, lamps, special)
+		_wall_run(walls[i], walls[(i + 1) % walls.size()], walls, doors, lamps)
 		_corner_post(walls, i)
 	_distant(box, lamps)
 	var drawn := MeshInstance3D.new()
@@ -165,7 +164,7 @@ static func _rim(box: Rect2) -> void:
 	_box(Vector3(a.x + s.x * 0.5, DECK + h + 0.02, a.y + s.y - t * 0.5), Vector3(s.x - 0.4, 0.04, 0.06), str(_look.glow))
 
 
-static func _wall_run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, lamps: Array[Dictionary], special: bool) -> void:
+static func _wall_run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors: Array, lamps: Array[Dictionary]) -> void:
 	var length: float = a.distance_to(b)
 	if length < 0.4:
 		return
@@ -176,12 +175,6 @@ static func _wall_run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors
 	var yaw: float = atan2(dir.x, dir.y)
 	var gaps: Array = EnvWalls.gaps_on(a, b, doors)
 	var lip: float = EnvPanels.TILE * 0.5
-	var seg := 0.0
-	if not special:
-		for gap in gaps:
-			_service_strip(a, dir, outward, seg, float(gap.at) - lip, yaw)
-			seg = float(gap.at) + lip
-		_service_strip(a, dir, outward, seg, length, yaw)
 	var cursor := 0.8
 	while cursor < length - 0.8:
 		var at: Vector2 = a + dir * cursor + outward * 1.35
@@ -192,8 +185,6 @@ static func _wall_run(a: Vector2, b: Vector2, outline: PackedVector2Array, doors
 		if not south and int(cursor) % 6 == 0:
 			lamps.append({"at": Vector3(at.x, 1.6, at.y), "kind": EnvLights.FLOOR})
 		cursor += 2.4 if south else 2.0
-	if not special:
-		_pipe_run(a, dir, outward, south, length, gaps, yaw)
 
 
 ## Pipe or rail outside the wall, broken at doors like the service strips.

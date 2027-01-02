@@ -11,7 +11,21 @@ const MEDIA := "/cursor/stores/bc-7d6790d9-6d59-428c-b898-9b59c55e08ef/media"
 const CAM_OFFSET := Vector3(0.0, 14.0, 12.0)
 const CAM_FOV := 40.0
 
-## One special room per run floor (shop matches the Forge reference shot).
+## One fight and one shop per run floor.
+const FLOOR_FIGHTS: Array = [
+	["forge", 71],
+	["undercity", 72],
+	["clinic", 91],
+	["vault", 74],
+	["casino", 75],
+	["transit", 76],
+	["station", 78],
+	["dojo", 79],
+	["market", 80],
+	["plant", 82],
+]
+
+## Shop on each floor (Forge reference layout).
 const FLOOR_SHOPS: Array = [
 	["forge", 77],
 	["undercity", 81],
@@ -26,6 +40,10 @@ const FLOOR_SHOPS: Array = [
 ]
 
 func _ready() -> void:
+	for row in FLOOR_FIGHTS:
+		var biome: String = row[0]
+		var seed_value: int = row[1]
+		await _capture_env("%s/%s-fight.png" % [MEDIA, biome], biome, _fight_theme(biome), seed_value)
 	for row in FLOOR_SHOPS:
 		var biome: String = row[0]
 		var seed_value: int = row[1]
@@ -35,6 +53,10 @@ func _ready() -> void:
 	await _capture_factory_wrecks("%s/factory-wrecks.png" % MEDIA)
 	await _capture_factory_portal("%s/factory-tutorial-portal.png" % MEDIA)
 	get_tree().quit()
+
+## Matches gameplay: Forge and plant keep theme fight; every other floor uses its biome id.
+func _fight_theme(biome: String) -> String:
+	return "fight" if biome == "forge" or biome == "plant" else biome
 
 func _capture_env(path: String, biome: String, theme: String, seed_value: int) -> void:
 	var shape := theme if theme in EnvShapes.SPECIAL else "fight"

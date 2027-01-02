@@ -9,6 +9,14 @@ const SOLID_HEIGHT := 0.58
 ## Lifts corner blocks a hair, so their tops never flicker against a run they overlap.
 const CORNER_LIFT := 0.004
 
+## Raised strips at plain doors read as lit spokes on the floor.
+static func _wants_door_sill() -> bool:
+	if EnvInterior.theme in EnvShapes.SPECIAL or EnvInterior.theme == "fight":
+		return false
+	if EnvPanels.Later.has(EnvPanels.biome) and EnvInterior.theme == EnvPanels.biome:
+		return false
+	return true
+
 static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, drains: Array = []) -> void:
 	var openings: Array = doors.duplicate()
 	for drain in drains:
@@ -28,7 +36,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, dra
 			var half: float = EnvPanels.TILE * 0.5
 			_run(places, a, dir, inward, cursor, float(gap.at) - half)
 			# A culvert carries its own water through this gap.
-			if not gap.culvert and EnvInterior.theme not in ["shop", "item", "boss", "cache", "challenge", "malware"]:
+			if not gap.culvert and _wants_door_sill():
 				_put(places, EnvPanels.edge_mesh("door"), a + dir * float(gap.at), inward, 1.0)
 			cursor = float(gap.at) + half
 		_run(places, a, dir, inward, cursor, end)
