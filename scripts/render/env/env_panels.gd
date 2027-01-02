@@ -4,6 +4,7 @@ extends RefCounted
 ## Each model becomes one surface so a whole room of panels stays cheap to draw.
 
 const SHADER: Shader = preload("res://scripts/render/env/env_panel.gdshader")
+const WALL_SHADER: Shader = preload("res://scripts/render/env/env_wall_panel.gdshader")
 const UNDERCITY: Shader = preload("res://scripts/render/env/env_undercity.gdshader")
 const STONE: Texture2D = preload("res://assets/textures/undercity-slab.webp")
 const PANEL_TEX: Texture2D = preload("res://assets/textures/undercity-panel.webp")
@@ -80,6 +81,8 @@ static func floor_material() -> ShaderMaterial:
 		return material()
 	if _calm == null:
 		_calm = material().duplicate() as ShaderMaterial
+		# Floors keep receiving shadows. The wall paint does not.
+		_calm.shader = SHADER
 		var tones: PackedColorArray = (_calm.get_shader_parameter("tones") as PackedColorArray).duplicate()
 		var mid: Color = tones[4 + 2].lerp(tones[2], 0.5)
 		for i in tones.size():
@@ -102,7 +105,7 @@ static func material() -> ShaderMaterial:
 			for tone in row:
 				tones.append(Color(str(tone)))
 		_paint = ShaderMaterial.new()
-		_paint.shader = UNDERCITY if biome == "undercity" else SHADER
+		_paint.shader = UNDERCITY if biome == "undercity" else (WALL_SHADER if biome == "forge" else SHADER)
 		_paint.set_shader_parameter("tones", tones)
 		if biome == "undercity":
 			_paint.set_shader_parameter("stone", STONE)

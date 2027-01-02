@@ -6,6 +6,7 @@ const ROOTS: Array[String] = ["EnvFloor", "EnvEdge", "EnvWalls", "EnvShell", "En
 const KIT: Shader = preload("res://scripts/render/test_kit.gdshader")
 const SHADERS: Array[Shader] = [
 	preload("res://scripts/render/env/env_panel.gdshader"),
+	preload("res://scripts/render/env/env_wall_panel.gdshader"),
 	preload("res://scripts/render/env/env_theme_panel.gdshader"),
 	preload("res://scripts/render/env/env_undercity.gdshader"),
 	preload("res://scripts/render/env/env_tiles.gdshader"),
@@ -272,21 +273,34 @@ static func _source(mesh: Mesh, paint: ShaderMaterial) -> Dictionary:
 	return src
 
 ## Wall panels are thin slabs. A column grid on them throws jagged and rectangular shadows on the wall face.
+## Door panels carry a deep backing, so their bounds are thicker than the wall itself.
 static func _wall_slab_box(box: AABB) -> bool:
+	if box.size.y < 2.0:
+		return false
+	if _door_wall_box(box):
+		return true
 	var thin := minf(box.size.x, box.size.z)
 	var wide := maxf(box.size.x, box.size.z)
-	if box.size.y < 2.0 or thin > 0.45:
+	if thin > 0.45:
 		return false
 	return wide > 0.7 or (box.size.x < 0.45 and box.size.z < 0.45)
 
-## One box, pulled back from the inner face so the wall does not shadow itself.
+static func _door_wall_box(box: AABB) -> bool:
+	return box.size.x > 0.7 and box.size.z > 0.45 and box.position.z < -0.2
+
+## One box kept inside the shell, behind the room face, so the wall does not shadow itself.
+## Raised trim sticks past that face. A caster that follows the trim throws vertical and horizontal bands.
 static func _wall_slab(box: AABB) -> PackedVector3Array:
 	var a := box.position
 	var b := box.end
-	if box.size.z <= box.size.x:
-		b.z -= minf(0.06, box.size.z * 0.35)
+	if _door_wall_box(box):
+		a.z = -0.08
+		b.z = 0.08
+	# Shell face sits about 0.08 out. Stay behind it so neighbouring panels do not stripe the face.
+	if _door_wall_box(box) or box.size.z <= box.size.x:
+		b.z = minf(b.z, a.z + 0.10)
 	else:
-		b.x -= minf(0.06, box.size.x * 0.35)
+		b.x = minf(b.x, a.x + 0.10)
 	var q: Array[Vector3] = [Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z),
 		Vector3(a.x, b.y, a.z), Vector3(b.x, b.y, a.z), Vector3(b.x, b.y, b.z), Vector3(a.x, b.y, b.z)]
 	var out := PackedVector3Array()
