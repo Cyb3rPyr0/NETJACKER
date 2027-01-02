@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "drum_mag"
 display_name = "Drum Buffer"
-description = "Magazine holds three more rounds. Walk slower."
+description = "Magazine holds three more rounds."
 magazine_delta = 3
-speed_multiplier = 0.9

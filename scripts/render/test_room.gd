@@ -719,7 +719,10 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 			_blocked.append(hole)
 	if not _visited.has(_cell):
 		Run.stats.add("visited")
+	var fresh_room: bool = not _visited.has(_cell)
 	_visited[_cell] = true
+	if _player != null and _player.has_method("enter_part_room"):
+		_player.call("enter_part_room", fresh_room)
 	var kind: String = _kind_for(_cell)
 	_locked = not _cleared.has(_cell) and _room_has_fight()
 	_slam_wait = SLAM_WAIT if _locked else 0.0
@@ -1038,9 +1041,16 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	var drops: Array = ENEMY_DROPS.roll(Run.rng)
 	for drop in drops:
 		_spawn_pickup(enemy.global_position, _drop_kind(drop), int(drop.get("amount", 1)))
-	var salvage := float((_player.get("parts") as Dictionary).get("salvage", 0.0))
+	var worn: Dictionary = _player.get("parts") as Dictionary
+	var salvage := float(worn.get("salvage", 0.0))
 	if salvage > 0.0 and Run.rng.randf() < salvage:
 		_spawn_pickup(enemy.global_position + Vector3(-0.3, 0, 0.3), "scrap", 1)
+	if float(worn.get("coin", 0.0)) > 0.0 and Run.rng.randf() < float(worn.coin):
+		_spawn_pickup(enemy.global_position + Vector3(0.3, 0, 0.3), "scrap", 1)
+	if float(worn.get("dunce", 0.0)) > 0.0 and Run.rng.randf() < float(worn.dunce):
+		_spawn_pickup(enemy.global_position + Vector3(-0.3, 0, -0.3), "scrap", 1)
+	if float(worn.get("chef", 0.0)) > 0.0 and Run.rng.randf() < float(worn.chef):
+		_spawn_pickup(enemy.global_position + Vector3(0.2, 0, -0.2), "health", 1)
 	if enemy.get("elite") == true:
 		Run.stats.add("elites")
 		_spawn_pickup(enemy.global_position + Vector3(0.4, 0, 0), "scrap", 3)
@@ -1343,9 +1353,13 @@ func _on_room_cleared() -> void:
 		Sfx.later(self, 0.7, "bonus", -8.0)
 		Run.stats.add("clean")
 	var roll: Dictionary = REWARDS.roll(Run.rng)
+	if (_player.get("parts") as Dictionary).has("lucky") and str(roll.get("kind", "nothing")) == "nothing" and Run.rng.randf() < 0.45:
+		roll = {"kind": "scrap" if Run.rng.randf() < 0.6 else "health", "amount": 1}
 	var drop_kind: String = str(roll.get("kind", "nothing"))
 	if drop_kind == "scrap" or drop_kind == "health":
 		_spawn_pickup(_middle, drop_kind, int(roll.get("amount", 1)))
+	if (_player.get("parts") as Dictionary).has("lunch") and Run.rng.randf() < float((_player.get("parts") as Dictionary).lunch):
+		_spawn_pickup(_middle + Vector3(0.7, 0, -0.4), "health", 1)
 	if Run.rng.randf() < 0.08:
 		_spawn_pickup(_middle + Vector3(-0.8, 0, 0), "container", 1)
 	_maybe_cache_key()
@@ -1750,7 +1764,7 @@ func barrel_blast(at: Vector3, radius: float) -> void:
 		var offset := Vector2(body.global_position.x, body.global_position.z) - origin
 		if offset.length() <= radius + float(body.get_meta("reach", 0.0)):
 			body.call("take_damage", BLAST_ENEMY_DAMAGE, offset.normalized(), 160.0)
-	if _player != null and _flat_distance(at) <= radius + FoeFx.bulk(_player):
+	if _player != null and _flat_distance(at) <= radius + FoeFx.bulk(_player) and not (_player.get("parts") as Dictionary).has("weld_mask"):
 		_player.call("take_damage", BLAST_PLAYER_DAMAGE, Vector2.ZERO)
 	for node in get_tree().get_nodes_in_group("breakable"):
 		var prop := node as Node3D
@@ -1845,17 +1859,18 @@ func _sink_stand(stand: Dictionary) -> void:
 	_stands.erase(stand)
 
 
-func spawn_break_drop(at: Vector3, always_scrap: bool) -> void:
+func spawn_break_drop(at: Vector3, always_scrap: bool, barrel: bool = false) -> void:
 	if _lesson >= 0:
 		always_scrap = true
+	var worn: Dictionary = _player.get("parts") as Dictionary if _player != null else {}
 	if always_scrap:
 		_spawn_pickup(at, "scrap", Run.rng.randi_range(2, 4))
-		return
-	if Run.rng.randf() >= minf(1.0, FULL_LOOT_PROPS / maxf(1.0, _props.size())):
-		return
-	var drops: Array = BREAK_DROPS.roll(Run.rng)
-	for drop in drops:
-		_spawn_pickup(at, _drop_kind(drop), int(drop.get("amount", 1)))
+	elif Run.rng.randf() < minf(1.0, FULL_LOOT_PROPS / maxf(1.0, _props.size())):
+		var drops: Array = BREAK_DROPS.roll(Run.rng)
+		for drop in drops:
+			_spawn_pickup(at, _drop_kind(drop), int(drop.get("amount", 1)))
+	if worn.has("scrap_break") or (barrel and worn.has("barrel_scrap")):
+		_spawn_pickup(at + Vector3(0.25, 0, 0.15), "scrap", 1)
 
 func _spawn_item_room(saved: Dictionary, centre: Vector3 = Vector3.ZERO) -> void:
 	var choices: Array = saved.get("choices", [])

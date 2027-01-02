@@ -192,6 +192,9 @@ func bullets(aim: Vector2) -> void:
 	var room: Node = _player.get_parent()
 	var barrel: Vector3 = _player.call("aim_weapon", aim) as Vector3
 	var start: Vector3 = _clear_start(barrel)
+	var extra: float = float((_player.get("parts") as Dictionary).get("long", 0.0))
+	if extra > 0.0:
+		start += Vector3(aim.x, 0.0, aim.y).normalized() * extra
 	var lift: float = barrel.y - start.y
 	var to_aim: Vector3 = _to_aim_point(barrel, lift, aim)
 	var line: Vector3 = to_aim.normalized()
@@ -199,6 +202,8 @@ func bullets(aim: Vector2) -> void:
 	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25
 	var spread: float = deg_to_rad(float(weapon.get("spread_degrees")) + float(weapon.get("auto_spread_degrees")) * _loose) * float(_player.get("spread_mult"))
+	if bool(_player.get("invulnerable")) and (_player.get("parts") as Dictionary).has("gyro"):
+		spread = 0.0
 	_loose = minf(_loose + 1.0 / SPREAD_SHOTS, 1.0)
 	var pellets: int = maxi(int(weapon.get("pellets")), 1)
 	for i in pellets:
@@ -213,8 +218,8 @@ func bullets(aim: Vector2) -> void:
 			shot.set("bolt_size", clampf(0.78 + 0.2 * float(weapon.get("damage")), 0.8, 1.2))
 		shot.set("direction", line.rotated(Vector3.UP, randf_range(-0.5, 0.5) * spread))
 		shot.set("speed", float(weapon.get("bullet_speed")))
-		shot.set("max_range", float(weapon.get("bullet_range")))
-		shot.set("damage", float(weapon.get("damage")) * damage_mult)
+		shot.set("max_range", float(weapon.get("bullet_range")) * float((_player.get("parts") as Dictionary).get("range", 1.0)))
+		shot.set("damage", float(weapon.get("damage")) * damage_mult * float(_player.get("_antenna_damage")))
 		shot.set("homing", bool(_player.get("homing_shots")) or _weapon_id() == "smart_smg")
 		shot.set("pierce", 1 if bool(_player.get("pierce_shots")) or _weapon_id() in ["nail_gun", "gauss_pistol"] else 0)
 		shot.set("knockback", float(weapon.get("knockback")))
@@ -256,13 +261,13 @@ func _clear_start(barrel: Vector3) -> Vector3:
 	return (hit["position"] as Vector3).move_toward(chest, 0.05)
 
 func _swing(aim: Vector2) -> void:
-	var reach: float = Scale.metres(float(weapon.get("bullet_range")))
-	var damage_mult: float = float(_player.get("gun_damage_mult")) * float(_player.get("melee_mult"))
+	var reach: float = Scale.metres(float(weapon.get("bullet_range"))) * float((_player.get("parts") as Dictionary).get("melee_reach", 1.0))
+	var damage_mult: float = float(_player.get("gun_damage_mult")) * float(_player.get("melee_mult")) * float(_player.get("_antenna_damage"))
 	var interval_mult: float = float(_player.get("fire_interval_mult"))
 	if int(_player.get("health")) <= 2:
 		damage_mult *= 1.25
 	var damage: float = float(weapon.get("damage")) * damage_mult
-	var knockback: float = float(weapon.get("knockback"))
+	var knockback: float = float(weapon.get("knockback")) * float((_player.get("parts") as Dictionary).get("melee_knock", 1.0))
 	for node in get_tree().get_nodes_in_group("enemy"):
 		_swing_hit(node, aim, reach, damage, knockback)
 	for node in get_tree().get_nodes_in_group("breakable"):
@@ -290,8 +295,11 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
+	if (_player.get("parts") as Dictionary).has("jack"):
+		body.call("take_damage", damage, aim, knockback * 0.4)
 	if body.is_in_group("enemy"):
 		HitFeel.struck(_player.get_parent(), body, _player, Vector3(aim.x, 0.0, aim.y), damage, true)
+		load("res://scripts/render/robot/part_rules.gd").melee_burn(_player, body)
 	if _weapon_id() == "frying_pan" and body.is_in_group("enemy"):
 		var st: Node = load("res://scripts/render/weapons/arsenal_kit.gd").status(body)
 		if st != null:
@@ -317,7 +325,10 @@ func _start_reload() -> void:
 		return
 	_reloading = true
 	_reload_target = _reload_fill()
-	_reload_left = float(weapon.get("reload_time")) * float((_player.get("parts") as Dictionary).get("reload", 1.0))
+	var reload_mult: float = float((_player.get("parts") as Dictionary).get("reload", 1.0))
+	if (_player.get("parts") as Dictionary).has("ribbon") and (_player.get("velocity") as Vector2).length() > 20.0:
+		reload_mult *= float((_player.get("parts") as Dictionary).ribbon)
+	_reload_left = float(weapon.get("reload_time")) * reload_mult
 	_reload_time = maxf(_reload_left, 0.01)
 	var id := _weapon_id()
 	var out := "reload-heavy-out" if id in HEAVY else "reload-out"

@@ -139,6 +139,10 @@ func _ready() -> void:
 		add_child(l)
 		preload("res://scripts/render/env/env_lamp_map.gd").live(l)
 	cool = randf_range(0.8, 1.8)
+	if player != null:
+		var worn: Variant = player.get("parts")
+		if worn is Dictionary and (worn as Dictionary).has("slip"):
+			cool += 1.1
 	_side = 1.0 if randf() < 0.5 else -1.0
 	if id == "vault-turret":
 		_rig.open = 0.0

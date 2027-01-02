@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "propeller_beanie"
+display_name = "Propeller Beanie"
+description = "Move 8% faster."
+part_slot = "hat"
+speed_multiplier = 1.08

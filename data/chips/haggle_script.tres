@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "haggle_script"
 display_name = "Haggle Script"
-description = "Shop prices are lower. Walk slower."
-speed_multiplier = 0.94
+description = "Shop prices are lower."
 shop_discount = 0.18

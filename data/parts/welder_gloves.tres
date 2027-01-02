@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "welder_gloves"
+display_name = "Welder Gloves"
+description = "Melee sets enemies burning for a moment."
+part_slot = "hands"

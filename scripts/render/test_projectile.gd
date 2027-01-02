@@ -199,7 +199,13 @@ func _on_body_entered(body: Node) -> void:
 			if Kit.hit(body, damage, direction, knockback):
 				load("res://scripts/render/weapons/streamers.gd").burst(get_parent(), at)
 		else:
-			body.call("take_damage", damage, push, knockback)
+			var owner_player: Node = get_tree().get_first_node_in_group("player")
+			var dealt: float = damage
+			if owner_player != null:
+				dealt = load("res://scripts/render/robot/part_rules.gd").shot_damage(owner_player, body, damage)
+			body.call("take_damage", dealt, push, knockback)
+			if owner_player != null:
+				load("res://scripts/render/robot/part_rules.gd").after_shot(owner_player, body)
 		if body.is_in_group("enemy") or body.is_in_group("player"):
 			HitFeel.struck(get_parent(), body, get_tree().get_first_node_in_group("player"), direction, damage, false)
 	_burst(body)

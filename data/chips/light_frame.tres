@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "light_frame"
 display_name = "Light Process"
-description = "Move faster. Guns hit softer."
+description = "Move faster."
 speed_multiplier = 1.12
-gun_damage_multiplier = 0.9

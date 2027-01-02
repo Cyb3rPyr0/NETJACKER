@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "reverse_joints"
+display_name = "Reverse Joints"
+description = "After a dodge, you move faster for a moment."
+part_slot = "legs"

@@ -82,9 +82,9 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _knockback: float =
 		"secret":
 			_tell(room, "spawn_secret_loot", [at])
 		"oil-barrel", "toxic-barrel":
-			pass
+			_tell(room, "spawn_break_drop", [at, false, true])
 		_:
-			_tell(room, "spawn_break_drop", [at, kind == "boxes-c"])
+			_tell(room, "spawn_break_drop", [at, kind == "boxes-c", "barrel" in kind])
 	queue_free()
 
 func _tell(room: Node, method: String, args: Array) -> void:

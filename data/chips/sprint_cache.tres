@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "sprint_cache"
 display_name = "Sprint Cache"
-description = "Walk faster. Magazine holds one less."
+description = "Walk faster."
 speed_multiplier = 1.14
-magazine_delta = -1

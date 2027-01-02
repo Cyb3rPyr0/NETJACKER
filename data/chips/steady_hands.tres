@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "steady_hands"
 display_name = "Steady Clock"
-description = "Guns fire a little faster. Walk a little slower."
+description = "Guns fire a little faster."
 fire_interval_multiplier = 0.92
-speed_multiplier = 0.94

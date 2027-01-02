@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "grip_tape"
 display_name = "Grip Driver"
-description = "Guns fire faster. Dodge refreshes slower."
+description = "Guns fire faster."
 fire_interval_multiplier = 0.88
-dodge_refresh_multiplier = 1.18
