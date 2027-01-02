@@ -20,7 +20,7 @@ const OPTIONS: Dictionary = {
 	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
 	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
 	"zoom": ["CAMERA", [75, 85, 100, 115, 130], ["FAR", "WIDE", "NORMAL", "CLOSE", "NEAR"]],
-	"pbr": ["PBR LOOK", [0, 100], ["0", "100"]],
+	"pbr": ["PBR LOOK", [0, 100], ["OFF", "ON"]],
 }
 ## Browser builds use the Compatibility renderer, so they start lighter than the local game.
 const WEB: Dictionary = {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": true, "effects": 1, "debris": true}
@@ -50,8 +50,6 @@ static var live: RefCounted
 var mobile := false
 var web := false
 var values: Dictionary = {}
-## Session mute. ] turns this off and on. The slider value stays put.
-var pbr_live := true
 var _world: Node
 ## Whether switching upscaling on lowered the render scale.
 var _lowered := false
@@ -124,24 +122,16 @@ func step(key: String, by: int) -> void:
 		_lowered = _lowered and key != "scale"
 
 func shown(key: String) -> String:
-	if key == "pbr":
-		return "OFF" if int(values.pbr) <= 0 else str(int(values.pbr))
 	return OPTIONS[key][2][OPTIONS[key][1].find(values[key])]
 
 func pbr_level() -> int:
-	if not pbr_live:
-		return 0
-	return clampi(int(values.get("pbr", 0)), 0, PBR_MAX)
-
-func set_pbr_slider(level: int) -> void:
-	values.pbr = clampi(level, 0, PBR_MAX)
-	pbr_live = true
+	return PBR_MAX if int(values.get("pbr", 0)) > 0 else 0
 
 func _pbr_from_saved(v: Variant) -> int:
 	if typeof(v) == TYPE_BOOL:
 		return PBR_MAX if bool(v) else 0
 	if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
-		return clampi(int(v), 0, PBR_MAX)
+		return PBR_MAX if float(v) > 0.0 else 0
 	return 0
 
 ## The scene holding the world's environment and key light.

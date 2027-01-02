@@ -19,7 +19,7 @@ const HINTS: Dictionary = {
 	"shadows": "Shadows cast by the main light.",
 	"lights": "Light thrown by lamps in the walls and floor.",
 	"glow": "Soft bloom around bright things.",
-	"pbr": "0 keeps the current look. 100 is full PBR. ] turns this amount off and on.",
+	"pbr": "Turns the PBR look on or off.",
 	"effects": "Bubbles, embers, dust and the light from enemy shots.",
 	"debris": "Pieces of smashed props stay on the floor.",
 	"brightness": "How bright the world is drawn.",
@@ -34,8 +34,6 @@ const HINTS: Dictionary = {
 var _settings: Node
 var _gfx: Graphics
 var _rows: Dictionary = {}
-var _pbr_slider: HSlider
-var _pbr_value: Label
 var _hint: Label
 
 func _ready() -> void:
@@ -91,8 +89,6 @@ func _button(text: String, callback: Callable, mark: String = "sides") -> Button
 	return button
 
 func _row(key: String) -> Control:
-	if key == "pbr":
-		return _pbr_row()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
 	var name_label := Art.label(NAMES[key] if NAMES.has(key) else Graphics.OPTIONS[key][0], 18, Art.PALE, true)
@@ -119,39 +115,6 @@ func _row(key: String) -> Control:
 	row.add_child(value)
 	row.add_child(_arrow(">", key, 1))
 	return row
-
-func _pbr_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var name_label := Art.label(Graphics.OPTIONS.pbr[0], 18, Art.PALE, true)
-	name_label.custom_minimum_size.x = 250
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(name_label)
-	Art.ruled(row)
-	_pbr_slider = HSlider.new()
-	_pbr_slider.min_value = 0.0
-	_pbr_slider.max_value = float(Graphics.PBR_MAX)
-	_pbr_slider.step = 1.0
-	_pbr_slider.custom_minimum_size = Vector2(220, 34)
-	_pbr_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Art.slider(_pbr_slider)
-	_pbr_slider.focus_entered.connect(func() -> void:
-		_hint.text = HINTS.pbr
-		name_label.add_theme_color_override("font_color", Art.PINK))
-	_pbr_slider.focus_exited.connect(func() -> void: name_label.add_theme_color_override("font_color", Art.PALE))
-	_pbr_slider.value_changed.connect(_on_pbr_slider)
-	row.add_child(_pbr_slider)
-	_pbr_value = Art.label("OFF", 20, Art.CYAN, true)
-	_pbr_value.custom_minimum_size.x = 56
-	_pbr_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_pbr_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_pbr_value)
-	return row
-
-func _on_pbr_slider(value: float) -> void:
-	_gfx.set_pbr_slider(int(round(value)))
-	_settings.call("graphics_changed")
-	_refresh()
 
 func _arrow(text: String, key: String, by: int) -> Button:
 	var arrow := Button.new()
@@ -195,14 +158,10 @@ func _step(key: String, by: int) -> void:
 
 func _reset() -> void:
 	_gfx.values = _gfx.defaults()
-	_gfx.pbr_live = true
 	_settings.call("graphics_changed")
 	_refresh()
 
 func _refresh() -> void:
-	if _pbr_slider != null:
-		_pbr_slider.set_value_no_signal(float(_gfx.values.pbr))
-		_pbr_value.text = _gfx.shown("pbr")
 	for key: String in _rows:
 		var text: String
 		match key:

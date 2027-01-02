@@ -43,7 +43,6 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	_toggle_pbr_if_asked(event)
 	if _web_audio_started or not OS.has_feature("web"):
 		return
 	var pressed := false
@@ -58,18 +57,6 @@ func _input(event: InputEvent) -> void:
 		pressed = (event as InputEventJoypadButton).pressed
 	if pressed:
 		_start_web_audio()
-
-
-## ] mutes PBR or restores the slider amount. The slider value itself stays put.
-func _toggle_pbr_if_asked(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
-		return
-	if key.physical_keycode != KEY_BRACKETRIGHT and key.keycode != KEY_BRACKETRIGHT:
-		return
-	graphics.pbr_live = not graphics.pbr_live
-	apply_graphics()
-	get_viewport().set_input_as_handled()
 
 
 ## Re-applies buses after the browser unlocks audio, and starts menu music if it is waiting.
