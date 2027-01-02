@@ -74,6 +74,14 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 		for i in range(0, index.size(), 3):
 			var slot := int(uv[index[i]].x)
 			var a: Vector3 = points[index[i]]
+			if part.begins_with("frame-"):
+				var low := true
+				for j in 3:
+					if points[index[i + j]].y > 0.5:
+						low = false
+						break
+				if low:
+					continue
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
 			var glows := slot == LAMP or (slot >= 12 and slot <= 16)
 			if slot != INK and not glows and slot != rush:
@@ -181,10 +189,19 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 	var paint := _floor_paint(biome).duplicate() as ShaderMaterial
 	if theme != biome:
 		Path.clear()
-		var walk_quiet: Dictionary = l.walk.duplicate()
-		walk_quiet["chase"] = 0.0
-		Path.paint(paint, walk_quiet)
-		paint.set_shader_parameter("run_count", 0)
+		if theme in EnvShapes.SPECIAL:
+			var quiet := PackedVector4Array()
+			quiet.resize(Path.MOST)
+			paint.set_shader_parameter("runs", quiet)
+			paint.set_shader_parameter("run_count", 0)
+			paint.set_shader_parameter("half_width", float(l.walk.get("half", 1.2)))
+			paint.set_shader_parameter("hub", Vector4.ZERO)
+			paint.set_shader_parameter("plaza", Vector4.ZERO)
+			paint.set_shader_parameter("chase", 0.0)
+			paint.set_shader_parameter("lane", 0.0)
+			paint.set_shader_parameter("scroll", Vector2.ZERO)
+		else:
+			Path.paint(paint, l.walk)
 	else:
 		Path.paint(paint, l.walk)
 	var chunks: Dictionary = {}

@@ -122,8 +122,11 @@ void fragment() {
 		w = mix(w, medal, 1.0 - smoothstep(-soft, soft, hub_d));
 	}
 	float cover = 1.0 - smoothstep(-soft, soft, all_d);
+	if (run_count == 0) {
+		cover = 0.0;
+	}
 	// A soft shadow just outside the walkway.
-	tone *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.12, all_d));
+	tone *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.12, all_d)) * step(0.5, float(run_count));
 	tone = mix(tone, w.rgb, cover);
 	float wg = max(0.97 - w.a, 0.0);
 	if (chase > 0.0) {

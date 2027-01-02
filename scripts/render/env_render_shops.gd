@@ -8,6 +8,8 @@ const Factory := preload("res://scripts/render/cutscene/factory.gd")
 const PortalScript := preload("res://scripts/render/test_portal.gd")
 
 const MEDIA := "/cursor/stores/bc-7d6790d9-6d59-428c-b898-9b59c55e08ef/media"
+const CAM_OFFSET := Vector3(0.0, 14.0, 12.0)
+const CAM_FOV := 40.0
 
 ## One special room per run floor (shop matches the Forge reference shot).
 const FLOOR_SHOPS: Array = [
@@ -30,38 +32,35 @@ func _ready() -> void:
 		var name := "forge-shop" if biome == "forge" else "%s-shop" % biome
 		await _capture_env("%s/%s.png" % [MEDIA, name], biome, "shop", seed_value)
 	await _capture_env("%s/clinic-fight-guides.png" % MEDIA, "clinic", "fight", 91)
-	await _capture_factory("%s/factory-wrecks.png" % MEDIA, false)
-	await _capture_factory("%s/factory-tutorial-portal.png" % MEDIA, true)
+	await _capture_factory_wrecks("%s/factory-wrecks.png" % MEDIA)
+	await _capture_factory_portal("%s/factory-tutorial-portal.png" % MEDIA)
 	get_tree().quit()
 
 func _capture_env(path: String, biome: String, theme: String, seed_value: int) -> void:
-	var vp := _viewport()
-	var world: Node3D = vp.get_child(0)
 	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
 	var outline := EnvShapes.outline(shape, biome)
-	EnvRoom.build(world, outline, _doors(outline), seed_value, theme, biome)
-	await _frames(24)
-	if await _write(vp, path):
-		print("saved ", path)
-	vp.queue_free()
-
-func _capture_factory(path: String, exit: bool) -> void:
-	var vp := _viewport(Vector3(Factory.LINE.x - 1.5, 28, Factory.LINE.z + 9.0))
+	var focus := Vector3(EnvShapes.middle(outline).x, 0.0, EnvShapes.middle(outline).y)
+	var vp := _viewport(focus)
 	var world: Node3D = vp.get_child(0)
-	Factory.build(world, exit)
-	if exit:
-		var portal := PortalScript.new()
-		portal.name = "ExitPortal"
-		portal.setup(true)
-		world.add_child(portal)
-		portal.position = Factory.LINE + Vector3(0, 0, -3.0)
-		portal.call("label", "WORKSHOP", "FINISH TUTORIAL", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])
+	EnvRoom.build(world, outline, _doors(outline, theme), seed_value, theme, biome)
 	await _frames(24)
 	if await _write(vp, path):
 		print("saved ", path)
 	vp.queue_free()
 
-func _viewport(look_at := Vector3.ZERO) -> SubViewport:
+func _capture_factory_wrecks(path: String) -> void:
+	var focus := Factory.LINE + Vector3(Factory.REST.x, 0.0, Factory.REST.z)
+	var vp := _viewport(focus)
+	var world: Node3D = vp.get_child(0)
+	Factory.build(world, false)
+	await _frames(24)
+	if await _write(vp, path):
+		print("saved ", path)
+	vp.queue_free()
+
+func _capture_factory_portal(path: String) -> void:
+	Factory._built.clear()
+	var built: Dictionary
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -69,13 +68,43 @@ func _viewport(look_at := Vector3.ZERO) -> SubViewport:
 	add_child(vp)
 	var world := Node3D.new()
 	vp.add_child(world)
+	built = Factory.build(world, true)
+	var mid := Vector3(built.middle.x, 0.0, built.middle.y)
+	var portal_at := _lesson_portal_at(built.blocked, mid)
+	var cam_focus := portal_at + Vector3.BACK * 1.6 + Vector3(0.0, 1.6, 0.0)
+	_place_gameplay_cam(world, cam_focus, Vector3(0.0, 12.4, 13.4))
+	var portal: Node3D = PortalScript.new()
+	portal.setup(true)
+	world.add_child(portal)
+	portal.position = portal_at
+	portal.call("label", "WORKSHOP", "FINISH TUTORIAL", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])
+	_add_light(world)
+	await _frames(24)
+	if await _write(vp, path):
+		print("saved ", path)
+	vp.queue_free()
+
+func _viewport(focus: Vector3) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.world_3d = World3D.new()
+	add_child(vp)
+	var world := Node3D.new()
+	vp.add_child(world)
+	_place_gameplay_cam(world, focus)
+	_add_light(world)
+	return vp
+
+func _place_gameplay_cam(world: Node3D, focus: Vector3, offset: Vector3 = CAM_OFFSET) -> void:
 	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 22.0
-	cam.position = Vector3(look_at.x, 26, look_at.z) if look_at != Vector3.ZERO else Vector3(0, 26, 0)
-	cam.rotation.x = -PI / 2
+	cam.fov = CAM_FOV
+	cam.position = focus + offset
+	cam.look_at_from_position(cam.position, focus + Vector3(0.0, 1.15, 0.0), Vector3.UP)
 	cam.current = true
 	world.add_child(cam)
+
+func _add_light(world: Node3D) -> void:
 	var env := WorldEnvironment.new()
 	var bg := Environment.new()
 	bg.background_mode = Environment.BG_COLOR
@@ -86,7 +115,32 @@ func _viewport(look_at := Vector3.ZERO) -> SubViewport:
 	sun.rotation.x = -0.7
 	sun.light_energy = 1.2
 	world.add_child(sun)
-	return vp
+
+func _lesson_portal_at(blocked: Array, middle: Vector3) -> Vector3:
+	for away in [Vector3(0.0, 0.0, -3.0), Vector3(0.0, 0.0, 3.5)]:
+		var at := _lesson_floor(middle + away)
+		if _drop_fits(blocked, at, 1.4):
+			return at
+	return _lesson_floor(middle + Vector3(0.0, 0.0, -3.0))
+
+func _lesson_floor(at: Vector3) -> Vector3:
+	at.x = clampf(at.x, -10.5, 10.5)
+	at.z = clampf(at.z, -6.5, 7.0)
+	if at.x < -7.0 and at.z < -2.2:
+		at.z = -2.2
+	elif at.x < -6.8 and at.z > 3.2:
+		at.z = 3.2
+	elif at.x > 6.8 and at.z < -2.8:
+		at.z = -2.8
+	return at
+
+func _drop_fits(blocked: Array, at: Vector3, gap: float) -> bool:
+	for hole in blocked:
+		var dx: float = at.x - hole.at.x
+		var dz: float = at.z - hole.at.z
+		if dx * dx + dz * dz < pow(float(hole.radius) + gap, 2):
+			return false
+	return true
 
 func _frames(n: int) -> void:
 	for i in n:
@@ -108,7 +162,8 @@ func _write(vp: SubViewport, path: String) -> bool:
 		return false
 	return true
 
-func _doors(outline: PackedVector2Array) -> Array:
+func _doors(outline: PackedVector2Array, theme: String = "fight") -> Array:
+	var kind := theme if theme in EnvShapes.SPECIAL else ""
 	var b := Rect2(outline[0], Vector2.ZERO)
 	for p in outline:
 		b = b.expand(p)
@@ -117,8 +172,8 @@ func _doors(outline: PackedVector2Array) -> Array:
 	var hw := b.size.x * 0.5 - 0.8
 	var hh := b.size.y * 0.5 - 0.8
 	return [
-		{"position": Vector2(cx, cz - hh), "dir": Vector2i(0, -1)},
-		{"position": Vector2(cx - hw, cz), "dir": Vector2i(-1, 0)},
-		{"position": Vector2(cx + hw, cz), "dir": Vector2i(1, 0)},
-		{"position": Vector2(cx, cz + hh), "dir": Vector2i(0, 1)},
+		{"position": Vector2(cx, cz - hh), "dir": Vector2i(0, -1), "kind": kind},
+		{"position": Vector2(cx - hw, cz), "dir": Vector2i(-1, 0), "kind": kind},
+		{"position": Vector2(cx + hw, cz), "dir": Vector2i(1, 0), "kind": kind},
+		{"position": Vector2(cx, cz + hh), "dir": Vector2i(0, 1), "kind": kind},
 	]

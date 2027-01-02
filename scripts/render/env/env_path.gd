@@ -15,8 +15,10 @@ static var plaza := Rect2()
 
 static func clear() -> void:
 	runs = []
+	hub = Vector2.ZERO
 	hub_size = 0.0
 	plaza = Rect2()
+	half = 0.0
 
 static func active() -> bool:
 	return not runs.is_empty() or hub_size > 0.0
