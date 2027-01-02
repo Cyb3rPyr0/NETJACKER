@@ -9,10 +9,13 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const SPOT := Vector2(0.50, 0.80)
 const SPOT_SIZE := 1.12
 const VIEW := Vector2(520, 620)
-## With a run to show beside it, the robot stays on the horizontal centre and close to the camera.
-const ASIDE := Vector2(0.50, 0.82)
+## With a run to show beside it, the robot sits close to the camera. X is filled in _menu_spot().
+const ASIDE := Vector2(0.0, 0.82)
 const ASIDE_SIZE := 1.0
 const Records := preload("res://scripts/autoload/run_records.gd")
+const LastRun := preload("res://scripts/render/hud/last_run.gd")
+## Match test_main_menu MENU_COL_RIGHT.
+const MENU_COL_RIGHT := 600.0
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
 const Props := preload("res://scripts/render/test_prop_models.gd")
@@ -181,12 +184,20 @@ func dress(record: Dictionary) -> void:
 			_body.animate(0.05, Vector2.ZERO, false)
 	_place()
 
+func _menu_spot() -> Vector2:
+	var w := size.x
+	if w < 2.0:
+		return spot_at
+	var right := w if spot_at != ASIDE else w - (LastRun.WIDE + 52.0)
+	return Vector2((MENU_COL_RIGHT + right) * 0.5 / w, spot_at.y)
+
 func _place() -> void:
 	if _hero != null:
 		var k := size.y / 720.0 * _scale
 		_hero.size = VIEW * k
+		var anchor := _menu_spot()
 		# The feet sit about 90% down the view.
-		_hero.position = size * spot_at - Vector2(_hero.size.x * 0.5, _hero.size.y * _drop)
+		_hero.position = size * anchor - Vector2(_hero.size.x * 0.5, _hero.size.y * _drop)
 	_fit_room()
 	_city.queue_redraw()
 	_front.queue_redraw()
@@ -366,7 +377,7 @@ func _draw_live() -> void:
 	var k := size.y / 720.0 * _scale
 	var look := _look()
 	# Circle under the robot's feet. The outer ring stays gone.
-	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
+	_live.draw_set_transform(size * _menu_spot(), 0.0, Vector2(1.0, 0.28) * k)
 	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(look.accent, 0.95), 5.0, true)
 	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(look.accent, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
 	var pulse := fmod(t * 0.55, 1.0)
