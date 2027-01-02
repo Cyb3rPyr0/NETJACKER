@@ -73,7 +73,9 @@ static func player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node =
 		return
 	feel._player_hurt(player, dir, amount, shooter)
 
-static func boss_kill(host: Node, at: Vector3, dir: Vector3) -> void:
+static func boss_kill(host: Node, at: Vector3, dir: Vector3, enemy: Node3D = null) -> void:
+	if enemy != null and not enemy.is_in_group("boss"):
+		return
 	var feel = of(host)
 	if feel == null:
 		return
