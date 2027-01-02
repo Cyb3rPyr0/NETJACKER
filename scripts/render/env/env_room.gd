@@ -7,6 +7,8 @@ const DoorMark := preload("res://scripts/render/env/env_door_mark.gd")
 const DoorGlow := preload("res://scripts/render/env/env_door_glow.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
+## Set by the tutorial fight room so the press is moved before the room is baked.
+static var tutorial_clear_press := false
 
 ## Assembly-plant kit for fight rooms, the workshop, and side wings. Special rooms use the later-floor shell instead.
 static func _factory_shell(biome: String, theme: String = "fight") -> bool:
@@ -115,9 +117,43 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	var built: Array = []
 	for i in range(ways.size()):
 		built.append(_door(parent, ways[i], i))
+	if tutorial_clear_press:
+		_shift_tutorial_press(parent, blocked)
+		tutorial_clear_press = false
 	EnvLights.bake(parent)
 	Batch.merge(parent)
 	return {"doors": built, "blocked": blocked, "middle": middle, "stash": spots.stash}
+
+## The tutorial press stands on the fight circle, between the player and the finish portal.
+## Slide it west, still in the room, clear of that path.
+static func _shift_tutorial_press(parent: Node3D, blocked: Array) -> void:
+	var interior := parent.get_node_or_null("EnvInterior") as Node3D
+	if interior == null:
+		return
+	var arm: Node3D = null
+	for child in interior.get_children():
+		if str(child.name).begins_with("plant-arm"):
+			arm = child as Node3D
+			break
+	if arm == null:
+		return
+	var old := arm.position
+	var next := Vector3(-11.0, 0.0, 7.0)
+	var delta := next - old
+	arm.position = next
+	for child in interior.get_children():
+		if child is StaticBody3D:
+			var body := child as StaticBody3D
+			if Vector2(body.position.x, body.position.z).distance_to(Vector2(old.x, old.z)) < 0.25:
+				body.position += Vector3(delta.x, 0.0, delta.z)
+	for hole in blocked:
+		var at: Vector3 = hole.at
+		# Long furniture is stored as a short chain of circles, not one circle on the origin.
+		if Vector2(at.x, at.z).distance_to(Vector2(old.x, old.z)) < 1.6:
+			hole.at = at + Vector3(delta.x, 0.0, delta.z)
+	for fit in EnvBiome.fittings:
+		if str(fit.kind) == "plant-arm" and (fit.at as Vector2).distance_to(Vector2(old.x, old.z)) < 0.25:
+			fit.at = Vector2(next.x, next.z)
 
 static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
 	var floor_body: StaticBody3D = parent.get_node_or_null("Floor")

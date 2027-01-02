@@ -695,7 +695,9 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_doors.clear()
 	_grace = 1.0
 	var spec: Dictionary = _room_spec(_cell)
+	EnvRoom.tutorial_clear_press = _tutorial_run and _cell == TUTORIAL_FIGHT
 	var built: Dictionary = Factory.build(self, _tutorial_exit) if _tutorial_factory() else EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
+	EnvRoom.tutorial_clear_press = false
 	_blocked.assign(built.blocked)
 	_middle = Vector3(built.middle.x, 0.0, built.middle.y)
 	_stash = Vector3(built.stash.x, 0.0, built.stash.y)
