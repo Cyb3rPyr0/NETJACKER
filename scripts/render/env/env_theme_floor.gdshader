@@ -144,6 +144,6 @@ void fragment() {
 		NORMAL = normalize(mat3(VIEW_MATRIX) * pbr_mapped);
 	}
 	if (pbr_look && glow > 0.2) {
-		EMISSION = ALBEDO * glow * 1.4;
+		EMISSION = mix(EMISSION, ALBEDO * glow * 1.4, pbr_amount);
 	}
 }

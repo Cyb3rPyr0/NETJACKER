@@ -60,14 +60,14 @@ func _input(event: InputEvent) -> void:
 		_start_web_audio()
 
 
-## ] flips PBR for this session. Saved graphics and the default look stay as they are.
+## ] mutes PBR or restores the slider amount. The slider value itself stays put.
 func _toggle_pbr_if_asked(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
 	if key.physical_keycode != KEY_BRACKETRIGHT and key.keycode != KEY_BRACKETRIGHT:
 		return
-	graphics.values.pbr = not bool(graphics.values.get("pbr", false))
+	graphics.pbr_live = not graphics.pbr_live
 	apply_graphics()
 	get_viewport().set_input_as_handled()
 

@@ -229,6 +229,10 @@ pbr_look={
 "type": "bool",
 "value": false
 }
+pbr_amount={
+"type": "float",
+"value": 0.0
+}
 pbr_metal_n={
 "type": "sampler2D",
 "value": "res://assets/textures/pbr/metal_n.png"
