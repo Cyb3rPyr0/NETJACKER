@@ -459,29 +459,56 @@ func _cool(t: float) -> void:
 func _tone(puff: Puff, from: Array[Color], to: Array[Color], share: float) -> void:
 	super._tone(puff, _hot if from == FIRE else _warm if from == EMBER else from, _hot if to == FIRE else _warm if to == EMBER else to, share)
 
+## Highest a crate or low prop may catch a falling piece. Taller posts and beams are not the floor.
+const LAND_MAX := 1.2
+
 func _floor_y(at: Vector3) -> float:
-	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	return landing_height(self, at)
+
+## Floor under a piece, or a low prop top. Column tops and other high faces are ignored.
+static func landing_height(host: Node3D, at: Vector3) -> float:
+	if host == null or not host.is_inside_tree():
+		return 0.0
+	var space := host.get_world_3d().direct_space_state
 	if space == null:
-		return global_position.y
+		return host.global_position.y
 	var skip: Array[RID] = []
 	for group in ["enemy", "player"]:
-		for node in get_tree().get_nodes_in_group(group):
+		for node in host.get_tree().get_nodes_in_group(group):
 			if node is CollisionObject3D:
 				skip.append((node as CollisionObject3D).get_rid())
-	var from := Vector3(at.x, maxf(at.y, 0.0) + 4.0, at.z)
+	var from := Vector3(at.x, maxf(at.y, 0.0) + 6.0, at.z)
 	var to := Vector3(at.x, -2.0, at.z)
-	# Walk past walls and other upright hits so the piece lands on the floor plane.
-	for _i in 8:
+	var floor_y := host.global_position.y
+	var found_floor := false
+	var tops: Array[float] = []
+	# Walk past walls, posts and beams so the piece settles on the floor or a low prop.
+	for _i in 16:
 		var query := PhysicsRayQueryParameters3D.create(from, to, 1)
 		query.exclude = skip
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
 			break
-		var normal: Vector3 = hit.normal
-		if normal.y >= 0.45:
-			return (hit.position as Vector3).y
 		skip.append(hit.rid)
-	return global_position.y
+		var normal: Vector3 = hit.normal
+		if normal.y < 0.45:
+			continue
+		var y: float = (hit.position as Vector3).y
+		var collider = hit.collider
+		if collider is Node and (collider as Node).name == "Floor":
+			floor_y = y
+			found_floor = true
+			continue
+		tops.append(y)
+	if not found_floor and not tops.is_empty():
+		floor_y = tops[0]
+		for y in tops:
+			floor_y = minf(floor_y, y)
+	var land := floor_y
+	for y in tops:
+		if y <= floor_y + LAND_MAX and y > land:
+			land = y
+	return land
 
 func _lowest(node: Node3D) -> float:
 	var low := INF

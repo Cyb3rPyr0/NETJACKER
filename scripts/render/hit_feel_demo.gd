@@ -16,6 +16,7 @@ var _foe: Node3D
 var _phase := 0
 var _staged := false
 var _walk_from := 0.0
+var _done := false
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -88,7 +89,7 @@ func _stage() -> void:
 		settings.call("apply_graphics")
 
 func _process(delta: float) -> void:
-	if not _staged or _room == null:
+	if not _staged or _room == null or _done:
 		return
 	_t += delta
 	var player: Node3D = _room.get_node_or_null("Player") as Node3D
@@ -161,6 +162,32 @@ func _process(delta: float) -> void:
 					get_tree().quit()
 		_:
 			pass
+	_finish_when_shown()
+
+## Movie recording counts every frame, including a slow room load. Quit once the clip has played.
+func _finish_when_shown() -> void:
+	if _clip == "check":
+		return
+	var end := 1.5
+	match _clip:
+		"stop":
+			end = 2.6
+		"boss":
+			end = 2.4
+		"debris":
+			end = 6.4
+		"flash", "sparks":
+			end = 1.4
+	if _t < end:
+		return
+	_done = true
+	if _clip == "stop":
+		Input.action_release("move_right")
+		var player: Node3D = _room.get_node_or_null("Player") as Node3D
+		if player != null:
+			print("HIT_FEEL_WALK ", _walk_from, " -> ", player.global_position.x)
+	print("HIT_FEEL_DONE clip=", _clip, " t=", _t)
+	get_tree().quit()
 
 func _clear_foes(keep: Node) -> void:
 	for node in get_tree().get_nodes_in_group("enemy"):
@@ -188,6 +215,7 @@ func _report_debris() -> void:
 	var worst_sink := 0.0
 	var worst_float := 0.0
 	var has_collider := false
+	var worst_land := 0.0
 	print("FLOOR_Y 0.0")
 	for child in holder.get_children():
 		# The scorch mark is a floor decal, not a settled part.
@@ -197,17 +225,21 @@ func _report_debris() -> void:
 			has_collider = true
 		for nested in child.find_children("*", "CollisionObject3D", true, false):
 			has_collider = true
-		var low := _lowest(child as Node3D)
-		var gap := low - 0.0
-		print("PIECE low=", low, " gap=", gap)
+		var node := child as Node3D
+		var low := _lowest(node)
+		var land := DeathFx.landing_height(_room, node.global_position)
+		var gap := low - land
+		print("PIECE low=", low, " land=", land, " gap=", gap, " pos=", node.global_position)
 		worst_sink = maxf(worst_sink, maxf(-gap, 0.0))
 		worst_float = maxf(worst_float, gap)
+		worst_land = maxf(worst_land, land)
 		count += 1
 	print("DEBRIS_COUNT ", count)
 	print("WORST_SINK ", worst_sink)
 	print("WORST_FLOAT ", worst_float)
+	print("WORST_LAND ", worst_land)
 	print("HAS_COLLIDER ", has_collider)
-	print("CHECK_OK ", count > 0 and worst_sink <= 0.01 and worst_float <= 0.02 and not has_collider)
+	print("CHECK_OK ", count > 0 and worst_sink <= 0.01 and worst_float <= 0.02 and worst_land <= 1.2 and not has_collider)
 
 func _lowest(node: Node3D) -> float:
 	var low := INF
