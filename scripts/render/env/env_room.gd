@@ -123,6 +123,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		_shift_tutorial_belt(parent, blocked)
 		_space_tutorial_scrap(parent, blocked)
 		_stand_tutorial_crate(parent, blocked)
+		_paint_tutorial_scrap_later(parent)
 		tutorial_clear_press = false
 	EnvLights.bake(parent)
 	Batch.merge(parent)
@@ -403,3 +404,22 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		panel.add_child(rim)
 		made["rim"] = rim
 	return made
+
+## SeatPass moves wrecks a few frames after the room is built. Paint after that, and only here.
+static func _paint_tutorial_scrap_later(parent: Node3D) -> void:
+	var wait := TutorialScrapPaint.new()
+	wait.name = "TutorialScrapPaint"
+	wait.host = parent
+	parent.add_child(wait)
+
+class TutorialScrapPaint extends Node:
+	var host: Node3D
+
+	func _ready() -> void:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_instance_valid(host) and host.is_inside_tree():
+			preload("res://scripts/render/env/plant_kit.gd").paint_tutorial_scrap(host)
+		queue_free()

@@ -12,6 +12,9 @@ const GAPS: Array = [["head", "arms.L"], ["arms.R", "hands.L"], ["chest", "arms.
 
 static var _made: Dictionary = {}
 static var _wreck_paint: ShaderMaterial
+## Tutorial scrap wears the player model's shine and ink, kept off the shared wreck paint.
+static var _player_scrap_paint: ShaderMaterial
+static var _player_scrap_line: ShaderMaterial
 static var _scar_paint: ShaderMaterial
 static var _scrape_paint: ShaderMaterial
 ## Wall bays from the last plant shell, so wrecks can sit against the real face.
@@ -561,6 +564,55 @@ static func wreck_paint() -> ShaderMaterial:
 		keys.assign(Parts.TONES.keys())
 		_wreck_paint = Toon.many(keys, 1.0, 0.0, tones)
 	return _wreck_paint
+
+## Same paints as the player, plus the metal shine the player model uses.
+static func player_scrap_paint() -> ShaderMaterial:
+	if _player_scrap_paint == null:
+		_player_scrap_paint = wreck_paint().duplicate()
+		_player_scrap_paint.set_shader_parameter("player_shine", true)
+	return _player_scrap_paint
+
+static func player_scrap_line() -> ShaderMaterial:
+	if _player_scrap_line == null:
+		var line := ShaderMaterial.new()
+		line.shader = Toon.OUTLINE
+		line.set_shader_parameter("width", 0.007)
+		_player_scrap_line = line
+	return _player_scrap_line
+
+## The wreck mesh keeps a body surface and an ink surface. A body override hides the ink,
+## so the tutorial robots put the player paint and outline back on those two surfaces.
+static func wear_player_textures(drawn: MeshInstance3D) -> void:
+	if drawn == null or drawn.mesh == null or drawn.mesh.get_surface_count() < 1:
+		return
+	drawn.material_override = null
+	drawn.set_surface_override_material(0, player_scrap_paint())
+	if drawn.mesh.get_surface_count() > 1:
+		drawn.set_surface_override_material(1, player_scrap_line())
+
+static func paint_tutorial_scrap(parent: Node3D) -> void:
+	if parent == null:
+		return
+	for host_name in ["EnvPlant", "EnvInterior"]:
+		var host := parent.get_node_or_null(host_name)
+		if host == null:
+			continue
+		_paint_scrap_under(host)
+
+static func _paint_scrap_under(node: Node) -> void:
+	if node is MeshInstance3D and _scrap_robot_mesh(node as MeshInstance3D):
+		wear_player_textures(node as MeshInstance3D)
+	for child in node.get_children():
+		_paint_scrap_under(child)
+
+static func _scrap_robot_mesh(drawn: MeshInstance3D) -> bool:
+	if drawn.mesh == null:
+		return false
+	if drawn.material_override == wreck_paint() or drawn.material_override == _player_scrap_paint:
+		return true
+	if drawn.get_surface_override_material(0) == _player_scrap_paint:
+		return true
+	return drawn.mesh.has_meta("pose")
 
 static func _tool() -> SurfaceTool:
 	var s := SurfaceTool.new()
