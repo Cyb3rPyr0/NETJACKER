@@ -44,21 +44,23 @@ void fragment() {
 		float f = m * flow;
 		float wob = (n1(f * 1.6 - TIME * 22.0) - 0.5) * 0.12 + 0.03 * sin(f * 5.0 - TIME * 40.0);
 		float pulse = pow(fract(f * 0.22 - TIME * 3.2), 6.0);
-		float body = (0.36 + wob + pulse * 0.08) * power;
-		float core = body * ((kind == 4 ? 0.3 : 0.42) + 0.15 * n1(f * 3.0 - TIME * 30.0));
+		float body = (0.42 + wob + pulse * 0.08) * power;
+		float core = body * ((kind == 4 ? 0.22 : 0.18) + 0.06 * n1(f * 3.0 - TIME * 30.0));
 		float halo = pow(clamp(1.0 - ax, 0.0, 1.0), 1.6) * 0.9 * power;
 		c = colour * halo * (0.8 + 0.5 * pulse);
-		// Two strands wind around the beam.
+		// Outer shell scrolls along the beam.
+		float shell = n1(f * 1.1 - TIME * 14.0 + x * 2.0);
 		float s1 = sin(f * 2.2 - TIME * 16.0) * 0.62 * power;
 		float s2 = sin(f * 1.7 - TIME * 12.0 + 2.0) * 0.7 * power;
 		float strand = max(1.0 - smoothstep(0.02, 0.06, abs(x - s1)), 1.0 - smoothstep(0.015, 0.05, abs(x - s2)));
 		strand *= step(0.35, n1(f * 0.8 - TIME * 6.0 + 9.0));
 		c += mix(colour, hot, 0.5) * strand * power;
-		if (ax < core) { c = hot * 1.3; solid = 1.0; }
+		c += colour * shell * 0.25 * power * (1.0 - ax);
+		if (ax < core) { c = vec3(1.0) * 1.35; solid = 1.0; }
 		else if (ax < body) {
 			float lane = floor(x * max(8.0, wide * 4.0));
-			float streak = smoothstep(0.65, 0.85, n1(f * 0.7 - TIME * 18.0 + lane * 7.0));
-			c = mix(colour * 1.3, hot, streak * 0.4 + pulse * 0.4); solid = 1.0;
+			float streak = smoothstep(0.55, 0.82, n1(f * 0.9 - TIME * 22.0 + lane * 7.0));
+			c = mix(colour * 1.3, hot, streak * 0.55 + pulse * 0.35); solid = 1.0;
 		} else if (ax < body + 0.05 * power) { c = ink; solid = 0.8; }
 		if (kind == 4) { float top = 1.0 - smoothstep(0.55, 1.0, along); c *= top; solid *= top; }
 	} else if (kind == 1) {

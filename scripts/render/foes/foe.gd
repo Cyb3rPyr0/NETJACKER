@@ -608,8 +608,6 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	_rig.hit()
 	if not d.get("heavy", false) and not busy and knockback > 0.0:
 		_knock = Vector3(dir.x, 0, dir.y).normalized() * Scale.metres(knockback)
-	if grand:
-		Fx.hitch_pair(self, player)
 	_on_hurt(amount)
 	health_changed.emit(maxf(health, 0.0), max_health)
 	if health <= 0.0:

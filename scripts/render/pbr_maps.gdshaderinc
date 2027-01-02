@@ -1,5 +1,6 @@
 // Real normal, roughness and metal maps. Off keeps the flat look. Lamps and screens skip this.
 global uniform bool pbr_look;
+global uniform float pbr_amount;
 global uniform sampler2D pbr_metal_n : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D pbr_metal_orm : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D pbr_paint_n : filter_linear_mipmap, repeat_enable;
@@ -45,9 +46,10 @@ void pbr_finish(vec3 world, vec3 wn, float edge_raw, bool skip, int family, bool
 	roughness = 1.0;
 	metallic = 0.0;
 	specular = 0.0;
-	if (!pbr_look || skip) {
+	if (!pbr_look || skip || pbr_amount <= 0.0) {
 		return;
 	}
+	vec3 was_albedo = albedo;
 	float scale = family == 2 ? 1.6 : 2.4;
 	vec3 orm;
 	if (family == 2) {
@@ -75,4 +77,9 @@ void pbr_finish(vec3 world, vec3 wn, float edge_raw, bool skip, int family, bool
 	roughness = clamp(orm.g + edge * 0.06 + recess * 0.08, 0.22, 0.95);
 	metallic = orm.b;
 	specular = family == 0 ? 0.42 : 0.28;
+	albedo = mix(was_albedo, albedo, pbr_amount);
+	roughness = mix(1.0, roughness, pbr_amount);
+	metallic = mix(0.0, metallic, pbr_amount);
+	specular = mix(0.0, specular, pbr_amount);
+	mapped = normalize(mix(wn, mapped, pbr_amount));
 }

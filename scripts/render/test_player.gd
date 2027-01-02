@@ -151,7 +151,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if hitch > 0.0:
 		hitch = maxf(hitch - delta, 0.0)
-		velocity = Vector3.ZERO
 		if hit_invulnerable:
 			_hit_invuln_left -= delta
 			if _hit_invuln_left <= 0.0:
@@ -163,6 +162,7 @@ func _physics_process(delta: float) -> void:
 				_hit_flash_until = -1
 				_hit_flash_left = 0.0
 				_paint_body(GHOST_TINT if _burst_safe_left > 0.0 else Color.WHITE)
+		_slide_knockback(delta)
 		return
 	_update_dodge_refresh(delta)
 	_update_ability(delta)
@@ -229,6 +229,13 @@ func _physics_process(delta: float) -> void:
 
 	_update_body(delta)
 
+func _slide_knockback(delta: float) -> void:
+	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
+	var walk: Vector2 = _knockback / Scale.PIXELS_PER_METRE
+	velocity = Vector3(walk.x, 0.0, walk.y)
+	move_and_slide()
+	global_position.y = 0.0
+
 func _update_body(delta: float) -> void:
 	var moved: Vector3 = get_real_velocity()
 	var travel: Vector2 = Vector2(moved.x, moved.z) - _knockback / Scale.PIXELS_PER_METRE
@@ -279,6 +286,10 @@ func foe_hit(amount: int) -> int:
 
 func burst_safe() -> bool:
 	return _burst_safe_left > 0.0
+
+## Brief hurt pause. Physics stays on so knockback can move the body.
+func hurt_pause(time: float) -> void:
+	hitch = maxf(hitch, time)
 
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0, shooter: Node = null) -> void:
 	if dead or safe or invulnerable or hit_invulnerable or burst_safe() or amount <= 0:

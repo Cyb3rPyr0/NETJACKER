@@ -111,7 +111,6 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	for drain in EnvFloor.drains:
 		outer_ways.append({"position": drain.at + drain.out * EnvEdge.DEPTH, "culvert": true})
 	lamps.append_array(EnvOuter.build(parent, walls, outer_ways, biome, seed_value))
-	lamps.append_array(EnvYard.build(parent, outline, ways, biome, seed_value, theme))
 	EnvLights.build(parent, lamps, theme, biome, outline)
 	var built: Array = []
 	for i in range(ways.size()):

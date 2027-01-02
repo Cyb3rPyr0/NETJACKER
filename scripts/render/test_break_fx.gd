@@ -7,6 +7,7 @@ const Models := preload("res://scripts/render/test_prop_models.gd")
 const PUFF: Shader = preload("res://scripts/render/test_puff.gdshader")
 const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
 const SHOCK: Shader = preload("res://scripts/render/test_shock.gdshader")
+const WARP: Shader = preload("res://scripts/render/test_warp.gdshader")
 const DRAW_LAYER: int = 2
 
 const GRAVITY: float = 14.0
@@ -216,12 +217,13 @@ func _fireball(blast: float) -> void:
 	add_child(_light)
 	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(blast)
-	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.62)
-	for i in 9:
-		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 9.0 + randf() * 0.4)
-		_fire_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, 0.9), 0.0), randf_range(0.9, 1.4), out * blast * randf_range(1.5, 2.6) + Vector3.UP * randf_range(0.3, 1.8), randf_range(0.42, 0.66))
-	for i in 5:
-		_fire_puff(Vector3(randf_range(-0.3, 0.3), 1.0 + 0.25 * i, randf_range(-0.3, 0.3)), randf_range(0.8, 1.2), Vector3(randf_range(-0.6, 0.6), randf_range(2.2, 3.6), randf_range(-0.6, 0.6)), randf_range(0.6, 0.95))
+	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.78)
+	var bits := 9 if Graphics.full_effects else 4
+	for i in bits:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / float(bits) + randf() * 0.4)
+		_fire_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, 0.9), 0.0), randf_range(0.9, 1.4), out * blast * randf_range(2.4, 3.6) + Vector3.UP * randf_range(0.3, 1.8), randf_range(0.5, 0.78))
+	for i in (5 if Graphics.full_effects else 2):
+		_fire_puff(Vector3(randf_range(-0.3, 0.3), 1.0 + 0.25 * i, randf_range(-0.3, 0.3)), randf_range(0.8, 1.2), Vector3(randf_range(-0.6, 0.6), randf_range(2.2, 3.6), randf_range(-0.6, 0.6)), randf_range(0.7, 1.05))
 	for i in 12:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.3)
 		var hot: bool = i % 3 == 0
@@ -247,6 +249,19 @@ func _ring(blast: float, cold: bool = false) -> void:
 	ring.position = Vector3(0.0, 0.05, 0.0)
 	add_child(ring)
 	_flashes.append({"node": ring, "born": 0.0, "life": 0.42})
+	if Graphics.full_effects and not cold:
+		var warp := MeshInstance3D.new()
+		warp.mesh = plane
+		var haze := ShaderMaterial.new()
+		haze.shader = WARP
+		haze.set_shader_parameter("seed", randf() * TAU)
+		haze.set_shader_parameter("warp", 0.008)
+		warp.material_override = haze
+		warp.layers = DRAW_LAYER
+		warp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		warp.position = Vector3(0.0, 0.06, 0.0)
+		add_child(warp)
+		_flashes.append({"node": warp, "born": 0.0, "life": 0.28})
 
 func _placed(crate: Array, turn: float) -> Array:
 	return [(crate[0] as Vector3).rotated(Vector3.UP, turn), crate[1], turn + deg_to_rad(float(crate[2]))]
@@ -346,7 +361,7 @@ func _puff(at: Vector3, size: float, speed: Vector3, life: float, tones: Array[C
 	_tone(puff, tones, tones, 0.0)
 	(puff.node.material_override as ShaderMaterial).set_shader_parameter("seed", randf())
 	(puff.node.material_override as ShaderMaterial).set_shader_parameter("ink_width", clampf(0.045 / size, 0.03, 0.12))
-	puff.node.scale = Vector3.ONE * size * 0.3
+	puff.node.scale = Vector3.ONE * size * (0.72 if puff.fire else 0.3)
 	_puffs.append(puff)
 	return puff
 
@@ -401,7 +416,9 @@ func _process(delta: float) -> void:
 	for puff in _puffs.duplicate():
 		_move_puff(puff, delta)
 	if _light != null:
-		_light.light_energy = 9.0 * pow(maxf(1.0 - _age / 0.5, 0.0), 2.0)
+		var fade: float = pow(maxf(1.0 - _age / 0.5, 0.0), 2.0)
+		var flick: float = 0.72 + 0.28 * sin(_age * 54.0) * sin(_age * 31.0)
+		_light.light_energy = 9.0 * fade * flick
 	if _pieces.is_empty() and _puffs.is_empty() and _waiting.is_empty() and _flashes.is_empty():
 		queue_free()
 
@@ -530,14 +547,19 @@ func _move_puff(puff: Puff, delta: float) -> void:
 			_puffs.erase(puff)
 			puff.node.queue_free()
 		return
-	puff.speed *= exp(-(5.0 if puff.fire else 3.5) * delta)
+	puff.speed *= exp(-(7.2 if puff.fire else 3.5) * delta)
 	puff.speed.y += (2.2 if puff.fire else 0.4) * delta
 	puff.node.position += puff.speed * delta
-	puff.node.scale = Vector3.ONE * puff.size * (0.3 + 0.7 * (1.0 - pow(1.0 - minf(t * 2.2, 1.0), 3.0)))
-	paint.set_shader_parameter("worn", smoothstep(0.45, 1.0, t))
 	if puff.fire:
-		if t < 0.45:
-			_tone(puff, FIRE, EMBER, smoothstep(0.12, 0.45, t))
+		# Snap out fast, then linger while the noise eats the cloud.
+		var snap: float = 1.0 - pow(1.0 - minf(t * 8.0, 1.0), 4.0)
+		puff.node.scale = Vector3.ONE * puff.size * lerpf(0.72, 1.05, snap)
+		paint.set_shader_parameter("worn", smoothstep(0.38, 1.0, t))
+		if t < 0.32:
+			_tone(puff, FIRE, EMBER, smoothstep(0.08, 0.32, t))
 		else:
-			_tone(puff, EMBER, SMOKE, smoothstep(0.45, 0.7, t))
-		paint.set_shader_parameter("power", lerpf(1.5, 1.0, minf(t * 2.0, 1.0)))
+			_tone(puff, EMBER, SMOKE, smoothstep(0.32, 0.78, t))
+		paint.set_shader_parameter("power", lerpf(1.6, 0.85, minf(t * 1.4, 1.0)))
+	else:
+		puff.node.scale = Vector3.ONE * puff.size * (0.3 + 0.7 * (1.0 - pow(1.0 - minf(t * 2.2, 1.0), 3.0)))
+		paint.set_shader_parameter("worn", smoothstep(0.45, 1.0, t))

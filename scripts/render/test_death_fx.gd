@@ -151,13 +151,13 @@ func _explode() -> void:
 	var shock := (ring["node"] as MeshInstance3D).material_override as ShaderMaterial
 	shock.set_shader_parameter("hot", _hot[0])
 	shock.set_shader_parameter("body", _glow)
-	_fire_puff(_centre, 2.0 * p, Vector3.UP * 1.0, 0.55)
+	_fire_puff(_centre, 2.0 * p, Vector3.UP * 1.0, 0.72)
 	var count := 8 if full else 4
 	for i in count:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / count + randf() * 0.4)
-		_fire_puff(_centre + out * 0.2 * p, randf_range(0.9, 1.35) * p, out * randf_range(5.5, 8.5) * p + Vector3.UP * randf_range(-0.5, 2.0), randf_range(0.38, 0.6))
+		_fire_puff(_centre + out * 0.2 * p, randf_range(0.9, 1.35) * p, out * randf_range(7.5, 11.0) * p + Vector3.UP * randf_range(-0.5, 2.0), randf_range(0.48, 0.74))
 	for i in (3 if full else 1):
-		_fire_puff(_centre + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)) * p, randf_range(0.9, 1.2) * p, Vector3(randf_range(-0.8, 0.8), randf_range(2.5, 4.0), randf_range(-0.8, 0.8)) * p, randf_range(0.7, 1.0))
+		_fire_puff(_centre + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)) * p, randf_range(0.9, 1.2) * p, Vector3(randf_range(-0.8, 0.8), randf_range(2.5, 4.0), randf_range(-0.8, 0.8)) * p, randf_range(0.82, 1.12))
 	if _boss:
 		for i in 4:
 			_later(0.12 + i * 0.13, _pop.bind(i))
@@ -451,7 +451,9 @@ func _process(delta: float) -> void:
 	if is_queued_for_deletion():
 		_cool(1.0)
 	if _light != null:
-		_light.light_energy = 8.0 * pow(maxf(1.0 - (_age - _burst) / 0.6, 0.0), 2.0)
+		var fade: float = pow(maxf(1.0 - (_age - _burst) / 0.6, 0.0), 2.0)
+		var flick: float = 0.7 + 0.3 * sin(_age * 52.0) * sin(_age * 29.0)
+		_light.light_energy = 8.0 * fade * flick
 
 func _cool(t: float) -> void:
 	var tint := Color(_glow, 0.6).lerp(COOLED, smoothstep(0.0, 0.5, t))

@@ -2,6 +2,9 @@ extends Node3D
 ## Laser and freeze forms of Burst.
 
 const Kit := preload("res://scripts/render/weapons/arsenal_kit.gd")
+const Fx := preload("res://scripts/render/foes/foe_fx.gd")
+const PULSE: Shader = preload("res://scripts/render/test_pulse.gdshader")
+const Graphics := preload("res://scripts/autoload/graphics.gd")
 
 var form: String = "laser"
 var damage: float = 2.0
@@ -40,14 +43,11 @@ func _process(delta: float) -> void:
 	if form == "laser":
 		_laser()
 		if _beam != null:
-			var mat: StandardMaterial3D = _beam.material_override as StandardMaterial3D
-			if mat != null:
-				var fade: float = 1.0 - clampf(_age / duration, 0.0, 1.0)
-				mat.albedo_color = Color(1.0, 0.28, 0.22, 1.0)
-				mat.emission_energy_multiplier = 1.2 + 2.2 * fade
+			var fade: float = 1.0 - clampf(_age / duration, 0.0, 1.0)
+			(_beam.material_override as ShaderMaterial).set_shader_parameter("power", 0.7 + 0.8 * fade)
 	elif _beam != null:
 		var t: float = clampf(_age / 0.28, 0.0, 1.0)
-		_beam.scale = Vector3(maxf(reach * t, 0.05), 1.0, maxf(reach * t, 0.05))
+		(_beam.material_override as ShaderMaterial).set_shader_parameter("age", t)
 	if form == "mine" and _age >= duration and _struck.is_empty():
 		_struck["boom"] = true
 		_blast()
@@ -55,34 +55,24 @@ func _process(delta: float) -> void:
 		queue_free()
 
 func _make_beam() -> void:
-	_beam = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.38, 0.22, reach)
-	_beam.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.28, 0.22, 1.0)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.25, 0.2)
-	mat.emission_energy_multiplier = 3.4
-	_beam.material_override = mat
-	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_beam.position = Vector3(aim.x, 0.0, aim.y) * reach * 0.5 + Vector3(0, 0.95, 0)
-	_beam.rotation.y = atan2(aim.x, aim.y)
-	add_child(_beam)
+	_beam = Fx.beam(self, Fx.LASER, Color(1.0, 0.32, 0.22), 0.42, reach, Vector3(0, 0.95, 0))
+	Fx.lay(_beam, global_position + Vector3(0, 0.95, 0), global_position + Vector3(aim.x, 0.95, aim.y) * reach, 0.42)
+	Fx.glow(self, Fx.FLARE, Color(1.0, 0.45, 0.2), 1.6, Vector3(0, 0.95, 0))
+	Fx.sparks(get_parent(), global_position + Vector3(aim.x, 0.7, aim.y) * reach, Color(1.0, 0.55, 0.2), Vector3(aim.x, 0.0, aim.y))
 
 func _ring(colour: Color) -> void:
 	_beam = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.92
-	torus.outer_radius = 1.0
-	_beam.mesh = torus
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(colour, 0.85)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * reach * 2.05
+	_beam.mesh = plane
+	var mat := ShaderMaterial.new()
+	mat.shader = PULSE
+	mat.set_shader_parameter("colour", Color(colour.r, colour.g, colour.b))
+	mat.set_shader_parameter("seed", randf() * TAU)
+	mat.set_shader_parameter("cheap", 0.0 if Graphics.full_effects else 1.0)
 	_beam.material_override = mat
-	_beam.position = Vector3(0, 0.15, 0)
+	_beam.position = Vector3(0, 0.12, 0)
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_beam)
 
 func _laser() -> void:

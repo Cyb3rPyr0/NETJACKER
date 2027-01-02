@@ -2,6 +2,7 @@
 // No plate grid and no silhouette parallax: the stylized models stay as they are.
 // Fragment outputs are passed in, because a helper cannot name ALBEDO itself.
 global uniform bool pbr_look;
+global uniform float pbr_amount;
 
 uniform sampler2D pbr_colour : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D pbr_normal : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -19,17 +20,23 @@ vec3 pbr_tri(sampler2D tex, vec3 p, vec3 n) {
 }
 
 vec3 pbr_bump(vec3 p, vec3 n) {
-	if (!pbr_look || !pbr_maps) {
+	if (!pbr_look || !pbr_maps || pbr_amount <= 0.0) {
 		return n;
 	}
 	vec3 mapped = pbr_tri(pbr_normal, p, n) * 2.0 - 1.0;
-	return normalize(n + mapped * 0.35);
+	vec3 bumped = normalize(n + mapped * 0.35);
+	return normalize(mix(n, bumped, pbr_amount));
 }
 
 void pbr_finish(vec3 base, bool lit_part, bool metal, bool keep_room, vec3 p, vec3 n, inout vec3 albedo, inout vec3 emission, inout float metallic, inout float rough, inout float spec) {
-	if (!pbr_look) {
+	if (!pbr_look || pbr_amount <= 0.0) {
 		return;
 	}
+	vec3 was_albedo = albedo;
+	vec3 was_emission = emission;
+	float was_metallic = metallic;
+	float was_rough = rough;
+	float was_spec = spec;
 	if (pbr_maps) {
 		base *= pbr_tri(pbr_colour, p, n);
 	}
@@ -54,4 +61,9 @@ void pbr_finish(vec3 base, bool lit_part, bool metal, bool keep_room, vec3 p, ve
 			metallic = orm.b;
 		}
 	}
+	albedo = mix(was_albedo, albedo, pbr_amount);
+	emission = mix(was_emission, emission, pbr_amount);
+	metallic = mix(was_metallic, metallic, pbr_amount);
+	rough = mix(was_rough, rough, pbr_amount);
+	spec = mix(was_spec, spec, pbr_amount);
 }

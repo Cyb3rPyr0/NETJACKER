@@ -37,12 +37,14 @@ void fragment() {
 	float width = mix(0.95, 0.08, t * t);
 	float edge = width * (0.72 + n * 0.45);
 	float body = smoothstep(edge, edge - 0.28, x) * smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.72, t);
-	float core = smoothstep(edge * 0.45, 0.0, x) * smoothstep(0.55, 0.05, t);
+	float core = smoothstep(edge * 0.38, 0.0, x) * smoothstep(0.62, 0.04, t);
 	vec3 outer = vec3(1.0, 0.28, 0.05);
 	vec3 mid = vec3(1.0, 0.62, 0.12);
-	vec3 hot = vec3(1.0, 0.92, 0.55);
+	vec3 hot = vec3(1.0, 0.96, 0.78);
+	vec3 white = vec3(1.0, 1.0, 0.94);
 	vec3 col = mix(outer, mid, smoothstep(0.85, 0.25, t));
 	col = mix(col, hot, core);
+	col = mix(col, white, core * smoothstep(0.28, 0.02, t) * 0.85);
 	ALBEDO = col * body;
 	ALPHA = body;
 }

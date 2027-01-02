@@ -71,7 +71,7 @@ func show_step(index: int, title: String, text: String, action: String, touch: b
 	_key.visible = action != "" and not touch
 	if _key.visible:
 		_key.show_action(action)
-	_skip.text = "TAP HERE TO LEAVE THE TUTORIAL" if touch else "ESC  LEAVE TUTORIAL"
+	_skip.text = "TAP HERE TO LEAVE THE TUTORIAL" if touch else "ESC  PAUSE"
 	_box.reset_size()
 	_place()
 	_bar.queue_redraw()

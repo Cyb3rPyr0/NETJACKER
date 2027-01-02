@@ -340,10 +340,40 @@ static func flash(host: Node, at: Vector3, c: Color, size := 2.0, t := 0.18, o :
 	_play(host, at, t, opts, func(b): return glow(b, FLARE, c, size, Vector3.ZERO, false))
 
 static func blast(host: Node, at: Vector3, c: Color, size := 2.0, t := 0.35, o := {}) -> void:
-	_play(host, at, t, o, func(b): return glow(b, BLAST, c, size, Vector3.ZERO, false))
+	var opts := {"grow": Vector2(0.42, 1.12)}
+	opts.merge(o, true)
+	_play(host, at, t, opts, func(b): return glow(b, BLAST, c, size, Vector3.ZERO, false))
+	if host != null and host.is_inside_tree() and Bits.Graphics.full_effects:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = c
+		lamp.light_energy = 3.2
+		lamp.omni_range = size * 1.6
+		lamp.shadow_enabled = false
+		host.add_child(lamp)
+		lamp.global_position = at + Vector3.UP * 0.4
+		preload("res://scripts/render/env/env_lamp_map.gd").live(lamp)
+		var tree := host.get_tree()
+		tree.create_timer(0.22).timeout.connect(func() -> void:
+			if is_instance_valid(lamp):
+				lamp.queue_free())
 
 static func shock(host: Node, at: Vector3, c: Color, radius := 2.0, t := 0.35, o := {}) -> void:
 	_play(host, flat(at), t, o, func(b): return wave(b, SHOCK, c, radius))
+	if host == null or not host.is_inside_tree() or not Bits.Graphics.full_effects:
+		return
+	var warp := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * radius * 2.1
+	warp.mesh = plane
+	var haze := ShaderMaterial.new()
+	haze.shader = preload("res://scripts/render/test_warp.gdshader")
+	haze.set_shader_parameter("warp", 0.008)
+	warp.material_override = haze
+	warp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	warp.layers = 2
+	var burst_node = burst(host, flat(at) + Vector3.UP * 0.06, t)
+	burst_node.add_child(warp)
+	burst_node.setup(warp, t)
 
 static func scorch(host: Node, at: Vector3, c: Color, radius := 2.0, t := 2.5, o := {}) -> void:
 	if not Bits.Graphics.full_effects and radius < 2.0:

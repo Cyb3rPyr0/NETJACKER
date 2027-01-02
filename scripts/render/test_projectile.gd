@@ -36,6 +36,7 @@ var _struck: Array[Node] = []
 var _travelled: float = 0.0
 var _hit: bool = false
 var _material: ShaderMaterial
+var _light: OmniLight3D
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
@@ -52,6 +53,8 @@ func _ready() -> void:
 	_material.set_shader_parameter("glow", bolt_glow * 1.3)
 	$Mesh.material_override = _material
 	$Mesh.extra_cull_margin = 3.0
+	_light = ShotFx.bounce(self, Vector3(0.0, 0.2, 0.0), _look[1], 0.95 * bolt_glow, 2.1)
+	ShotFx.glow(self, ShotFx.POOL, _look[1], 1.15, Vector3(0.0, 0.06, 0.0), 0.55)
 	_draw_bolt()
 
 func _physics_process(delta: float) -> void:

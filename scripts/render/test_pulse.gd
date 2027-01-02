@@ -3,6 +3,10 @@ extends Node3D
 
 const DURATION: float = 0.28
 const Sfx := preload("res://scripts/render/test_sfx.gd")
+const Graphics := preload("res://scripts/autoload/graphics.gd")
+const PULSE: Shader = preload("res://scripts/render/test_pulse.gdshader")
+const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
+const DRAW_LAYER: int = 2
 
 var radius: float = 2.2
 var damage: float = 2.0
@@ -12,6 +16,7 @@ var duration: float = DURATION
 
 var _age: float = 0.0
 var _ring: MeshInstance3D
+var _flash: MeshInstance3D
 
 func execute(params: Dictionary) -> void:
 	damage = float(params.get("damage", 2.0))
@@ -19,35 +24,54 @@ func execute(params: Dictionary) -> void:
 	knockback = float(params.get("knockback", 160.0))
 	chain = bool(params.get("chain", false))
 	duration = maxf(float(params.get("duration", DURATION)), 0.08)
-	_ring = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.92
-	torus.outer_radius = 1.0
-	_ring.mesh = torus
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.25, 0.95, 1.0, 0.85)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true
-	mat.emission = Color(0.2, 0.9, 1.0)
-	mat.emission_energy_multiplier = 2.0
-	if params.has("colour"):
-		mat.albedo_color = params.colour
-		mat.emission = params.colour
+	var colour: Color = params.get("colour", Color(0.25, 0.95, 1.0))
+	_ring = _plane(radius * 2.05)
+	var mat := ShaderMaterial.new()
+	mat.shader = PULSE
+	mat.set_shader_parameter("colour", Color(colour.r, colour.g, colour.b))
+	mat.set_shader_parameter("seed", randf() * TAU)
+	mat.set_shader_parameter("cheap", 0.0 if Graphics.full_effects else 1.0)
 	_ring.material_override = mat
-	_ring.position = Vector3(0, 0.15, 0)
+	_ring.position = Vector3(0, 0.12, 0)
 	add_child(_ring)
+	_flash = _peak(colour)
 	_hit()
+
+func _plane(span: float) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * span
+	ring.mesh = plane
+	ring.layers = DRAW_LAYER
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
+
+func _peak(colour: Color) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	q.mesh = QuadMesh.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = STAR
+	mat.set_shader_parameter("core_color", Color(1.0, 1.0, 1.0))
+	mat.set_shader_parameter("body_color", colour)
+	mat.set_shader_parameter("points", 6.0)
+	mat.set_shader_parameter("turn", randf() * TAU)
+	q.material_override = mat
+	q.layers = DRAW_LAYER
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = Vector3(0, 0.7, 0)
+	q.scale = Vector3.ONE * 1.6
+	add_child(q)
+	return q
 
 func _process(delta: float) -> void:
 	_age += delta
 	var t: float = clampf(_age / duration, 0.0, 1.0)
 	if _ring != null:
-		var size: float = maxf(radius * t, 0.05)
-		_ring.scale = Vector3(size, size, size)
-		var mat: StandardMaterial3D = _ring.material_override as StandardMaterial3D
-		if mat != null:
-			mat.albedo_color.a = 1.0 - t
+		(_ring.material_override as ShaderMaterial).set_shader_parameter("age", t)
+		_ring.rotation.y += delta * 4.0
+	if _flash != null:
+		(_flash.material_override as ShaderMaterial).set_shader_parameter("age", minf(t * 4.5, 1.0))
+		_flash.visible = t < 0.18
 	if _age >= duration:
 		queue_free()
 

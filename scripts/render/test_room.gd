@@ -32,6 +32,7 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const LASER_SCENE: PackedScene = preload("res://scenes/render/test_laser.tscn")
 const FloorLoader := preload("res://scripts/render/floor_loader.gd")
 const BreakFx := preload("res://scripts/render/test_break_fx.gd")
+const EnvDoorGlow := preload("res://scripts/render/env/env_door_glow.gd")
 const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
@@ -199,10 +200,7 @@ func _ready() -> void:
 	_touch.name = "Touch"
 	add_child(_touch)
 	_touch.pause_pressed.connect(func() -> void:
-		if _lesson >= 0:
-			_end_tutorial(false)
-		else:
-			_pause.pause())
+		_pause.pause())
 	_touch.touch_changed.connect(_on_touch_changed)
 	_touch.setup(_player, hud)
 	hud.reroll_purchased.connect(_reroll_shop)
@@ -2521,30 +2519,43 @@ func _home_note() -> String:
 		note += "\nKEEP %d NETCOIN" % coin
 	return note
 
-## The open floor nearest the far side of the arena that fits the portals.
+## The open floor nearest the top of the arena that fits the portals.
+## The camera looks from the south, so the top is the north side. Entry side does not move them.
 func _portal_spot(pair: bool) -> Vector3:
 	var outline := _outline_for(_cell)
 	var bounds: Rect2 = _outline_bounds(outline)
-	var back := Vector2(-_entry_dir.x, -_entry_dir.y)
-	if back == Vector2.ZERO:
-		back = Vector2.UP
+	var back := Vector2(0.0, -1.0)
 	var half := bounds.size * 0.5
 	var wide := (PORTAL_GAP if pair else 0.0) + PortalScript.SPAN * PORTAL_SIZE * 0.5 + 0.6
 	var goal := bounds.get_center() + back * Vector2(maxf(half.x - wide - 3.0, 0.0), maxf(half.y - 5.5, 0.0))
-	var best := bounds.get_center()
+	var best := _best_portal_spot(outline, bounds, goal, wide, true)
+	if best.x == INF:
+		best = _best_portal_spot(outline, bounds, goal, wide, false)
+	if best.x == INF:
+		best = bounds.get_center()
+	return Vector3(best.x, 0.0, best.y)
+
+
+## Nearest fitting spot to the top goal. The first pass stays in the north half so the pair never sits on the bottom.
+func _best_portal_spot(outline: PackedVector2Array, bounds: Rect2, goal: Vector2, wide: float, north_only: bool) -> Vector2:
+	var best := Vector2(INF, INF)
 	var best_cost := INF
+	var north_limit := bounds.get_center().y
 	var x := ceilf(bounds.position.x + wide)
 	while x <= bounds.end.x - wide:
 		var y := ceilf(bounds.position.y + 2.0)
 		while y <= bounds.end.y - 2.0:
 			var spot := Vector2(x, y)
+			if north_only and spot.y > north_limit:
+				y += 1.0
+				continue
 			var cost := spot.distance_to(goal)
 			if cost < best_cost and _portal_fits(outline, spot, wide):
 				best = spot
 				best_cost = cost
 			y += 1.0
 		x += 1.0
-	return Vector3(best.x, 0.0, best.y)
+	return best
 
 func _portal_fits(outline: PackedVector2Array, spot: Vector2, wide: float) -> bool:
 	var dx := -wide
@@ -3014,6 +3025,7 @@ func _stage_tutorial() -> void:
 func _begin_lessons() -> void:
 	_tutorial.visible = true
 	_lesson = -1
+	_pause.call("set_allow_pause", true)
 	_next_lesson()
 
 ## A death in the tutorial puts the player back at the start of the lesson they died in.
@@ -3219,10 +3231,6 @@ func _tick_tutorial(delta: float) -> void:
 	if _lesson < 0 or _tutorial == null or not _tutorial.visible:
 		return
 	_lesson_wait += delta
-	# The press that skipped the cutscene or closed a reveal must not also leave.
-	if _lesson_wait > 0.3 and (Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_cancel")):
-		_end_tutorial(false)
-		return
 	for foe in _lesson_foes:
 		if is_instance_valid(foe) and float(foe.get("health")) > 0.0:
 			foe.set("_hover_time", float(foe.get("_hover_time")) + delta * 3.2)

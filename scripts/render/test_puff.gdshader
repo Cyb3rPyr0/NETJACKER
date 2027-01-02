@@ -30,9 +30,11 @@ float lobes(vec2 p, float grow) {
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float d = lobes(p, 1.0);
-	// Wears away from lumpy holes that open up as it ages.
-	float hole = sin(p.x * 6.0 + seed * 40.0) * sin(p.y * 5.0 - seed * 23.0) + 0.6 * sin((p.x - p.y) * 9.0 + seed * 11.0);
-	float left = hole * 0.5 + 0.85 - worn * 1.75;
+	// Wears away through scrolling noise, not a flat fade.
+	float n = sin(p.x * 6.0 + seed * 40.0 + TIME * 1.4) * sin(p.y * 5.0 - seed * 23.0 - TIME * 1.1);
+	n += 0.55 * sin((p.x * 1.7 - p.y) * 9.0 + seed * 11.0 + TIME * 2.2);
+	n += 0.35 * sin(p.x * 13.0 - TIME * 3.0 + seed * 5.0) * sin(p.y * 11.0 + TIME * 2.4);
+	float left = n * 0.42 + 0.82 - worn * 1.78;
 	if (d > 0.0 || left < 0.0) {
 		discard;
 	}

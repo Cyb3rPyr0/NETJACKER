@@ -17,6 +17,7 @@ uniform float fade = 1.0;
 
 varying float len;
 varying float wide;
+varying float pad;
 varying float seed;
 
 void vertex() {
@@ -27,17 +28,22 @@ void vertex() {
 	ahead /= max(len, 0.0001);
 	vec3 side = normalize(cross(ahead, CAMERA_POSITION_WORLD - centre));
 	seed = fract(dot(ahead, vec3(3.7, 5.1, 9.3)));
-	VERTEX = centre + ahead * len * (0.5 - UV.y) + side * wide * (UV.x - 0.5);
+	// Draw past the bolt so the glow can finish at the nose, tail and sides.
+	pad = max(wide * 0.95, 0.5);
+	float span_z = len + pad * 2.0;
+	float span_x = wide + pad * 2.0;
+	VERTEX = centre + ahead * span_z * (0.5 - UV.y) + side * span_x * (UV.x - 0.5);
 }
 
 float hash(float n) { return fract(sin(n * 91.345 + seed * 17.0) * 43758.5453); }
 float n1(float x) { float i = floor(x); float f = fract(x); return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
 
 void fragment() {
-	float along = 1.0 - UV.y;
-	// Metres behind the nose and across from the axis.
-	float back = (0.9 - along) * len;
-	float x = (UV.x - 0.5) * wide;
+	float span_z = len + pad * 2.0;
+	float span_x = wide + pad * 2.0;
+	// Metres behind the nose and across from the axis. The padded quad keeps the same nose.
+	float back = UV.y * span_z - pad - len * 0.1;
+	float x = (UV.x - 0.5) * span_x;
 	float ax = abs(x);
 	if (back > flown) discard;
 	float tail = len * 0.9;

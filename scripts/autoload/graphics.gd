@@ -20,7 +20,7 @@ const OPTIONS: Dictionary = {
 	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
 	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
 	"zoom": ["CAMERA", [75, 85, 100, 115, 130], ["FAR", "WIDE", "NORMAL", "CLOSE", "NEAR"]],
-	"pbr": ["PBR LOOK", [false, true], ["OFF", "ON"]],
+	"pbr": ["PBR LOOK", [0, 100], ["0", "100"]],
 }
 ## Browser builds use the Compatibility renderer, so they start lighter than the local game.
 const WEB: Dictionary = {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": true, "effects": 1, "debris": true}
@@ -30,7 +30,8 @@ const PRESETS: Dictionary = {
 	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
 	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
 }
-const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100, "pbr": false}
+const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100, "pbr": 0}
+const PBR_MAX := 100
 const MSAA: Dictionary = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
 const UPSCALERS: Array[Viewport.Scaling3DMode] = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2]
 ## Render scale taken when upscaling is switched on at full resolution, where it would do nothing.
@@ -49,6 +50,8 @@ static var live: RefCounted
 var mobile := false
 var web := false
 var values: Dictionary = {}
+## Session mute. ] turns this off and on. The slider value stays put.
+var pbr_live := true
 var _world: Node
 ## Whether switching upscaling on lowered the render scale.
 var _lowered := false
@@ -85,7 +88,9 @@ func load_from(cfg: ConfigFile) -> void:
 	for key in OPTIONS:
 		if cfg.has_section_key(SECTION, key):
 			var v: Variant = cfg.get_value(SECTION, key)
-			if typeof(v) == typeof(values[key]) and v in OPTIONS[key][1]:
+			if key == "pbr":
+				values.pbr = _pbr_from_saved(v)
+			elif typeof(v) == typeof(values[key]) and v in OPTIONS[key][1]:
 				values[key] = v
 
 func save_to(cfg: ConfigFile) -> void:
@@ -119,7 +124,25 @@ func step(key: String, by: int) -> void:
 		_lowered = _lowered and key != "scale"
 
 func shown(key: String) -> String:
+	if key == "pbr":
+		return "OFF" if int(values.pbr) <= 0 else str(int(values.pbr))
 	return OPTIONS[key][2][OPTIONS[key][1].find(values[key])]
+
+func pbr_level() -> int:
+	if not pbr_live:
+		return 0
+	return clampi(int(values.get("pbr", 0)), 0, PBR_MAX)
+
+func set_pbr_slider(level: int) -> void:
+	values.pbr = clampi(level, 0, PBR_MAX)
+	pbr_live = true
+
+func _pbr_from_saved(v: Variant) -> int:
+	if typeof(v) == TYPE_BOOL:
+		return PBR_MAX if bool(v) else 0
+	if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
+		return clampi(int(v), 0, PBR_MAX)
+	return 0
 
 ## The scene holding the world's environment and key light.
 func attach(world: Node) -> void:
@@ -129,7 +152,9 @@ func attach(world: Node) -> void:
 func apply() -> void:
 	full_effects = values.effects == 1
 	shake = values.shake
-	RenderingServer.global_shader_parameter_set("pbr_look", bool(values.get("pbr", false)))
+	var pbr_now := pbr_level()
+	RenderingServer.global_shader_parameter_set("pbr_look", pbr_now > 0)
+	RenderingServer.global_shader_parameter_set("pbr_amount", float(pbr_now) / float(PBR_MAX))
 	_fit_solids()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
@@ -235,14 +260,15 @@ func _shine_paint(paint: Material) -> void:
 		shader_paint.set_shader_parameter("player_shine", true)
 
 func _fit_mesh(mesh: MeshInstance3D) -> void:
-	var on := bool(values.get("pbr", false))
+	var amount := float(pbr_level()) / float(PBR_MAX)
+	var on := amount > 0.0
 	if _player_body(mesh):
 		_shine_paint(mesh.material_override)
 		if mesh.mesh != null:
 			for i in mesh.mesh.get_surface_count():
 				_shine_paint(mesh.get_surface_override_material(i))
 	if mesh.material_override != null:
-		_fit_material(mesh.material_override, on)
+		_fit_material(mesh.material_override, on, amount)
 	elif on and mesh.mesh != null and mesh.get_surface_override_material_count() == 0 and mesh.mesh.get_surface_count() > 0 and mesh.mesh.surface_get_material(0) == null:
 		var Maps := preload("res://scripts/render/pbr_maps.gd")
 		var paint := StandardMaterial3D.new()
@@ -260,10 +286,10 @@ func _fit_mesh(mesh: MeshInstance3D) -> void:
 	for i in mesh.mesh.get_surface_count():
 		var over := mesh.get_surface_override_material(i)
 		if over != null:
-			_fit_material(over, on)
+			_fit_material(over, on, amount)
 		var own := mesh.mesh.surface_get_material(i)
 		if own != null:
-			_fit_material(own, on)
+			_fit_material(own, on, amount)
 		elif on and over == null and mesh.material_override == null:
 			var Maps := preload("res://scripts/render/pbr_maps.gd")
 			var paint := StandardMaterial3D.new()
@@ -280,7 +306,7 @@ func _fit_mesh(mesh: MeshInstance3D) -> void:
 		elif not on and mesh.has_meta("pbr_fallback") and over is StandardMaterial3D and (over as StandardMaterial3D).roughness_texture != null:
 			mesh.set_surface_override_material(i, null)
 
-func _fit_material(material: Material, on: bool) -> void:
+func _fit_material(material: Material, on: bool, amount: float = 1.0) -> void:
 	var Maps := preload("res://scripts/render/pbr_maps.gd")
 	var shaded := material as ShaderMaterial
 	if shaded != null:
@@ -304,10 +330,11 @@ func _fit_material(material: Material, on: bool) -> void:
 				"metal_tex": solid.metallic_texture,
 				"normal_on": solid.normal_enabled,
 			})
-		solid.metallic = 0.55
-		solid.roughness = 0.5
-		solid.metallic_specular = 0.4
-		Maps.bind_solid(solid, solid.metallic >= 0.4)
+		var saved: Dictionary = solid.get_meta("pbr_saved")
+		solid.metallic = lerpf(float(saved.metallic), 0.55, amount)
+		solid.roughness = lerpf(float(saved.roughness), 0.5, amount)
+		solid.metallic_specular = lerpf(float(saved.specular), 0.4, amount)
+		Maps.bind_solid(solid, float(saved.metallic) >= 0.4 or amount >= 0.5)
 	elif solid.has_meta("pbr_saved"):
 		var saved: Dictionary = solid.get_meta("pbr_saved")
 		solid.metallic = saved.metallic

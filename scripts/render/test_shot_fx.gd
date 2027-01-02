@@ -86,6 +86,7 @@ static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") 
 		return
 	var l := 1.0 * size
 	burst._star.transform = Transform3D(Basis.looking_at(d, Vector3.UP, true) * Basis.from_scale(Vector3(1.1 * size, 1.0, l)), d * l * 0.38)
+	bounce(burst, Vector3.ZERO, colours[1], 1.35 * size, 2.4 * size)
 	if not Bits.Graphics.full_effects:
 		return
 	var pool = Bits.pool(host)
@@ -132,6 +133,22 @@ static func fizzle(host: Node, at: Vector3, d: Vector3, c: Color) -> void:
 	var pool = Bits.pool(host)
 	for i in Bits.count(3):
 		pool.emit(Bits.SPARK, at, (d + Vector3(randf_range(-0.5, 0.5), randf_range(-0.2, 0.4), randf_range(-0.5, 0.5))) * 5.0, 0.18, 0.07, c, 6.0, 4.0)
+
+## Short light on a shot or muzzle so nearby floor and bodies pick up the colour.
+static func bounce(host: Node3D, at: Vector3, colour: Color, energy := 1.1, reach := 2.2) -> OmniLight3D:
+	if host == null:
+		return null
+	var lamp := OmniLight3D.new()
+	lamp.name = "BounceLight"
+	lamp.light_color = colour
+	lamp.light_energy = energy if Bits.Graphics.full_effects else energy * 0.45
+	lamp.set_meta("peak", lamp.light_energy)
+	lamp.omni_range = reach
+	lamp.shadow_enabled = false
+	lamp.position = at
+	host.add_child(lamp)
+	preload("res://scripts/render/env/env_lamp_map.gd").live(lamp)
+	return lamp
 
 static func glow_paint(kind: int, c: Color, shared := true, power := 1.0) -> ShaderMaterial:
 	var key := "%d%s%.2f" % [kind, c.to_html(false), power]
@@ -253,6 +270,11 @@ func _process(delta: float) -> void:
 		return
 	_star.visible = _age < _star_life
 	(_star.material_override as ShaderMaterial).set_shader_parameter("age", minf(_age / _star_life, 1.0))
+	var lamp := get_node_or_null("BounceLight") as OmniLight3D
+	if lamp != null:
+		var peak: float = float(lamp.get_meta("peak", lamp.light_energy))
+		lamp.set_meta("peak", peak)
+		lamp.light_energy = peak * maxf(1.0 - _age / maxf(_star_life, 0.01), 0.0)
 	if _sparks == null:
 		return
 	for i in _at.size():
