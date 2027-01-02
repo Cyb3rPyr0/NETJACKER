@@ -481,7 +481,7 @@ func _physics_process(delta: float) -> void:
 		if shove_to != Vector3.ZERO:
 			d = shove_to
 		_player.shove(Vector2(d.x, d.z) * push)
-	if damage > 0 and Fx.hurt(_player, damage, off if off.length() > 0.05 else Fx.way(rotation.y)):
+	if damage > 0 and Fx.hurt(_player, damage, off if off.length() > 0.05 else Fx.way(rotation.y), owner_foe if owner_foe != null else (self if grand else null)):
 		_done = once
 
 func end() -> void:

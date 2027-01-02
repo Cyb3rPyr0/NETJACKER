@@ -120,10 +120,28 @@ static func guarded(player: Node) -> bool:
 		return true
 	return player.has_method("burst_safe") and bool(player.call("burst_safe"))
 
-static func hurt(player: Node3D, amount: int, push: Vector3) -> bool:
+static func hitch(who: Node) -> void:
+	if who != null and is_instance_valid(who) and who.get("hitch") != null:
+		who.set("hitch", maxf(float(who.get("hitch")), 0.07))
+
+static func hitch_pair(a: Node, b: Node) -> void:
+	hitch(a)
+	hitch(b)
+
+static func hurt(player: Node3D, amount: int, push: Vector3, from: Node = null) -> bool:
 	if player == null or amount <= 0 or guarded(player):
 		return false
+	var before: int = int(player.health)
 	player.take_damage(player.foe_hit(amount), Vector2(push.x, push.z))
+	var landed: bool = player.dead or int(player.health) < before
+	if landed and from != null and from.get("grand") == true:
+		var attacker: Node = from
+		if from.get("hitch") == null:
+			var owner = from.get("owner_foe")
+			if owner == null:
+				owner = from.get("thrower")
+			attacker = owner if owner != null else player.get_tree().get_first_node_in_group("boss")
+		hitch_pair(attacker, player)
 	return true
 
 ## Distance to the first wall or prop along a line. `skip` passes through breakables.

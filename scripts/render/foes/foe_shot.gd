@@ -327,7 +327,7 @@ func _physics_process(delta: float) -> void:
 		if wide > 0.0:
 			var l := off.rotated(Vector3.UP, -rotation.y)
 			touch = absf(l.x) < wide + bulk and absf(l.z + (l.x / wide) * (l.x / wide) * 0.9) < 0.5 + bulk
-		if touch and Fx.hurt(_player, damage, dir):
+		if touch and Fx.hurt(_player, damage, dir, thrower if thrower != null else (self if grand else null)):
 			_hit = true
 			if slow > 0.0:
 				_player.slow(slow, 1.5)

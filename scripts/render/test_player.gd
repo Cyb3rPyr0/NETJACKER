@@ -82,6 +82,8 @@ var dodge_max: int = DODGE_COUNT
 var invulnerable: bool = false
 var hit_invulnerable: bool = false
 var dead: bool = false
+## Seconds left of a heavy-hit freeze. Sparks and the camera keep moving.
+var hitch: float = 0.0
 ## Nothing hurts in the lounge.
 var safe: bool = false
 var ability_ready: bool = true
@@ -145,6 +147,20 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		velocity = Vector3.ZERO
 		_body.animate(delta, Vector2.ZERO, false)
+		return
+	if hitch > 0.0:
+		hitch = maxf(hitch - delta, 0.0)
+		velocity = Vector3.ZERO
+		if hit_invulnerable:
+			_hit_invuln_left -= delta
+			if _hit_invuln_left <= 0.0:
+				hit_invulnerable = false
+		if _hit_flash_left > 0.0:
+			_hit_flash_left -= delta
+			if _hit_flash_left > 0.0:
+				_paint_body(HIT_TINT)
+			else:
+				_paint_body(Color.WHITE)
 		return
 	_update_dodge_refresh(delta)
 	_update_ability(delta)

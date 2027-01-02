@@ -150,6 +150,8 @@ func _weapon_id() -> String:
 func _physics_process(delta: float) -> void:
 	if bool(_player.get("dead")):
 		return
+	if float(_player.get("hitch")) > 0.0:
+		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	if _cooldown <= 0.0 or _reloading:
 		_loose = maxf(_loose - delta / SPREAD_SETTLE, 0.0)
