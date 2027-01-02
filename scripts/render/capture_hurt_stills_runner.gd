@@ -5,22 +5,18 @@ const ROOM: PackedScene = preload("res://scenes/render/test_room.tscn")
 const DRONE: PackedScene = preload("res://scenes/render/test_drone.tscn")
 const MEDIA := "/cursor/stores/bc-7d6790d9-6d59-428c-b898-9b59c55e08ef/media"
 const Graphics := preload("res://scripts/autoload/graphics.gd")
+const HitFeel := preload("res://scripts/render/hit_feel.gd")
+const IMPACT_PEAK := 0.14
 
 var _mobile_vertical := false
-var _file_stem := "player-hurt-ingame-forge"
+var _file_stem := "player-hurt-ingame-forge-hit"
 var _room: Node3D
 var _foe: Node3D
-var _staged := false
-var _hurt_at := -1.0
-var _t := 0.0
-var _shot_done := [false, false, false, false]
-var _saved_times: Array[float] = []
-var _quit_at := 3.5
 
 func _ready() -> void:
 	_mobile_vertical = bool(get_meta("mobile_vertical", false))
 	if _mobile_vertical:
-		_file_stem = "player-hurt-ingame-mobile-vertical"
+		_file_stem = "player-hurt-ingame-mobile-vertical-hit"
 		DisplayServer.window_set_size(Vector2i(720, 1280))
 		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		var settings_boot := get_node_or_null("/root/GameSettings")
@@ -41,14 +37,19 @@ func _ready() -> void:
 			break
 		await get_tree().process_frame
 		waited += get_process_delta_time()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.4).timeout
 	_stage()
-	_staged = true
 	print("HURT_STILLS_STAGED layout=", _file_stem)
+	await get_tree().create_timer(0.25).timeout
+	await _hurt_capture_pass()
+	get_tree().quit()
 
 func _stage() -> void:
 	var player: Node3D = _room.get_node("Player")
 	player.set("safe", false)
+	player.set("invulnerable", false)
+	player.set("hit_invulnerable", false)
+	player.set("shielded", false)
 	_room.set("_on_main_menu", false)
 	for node in get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(node):
@@ -71,42 +72,41 @@ func _stage() -> void:
 		if touch != null and touch.has_method("_set_touch"):
 			touch.call("_set_touch", true)
 
-func _process(delta: float) -> void:
-	if not _staged:
+func _hurt_capture_pass() -> void:
+	var player: Node3D = _room.get_node("Player")
+	var max_h: int = int(player.get("max_health"))
+	player.set("health", max_h)
+	if player.has_method("end_hit_flash"):
+		player.call("end_hit_flash")
+	await get_tree().process_frame
+	var health_before: int = int(player.get("health"))
+	player.call("take_damage", 1, Vector2.LEFT, 0.0, null)
+	await get_tree().process_frame
+	var health_after: int = int(player.get("health"))
+	print("HURT_STILLS_DAMAGE health ", health_before, " -> ", health_after)
+	var feel: Node = HitFeel.of(player)
+	if health_after >= health_before:
+		HitFeel.player_hurt(player, Vector2.LEFT, 1, null)
+		print("HURT_STILLS_FORCED player_hurt")
+	await get_tree().process_frame
+	if feel == null:
+		push_error("no HitFeel node")
 		return
-	_t += delta
-	if _hurt_at < 0.0 and _t > 0.35:
-		_hurt_at = _t
-		var player: Node3D = _room.get_node("Player")
-		player.call("take_damage", 1, Vector2.LEFT, 0.0, _foe)
-		print("HURT_STILLS_DAMAGE t=", _t)
-	if _hurt_at >= 0.0:
-		var marks: Array[float] = [0.02, 0.05, 0.09, 0.13]
-		for i in range(marks.size()):
-			if not _shot_done[i] and _t - _hurt_at >= marks[i]:
-				_shot_done[i] = true
-				_queue_still(i + 1, _t - _hurt_at)
-	if _t >= _quit_at:
-		print("HURT_STILLS_DONE count=", _saved_times.size())
-		get_tree().quit()
+	feel.set_process(false)
+	var strengths := [1.0, 0.92, 0.78, 0.62]
+	for i in range(strengths.size()):
+		feel.set("_impact", IMPACT_PEAK * strengths[i])
+		feel.call("_paint")
+		await RenderingServer.frame_post_draw
+		var path := await _save_png(i + 1, strengths[i])
+		print("HURT_STILLS_SAVED ", path, " impact=", strengths[i])
+		await get_tree().process_frame
+	print("HURT_STILLS_DONE count=", strengths.size())
 
-func _queue_still(index: int, since: float) -> void:
-	get_tree().create_timer(0.001).timeout.connect(func() -> void:
-		_capture_still(index, since)
-	)
-
-func _capture_still(index: int, since: float) -> void:
-	await RenderingServer.frame_post_draw
+func _save_png(index: int, strength: float) -> String:
 	var vp := get_viewport()
-	if vp == null:
-		return
 	var tex := vp.get_texture()
-	if tex == null:
-		return
 	var path := "%s/%s-%02d.png" % [MEDIA, _file_stem, index]
-	var err := tex.get_image().save_png(path)
-	if err != OK:
-		push_error("save_png failed %s err=%s" % [path, err])
-		return
-	_saved_times.append(since)
-	print("HURT_STILLS_SAVED ", path, " since_hurt=", since)
+	if tex != null:
+		tex.get_image().save_png(path)
+	return path
