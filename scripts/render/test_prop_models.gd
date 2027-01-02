@@ -101,6 +101,14 @@ static func has(kind: String) -> bool:
 static func info(kind: String) -> Dictionary:
 	return PROPS[kind] if PROPS.has(kind) else Later.PROPS.get(kind, {})
 
+## A tiny floor piece in the colours of its floor. No collision is added here.
+static func clutter(stem: String, biome: String) -> Node3D:
+	if Later.FLOORS.has(biome):
+		return later(stem)
+	var model: Node3D = Join.scene("res://assets/models/props/%s.glb" % stem).instantiate() as Node3D
+	paint_kit(model, biome == "vault", biome == "forge")
+	return model
+
 ## A model of one of the later floors, in that floor's colours.
 static func later(stem: String) -> Node3D:
 	if stem.begins_with("plant-"):

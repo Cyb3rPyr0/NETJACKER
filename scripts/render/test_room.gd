@@ -634,6 +634,7 @@ func _sample_room(cell: Vector2i) -> Dictionary:
 	var spec := _room_spec(cell)
 	var built: Dictionary = EnvRoom.build(self, spec.outline, spec.doors, int(spec.seed), _theme(), _biome)
 	_plan_props(spec.outline, int(spec.seed), true)
+	_dress_clutter(spec, built)
 	var at := Vector3(built.middle.x, 0.0, built.middle.y)
 	_player.global_position = at
 	$Camera.call("_snap")
@@ -713,6 +714,7 @@ func _enter_room(from_dir: Vector2i, keep: bool = true) -> void:
 	_player.set("safe", true)
 	_clear_enemies()
 	_plan_props(spec.outline, int(spec.seed), _room_has_fight() or _cell == _layout.start_cell or _kind_for(_cell) == "challenge")
+	_dress_clutter(spec, built)
 	if _kind_for(_cell) == "malware" or _kind_for(_cell) == "curse":
 		for hole in MalwareRoom.dress(self, _middle, spec.doors):
 			_blocked.append(hole)
@@ -1372,6 +1374,12 @@ func _room_state() -> Dictionary:
 	if not _state.has(_cell):
 		_state[_cell] = {"broken": [], "pickups": [], "slicks": [], "sold": [], "taken": -1, "choices": [], "rewarded": false, "boss_drop": false, "boss_paid": false, "boss_prize": {}, "boss_heart": false, "malware": false, "malware_offer": {}, "malware_taken": false, "challenge_drop": false, "opened": false, "market": {}, "market_sold": false}
 	return _state[_cell]
+
+## A few tiny floor pieces. They do not block walking, doors or attack tells.
+func _dress_clutter(spec: Dictionary, built: Dictionary) -> void:
+	if _tutorial_run:
+		return
+	preload("res://scripts/render/env/env_clutter.gd").dress(self, _biome, spec.outline, spec.doors, built.middle, built.stash, _props, built.blocked, _theme(), int(spec.seed))
 
 ## Chooses which of the room's planned prop groups stand in it.
 func _plan_props(outline: PackedVector2Array, seed_value: int, fight: bool) -> void:
