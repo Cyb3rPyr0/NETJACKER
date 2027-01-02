@@ -92,22 +92,15 @@ void mp_floor(vec3 world, vec3 surf_n, bool skip, inout vec3 albedo, inout vec3 
 	// Macro: tile tone, grout, stains and scrapes that occupy many pixels in play.
 	float tile = mp_tile(uv, 2.0);
 	albedo *= 0.80 + tile * 0.30;
-	float seam = mp_seam(uv, 2.0, 0.11);
-	albedo *= 1.0 - seam * 0.40;
-	float scrape = mp_scrape(uv, 2.0, 0.09);
-	albedo = mix(albedo, min(albedo * 1.18 + vec3(0.025), vec3(1.0)), scrape * 0.48);
-	// Light worn patches, not dark circles.
+	// Light worn patches, not dark circles. Extra seam and scrape lines stay off the floor.
 	float wear_patch = mp_blot(uv, 2.0, 0.32);
 	albedo = mix(albedo, min(albedo * 1.10 + vec3(0.012), vec3(1.0)), wear_patch * 0.22);
-	float edge_wear = mp_seam(uv, 2.0, 0.20) * (0.45 + tile * 0.55);
-	albedo = mix(albedo, min(albedo * 1.12 + vec3(0.018), vec3(1.0)), edge_wear * 0.28);
-	// Micro: fine grit and hairline scratches, only when close.
+	// Micro: fine grit, only when close.
 	float grit = mp_noise(uv * 14.0 + tile * 9.0);
-	float hair = mp_scrape(uv, 0.35, 0.012);
-	albedo *= 1.0 - close * (smoothstep(0.62, 0.9, grit) * 0.07 + hair * 0.06);
+	albedo *= 1.0 - close * smoothstep(0.62, 0.9, grit) * 0.07;
 	mp_tint(albedo, emission, was);
-	normal = mp_bump(normal, seam * 0.7 + scrape * 0.2 + wear_patch * 0.12 + close * grit * 0.08, 0.7);
-	roughness = mix(roughness, clamp(0.74 + wear_patch * 0.06 + close * grit * 0.06 - scrape * 0.08, 0.4, 0.95), 0.6);
+	normal = mp_bump(normal, wear_patch * 0.12 + close * grit * 0.08, 0.7);
+	roughness = mix(roughness, clamp(0.74 + wear_patch * 0.06 + close * grit * 0.06, 0.4, 0.95), 0.6);
 	metallic = mix(metallic, 0.10 + tile * 0.12, 0.4);
 }
 
@@ -125,7 +118,6 @@ void mp_wall(vec3 world, vec3 surf_n, bool skip, inout vec3 albedo, inout vec3 e
 	float streak = mp_scrape(vec2(uv.x, world.y), 2.0, 0.10) * (0.4 + foot);
 	albedo *= 1.0 - streak * 0.22;
 	float blot = mp_blot(vec2(uv.x, world.y), 2.0, 0.34);
-	albedo *= 1.0 - blot * 0.18;
 	float grit = mp_noise(uv * 12.0 + wall_panel * 5.0);
 	albedo *= 1.0 - close * smoothstep(0.66, 0.92, grit) * 0.06;
 	mp_tint(albedo, emission, was);
@@ -152,7 +144,6 @@ void mp_metal(vec3 world, vec3 surf_n, float edge_raw, bool skip, inout vec3 alb
 	// Broad stains and scrapes stay readable at the gameplay camera.
 	float blot = mp_blot(uv, 1.6, 0.42);
 	float wide = mp_blot(uv + vec2(2.7, -1.4), 2.8, 0.36);
-	albedo *= 1.0 - blot * 0.26 - wide * 0.16;
 	float edge = smoothstep(0.01, 0.08, edge_raw);
 	albedo = mix(albedo, min(albedo * 1.14 + vec3(0.025), vec3(1.0)), edge * 0.32);
 	float foot = 1.0 - smoothstep(0.0, 0.35, world.y);
@@ -177,8 +168,6 @@ void mp_plate(vec3 local, vec3 surf_n, float edge_raw, bool skip, inout vec3 alb
 	// Panel tone and a stain sized to read on a body at the gameplay camera.
 	float plate = mp_hash3(floor(local * 2.2 + 0.5));
 	albedo *= 0.86 + plate * 0.22;
-	float stain = mp_blot(uv, 0.75, 0.40);
-	albedo *= 1.0 - stain * 0.18;
 	float edge = smoothstep(0.012, 0.09, edge_raw);
 	albedo = mix(albedo, min(albedo * 1.12 + vec3(0.02), vec3(1.0)), edge * 0.28);
 	float scrape = mp_scrape(uv, 0.6, 0.05);

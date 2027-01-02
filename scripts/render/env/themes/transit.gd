@@ -21,8 +21,8 @@ const HATCH: Array = ["4a525c", "2e343c", "c09a2e", "16191c", "0a0c0e", "40d0ff"
 
 const LOOK: Dictionary = {
 	"walk": {"half": 1.2, "hub": 2.0, "always": true, "round": 0.2, "repeat": 4.0, "shape": 1.0, "chase": 4.0, "scroll": Vector2(1.0, 0.6)},
-	"base": [[0, 50], [1, 35], [2, 4], [3, 5]],
-	"rooms": {"shop": [[13, 10]], "item": [[14, 10]], "boss": [[11, 14], [12, 1]], "cache": [[4, 3], [9, 1]], "challenge": [[13, 8], [5, 2]]},
+	"base": [[0, 54], [1, 40]],
+	"rooms": {"shop": [[13, 10]], "item": [[14, 10]], "boss": [[11, 15]], "cache": [[4, 3], [9, 1]], "challenge": [[13, 8], [5, 2]]},
 	"zones": {
 		"holo": [[8], 0.8, true], "clock": [[8], 0.8, true], "board": [[8], 0.6, true],
 		"gates": [[4], 1.0, true], "scanner": [[9], 0.8, true], "carousel": [[4], 0.8, true],

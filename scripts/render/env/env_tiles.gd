@@ -15,22 +15,22 @@ const TOP := 0.008
 
 ## Tiles in each atlas, as [tile, weight].
 const BASE: Dictionary = {
-	"clinic": [[0, 40], [1, 30], [2, 9], [3, 6], [4, 6], [13, 2], [12, 1]],
-	"vault": [[0, 40], [1, 28], [3, 5]],
+	"clinic": [[0, 58], [1, 38]],
+	"vault": [[0, 42], [1, 31]],
 }
 ## Flooring for each kind of furniture: [tiles, reach in metres].
 const ZONES: Dictionary = {
 	"clinic": {
 		"surgery": [[6, 6, 6, 7], 2.6], "pod": [[6, 6, 7], 1.8], "bed": [[5], 1.9],
 		"shelf": [[8], 1.9], "equip": [[8], 1.9], "cabinet": [[8], 1.7], "fridge": [[11], 1.8],
-		"lockers": [[14], 1.9], "medcounter": [[4], 1.9],
+		"lockers": [[14], 1.9], "medcounter": [[0], 1.9],
 		"shop-counter": [[5], 1.2], "shop-counter-wide": [[5], 1.2], "shop-shelf": [[8], 1.5], "shop-shelf-small": [[8], 1.2],
 		"item-post": [[6], 1.0], "item-shrine": [[6, 6, 7], 2.0], "boss-pillar": [[6], 1.6], "boss-gate": [[11], 2.0],
 	},
 	"vault": {},
 }
 ## Patches laid on bare floor.
-const PATCHES: Dictionary = {"clinic": [4, 14, 5], "vault": []}
+const PATCHES: Dictionary = {"clinic": [14, 5], "vault": []}
 const WALK: Dictionary = {"clinic": 9}
 const CROSS := 15
 const GROMMET := 12
@@ -103,7 +103,7 @@ static func build(root: Node3D, biome: String, theme: String, outline: PackedVec
 	elif biome == "clinic" and theme == "shop":
 		for cell in cells:
 			if absf(cells[cell].x) < 7.0 and cells[cell].y > -1.0 and cells[cell].y < 4.0:
-				laid[cell] = [4, 0, true]
+				laid[cell] = [0, 0, true]
 	elif EnvFloor.DOOR_WALK and (not special or theme == "boss"):
 		for cell in cells:
 			if EnvFloor.on_path(cells[cell], doors, middle):

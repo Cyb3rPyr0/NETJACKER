@@ -20,8 +20,8 @@ const HATCH: Array = ["4a4c4e", "303236", "b8602a", "18191b", "0a0a0c", "ffae40"
 
 const LOOK: Dictionary = {
 	"walk": {"half": 1.2, "hub": 2.0, "always": true, "round": 0.3, "repeat": 4.0, "shape": 0.0, "chase": 3.0},
-	"base": [[0, 50], [1, 40], [2, 3], [3, 3]],
-	"rooms": {"shop": [[13, 10]], "item": [[14, 10]], "boss": [[11, 12], [12, 1]], "cache": [[4, 3], [9, 1]], "challenge": [[5, 8], [11, 2]]},
+	"base": [[0, 56], [1, 40]],
+	"rooms": {"shop": [[13, 10]], "item": [[14, 10]], "boss": [[11, 13]], "cache": [[4, 3], [9, 1]], "challenge": [[5, 8], [11, 2]]},
 	"zones": {
 		"chart": [[8], 0.8, true], "core": [[8], 0.8, true], "hydro": [[10], 0.8, true],
 		"mess": [[7], 0.8, true], "engine": [[9], 0.8, true], "dock": [[6], 0.8, true],

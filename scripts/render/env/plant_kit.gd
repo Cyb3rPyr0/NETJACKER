@@ -60,7 +60,7 @@ static func walls(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		lamps.append({"at": Vector3(at.x, 5.0, at.y), "kind": {"energy": 1.2, "reach": 10.0}, "colour": Color(0.8, 0.9, 1.0)})
 	return lamps
 
-static func floor(root: Node3D, outline: PackedVector2Array, seed_value: int) -> void:
+static func floor(root: Node3D, outline: PackedVector2Array, _seed_value: int) -> void:
 	var k = F.new()
 	k.ink = false
 	var rim := outline
@@ -82,23 +82,15 @@ static func floor(root: Node3D, outline: PackedVector2Array, seed_value: int) ->
 	var bounds := Rect2(outline[0], Vector2.ZERO)
 	for p in outline:
 		bounds = bounds.expand(p)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value * 31 + 977
 	var x := bounds.position.x + 0.7
 	while x < bounds.end.x:
 		var z := bounds.position.y + 0.7
 		while z < bounds.end.y:
 			var c := Vector2(x, z)
 			if Geometry2D.is_point_in_polygon(c, outline):
-				var r := rng.randf()
-				var tone: int = Kit.IRON if r < 0.7 else (Kit.STONE if r < 0.85 else Kit.RUST)
-				k.patch(Vector3(c.x, 0.0, c.y), 1.94, 1.94, tone)
+				k.patch(Vector3(c.x, 0.0, c.y), 1.94, 1.94, Kit.IRON)
 				for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 					k.patch(Vector3(c.x + s.x * 0.85, 0.004, c.y + s.y * 0.85), 0.07, 0.07, Kit.GRIME)
-				if r > 0.93:
-					k.patch(Vector3(c.x, 0.008, c.y), 1.4, 1.0, Kit.BLACK)
-					for n in 9:
-						k.patch(Vector3(c.x - 0.6 + n * 0.15, 0.012, c.y), 0.07, 0.95, Kit.GREY)
 			z += 2.0
 		x += 2.0
 	for i in rim.size():
