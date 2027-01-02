@@ -94,12 +94,11 @@ void mp_floor(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emiss
 	albedo *= 0.80 + tile * 0.30;
 	float seam = mp_seam(uv, 2.0, 0.11);
 	albedo *= 1.0 - seam * 0.40;
-	float stain = mp_blot(uv, 2.0, 0.38);
-	albedo *= 1.0 - stain * 0.30;
 	float scrape = mp_scrape(uv, 2.0, 0.09);
 	albedo = mix(albedo, min(albedo * 1.18 + vec3(0.025), vec3(1.0)), scrape * 0.48);
-	float patch = mp_blot(uv + vec2(3.1, 1.4), 4.0, 0.32);
-	albedo *= 1.0 - patch * 0.14;
+	// Light worn patches, not dark circles.
+	float wear_patch = mp_blot(uv, 2.0, 0.32);
+	albedo = mix(albedo, min(albedo * 1.10 + vec3(0.012), vec3(1.0)), wear_patch * 0.22);
 	float edge_wear = mp_seam(uv, 2.0, 0.20) * (0.45 + tile * 0.55);
 	albedo = mix(albedo, min(albedo * 1.12 + vec3(0.018), vec3(1.0)), edge_wear * 0.28);
 	// Micro: fine grit and hairline scratches, only when close.
@@ -107,8 +106,8 @@ void mp_floor(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emiss
 	float hair = mp_scrape(uv, 0.35, 0.012);
 	albedo *= 1.0 - close * (smoothstep(0.62, 0.9, grit) * 0.07 + hair * 0.06);
 	mp_tint(albedo, emission, was);
-	normal = mp_bump(normal, seam * 0.7 + stain * 0.25 + scrape * 0.2 + close * grit * 0.08, 0.7);
-	roughness = mix(roughness, clamp(0.74 + stain * 0.1 + close * grit * 0.06 - scrape * 0.08, 0.4, 0.95), 0.6);
+	normal = mp_bump(normal, seam * 0.7 + scrape * 0.2 + wear_patch * 0.12 + close * grit * 0.08, 0.7);
+	roughness = mix(roughness, clamp(0.74 + wear_patch * 0.06 + close * grit * 0.06 - scrape * 0.08, 0.4, 0.95), 0.6);
 	metallic = mix(metallic, 0.10 + tile * 0.12, 0.4);
 }
 
