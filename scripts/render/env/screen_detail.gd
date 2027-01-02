@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 	for bit in _bits:
 		var scan := bit.scan as MeshInstance3D
 		var travel: float = bit.travel
-		var u := fposmod(_time * float(bit.speed) + float(bit.phase), 1.0)
+		var u := _scan_u(_time, float(bit.speed), float(bit.phase))
 		scan.position = bit.origin + bit.up * ((u - 0.5) * travel)
 		var pulse := 0.72 + 0.28 * sin(_time * 3.1 + float(bit.phase) * 6.0)
 		if fposmod(_time * 7.0 + float(bit.phase), 11.0) < 0.08:
@@ -208,6 +208,14 @@ func _solo_moves(stem: String, screen: Dictionary) -> bool:
 	var key := "%s|%d|%d|%d" % [stem, int(round(c.x * 20.0)), int(round(c.y * 20.0)), int(round(c.z * 20.0))]
 	return absi(key.hash()) % 3 == 0
 
+## Sweep forward, then jump back a little twice in a short burst.
+func _scan_u(time: float, speed: float, phase: float) -> float:
+	var u := time * speed + phase
+	var cycle := fposmod(time + phase * 5.0, 3.4)
+	if cycle < 0.1 or (cycle > 0.2 and cycle < 0.32):
+		u -= 0.08
+	return fposmod(u, 1.0)
+
 func _one(screen: Dictionary, stem: String, index: int, fill: bool, live: bool) -> void:
 	var n: Vector3 = (screen.n as Vector3).normalized()
 	var w: float = screen.w
@@ -246,10 +254,10 @@ func _one(screen: Dictionary, stem: String, index: int, fill: bool, live: bool) 
 			var x := -w * 0.28 + float(i) * (w * 0.56 / float(maxi(count - 1, 1)))
 			var bar := _quad(centre + n * (lift + 0.006) + right * x + up * (-h * 0.08), basis, Vector2(bw, bh), _amber if i % 2 == 0 else _cyan)
 			bars.append(bar)
-	var scan := _quad(centre + n * (lift + 0.008), basis, Vector2(w * 0.9, maxf(0.012, h * 0.045)), _scan)
-	var tick := _quad(centre + n * (lift + 0.007) + up * (-h * 0.32), basis, Vector2(w * 0.22, maxf(0.01, h * 0.04)), _cyan)
 	if not live:
 		return
+	var scan := _quad(centre + n * (lift + 0.008), basis, Vector2(w * 0.9, maxf(0.012, h * 0.045)), _scan)
+	var tick := _quad(centre + n * (lift + 0.007) + up * (-h * 0.32), basis, Vector2(w * 0.22, maxf(0.01, h * 0.04)), _cyan)
 	var phase := float(index) * 0.37 + float(stem.hash() % 17) * 0.05
 	_bits.append({
 		"scan": scan,
