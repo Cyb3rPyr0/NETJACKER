@@ -1,5 +1,5 @@
 extends Node3D
-## Boss exit. Two frames break up through the floor, then a digital portal tears open between them.
+## Boss exit. Two frames break up through the floor, then a digital portal fills between them.
 
 const Panels := preload("res://scripts/render/env/env_panels.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
@@ -56,7 +56,6 @@ func setup(instant: bool) -> void:
 	_face.mesh = quad
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
-	_mat.set_shader_parameter("face_size", quad.size)
 	_face.material_override = _mat
 	_face.position = Vector3(0.0, HEIGHT * 0.48, 0.02)
 	add_child(_face)
@@ -127,9 +126,6 @@ func _process(delta: float) -> void:
 		fill = fill * fill * (3.0 - 2.0 * fill)
 	_mat.set_shader_parameter("fill", fill)
 	_mat.set_shader_parameter("pulse", 0.5 + 0.5 * sin(_time * 2.2))
-	if fill > 0.02:
-		for made in _signs:
-			made.visible = true
 	_step_bits(delta)
 	if fill >= 1.0 and not ready_to_leave:
 		_finish()
