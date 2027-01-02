@@ -40,6 +40,16 @@ const FLOOR_SHOPS: Array = [
 ]
 
 func _ready() -> void:
+	if "--standard-door-only" in OS.get_cmdline_user_args():
+		await _capture_door_close(
+			"%s/standard-door-forge-fight-close.png" % MEDIA,
+			"forge",
+			"fight",
+			71,
+			Vector3(0.55, 2.05, 3.15)
+		)
+		get_tree().quit()
+		return
 	for row in FLOOR_FIGHTS:
 		var biome: String = row[0]
 		var seed_value: int = row[1]
@@ -52,8 +62,6 @@ func _ready() -> void:
 	await _capture_env("%s/clinic-fight-guides.png" % MEDIA, "clinic", "fight", 91)
 	await _capture_factory_wrecks("%s/factory-wrecks.png" % MEDIA)
 	await _capture_factory_portal("%s/factory-tutorial-portal.png" % MEDIA)
-	await _capture_door_close("%s/door-outline-market-shop.png" % MEDIA, "market", "shop", 95)
-	await _capture_door_close("%s/door-outline-forge-fight.png" % MEDIA, "forge", "fight", 71)
 	await _capture_env("%s/market-shop-no-room-sign.png" % MEDIA, "market", "shop", 95)
 	get_tree().quit()
 
@@ -62,7 +70,7 @@ func _fight_theme(biome: String) -> String:
 	return "fight" if biome == "forge" or biome == "plant" else biome
 
 ## Tight framing on the north doorway for threshold and frame checks.
-func _capture_door_close(path: String, biome: String, theme: String, seed_value: int) -> void:
+func _capture_door_close(path: String, biome: String, theme: String, seed_value: int, offset: Vector3 = Vector3(0.0, 5.5, 6.8)) -> void:
 	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
 	var outline := EnvShapes.outline(shape, biome)
 	var door: Dictionary = _doors(outline, theme)[0]
@@ -74,7 +82,7 @@ func _capture_door_close(path: String, biome: String, theme: String, seed_value:
 	add_child(vp)
 	var world := Node3D.new()
 	vp.add_child(world)
-	_place_gameplay_cam(world, focus, Vector3(0.0, 5.5, 6.8))
+	_place_gameplay_cam(world, focus, offset)
 	_add_light(world)
 	EnvRoom.build(world, outline, _doors(outline, theme), seed_value, theme, biome)
 	await _frames(24)

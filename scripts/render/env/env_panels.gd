@@ -331,8 +331,9 @@ static func door_material(base: ShaderMaterial) -> ShaderMaterial:
 	if _door_outline == null:
 		_door_outline = ShaderMaterial.new()
 		_door_outline.shader = DOOR_OUTLINE
-		_door_outline.set_shader_parameter("width", 0.012)
-		_door_outline.set_shader_parameter("line_color", Vector3(0.015, 0.015, 0.035))
+		# Wider than characters so flat door panels read from the gameplay camera.
+		_door_outline.set_shader_parameter("width", 0.034)
+		_door_outline.set_shader_parameter("line_color", Vector3(0.008, 0.01, 0.032))
 	paint.next_pass = _door_outline
 	return paint
 
@@ -394,6 +395,8 @@ static func _mesh(stem: String, face: Vector3, lit: bool = false) -> ArrayMesh:
 	if Later.has(biome) and not stem.begins_with("floor-"):
 		return Later.mesh(biome, stem, lit or stem.begins_with("edge"))
 	var key: String = stem + " lit" if lit else stem
+	if standard_door_stem(stem):
+		key += "-rim"
 	if not _meshes.has(key):
 		_meshes[key] = _build(stem, face, lit)
 	return _meshes[key]
@@ -425,13 +428,14 @@ static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool
 			_deepen(points)
 		if paint == LAMP and not lit:
 			paint = LAMP_OFF
+		var rim: bool = standard_door_stem(stem)
 		for i in range(0, index.size(), 3):
 			var a: Vector3 = points[index[i]]
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
 			if face == Vector3.UP and flat.y < -0.5:
 				continue
 			for j in 3:
-				_vertex(st, points[index[i + j]], flat, paint)
+				_vertex(st, points[index[i + j]], flat, paint, rim and paint != INK)
 		if paint != INK:
 			var ink_w: float = CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH
 			if standard_door_stem(stem):
@@ -629,7 +633,7 @@ static func _start() -> SurfaceTool:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st
 
-static func _vertex(st: SurfaceTool, at: Vector3, normal: Vector3, paint: int) -> void:
-	st.set_color(Color8(paint * 16, 0, 0))
+static func _vertex(st: SurfaceTool, at: Vector3, normal: Vector3, paint: int, shader_outline: bool = false) -> void:
+	st.set_color(Color8(paint * 16, 255 if shader_outline else 0, 0))
 	st.set_normal(normal)
 	st.add_vertex(at)

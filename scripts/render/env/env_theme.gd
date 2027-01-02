@@ -49,6 +49,8 @@ static func mesh(biome: String, part: String, lit: bool = true) -> ArrayMesh:
 	if arena != "" and part.begins_with("wall-"):
 		part = arena + part
 	var key := "%s-%s-%s" % [biome, part, lit]
+	if EnvPanels.standard_door_stem(part):
+		key += "-rim"
 	if not _meshes.has(key):
 		_meshes[key] = _build(biome, part, lit)
 	return _meshes[key]
@@ -82,7 +84,8 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 				continue
 			if slot == LAMP and not lit:
 				slot = off
-			st.set_color(Color8(slot * 8, 255 if uv[index[i]].y > 0.5 else 0, 0))
+			var rim: bool = EnvPanels.standard_door_stem(part) and slot != INK
+			st.set_color(Color8(slot * 8, 255 if rim or uv[index[i]].y > 0.5 else 0, 0))
 			st.set_normal(flat)
 			for j in 3:
 				st.add_vertex(points[index[i + j]])
