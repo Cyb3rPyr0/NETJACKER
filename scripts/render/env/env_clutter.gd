@@ -3,7 +3,7 @@ extends RefCounted
 
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const Path := preload("res://scripts/render/env/env_path.gd")
-const SCALE := 1.15
+const SCALE := 1.0
 const PIECES: Dictionary = {
 	"forge": ["forge-clutter-slag", "forge-clutter-bolts", "forge-clutter-coupon"],
 	"market": ["market-clutter-cup", "market-clutter-bag", "market-clutter-wrapper"],
@@ -107,7 +107,7 @@ static func _open(outline: PackedVector2Array, doors: Array, middle: Vector2, st
 static func _clear(at: Vector2, outline: PackedVector2Array, doors: Array, middle: Vector2, stash: Vector2, props: Array, holes: Array, placed: Array[Vector2]) -> bool:
 	if not Geometry2D.is_point_in_polygon(at, outline):
 		return false
-	if EnvShapes.wall_distance(outline, at) < 0.85:
+	if EnvShapes.wall_distance(outline, at) < 1.0:
 		return false
 	if at.distance_to(middle) < 2.8 or at.distance_to(stash) < 1.4:
 		return false
@@ -137,16 +137,16 @@ static func _clear(at: Vector2, outline: PackedVector2Array, doors: Array, middl
 		if at.distance_to(Vector2(hole.at.x, hole.at.z)) < float(hole.radius) + 0.6:
 			return false
 	for fit in EnvBiome.fittings:
-		var half: Vector2 = fit.size * 0.5 + Vector2(0.35, 0.35)
+		var half: Vector2 = fit.size * 0.5 + Vector2(0.5, 0.5)
 		var local: Vector2 = (at - fit.at).rotated(-float(fit.turn))
 		if absf(local.x) < half.x and absf(local.y) < half.y:
 			return false
 	for prop in props:
 		var pat: Vector3 = prop.at
-		if at.distance_to(Vector2(pat.x, pat.z)) < 0.85:
+		if at.distance_to(Vector2(pat.x, pat.z)) < 1.05:
 			return false
 	for other in placed:
-		if at.distance_to(other) < 1.1:
+		if at.distance_to(other) < 1.3:
 			return false
 	return true
 
