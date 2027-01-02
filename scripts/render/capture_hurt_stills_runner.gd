@@ -95,7 +95,8 @@ func _hurt_capture_pass() -> void:
 	feel.set_process(false)
 	var strengths := [1.0, 0.92, 0.78, 0.62]
 	for i in range(strengths.size()):
-		feel.set("_impact", IMPACT_PEAK * strengths[i])
+		var strength: float = strengths[i]
+		feel.set("_impact", IMPACT_PEAK * strength)
 		feel.call("_paint")
 		await RenderingServer.frame_post_draw
 		var path := await _save_png(i + 1, strengths[i])
@@ -103,10 +104,18 @@ func _hurt_capture_pass() -> void:
 		await get_tree().process_frame
 	print("HURT_STILLS_DONE count=", strengths.size())
 
-func _save_png(index: int, strength: float) -> String:
-	var vp := get_viewport()
-	var tex := vp.get_texture()
+func _save_png(index: int, _strength: float) -> String:
 	var path := "%s/%s-%02d.png" % [MEDIA, _file_stem, index]
-	if tex != null:
-		tex.get_image().save_png(path)
+	_grab_frame().save_png(path)
 	return path
+
+func _grab_frame() -> Image:
+	var img := get_viewport().get_texture().get_image()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var data := img.get_data()
+	for i in range(3, data.size(), 4):
+		if data[i] < 128 and (data[i - 3] + data[i - 2] + data[i - 1]) > 6:
+			data[i] = 255
+	img.set_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, data)
+	return img

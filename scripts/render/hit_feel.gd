@@ -6,9 +6,15 @@ const Graphics := preload("res://scripts/autoload/graphics.gd")
 const FRAME := 1.0 / 60.0
 ## Two frames of unlit white on the body that was hit.
 const FLASH := 2.0 * FRAME
+## Matches test_camera.gd FOV punch decay (hurt zoom duration).
 const IMPACT := 0.14
+## Drawn under the gameplay HUD and touch controls.
+const OVERLAY_LAYER := 8
 
 static var quiet := false
+
+const SHADER_LANDSCAPE := preload("res://scripts/render/hit_feel.gdshader")
+const SHADER_PORTRAIT := preload("res://scripts/render/hit_feel_vertical.gdshader")
 
 var _held: Array[Dictionary] = []
 var _overlay: ColorRect
@@ -167,7 +173,7 @@ func _kick(dir: Vector3, size: float) -> void:
 
 func _build_overlay() -> void:
 	var layer := CanvasLayer.new()
-	layer.layer = 20
+	layer.layer = OVERLAY_LAYER
 	layer.name = "HitFeelLayer"
 	add_child(layer)
 	_overlay = ColorRect.new()
@@ -176,14 +182,35 @@ func _build_overlay() -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.color = Color(1, 1, 1, 0)
 	var paint := ShaderMaterial.new()
-	paint.shader = load("res://scripts/render/hit_feel.gdshader")
+	paint.shader = _shader_for_viewport()
 	_overlay.material = paint
 	layer.add_child(_overlay)
+
+func _shader_for_viewport() -> Shader:
+	var size := get_viewport().get_visible_rect().size
+	if size.y > size.x:
+		return SHADER_PORTRAIT
+	return SHADER_LANDSCAPE
 
 func _paint() -> void:
 	if _overlay == null:
 		return
 	var mat := _overlay.material as ShaderMaterial
-	mat.set_shader_parameter("impact", clampf(_impact / IMPACT, 0.0, 1.0))
+	var want := _shader_for_viewport()
+	if mat.shader != want:
+		mat.shader = want
+	var strength := clampf(_impact / IMPACT, 0.0, 1.0)
+	var progress := 1.0 - strength
+	var slide := 1.0 - absf(2.0 * progress - 1.0)
+	mat.set_shader_parameter("impact", strength)
+	mat.set_shader_parameter("slide", slide)
 	mat.set_shader_parameter("kill", 1.0 if _kill > 0 else 0.0)
 	_overlay.visible = _impact > 0.0 or _kill > 0
+
+func _enter_tree() -> void:
+	call_deferred("_sync_hud_layer")
+
+func _sync_hud_layer() -> void:
+	var hud := get_tree().get_first_node_in_group("game_hud")
+	if hud is CanvasLayer and int(hud.layer) < OVERLAY_LAYER + 2:
+		hud.layer = OVERLAY_LAYER + 2

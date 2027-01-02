@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded, blend_mix;
 
 uniform float impact = 0.0;
+uniform float slide = 1.0;
 uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
@@ -84,6 +85,10 @@ float peel_cap() {
 	return min(MAX_IN, CENTER_LO - PAD_R - 0.022);
 }
 
+float slide_in(float depth, float s) {
+	return mix(-0.055, depth, clamp(s, 0.0, 1.0));
+}
+
 float peel_depth(float idx, float side) {
 	float h = hash(vec2(idx * 2.31 + side * 7.0, idx + side * 19.0));
 	float h2 = hash1(idx * 1.9 + side * 43.0);
@@ -102,18 +107,22 @@ float seg_45(vec2 uv, vec2 p, float y, float leg, float s, float in_knee, float 
 	return max(m, join(uv, p, k));
 }
 
-float one_trace(vec2 uv, float idx, float side) {
+float one_trace(vec2 uv, float idx, float side, float s) {
 	float y0 = trace_y(idx);
 	vec2 p = at_in(0.0, y0, side);
-	float m = max(0.0, join(uv, at_in(-0.0015, y0, side), p));
-	float in_end = peel_depth(idx, side);
+	float m = max(0.0, join(uv, at_in(slide_in(-0.0015, s), y0, side), p));
+	float in_end = slide_in(peel_depth(idx, side), s);
 	float b = bundle_id(idx);
 	float bend_sign = mod(b + side, 2.0) < 0.5 ? 1.0 : -1.0;
 	float leg = 0.011 + hash(vec2(b, side)) * 0.005;
-	float j_a = 0.026 + mod(b, 4.0) * 0.004 + hash1(b + side * 5.0) * 0.008;
-	float j_b = j_a + 0.065 + hash(vec2(b + 1.0, side)) * 0.022;
-	float j_c = j_b + 0.07 + hash1(b + side * 9.0) * 0.018;
-	float j_d = j_c + 0.058 + hash(vec2(b + 3.0, side + 2.0)) * 0.016;
+	float raw_a = 0.026 + mod(b, 4.0) * 0.004 + hash1(b + side * 5.0) * 0.008;
+	float raw_b = raw_a + 0.065 + hash(vec2(b + 1.0, side)) * 0.022;
+	float raw_c = raw_b + 0.07 + hash1(b + side * 9.0) * 0.018;
+	float raw_d = raw_c + 0.058 + hash(vec2(b + 3.0, side + 2.0)) * 0.016;
+	float j_a = slide_in(raw_a, s);
+	float j_b = slide_in(raw_b, s);
+	float j_c = slide_in(raw_c, s);
+	float j_d = slide_in(raw_d, s);
 	float y = y0;
 	float in_p = 0.0;
 	if (in_p < in_end) {
@@ -169,8 +178,8 @@ float pcb_traces(vec2 uv) {
 	}
 	float acc = 0.0;
 	for (float i = 0.0; i < TRACES; i += 1.0) {
-		acc = max(acc, one_trace(uv, i, 0.0));
-		acc = max(acc, one_trace(uv, i, 1.0));
+		acc = max(acc, one_trace(uv, i, 0.0, slide));
+		acc = max(acc, one_trace(uv, i, 1.0, slide));
 	}
 	return acc * impact;
 }
@@ -183,7 +192,7 @@ float edge_glow(vec2 uv) {
 	float right_end = 1.0 - CENTER_HI + 0.045;
 	float from_left = smoothstep(left_end, 0.0, uv.x);
 	float from_right = smoothstep(right_end, 0.0, 1.0 - uv.x);
-	return max(from_left, from_right) * 0.42;
+	return max(from_left, from_right) * 0.42 * slide;
 }
 
 void fragment() {
