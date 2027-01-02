@@ -2918,6 +2918,7 @@ const LESSONS: Array[Dictionary] = [
 	{"title": "MOVE", "text": "Move with WASD or the left stick. Walk into the glowing ring.", "touch": "Drag on the left side of the screen to move. Walk into the glowing ring.", "action": "move_up", "goal": "ring"},
 	{"title": "SHOOT", "text": "Aim with the mouse or right stick and shoot down the training drone.", "touch": "Drag on the right side of the screen to aim and fire. Shoot down the training drone.", "action": "shoot", "goal": "dummy"},
 	{"title": "DODGE", "text": "Dodge to dash straight through attacks. Your dodge comes back after a few seconds.", "touch": "Tap DODGE to dash straight through attacks. Your dodge comes back after a few seconds.", "action": "dodge", "goal": "dodge"},
+	{"title": "SHOVE", "text": "Press Shove to knock a nearby enemy away. It is useful if you get boxed in.", "touch": "Tap SHOVE to knock a nearby enemy away. It is useful if you get boxed in.", "action": "shove", "goal": "shove"},
 	{"title": "RELOAD", "text": "Guns reload by themselves when empty. Reload now to top up early.", "touch": "Guns reload by themselves when empty. Tap RELOAD to top up early.", "action": "reload", "goal": "reload"},
 	{"title": "BURST", "text": "Burst is your ability. It blasts every enemy close to you, then recharges. Cybernetics can change Burst into something else. Get between the drones and fire it.", "touch": "Burst is your ability. It blasts every enemy close to you, then recharges. Cybernetics can change Burst. Get between the drones and tap BURST.", "action": "ability", "goal": "pulse"},
 	{"title": "OTHER BURSTS", "text": "Pick up Beam Cast. The Burst icon changes, and Burst becomes a laser in the direction you aim. Aim at the drone and fire.", "touch": "Pick up Beam Cast. The Burst icon changes. Aim at the drone and tap BURST.", "action": "interact", "goal": "burst"},
@@ -3168,6 +3169,9 @@ func _begin_lesson(goal: String) -> void:
 			_lesson_bits.append(_mark(_lesson_mark, Color(0.2, 0.95, 1.0), 1.0))
 		"dummy":
 			_dummy(_lesson_spot(Vector3(5.0, 0, -2.5), 4.0), 3.0)
+		"shove":
+			_lesson_count = int(_player.get("_part_fx").get("shove_count"))
+			_dummy(_lesson_floor(_player.global_position + Vector3(1.15, 0.0, 0.0)), 999.0)
 		"reload":
 			var gun: Node = $Player/Weapon
 			gun.call("fill_magazine")
@@ -3266,6 +3270,9 @@ func _tick_tutorial(delta: float) -> void:
 			rest = 0.8
 		"dodge":
 			done = bool(_player.get("invulnerable"))
+			rest = 0.8
+		"shove":
+			done = int(_player.get("_part_fx").get("shove_count")) > _lesson_count
 			rest = 0.8
 		"reload":
 			done = _lesson_count == 1

@@ -9,7 +9,7 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Sheet := preload("res://scripts/render/hud/character_sheet.gd")
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Stats := preload("res://scripts/autoload/run_stats.gd")
-const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability"]
+const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability", "shove"]
 const LEAVE := 0.12
 const GOOD := Color(0.45, 0.9, 0.55)
 

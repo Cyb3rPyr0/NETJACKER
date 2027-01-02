@@ -16,7 +16,7 @@ const LAND := 0.22
 const LEAVE := 0.16
 const SHADE := Color(0.02, 0.025, 0.04, 0.5)
 ## Actions the dismissing press must not also set off.
-const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability"]
+const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability", "shove"]
 
 var touch := false
 var _root := Control.new()

@@ -7,7 +7,7 @@ signal pause_pressed
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const MOVES: Array[String] = ["move_left", "move_right", "move_up", "move_down"]
-const PRESSES: Array[String] = ["dodge", "ability", "reload", "interact"]
+const PRESSES: Array[String] = ["dodge", "ability", "reload", "interact", "shove"]
 const STICK_REACH: float = 96.0
 const KNOB: float = 40.0
 ## A stick counts as pushed past this share of its reach. The aim stick fires a little further out.
@@ -145,7 +145,7 @@ func _set_touch(on: bool) -> void:
 
 func _part_at(at: Vector2) -> String:
 	var places: Dictionary = _places()
-	for part in ["pause", "dodge", "ability", "reload", "interact"]:
+	for part in ["pause", "dodge", "ability", "reload", "interact", "shove"]:
 		if part == "reload" and not _can_show_reload():
 			continue
 		if (part != "interact" or not _offer.is_empty()) and at.distance_to(places[part]) < _button_size(part) + SLACK:
@@ -170,6 +170,7 @@ func _places() -> Dictionary:
 		"move": Vector2(edge, low),
 		"aim": Vector2(right, low),
 		"dodge": Vector2(right - (150.0 if tall else 210.0), low + (70.0 if tall else 90.0)),
+		"shove": Vector2(right - (90.0 if tall else 145.0), low + (8.0 if tall else 18.0)),
 		"ability": Vector2(right - (40.0 if tall else 180.0), low - (120.0 if tall else 65.0)),
 		"interact": Vector2(right - (40.0 if tall else 45.0), low - (250.0 if tall else 195.0)),
 		"reload": Vector2(right + (0.0 if tall else 100.0), low - (380.0 if tall else 190.0)),
@@ -251,6 +252,7 @@ func _draw_face() -> void:
 	_draw_stick("move", "MOVE", places.move)
 	_draw_stick("aim", "AIM + FIRE", places.aim)
 	_draw_button("dodge", "DODGE", places.dodge, _dodge_share)
+	_draw_button("shove", "SHOVE", places.shove, 1.0)
 	_draw_button("ability", "BURST", places.ability, _ability_share)
 	_draw_burst_mark(places.ability)
 	if _can_show_reload():

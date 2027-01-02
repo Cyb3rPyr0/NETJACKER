@@ -16,7 +16,7 @@ const LAND_AT := 34
 const SPIN := 4.6
 const HOLD := 0.85
 const GUARD := 0.45
-const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability"]
+const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability", "shove"]
 
 var touch := false
 var prize: Dictionary = {}

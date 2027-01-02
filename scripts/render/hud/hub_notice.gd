@@ -8,7 +8,7 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 const GUARD := 0.3
 ## The game stays paused a moment longer, so the dismissing press does not open the notice again.
 const LEAVE := 0.12
-const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability"]
+const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability", "shove"]
 
 var touch := false
 var text: String:

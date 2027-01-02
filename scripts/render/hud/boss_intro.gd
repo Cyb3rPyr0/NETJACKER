@@ -10,7 +10,7 @@ const Rig := preload("res://scripts/render/foes/foe_rig.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const BACK: Shader = preload("res://scripts/render/hud/boss_intro_back.gdshader")
 const BODY: Shader = preload("res://scripts/render/hud/boss_intro_body.gdshader")
-const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability"]
+const HELD: Array[String] = ["shoot", "reload", "dodge", "interact", "ability", "shove"]
 
 ## Seconds from the start: the boss lands and its name arrives, the line under it, the exit, the end.
 const HIT := 0.8

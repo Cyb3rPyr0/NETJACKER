@@ -1,6 +1,6 @@
 extends Node3D
 ## Lasting effects of installed robot parts: the burn aura and the mark on the last enemy.
-## Also the shove every weapon has against nearby enemies, which spider legs turn into a damaging stab.
+## Also the shove, used on demand against nearby enemies. Spider legs turn it into a damaging stab.
 
 const Fx := preload("res://scripts/render/foes/foe_fx.gd")
 const Pulse := preload("res://scripts/render/test_pulse.gd")
@@ -47,6 +47,8 @@ var _snack_left := -1.0
 var _stab_wait := 0.0
 var _stab_left := -1.0
 var _stab_foe: Node3D
+## Times a shove or stab has started. The tutorial watches this.
+var shove_count := 0
 
 func set_effects(effects: Dictionary) -> void:
 	burn = float(effects.get("burn", 0.0))
@@ -262,6 +264,8 @@ func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -
 		return
 	if _stab_wait > 0.0:
 		return
+	if not Input.is_action_just_pressed("shove"):
+		return
 	var best: Node3D = null
 	var near := INF
 	for foe in alive:
@@ -277,22 +281,32 @@ func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -
 		if gap <= reach and gap - reach < near and Fx.wall(host, host.global_position, foe.global_position).is_empty():
 			near = gap - reach
 			best = foe
-	if best == null:
-		return
 	if stabs:
+		if best == null:
+			return
 		if legs != null and not legs.stab(_stab_point(host, best)):
 			return
 		_stab_wait = STAB_EVERY
 		_stab_left = Spider.RAISE + Spider.THRUST
 		Fx.Sfx.cue(host, "swing-katana", -12.0, 1.4, 0.1, 0.1)
-	else:
-		var to := Fx.flat(best.global_position - host.global_position)
-		host.get_node("Body").call("jab", Vector2(to.x, to.z).normalized())
-		Fx.slash(host.get_parent(), host.global_position, to.normalized(), SHOVE, clampf(to.length(), 1.2, 2.2), 0.7, 0.2, false)
-		_stab_wait = SHOVE_EVERY
-		_stab_left = SHOVE_WIND
-		Fx.Sfx.cue(host, "swing-fist", -13.0, 0.9, 0.1, 0.2)
+		_stab_foe = best
+		shove_count += 1
+		return
+	var aim: Vector2 = host.get("aim_direction")
+	var to := Vector3(aim.x, 0.0, aim.y)
+	if best != null:
+		to = Fx.flat(best.global_position - host.global_position)
+	if to.length() < 0.05:
+		to = Vector3.RIGHT
+	host.get_node("Body").call("jab", Vector2(to.x, to.z).normalized())
+	Fx.slash(host.get_parent(), host.global_position, to.normalized(), SHOVE, clampf(to.length(), 1.2, 2.2), 0.7, 0.2, false)
+	_stab_wait = SHOVE_EVERY
+	_stab_left = SHOVE_WIND
+	Fx.Sfx.cue(host, "swing-fist", -13.0, 0.9, 0.1, 0.2)
 	_stab_foe = best
+	shove_count += 1
+	if best == null:
+		_stab_left = -1.0
 
 ## The near side of the foe's body.
 func _stab_point(host: Node3D, foe: Node3D) -> Vector3:
