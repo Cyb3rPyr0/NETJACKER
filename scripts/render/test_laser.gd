@@ -229,9 +229,11 @@ func _show_beam() -> void:
 func _fire() -> void:
 	var aim := _aim_dir()
 	var from := _muzzle()
+	_show_beam()
+	Fx.flash(get_parent(), from, Color(1.0, 1.0, 1.0), 2.4, 0.08)
 	Fx.flash(get_parent(), from, GLOW, 3.0, 0.2)
 	Fx.spray(get_parent(), from, GLOW, 8, 9.0, aim)
-	_show_beam()
+	Fx.sparks(get_parent(), from + aim * _length, GLOW, aim)
 
 func _hide_beams() -> void:
 	for n in [_sight, _beam, _dot, _root, _tip]:
@@ -381,6 +383,12 @@ func _show_charge() -> void:
 		_pull.emitting = true
 		_pull.restart()
 	var spent: float = 1.0 - clampf(_charge_left / TELEGRAPH, 0.0, 1.0)
+	# Pull streaks in faster as the charge eases in.
+	var pull: float = spent * spent
+	var process := _pull.process_material as ParticleProcessMaterial
+	if process != null:
+		process.radial_velocity_min = lerpf(-1.2, -4.2, pull)
+		process.radial_velocity_max = lerpf(-0.6, -2.6, pull)
 	_charge_light.visible = true
 	_charge_light.global_position = muzzle
 	_charge_light.light_energy = lerpf(0.45, 1.15, spent)

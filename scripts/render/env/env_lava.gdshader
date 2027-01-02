@@ -47,6 +47,7 @@ void fragment() {
 	vec3 c = mix(deep, red, smoothstep(0.18, 0.24, hot));
 	c = mix(c, orange, smoothstep(0.42, 0.48, hot));
 	c = mix(c, yellow, smoothstep(0.7, 0.76, hot));
+	c = mix(c, vec3(1.0, 0.97, 0.86), smoothstep(0.88, 0.96, hot));
 	float skin = noise(q * vec2(2.2, 3.0) + 11.0) * 0.7 + noise(q * 6.0) * 0.3 + (0.6 - heat) * 0.5;
 	c = mix(c, vec3(0.16, 0.04, 0.02), smoothstep(crust, crust + 0.03, skin) * 0.9);
 
