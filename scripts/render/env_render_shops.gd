@@ -43,8 +43,8 @@ const FLOOR_SHOPS: Array = [
 
 func _ready() -> void:
 	if "--open-door-glow" in OS.get_cmdline_user_args():
-		await _capture_open_door_room("%s/open-door-rim-forge-fight.png" % MEDIA, "forge", "fight", 71)
-		await _capture_open_door_room("%s/open-door-rim-vault-fight.png" % MEDIA, "vault", "vault", 74)
+		await _capture_open_door_framed("%s/forge-standard-door-open-rim.png" % MEDIA, "forge", "fight", 71)
+		await _capture_open_door_framed("%s/vault-standard-door-open-rim.png" % MEDIA, "vault", "vault", 74)
 		get_tree().quit()
 		return
 	for row in FLOOR_FIGHTS:
@@ -66,19 +66,33 @@ func _ready() -> void:
 func _fight_theme(biome: String) -> String:
 	return "fight" if biome == "forge" or biome == "plant" else biome
 
-## Fight room from the normal gameplay camera with the north door open and its frame rim lit.
-func _capture_open_door_room(path: String, biome: String, theme: String, seed_value: int) -> void:
+## Gameplay camera, stepped back from the north doorway so the open leaf and rim read clearly.
+func _capture_open_door_framed(path: String, biome: String, theme: String, seed_value: int) -> void:
 	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
 	var outline := EnvShapes.outline(shape, biome)
-	var middle := EnvShapes.middle(outline)
-	var focus := Vector3(middle.x, 0.0, middle.y)
-	var vp := _viewport(focus)
-	var world: Node3D = vp.get_child(0)
-	var built: Dictionary = EnvRoom.build(world, outline, _doors(outline, theme), seed_value, theme, biome)
-	for leaf: Dictionary in built.doors:
-		leaf.door.position = leaf.closed + Vector3.UP * DOOR_LIFT
-		if leaf.has("rim"):
-			DoorGlow.set_rim_visible(leaf.rim, true)
+	var door_specs: Array = _doors(outline, theme)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.world_3d = World3D.new()
+	add_child(vp)
+	var world := Node3D.new()
+	vp.add_child(world)
+	_add_light(world)
+	var built: Dictionary = EnvRoom.build(world, outline, door_specs, seed_value, theme, biome)
+	var leaf: Dictionary = built.doors[0]
+	leaf.door.position = leaf.closed + Vector3.UP * DOOR_LIFT
+	if leaf.has("mark"):
+		leaf.mark.visible = false
+	if leaf.has("rim"):
+		DoorGlow.set_rim_visible(leaf.rim, true)
+	else:
+		push_error("no rim on north door for %s" % biome)
+	var out: Vector3 = leaf.outward
+	var into: Vector3 = -out.normalized()
+	var focus: Vector3 = leaf.closed + into * 0.65 + Vector3(0.0, 1.15, 0.0)
+	var cam_pos: Vector3 = leaf.closed + into * 3.35 + Vector3(0.0, 5.75, 0.0)
+	_place_cam(world, cam_pos, focus, 34.0)
 	await _frames(24)
 	if await _write(vp, path):
 		print("saved ", path)
@@ -166,10 +180,17 @@ func _viewport(focus: Vector3) -> SubViewport:
 	return vp
 
 func _place_gameplay_cam(world: Node3D, focus: Vector3, offset: Vector3 = CAM_OFFSET) -> void:
+	_place_cam(world, focus + offset, focus + Vector3(0.0, 1.15, 0.0))
+
+
+func _place_cam(world: Node3D, from: Vector3, at: Vector3, fov: float = CAM_FOV) -> void:
+	for node in world.get_children():
+		if node is Camera3D:
+			node.queue_free()
 	var cam := Camera3D.new()
-	cam.fov = CAM_FOV
-	cam.position = focus + offset
-	cam.look_at_from_position(cam.position, focus + Vector3(0.0, 1.15, 0.0), Vector3.UP)
+	cam.fov = fov
+	cam.position = from
+	cam.look_at_from_position(from, at, Vector3.UP)
 	cam.current = true
 	world.add_child(cam)
 

@@ -207,7 +207,7 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		made["plain"] = true
 		var rim: MeshInstance3D = DoorGlow.build_rim(EnvDoors.biome)
 		rim.name = "EnvDoorRim%d" % index
-		rim.transform = place.translated_local(Vector3(0.0, 0.0, 0.05))
+		rim.transform = place.translated_local(Vector3(0.0, 0.0, 0.14))
 		parent.add_child(rim)
 		made["rim"] = rim
 	return made

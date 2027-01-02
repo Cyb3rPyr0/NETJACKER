@@ -4,8 +4,8 @@ extends RefCounted
 
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const SHADER: Shader = preload("res://scripts/render/env/env_door_glow.gdshader")
-const BAND := 0.055
-const LIP := 0.028
+const BAND := 0.05
+const LIP := 0.036
 
 static var _mats: Dictionary = {}
 
@@ -39,7 +39,7 @@ static func _material(biome: String) -> ShaderMaterial:
 		paint.shader = SHADER
 		var tone: Color = theme_colour(biome)
 		paint.set_shader_parameter("glow", tone)
-		paint.set_shader_parameter("strength", 2.4 if tone.get_luminance() > 0.35 else 2.8)
+		paint.set_shader_parameter("strength", 2.15 if tone.get_luminance() > 0.35 else 2.6)
 		_mats[biome] = paint
 	return _mats[biome]
 
