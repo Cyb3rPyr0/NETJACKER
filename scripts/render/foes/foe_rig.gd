@@ -116,6 +116,7 @@ func _make(id: String) -> void:
 		_add_lava(id)
 	if _plant_enemy(id):
 		_collect_lamps(model)
+	preload("res://scripts/render/env/screen_detail.gd").attach(self, "foe-casino-slots" if id == "casino-slots" else id)
 	phase(1)
 
 ## Assembly-bench body colours, mapped onto the enemy palette slots.

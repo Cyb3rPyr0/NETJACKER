@@ -119,6 +119,7 @@ static func later(stem: String) -> Node3D:
 	preload("res://scripts/render/env/env_mover.gd").attach(model)
 	if stem == "casino-wheel":
 		_wheel_face(model)
+	preload("res://scripts/render/env/screen_detail.gd").attach(model, stem)
 	return model
 
 
@@ -138,6 +139,7 @@ static func build(kind: String) -> Node3D:
 	var model: Node3D = (PROPS[kind]["model"] as PackedScene).instantiate() as Node3D
 	if PROPS[kind].has("bits"):
 		paint_kit(model, kind.begins_with("vault"), kind.begins_with("forge"))
+		preload("res://scripts/render/env/screen_detail.gd").attach(model, kind)
 		return model
 	if kind.begins_with("wood") or kind == "toxic-barrel":
 		for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -161,6 +163,7 @@ static func hub(stem: String) -> Node3D:
 			continue
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, true))
+	preload("res://scripts/render/env/screen_detail.gd").attach(model, "hub-%s" % stem)
 	return model
 
 static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -> void:
@@ -173,6 +176,7 @@ static func paint_kit(model: Node3D, vault: bool = false, forge: bool = false) -
 			continue
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, vault, forge))
+	preload("res://scripts/render/env/screen_detail.gd").attach(model)
 
 static func _kit(key: String, vault: bool = false, forge: bool = false, home: bool = false, later_id: String = "") -> ShaderMaterial:
 	var id: String = key + str(vault) + str(forge) + str(home) + later_id

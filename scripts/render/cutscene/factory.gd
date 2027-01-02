@@ -131,6 +131,7 @@ func _make() -> void:
 		add_child(l)
 		_signs.append(l)
 
+	preload("res://scripts/render/env/screen_detail.gd").attach(self, "factory")
 	_ram = F.make(self, "ram", PRESS + Vector3(0, 2.2, 0))
 	for i in ARMS.size():
 		var a: Array = ARMS[i]

@@ -200,6 +200,7 @@ static func prop(stem: String) -> Node3D:
 			_add(root, F.mesh("reactor"), Vector3.ZERO)
 		_:
 			_add(root, F.mesh("crate"), Vector3.ZERO)
+	preload("res://scripts/render/env/screen_detail.gd").attach(root, stem)
 	return root
 
 static func door_paint() -> ShaderMaterial:
@@ -302,6 +303,7 @@ static func _stand(root: Node3D, mesh: ArrayMesh, at: Vector2, inward: Vector2, 
 	drawn.layers = Kit.Toon.DRAW_LAYER
 	drawn.material_override = Kit.paint()
 	root.add_child(drawn)
+	preload("res://scripts/render/env/screen_detail.gd").attach_wall(root, drawn, "plant-wall")
 
 static func _lamp(at: Vector2, inward: Vector2, colour: Color, energy: float, reach: float) -> Dictionary:
 	var out: Vector2 = at + inward * 1.4

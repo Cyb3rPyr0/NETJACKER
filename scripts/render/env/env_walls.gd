@@ -26,7 +26,19 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		var stood: Array[Transform3D] = []
 		stood.assign(places[mesh])
 		EnvPanels.scatter(root, mesh, stood)
+		_screens(root, mesh, stood)
 	return lamps
+
+## Wall panels are drawn as many copies, so each screen gets its own moving overlay.
+static func _screens(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D]) -> void:
+	var probe := MeshInstance3D.new()
+	probe.mesh = mesh
+	var found: Array = preload("res://scripts/render/env/screen_detail.gd")._find(probe, "wall")
+	probe.free()
+	if found.is_empty():
+		return
+	for place in places:
+		preload("res://scripts/render/env/screen_detail.gd").attach_at(root, place, found, "wall")
 
 ## The solid part of the walls, with an opening at every door.
 static func solids(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
