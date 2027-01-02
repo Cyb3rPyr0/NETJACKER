@@ -189,8 +189,14 @@ static func slot_of(id: String) -> String:
 			return slot
 	return ""
 
+## Frame colours of the active character. Only J4ck is playable, so every id uses TONES.
+static func base_tones() -> Dictionary:
+	match Paint.character_id():
+		_:
+			return TONES
+
 static func tones(slot: String, id: String) -> Dictionary:
-	return Paint.body(TONES.merged(info(slot, id).get("tones", {}), true))
+	return Paint.body(base_tones().merged(info(slot, id).get("tones", {}), true))
 
 ## What is worn after fitting these chips in order: the latest part in each slot shows.
 static func worn(chips: Array) -> Dictionary:

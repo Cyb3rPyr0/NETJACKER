@@ -5,6 +5,7 @@ const Kit := preload("res://scripts/render/cutscene/cutscene_kit.gd")
 const F := preload("res://scripts/render/cutscene/factory_kit.gd")
 const Pose := preload("res://scripts/render/cutscene/cutscene_rig.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const Paint := preload("res://scripts/render/paint.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const BAY := 4.0
 const WALLS: Array[String] = ["wall", "pods", "booth", "board", "pods", "wall", "shutter", "wall"]
@@ -15,6 +16,8 @@ static var _wreck_paint: ShaderMaterial
 ## Tutorial scrap wears the player model's shine and ink, kept off the shared wreck paint.
 static var _player_scrap_paint: ShaderMaterial
 static var _player_scrap_line: ShaderMaterial
+## Last character and paint stamp written into the scrap materials.
+static var _scrap_look := ""
 static var _scar_paint: ShaderMaterial
 static var _scrape_paint: ShaderMaterial
 ## Wall bays from the last plant shell, so wrecks can sit against the real face.
@@ -548,20 +551,33 @@ static func _cell() -> ArrayMesh:
 	_made.cell = k.commit()
 	return _made.cell
 
-static func wreck_paint() -> ShaderMaterial:
+## Writes the active character's colours onto the shared scrap paints.
+static func refresh_scrap_paint() -> void:
+	var look := "%s:%d" % [Paint.character_id(), Paint.stamp]
+	if _wreck_paint != null and _scrap_look == look:
+		return
+	# Same source the player model uses: character frame colours, then the saved body paint.
+	var tones: Dictionary = Parts.tones("head", "frame")
+	var keys: Array[String] = []
+	keys.assign(Parts.TONES.keys())
 	if _wreck_paint == null:
-		# Read the player model's paints, then wear those same colours on plant robots.
-		var tones: Dictionary = Parts.tones("head", "frame")
-		var keys: Array[String] = []
-		keys.assign(Parts.TONES.keys())
 		_wreck_paint = Toon.many(keys, 1.0, 0.0, tones)
+	else:
+		Toon.fill(_wreck_paint, keys, 1.0, tones)
+	if _player_scrap_paint == null:
+		_player_scrap_paint = _wreck_paint.duplicate()
+	else:
+		Toon.fill(_player_scrap_paint, keys, 1.0, tones)
+	_player_scrap_paint.set_shader_parameter("player_shine", true)
+	_scrap_look = look
+
+static func wreck_paint() -> ShaderMaterial:
+	refresh_scrap_paint()
 	return _wreck_paint
 
 ## Same paints as the player, plus the metal shine the player model uses.
 static func player_scrap_paint() -> ShaderMaterial:
-	if _player_scrap_paint == null:
-		_player_scrap_paint = wreck_paint().duplicate()
-		_player_scrap_paint.set_shader_parameter("player_shine", true)
+	refresh_scrap_paint()
 	return _player_scrap_paint
 
 static func player_scrap_line() -> ShaderMaterial:
@@ -583,8 +599,13 @@ static func wear_player_textures(drawn: MeshInstance3D) -> void:
 		drawn.set_surface_override_material(1, player_scrap_line())
 
 static func paint_tutorial_scrap(parent: Node3D) -> void:
+	paint_scrap_robots(parent)
+
+## Scrap robots that copy the player frame wear the active character's paints and outline.
+static func paint_scrap_robots(parent: Node3D) -> void:
 	if parent == null:
 		return
+	refresh_scrap_paint()
 	for host_name in ["EnvPlant", "EnvInterior"]:
 		var host := parent.get_node_or_null(host_name)
 		if host == null:
@@ -1383,5 +1404,6 @@ class SeatPass extends Node:
 		KitScript._seat_host = host
 		KitScript._seat_wrecks(host, outline, doors)
 		KitScript._seat_host = null
+		KitScript.paint_scrap_robots(host)
 		queue_free()
 

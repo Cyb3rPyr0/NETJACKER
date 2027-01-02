@@ -23,6 +23,16 @@ const WEAPON_DIM := 0.62
 ## Counts changes, so cached pictures know when to redraw.
 static var stamp := 0
 
+## The playable character whose colours the robot wears. Switching is not in the build yet.
+static func character_id() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var run: Node = tree.root.get_node_or_null("Run") if tree != null else null
+	if run != null:
+		var picked: Variant = run.get("character")
+		if picked != null and str(picked) != "":
+			return str(picked)
+	return "basic"
+
 static func chosen(what: String) -> Dictionary:
 	var tree := Engine.get_main_loop() as SceneTree
 	var run: Node = tree.root.get_node_or_null("Run") if tree != null else null

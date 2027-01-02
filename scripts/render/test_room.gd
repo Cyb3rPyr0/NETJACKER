@@ -561,6 +561,8 @@ func _repaint() -> void:
 	var hub := get_node_or_null("EnvLounge")
 	if hub != null and hub.has_method("repaint"):
 		hub.call("repaint")
+	var Plant := preload("res://scripts/render/env/plant_kit.gd")
+	Plant.paint_scrap_robots(self)
 	var gun: Resource = $Player/Weapon.get("weapon")
 	$Hud.call("_on_weapon", str(gun.get("display_name")), gun.resource_path.get_file().get_basename())
 

@@ -123,8 +123,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		_shift_tutorial_belt(parent, blocked)
 		_space_tutorial_scrap(parent, blocked)
 		_stand_tutorial_crate(parent, blocked)
-		_paint_tutorial_scrap_later(parent)
 		tutorial_clear_press = false
+	if parent.get_node_or_null("EnvPlant") != null:
+		_paint_scrap_later(parent)
 	EnvLights.bake(parent)
 	Batch.merge(parent)
 	return {"doors": built, "blocked": blocked, "middle": middle, "stash": spots.stash}
@@ -405,14 +406,14 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		made["rim"] = rim
 	return made
 
-## SeatPass moves wrecks a few frames after the room is built. Paint after that, and only here.
-static func _paint_tutorial_scrap_later(parent: Node3D) -> void:
-	var wait := TutorialScrapPaint.new()
-	wait.name = "TutorialScrapPaint"
+## SeatPass moves wrecks a few frames after the room is built. Paint after that.
+static func _paint_scrap_later(parent: Node3D) -> void:
+	var wait := ScrapPaintPass.new()
+	wait.name = "ScrapPaintPass"
 	wait.host = parent
 	parent.add_child(wait)
 
-class TutorialScrapPaint extends Node:
+class ScrapPaintPass extends Node:
 	var host: Node3D
 
 	func _ready() -> void:
@@ -421,5 +422,5 @@ class TutorialScrapPaint extends Node:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if is_instance_valid(host) and host.is_inside_tree():
-			preload("res://scripts/render/env/plant_kit.gd").paint_tutorial_scrap(host)
+			preload("res://scripts/render/env/plant_kit.gd").paint_scrap_robots(host)
 		queue_free()
