@@ -35,27 +35,25 @@ float line_mask(vec2 p, vec2 a, vec2 b) {
 	return 1.0 - smoothstep(LINE_R, LINE_R + LINE_AA, d);
 }
 
-float pad_ring(vec2 p, vec2 c) {
-	float d = length(p - c);
-	float outer = 1.0 - smoothstep(PAD_R - LINE_AA, PAD_R + LINE_AA, d);
-	float keep_hole = smoothstep(PAD_R - PAD_W - LINE_AA, PAD_R - PAD_W, d);
-	return outer * keep_hole;
-}
-
-float mask_line(vec2 p, vec2 a, vec2 b, vec2 pad_c) {
-	float m = line_mask(p, a, shorten(a, b));
-	float in_hole = 1.0 - smoothstep(PAD_R - PAD_W - LINE_AA, PAD_R - LINE_AA, length(p - pad_c));
-	return m * in_hole;
-}
-
 vec2 shorten(vec2 from, vec2 to) {
 	vec2 d = to - from;
 	float len = length(d);
 	if (len < 1e-5) {
 		return to;
 	}
-	float cut = PAD_R + LINE_R * 1.25;
+	float cut = PAD_R + LINE_R * 1.15;
 	return to - (d / len) * min(cut, len - 1e-4);
+}
+
+float draw_line(vec2 p, vec2 a, vec2 b) {
+	return line_mask(p, a, shorten(a, b));
+}
+
+float pad_ring(vec2 p, vec2 c) {
+	float d = length(p - c);
+	float outer = 1.0 - smoothstep(PAD_R - LINE_AA, PAD_R + LINE_AA, d);
+	float hole = smoothstep(PAD_R - PAD_W - LINE_AA, PAD_R - PAD_W, d);
+	return outer * hole;
 }
 
 float limit_depth(float depth, float side) {
@@ -89,15 +87,15 @@ float one_trace(vec2 uv, float idx, float side) {
 	float style = hash(vec2(idx * 0.61, side + 4.0));
 	if (style < 0.5) {
 		tip = vec2(x_end, y);
-		m = mask_line(uv, start, tip, tip);
+		m = draw_line(uv, start, tip);
 	} else {
 		float stub = mix(0.035, 0.095, hash(vec2(idx, side)));
 		vec2 bend_in = vec2(x_edge + dir * stub, y);
-		m = mask_line(uv, start, bend_in, bend_in);
+		m = draw_line(uv, start, bend_in);
 		float leg = mix(0.032, 0.088, hash1(idx + side * 2.0));
 		float sign = mod(floor(idx), 3.0) < 1.0 ? 1.0 : (mod(floor(idx), 3.0) < 2.0 ? -1.0 : 1.0);
 		vec2 bend_out = vec2(bend_in.x + dir * leg, bend_in.y + sign * leg);
-		m = max(m, mask_line(uv, bend_in, bend_out, bend_out));
+		m = max(m, draw_line(uv, bend_in, bend_out));
 		float x_tip = x_end;
 		if (side < 0.5) {
 			x_tip = max(x_tip, bend_out.x + 0.02);
@@ -105,7 +103,7 @@ float one_trace(vec2 uv, float idx, float side) {
 			x_tip = min(x_tip, bend_out.x - 0.02);
 		}
 		tip = vec2(x_tip, bend_out.y);
-		m = max(m, mask_line(uv, bend_out, tip, tip));
+		m = max(m, draw_line(uv, bend_out, tip));
 	}
 	m = max(m, pad_ring(uv, tip));
 	return m;
