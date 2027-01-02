@@ -6,11 +6,11 @@ uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 const vec3 PINK = vec3(0.9372549, 0.0, 0.5686275);
-const float TRACES = 15.0;
+const float TRACES = 16.0;
 const float LINE_R = 0.0026;
 const float LINE_AA = 0.00075;
-const float PAD_R = 0.0115;
-const float PAD_W = 0.0026;
+const float PAD_R = 0.011;
+const float PAD_W = 0.0028;
 const float MAX_REACH = 0.36;
 const float CENTER_LO = 0.34;
 const float CENTER_HI = 0.66;
@@ -35,75 +35,62 @@ float line_mask(vec2 p, vec2 a, vec2 b) {
 	return 1.0 - smoothstep(LINE_R, LINE_R + LINE_AA, d);
 }
 
-vec2 shorten(vec2 from, vec2 to) {
-	vec2 d = to - from;
-	float len = length(d);
-	if (len < 1e-5) {
-		return to;
-	}
-	float cut = PAD_R + LINE_R * 1.15;
-	return to - (d / len) * min(cut, len - 1e-4);
+float join(vec2 p, vec2 a, vec2 b) {
+	return line_mask(p, a, b);
 }
 
-float draw_line(vec2 p, vec2 a, vec2 b) {
-	return line_mask(p, a, shorten(a, b));
+float finish(vec2 p, vec2 a, vec2 tip) {
+	float d = length(p - tip);
+	float r_hole = PAD_R - PAD_W;
+	float hide_inner = smoothstep(r_hole - LINE_AA, r_hole + LINE_AA, d);
+	return line_mask(p, a, tip) * hide_inner;
 }
 
 float pad_ring(vec2 p, vec2 c) {
 	float d = length(p - c);
-	float outer = 1.0 - smoothstep(PAD_R - LINE_AA, PAD_R + LINE_AA, d);
-	float hole = smoothstep(PAD_R - PAD_W - LINE_AA, PAD_R - PAD_W, d);
-	return outer * hole;
+	float r_in = PAD_R - PAD_W;
+	float r_out = PAD_R;
+	return smoothstep(r_in - LINE_AA, r_in, d) * (1.0 - smoothstep(r_out, r_out + LINE_AA, d));
 }
 
-float limit_depth(float depth, float side) {
-	if (side < 0.5) {
-		return min(depth, MAX_REACH);
-	}
-	return max(1.0 - depth, 1.0 - MAX_REACH);
+float limit_depth(float depth) {
+	return min(depth, MAX_REACH);
 }
 
 float trace_y(float idx, float side) {
-	float jitter = (hash1(idx + side * 41.0) - 0.5) * (0.55 / TRACES);
+	float jitter = (hash1(idx + side * 41.0) - 0.5) * (0.35 / TRACES);
 	return clamp(0.04 + (idx + 0.5) / TRACES * 0.9 + jitter, 0.03, 0.97);
+}
+
+float trace_depth(float idx, float side) {
+	float tier = mod(idx + side * 7.0, 5.0);
+	return 0.11 + tier * 0.052 + hash(vec2(idx, side * 19.0 + 3.0)) * 0.018;
 }
 
 float one_trace(vec2 uv, float idx, float side) {
 	float dir = side < 0.5 ? 1.0 : -1.0;
 	float x_edge = side < 0.5 ? 0.0 : 1.0;
-	if (side < 0.5 && uv.x > MAX_REACH + PAD_R + 0.02) {
-		return 0.0;
-	}
-	if (side >= 0.5 && uv.x < 1.0 - MAX_REACH - PAD_R - 0.02) {
-		return 0.0;
-	}
-	float y = trace_y(idx, side);
-	float depth = mix(0.11, MAX_REACH, hash(vec2(idx, side * 19.0)));
-	depth = limit_depth(depth, side);
+	float depth = limit_depth(trace_depth(idx, side));
 	float x_end = side < 0.5 ? depth : 1.0 - depth;
+	float y = trace_y(idx, side);
 	vec2 start = vec2(x_edge, y);
-	float m = 0.0;
-	vec2 tip;
-	float style = hash(vec2(idx * 0.61, side + 4.0));
-	if (style < 0.5) {
-		tip = vec2(x_end, y);
-		m = draw_line(uv, start, tip);
-	} else {
-		float stub = mix(0.035, 0.095, hash(vec2(idx, side)));
-		vec2 bend_in = vec2(x_edge + dir * stub, y);
-		m = draw_line(uv, start, bend_in);
-		float leg = mix(0.032, 0.088, hash1(idx + side * 2.0));
-		float sign = mod(floor(idx), 3.0) < 1.0 ? 1.0 : (mod(floor(idx), 3.0) < 2.0 ? -1.0 : 1.0);
-		vec2 bend_out = vec2(bend_in.x + dir * leg, bend_in.y + sign * leg);
-		m = max(m, draw_line(uv, bend_in, bend_out));
-		float x_tip = x_end;
-		if (side < 0.5) {
-			x_tip = max(x_tip, bend_out.x + 0.02);
-		} else {
-			x_tip = min(x_tip, bend_out.x - 0.02);
+	vec2 tip = vec2(x_end, y);
+	float m = finish(uv, start, tip);
+	if (mod(idx + side * 5.0, 10.0) > 8.5) {
+		float pitch = 0.9 / TRACES;
+		float stub = 0.055 + hash(vec2(idx, side)) * 0.035;
+		vec2 knee = vec2(x_edge + dir * stub, y);
+		float d45 = min(0.038 + hash1(idx + side * 5.0) * 0.016, pitch * 0.26);
+		float sign = mod(idx, 2.0) < 0.5 ? 1.0 : -1.0;
+		vec2 turn = vec2(knee.x + dir * d45, clamp(knee.y + sign * d45, y - pitch * 0.26, y + pitch * 0.26));
+		bool room = side < 0.5 ? (turn.x + 0.022 < x_end) : (turn.x - 0.022 > x_end);
+		if (room) {
+			tip = vec2(x_end, turn.y);
+			m = 0.0;
+			m = max(m, join(uv, start, knee));
+			m = max(m, join(uv, knee, turn));
+			m = max(m, finish(uv, turn, tip));
 		}
-		tip = vec2(x_tip, bend_out.y);
-		m = max(m, draw_line(uv, bend_out, tip));
 	}
 	m = max(m, pad_ring(uv, tip));
 	return m;
