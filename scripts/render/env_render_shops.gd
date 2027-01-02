@@ -1,38 +1,67 @@
 extends Node3D
-## Plant PARTS shop capture: godot --path . --headless res://scenes/render/env_render_shops.tscn
+## Room captures for door-line verification. Run:
+## xvfb-run -a godot --path . --display-driver x11 --rendering-method gl_compatibility res://scenes/render/env_render_shops.tscn
 
 const EnvRoom := preload("res://scripts/render/env/env_room.gd")
 const EnvShapes := preload("res://scripts/render/env/env_shapes.gd")
+const Factory := preload("res://scripts/render/cutscene/factory.gd")
+const PortalScript := preload("res://scripts/render/test_portal.gd")
 
-@export var out_path := "/opt/cursor/artifacts/plant-shop-fixed.png"
+const MEDIA := "/cursor/stores/bc-7d6790d9-6d59-428c-b898-9b59c55e08ef/media"
+
+## One special room per run floor (shop matches the Forge reference shot).
+const FLOOR_SHOPS: Array = [
+	["forge", 77],
+	["undercity", 81],
+	["clinic", 83],
+	["vault", 85],
+	["casino", 87],
+	["transit", 89],
+	["station", 91],
+	["dojo", 93],
+	["market", 95],
+	["plant", 97],
+]
 
 func _ready() -> void:
-	await _capture_plant_shop()
-	await _capture_clinic_fight()
+	for row in FLOOR_SHOPS:
+		var biome: String = row[0]
+		var seed_value: int = row[1]
+		var name := "forge-shop" if biome == "forge" else "%s-shop" % biome
+		await _capture_env("%s/%s.png" % [MEDIA, name], biome, "shop", seed_value)
+	await _capture_env("%s/clinic-fight-guides.png" % MEDIA, "clinic", "fight", 91)
+	await _capture_factory("%s/factory-wrecks.png" % MEDIA, false)
+	await _capture_factory("%s/factory-tutorial-portal.png" % MEDIA, true)
 	get_tree().quit()
 
-func _capture_plant_shop() -> void:
+func _capture_env(path: String, biome: String, theme: String, seed_value: int) -> void:
 	var vp := _viewport()
 	var world: Node3D = vp.get_child(0)
-	var outline := EnvShapes.outline("shop", "plant")
-	EnvRoom.build(world, outline, _doors(outline), 42, "shop", "plant")
-	await _frames(20)
-	if await _write(vp, out_path):
-		print("saved ", out_path)
-	vp.queue_free()
-
-func _capture_clinic_fight() -> void:
-	var vp := _viewport()
-	var world: Node3D = vp.get_child(0)
-	var outline := EnvShapes.outline("fight", "clinic")
-	EnvRoom.build(world, outline, _doors(outline), 91, "clinic", "clinic")
-	await _frames(20)
-	var path := "/opt/cursor/artifacts/clinic-fight-guides.png"
+	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
+	var outline := EnvShapes.outline(shape, biome)
+	EnvRoom.build(world, outline, _doors(outline), seed_value, theme, biome)
+	await _frames(24)
 	if await _write(vp, path):
 		print("saved ", path)
 	vp.queue_free()
 
-func _viewport() -> SubViewport:
+func _capture_factory(path: String, exit: bool) -> void:
+	var vp := _viewport(Vector3(Factory.LINE.x - 1.5, 28, Factory.LINE.z + 9.0))
+	var world: Node3D = vp.get_child(0)
+	Factory.build(world, exit)
+	if exit:
+		var portal := PortalScript.new()
+		portal.name = "ExitPortal"
+		portal.setup(true)
+		world.add_child(portal)
+		portal.position = Factory.LINE + Vector3(0, 0, -3.0)
+		portal.call("label", "WORKSHOP", "FINISH TUTORIAL", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])
+	await _frames(24)
+	if await _write(vp, path):
+		print("saved ", path)
+	vp.queue_free()
+
+func _viewport(look_at := Vector3.ZERO) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -41,7 +70,9 @@ func _viewport() -> SubViewport:
 	var world := Node3D.new()
 	vp.add_child(world)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 26, 0)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 22.0
+	cam.position = Vector3(look_at.x, 26, look_at.z) if look_at != Vector3.ZERO else Vector3(0, 26, 0)
 	cam.rotation.x = -PI / 2
 	cam.current = true
 	world.add_child(cam)

@@ -108,9 +108,7 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 	if theme == biome:
 		Path.plan(outline, doors, middle, walk, seed_value)
 	elif theme in ["shop", "item", "malware", "challenge", "cache", "boss"]:
-		if theme == "shop":
-			Path.plaza = l.get("plaza", Rect2(-6.6, -3.4, 13.2, 7.2))
-		# No door spokes or hub medallion strips on special rooms; plaza only for shops.
+		pass # No door spokes, hub medallion, or plaza walkway overlay on special rooms.
 
 static func floor_build(root: Node3D, biome: String, theme: String, outline: PackedVector2Array, fittings: Array, seed_value: int) -> void:
 	var l := look(biome)

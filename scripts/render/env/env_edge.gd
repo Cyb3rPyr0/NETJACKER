@@ -28,7 +28,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, dra
 			var half: float = EnvPanels.TILE * 0.5
 			_run(places, a, dir, inward, cursor, float(gap.at) - half)
 			# A culvert carries its own water through this gap.
-			if not gap.culvert:
+			if not gap.culvert and EnvInterior.theme not in ["shop", "item", "boss", "cache", "challenge", "malware"]:
 				_put(places, EnvPanels.edge_mesh("door"), a + dir * float(gap.at), inward, 1.0)
 			cursor = float(gap.at) + half
 		_run(places, a, dir, inward, cursor, end)
