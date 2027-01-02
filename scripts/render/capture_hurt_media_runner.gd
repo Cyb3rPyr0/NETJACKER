@@ -11,7 +11,7 @@ const FPS := 30
 const VIDEO_SECONDS := 0.55
 
 var _mobile_vertical := false
-var _video_name := "player-hurt-video-forge-1280x720.mp4"
+var _video_name := "player-hurt-slide-video-forge-1280x720.mp4"
 var _still_name := "player-hurt-ui-over-flash-forge-1280x720.png"
 var _room: Node3D
 var _foe: Node3D
@@ -20,7 +20,7 @@ var _tmpdir := ""
 func _ready() -> void:
 	_mobile_vertical = bool(get_meta("mobile_vertical", false))
 	if _mobile_vertical:
-		_video_name = "player-hurt-video-mobile-vertical-720x1280.mp4"
+		_video_name = "player-hurt-slide-video-mobile-vertical-720x1280.mp4"
 		_still_name = "player-hurt-ui-over-flash-mobile-vertical-720x1280.png"
 		DisplayServer.window_set_size(Vector2i(720, 1280))
 		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
@@ -84,18 +84,32 @@ func _capture_media() -> void:
 		push_error("no HitFeel node")
 		return
 	await _apply_damage(player, feel)
-	await _save_ui_still(player, feel)
-	await _apply_damage(player, feel)
-	feel.set_process(true)
 	_dir_mkdir()
+	feel.set_process(false)
 	var frame_count := int(ceilf(VIDEO_SECONDS * float(FPS)))
+	var peak_pink := 0
 	for i in range(frame_count):
+		var t := float(i) / float(FPS)
+		var strength := clampf(1.0 - t / IMPACT_PEAK, 0.0, 1.0)
+		feel.set("_impact", IMPACT_PEAK * strength)
+		feel.call("_paint")
+		if i < 2 and player.has_method("_paint_body"):
+			player.call("_paint_body", Color.WHITE)
+		elif player.has_method("end_hit_flash"):
+			player.call("end_hit_flash")
+		var hud := _room.get_node_or_null("Hud")
+		if hud != null and hud.has_method("_on_health"):
+			hud.call("_on_health", int(player.get("health")), int(player.get("max_health")))
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		_grab_frame().save_png("%s/frame_%04d.png" % [_tmpdir, i])
+		var img := _grab_frame()
+		peak_pink = maxi(peak_pink, _pink_samples(img))
+		img.save_png("%s/frame_%04d.png" % [_tmpdir, i])
 	var video_path := "%s/%s" % [MEDIA, _video_name]
 	_encode_video(video_path, frame_count)
-	print("HURT_MEDIA_VIDEO ", video_path)
+	print("HURT_MEDIA_VIDEO ", video_path, " peak_pink_samples=", peak_pink)
+	if peak_pink < 80:
+		push_error("HURT_MEDIA_VERIFY failed: overlay not visible in captured frames")
 
 func _apply_damage(player: Node3D, feel: Node) -> void:
 	var max_h: int = int(player.get("max_health"))
@@ -114,21 +128,6 @@ func _apply_damage(player: Node3D, feel: Node) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("HURT_MEDIA_DAMAGE health ", health_before, " -> ", int(player.get("health")))
-
-func _save_ui_still(player: Node3D, feel: Node) -> void:
-	feel.set_process(false)
-	# Mid hurt-zoom (0.07s): traces fully in, same timing as camera FOV punch.
-	feel.set("_impact", IMPACT_PEAK * 0.5)
-	feel.call("_paint")
-	if player.has_method("_paint_body"):
-		player.call("_paint_body", Color.WHITE)
-	var hud := _room.get_node_or_null("Hud")
-	if hud != null and hud.has_method("_on_health"):
-		hud.call("_on_health", int(player.get("health")), int(player.get("max_health")))
-	await RenderingServer.frame_post_draw
-	var still_path := "%s/%s" % [MEDIA, _still_name]
-	_grab_frame().save_png(still_path)
-	print("HURT_MEDIA_STILL ", still_path)
 
 func _dir_mkdir() -> void:
 	_tmpdir = "/tmp/hurt_media_%s" % ("portrait" if _mobile_vertical else "landscape")
@@ -151,4 +150,18 @@ func _encode_video(out_path: String, frames: int) -> void:
 	OS.execute(cmd[0], cmd.slice(1))
 
 func _grab_frame() -> Image:
-	return get_viewport().get_texture().get_image()
+	var img := get_viewport().get_texture().get_image()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	return img
+
+func _pink_samples(img: Image) -> int:
+	var count := 0
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in range(0, h, 5):
+		for x in range(0, w, 5):
+			var c := img.get_pixel(x, y)
+			if c.r > 0.55 and c.g < 0.42 and c.b > 0.22:
+				count += 1
+	return count
