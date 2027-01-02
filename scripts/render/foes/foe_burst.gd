@@ -27,11 +27,19 @@ func _process(delta: float) -> void:
 	if t >= 1.0:
 		queue_free()
 		return
-	if _paint != null:
-		_paint.set_shader_parameter("age", t)
-		if fade:
-			_paint.set_shader_parameter("power", 1.0 - t)
-			if _paint.shader != null and str(_paint.shader.resource_path).contains("combat_"):
-				_paint.set_shader_parameter("fade", 1.0 - t)
+	_tint(_mesh, t)
 	if grow != Vector2.ONE:
 		_mesh.scale = _base * lerpf(grow.x, grow.y, 1.0 - (1.0 - t) * (1.0 - t))
+
+func _tint(node: Node, t: float) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
+		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
+		paint.set_shader_parameter("age", t)
+		if fade:
+			paint.set_shader_parameter("power", 1.0 - t)
+			if _paint != null and _paint.shader != null and str(_paint.shader.resource_path).contains("combat_"):
+				paint.set_shader_parameter("fade", 1.0 - t)
+			elif paint.shader != null and str(paint.shader.resource_path).contains("combat_"):
+				paint.set_shader_parameter("fade", 1.0 - t)
+	for child in node.get_children():
+		_tint(child, t)

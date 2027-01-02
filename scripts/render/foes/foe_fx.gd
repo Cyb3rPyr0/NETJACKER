@@ -307,8 +307,22 @@ static func beam(parent: Node, kind: int, c: Color, width: float, length: float,
 	n.mesh = Combat.rod()
 	var core := Combat.drawn(Combat.rod(), Combat.solid(c.lerp(Color.WHITE, 0.75), Color.WHITE))
 	core.name = "BeamCore"
-	core.scale = Vector3(0.46, 0.46, 0.98)
+	core.scale = Vector3(0.32, 0.32, 0.99)
 	n.add_child(core)
+	if not Combat.cheap():
+		for i in 3:
+			var ring := Combat.drawn(Combat.hoop(), Combat.solid(c, c.lerp(Color.WHITE, 0.55)))
+			ring.name = "BeamRing%d" % i
+			ring.rotation.x = PI * 0.5
+			ring.position = Vector3(0.0, 0.0, -0.28 + 0.28 * float(i))
+			ring.scale = Vector3(1.42, 1.42, 0.07)
+			n.add_child(ring)
+		var tip := Combat.drawn(Combat.shard(), Combat.solid(c.lerp(Color.WHITE, 0.4), Color.WHITE))
+		tip.name = "BeamTip"
+		tip.rotation.x = PI * 0.5
+		tip.position = Vector3(0.0, 0.0, 0.52)
+		tip.scale = Vector3(0.7, 0.55, 0.7)
+		n.add_child(tip)
 	return n
 
 ## An upright beam standing on `at`.
@@ -320,10 +334,26 @@ static func pillar(parent: Node, kind: int, c: Color, width: float, height: floa
 static func wave(parent: Node, kind: int, c: Color, radius: float, at := Vector3(0, 0.1, 0), shared := false, power := 1.0, mesh_kind := "plane") -> MeshInstance3D:
 	# Shock and whirl rings are tubes. Floor marks and pools stay flat cards.
 	if (kind == SHOCK or kind == WHIRL) and mesh_kind == "plane":
-		var ring := Combat.drawn(Combat.torus(), Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
-		ring.scale = Vector3(radius, 2.05 if kind == SHOCK else 1.75, radius)
+		var ring := Combat.drawn(Combat.hoop(), Combat.husk(c, c.lerp(Color.WHITE, 0.7)) if not Combat.cheap() else Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
+		ring.scale = Vector3(radius * 0.9, 0.95 if kind == SHOCK else 0.8, radius * 0.9)
 		ring.position = at
 		parent.add_child(ring)
+		var heart := Combat.drawn(Combat.hoop(), Combat.solid(c.lerp(Color.WHITE, 0.45), Color.WHITE))
+		heart.name = "WaveCore"
+		heart.scale = Vector3(0.9, 0.5, 0.9)
+		ring.add_child(heart)
+		if not Combat.cheap():
+			var shell := Combat.drawn(Combat.hoop(), Combat.husk(c, c.lerp(Color.WHITE, 0.35)))
+			shell.name = "WaveShell"
+			shell.scale = Vector3(1.08, 0.62, 1.08)
+			ring.add_child(shell)
+			for i in 5:
+				var bit := Combat.drawn(Combat.shard(), Combat.solid(c, Color.WHITE))
+				var yaw := float(i) * TAU / 5.0
+				bit.position = Vector3(sin(yaw), 0.1, cos(yaw)) * 0.98
+				bit.rotation = Vector3(0.75, yaw, 0.2)
+				bit.scale = Vector3(0.22, 0.4, 0.22)
+				ring.add_child(bit)
 		return ring
 	return drawn(parent, mesh_kind, paint(WAVE, kind, c, shared, power), Vector3(radius * 2.0, 1, radius * 2.0), at)
 
@@ -412,10 +442,19 @@ static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, 
 		sound(host, "boss-slash" if radius > 3.5 else "foe-slash", false, -7.0 if radius > 3.5 else -9.0)
 	_play(host, flat(at), t, {"yaw": yaw(d), "fade": true}, func(b):
 		# Old slash spanned -arc..+arc, so the tube uses twice that sweep.
-		var m := Combat.drawn(Combat.arc(arc * 2.0), Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
-		m.scale = Vector3(radius, 1.7, radius)
+		var m := Combat.drawn(Combat.arc(arc * 2.0), Combat.husk(c, c.lerp(Color.WHITE, 0.7)) if not Combat.cheap() else Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
+		m.scale = Vector3(radius * 0.86, 1.15, radius * 0.86)
 		m.position = Vector3(0, 0.9, 0)
 		b.add_child(m)
+		var edge := Combat.drawn(Combat.arc(arc * 2.0), Combat.solid(c.lerp(Color.WHITE, 0.55), Color.WHITE))
+		edge.name = "SlashCore"
+		edge.scale = Vector3(0.92, 0.4, 0.92)
+		m.add_child(edge)
+		if not Combat.cheap():
+			var shell := Combat.drawn(Combat.arc(arc * 1.7), Combat.husk(c, c.lerp(Color.WHITE, 0.35)))
+			shell.name = "SlashShell"
+			shell.scale = Vector3(1.04, 0.65, 1.04)
+			m.add_child(shell)
 		return m)
 
 static func cut(host: Node, from: Vector3, to: Vector3, c: Color, width := 1.5, t := 0.35, kind: int = CUT, loud := true) -> void:

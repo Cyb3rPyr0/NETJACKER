@@ -30,7 +30,7 @@ const GUNS: Dictionary = {
 }
 
 const FLASH_LIFE: float = 0.09
-const FLASH_SIZE: float = 0.7
+const FLASH_SIZE: float = 0.54
 const STAR_LIFE: float = 0.18
 const STAR_SIZE: float = 1.2
 const SPARK_LIFE: float = 0.42
@@ -85,34 +85,44 @@ static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") 
 	var burst: Node3D = _spawn(host, at + d * 0.05, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE * size, 4.0, colours, JET)
 	if burst == null:
 		return
-	var l := 1.15 * size
-	burst._star.scale = Vector3.ONE * FLASH_SIZE * size * 0.78
+	var l := 0.92 * size
+	burst._star.scale = Vector3.ONE * FLASH_SIZE * size * 0.62
+	Combat.dress(burst._star, colours[1], colours[0], 4)
 	var along := Combat.along(d)
-	# Local Z of Combat.along points down, so a taller Z scale gives the jet real height.
-	var jet := Combat.drawn(Combat.cone(), Combat.solid(colours[1], colours[0]))
+	# Local Y of Combat.along follows the shot, so the needle and petals stand along the barrel.
+	var jet := Combat.drawn(Combat.shard(), Combat.solid(colours[1], colours[0]))
 	jet.name = "MuzzleJet"
-	jet.transform = Transform3D(along * Basis.from_scale(Vector3(0.78 * size, l * 1.45, 0.92 * size)), d * l * 0.52)
+	jet.transform = Transform3D(along * Basis.from_scale(Vector3(0.5 * size, l * 1.25, 0.5 * size)), d * l * 0.42)
 	burst.add_child(jet)
-	var core := Combat.drawn(Combat.cone(), Combat.solid(colours[0], Color.WHITE))
+	var core := Combat.drawn(Combat.shard(), Combat.solid(colours[0], Color.WHITE))
 	core.name = "MuzzleCore"
-	core.transform = Transform3D(along * Basis.from_scale(Vector3(0.34 * size, l * 0.95, 0.4 * size)), d * l * 0.4)
+	core.transform = Transform3D(along * Basis.from_scale(Vector3(0.2 * size, l * 0.85, 0.2 * size)), d * l * 0.34)
 	burst.add_child(core)
+	var petals := 3 if not Bits.Graphics.full_effects else 5
+	for i in petals:
+		var petal := Combat.drawn(Combat.shard(), Combat.husk(colours[1], colours[0]) if i % 2 == 0 else Combat.solid(colours[1], colours[0]))
+		petal.name = "MuzzlePetal%d" % i
+		var yaw := float(i) * TAU / float(petals)
+		var tilt := Basis(Vector3.FORWARD, yaw) * Basis(Vector3.RIGHT, 0.55)
+		petal.transform = Transform3D(along * tilt * Basis.from_scale(Vector3(0.38 * size, l * 0.85, 0.3 * size)), d * l * 0.22)
+		burst.add_child(petal)
 	if Bits.Graphics.full_effects:
-		var collar := Combat.drawn(Combat.torus(), Combat.solid(colours[1], colours[0]))
+		var collar := Combat.drawn(Combat.hoop(), Combat.solid(colours[1], colours[0]))
 		collar.name = "MuzzleCollar"
-		collar.transform = Transform3D(along * Basis.from_scale(Vector3(0.46 * size, 0.28 * size, 0.46 * size)), d * 0.06)
+		collar.transform = Transform3D(along * Basis.from_scale(Vector3(0.34 * size, 0.16 * size, 0.34 * size)), d * 0.04)
 		burst.add_child(collar)
 		for i in 3:
-			var bead := Combat.drawn(Combat.sphere(), Combat.solid(colours[1], colours[0]))
+			var bead := Combat.drawn(Combat.shard(), Combat.solid(colours[1], colours[0]))
 			bead.name = "MuzzleBead%d" % i
-			var lift := 0.1 * size if i == 1 else -0.04 * size
-			var side := 0.12 * size * float(i - 1)
-			bead.scale = Vector3.ONE * (0.28 - 0.05 * float(i)) * size
-			bead.position = d * (0.28 + 0.22 * float(i)) * size + Vector3.UP * lift + d.cross(Vector3.UP).normalized() * side
+			var lift := 0.08 * size if i == 1 else -0.03 * size
+			var side := 0.08 * size * float(i - 1)
+			bead.scale = Vector3.ONE * (0.16 - 0.03 * float(i)) * size
+			bead.position = d * (0.22 + 0.16 * float(i)) * size + Vector3.UP * lift + d.cross(Vector3.UP).normalized() * side
+			bead.transform.basis = along * Basis.from_scale(bead.scale)
 			burst.add_child(bead)
 	var flash_glow := burst._star.get_node_or_null("FlashGlow") as MeshInstance3D
 	if flash_glow != null:
-		flash_glow.scale = Vector3.ONE * 1.22
+		flash_glow.scale = Vector3.ONE * 1.05
 	bounce(burst, Vector3.ZERO, colours[1], 1.35 * size, 2.4 * size)
 	if not Bits.Graphics.full_effects:
 		return
@@ -257,11 +267,12 @@ static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float,
 	effect._star_life = star_life
 	effect._life = star_life
 	effect._star = Combat.drawn(Combat.sphere(), Combat.solid(colours[1], colours[0]))
-	effect._star.scale = Vector3(star_size, star_size, star_size)
+	effect._star.scale = Vector3(star_size, star_size, star_size) * 0.82
 	effect.add_child(effect._star)
+	Combat.dress(effect._star, colours[1], colours[0], 4)
 	var shell := Combat.drawn(Combat.sphere(), Combat.shell(colours[1], colours[0]))
 	shell.name = "FlashGlow"
-	shell.scale = Vector3.ONE * 1.15
+	shell.scale = Vector3.ONE * 1.02
 	effect._star.add_child(shell)
 	host.add_child(effect)
 	effect.global_position = at
@@ -283,7 +294,7 @@ func _throw_sparks(bounce: Vector3, colours: Array[Color]) -> void:
 	_life = SPARK_LIFE
 	_sparks = MultiMesh.new()
 	_sparks.transform_format = MultiMesh.TRANSFORM_3D
-	_sparks.mesh = Combat.capsule()
+	_sparks.mesh = Combat.shard()
 	_sparks.instance_count = SPARKS
 	for i in SPARKS:
 		var loose := Vector3(randf_range(-0.35, 0.35), randf_range(-0.12, 0.28), randf_range(-0.35, 0.35))
@@ -307,11 +318,7 @@ func _process(delta: float) -> void:
 		return
 	_star.visible = _age < _star_life
 	var flash_t := minf(_age / _star_life, 1.0)
-	(_star.material_override as ShaderMaterial).set_shader_parameter("age", flash_t)
-	(_star.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 - flash_t)
-	var flash_glow := _star.get_node_or_null("FlashGlow") as MeshInstance3D
-	if flash_glow != null:
-		(flash_glow.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 - flash_t)
+	_flash_fade(_star, flash_t)
 	for child in get_children():
 		if child is MeshInstance3D and str(child.name).begins_with("Muzzle"):
 			var bit := child as MeshInstance3D
@@ -333,10 +340,18 @@ func _process(delta: float) -> void:
 			_speed[i].y = absf(_speed[i].y) * 0.4
 	_place_sparks()
 
+func _flash_fade(node: Node, flash_t: float) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
+		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
+		paint.set_shader_parameter("age", flash_t)
+		paint.set_shader_parameter("fade", 1.0 - flash_t)
+	for child in node.get_children():
+		_flash_fade(child, flash_t)
+
 func _place_sparks() -> void:
 	var left: float = 1.0 - _age / SPARK_LIFE
 	for i in _at.size():
 		var size: float = _size[i] * (0.55 + 0.45 * left)
 		var along := Combat.along(_speed[i])
-		var wide := SPARK_WIDTH * 1.7 * size
-		_sparks.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(wide, SPARK_LENGTH * 0.5 * size, wide)), _at[i]))
+		var wide := SPARK_WIDTH * 1.35 * size
+		_sparks.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(wide, SPARK_LENGTH * 0.42 * size, wide)), _at[i]))

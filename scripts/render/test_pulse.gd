@@ -24,43 +24,54 @@ func execute(params: Dictionary) -> void:
 	chain = bool(params.get("chain", false))
 	duration = maxf(float(params.get("duration", DURATION)), 0.08)
 	var colour: Color = params.get("colour", Color(0.25, 0.95, 1.0))
-	_ring = Combat.drawn(Combat.torus(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.75)), DRAW_LAYER)
-	_ring.position = Vector3(0, 0.42, 0)
-	_ring.scale = Vector3(radius * 0.25, 2.15, radius * 0.25)
+	_ring = Combat.drawn(Combat.hoop(), Combat.husk(colour, colour.lerp(Color.WHITE, 0.75)) if Graphics.full_effects else Combat.solid(colour, colour.lerp(Color.WHITE, 0.75)), DRAW_LAYER)
+	_ring.position = Vector3(0, 0.38, 0)
+	_ring.scale = Vector3(radius * 0.22, 1.05, radius * 0.22)
 	add_child(_ring)
+	var core := Combat.drawn(Combat.hoop(), Combat.solid(colour.lerp(Color.WHITE, 0.55), Color.WHITE), DRAW_LAYER)
+	core.name = "PulseCore"
+	core.scale = Vector3(0.9, 0.55, 0.9)
+	_ring.add_child(core)
 	if Graphics.full_effects:
-		var inner := Combat.drawn(Combat.torus(), Combat.solid(colour.lerp(Color.WHITE, 0.4), Color.WHITE), DRAW_LAYER)
+		var shell := Combat.drawn(Combat.hoop(), Combat.husk(colour, colour.lerp(Color.WHITE, 0.4)), DRAW_LAYER)
+		shell.name = "PulseShell"
+		shell.scale = Vector3(1.08, 0.7, 1.08)
+		_ring.add_child(shell)
+		var inner := Combat.drawn(Combat.hoop(), Combat.solid(colour.lerp(Color.WHITE, 0.4), Color.WHITE), DRAW_LAYER)
 		inner.name = "InnerRing"
-		inner.position = Vector3(0, 0.32, 0)
-		inner.scale = Vector3(radius * 0.16, 1.45, radius * 0.16)
+		inner.position = Vector3(0, 0.28, 0)
+		inner.scale = Vector3(radius * 0.14, 0.7, radius * 0.14)
 		add_child(inner)
+		for i in 6:
+			var bit := Combat.drawn(Combat.shard(), Combat.solid(colour, Color.WHITE), DRAW_LAYER)
+			bit.name = "PulseShard%d" % i
+			var yaw := float(i) * TAU / 6.0
+			bit.position = Vector3(sin(yaw), 0.08, cos(yaw)) * 0.96
+			bit.rotation = Vector3(0.8, yaw, 0.2)
+			bit.scale = Vector3(0.28, 0.48, 0.28)
+			_ring.add_child(bit)
 	_flash = _peak(colour)
 	_hit()
 
 func _peak(colour: Color) -> MeshInstance3D:
 	var q := Combat.drawn(Combat.sphere(), Combat.solid(colour, Color.WHITE), DRAW_LAYER)
-	q.position = Vector3(0, 0.7, 0)
-	q.scale = Vector3.ONE * 0.9
+	q.position = Vector3(0, 0.62, 0)
+	q.scale = Vector3.ONE * 0.62
 	add_child(q)
-	var spikes := 4 if not Graphics.full_effects else 6
-	for i in spikes:
-		var spike := Combat.drawn(Combat.spark(), Combat.solid(colour, Color.WHITE), DRAW_LAYER)
-		spike.scale = Vector3(0.08, 0.08, 0.7)
-		spike.rotation.y = float(i) * TAU / float(spikes)
-		q.add_child(spike)
+	Combat.dress(q, colour, Color.WHITE, 4)
 	return q
 
 func _process(delta: float) -> void:
 	_age += delta
 	var t: float = clampf(_age / duration, 0.0, 1.0)
 	if _ring != null:
-		var grow: float = lerpf(0.22, 1.0, 1.0 - pow(1.0 - t, 3.0))
-		_ring.scale = Vector3(radius * grow, 1.85 + 0.45 * (1.0 - t), radius * grow)
+		var grow: float = lerpf(0.22, 0.9, 1.0 - pow(1.0 - t, 3.0))
+		_ring.scale = Vector3(radius * grow, 0.85 + 0.25 * (1.0 - t), radius * grow)
 		_ring.rotation.y += delta * 4.0
 		_fade(_ring, t)
 		var inner := get_node_or_null("InnerRing") as MeshInstance3D
 		if inner != null:
-			inner.scale = Vector3(radius * grow * 0.72, 1.35, radius * grow * 0.72)
+			inner.scale = Vector3(radius * grow * 0.68, 0.62, radius * grow * 0.68)
 			inner.rotation.y -= delta * 5.5
 			_fade(inner, t)
 	if _flash != null:

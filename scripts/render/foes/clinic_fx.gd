@@ -34,8 +34,15 @@ static func beam(parent: Node, kind: int, c: Color, width: float, length := 1.0,
 	n.material_override = Fx.paint(ROD, kind, c, false, 1.0)
 	var core := Combat.drawn(Combat.rod(), Combat.solid(c.lerp(Color.WHITE, 0.7), Color.WHITE))
 	core.name = "BeamCore"
-	core.scale = Vector3(0.46, 0.46, 0.98)
+	core.scale = Vector3(0.38, 0.38, 0.98)
 	n.add_child(core)
+	if not Combat.cheap():
+		for i in 3:
+			var ring := Combat.drawn(Combat.hoop(), Combat.solid(c, c2))
+			ring.rotation.x = PI * 0.5
+			ring.position = Vector3(0.0, 0.0, -0.28 + 0.28 * float(i))
+			ring.scale = Vector3(1.16, 1.16, 0.04)
+			n.add_child(ring)
 	return n
 
 static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.ZERO, c2 := CYAN) -> MeshInstance3D:
@@ -68,10 +75,17 @@ static func burst(host: Node, at: Vector3, kind: int, c: Color, size: float, t :
 
 static func shock(host: Node, at: Vector3, c: Color, radius: float, t := 0.45, c2 := CYAN, delay := 0.0) -> void:
 	Fx._play(host, Fx.flat(at), t, {"delay": delay, "grow": Vector2(0.28, 1.0), "fade": true}, func(b):
-		var ring := Combat.drawn(Combat.torus(), Combat.solid(c, c.lerp(c2, 0.45)))
-		ring.scale = Vector3(radius, 1.65, radius)
-		ring.position = Vector3(0.0, 0.36, 0.0)
+		var ring := Combat.drawn(Combat.hoop(), Combat.solid(c, c.lerp(c2, 0.45)))
+		ring.scale = Vector3(radius * 0.9, 0.9, radius * 0.9)
+		ring.position = Vector3(0.0, 0.34, 0.0)
 		b.add_child(ring)
+		var heart := Combat.drawn(Combat.hoop(), Combat.solid(c.lerp(Color.WHITE, 0.4), Color.WHITE))
+		heart.scale = Vector3(0.9, 0.5, 0.9)
+		ring.add_child(heart)
+		if not Combat.cheap():
+			var shell := Combat.drawn(Combat.hoop(), Combat.husk(c, c2))
+			shell.scale = Vector3(1.08, 0.6, 1.08)
+			ring.add_child(shell)
 		return ring
 	)
 

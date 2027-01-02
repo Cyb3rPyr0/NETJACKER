@@ -207,7 +207,7 @@ func _spill(push: Vector3, toxic: bool = false) -> void:
 
 ## Explosive barrel: a white-hot flash, a rolling fireball, a ring over the floor, then dark smoke.
 func _fireball(blast: float) -> void:
-	_flash(Vector3(0.0, 0.6, 0.0), blast * 1.9, 9.0, 0.13, Color("ffcf6a"))
+	_flash(Vector3(0.0, 0.6, 0.0), blast * 1.45, 9.0, 0.13, Color("ffcf6a"))
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.55, 0.18)
 	_light.omni_range = blast * 2.6
@@ -215,13 +215,13 @@ func _fireball(blast: float) -> void:
 	add_child(_light)
 	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
 	_ring(blast)
-	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.9, Vector3.UP * 0.8, 0.78)
+	_fire_puff(Vector3(0.0, 0.7, 0.0), 1.45, Vector3.UP * 0.8, 0.78)
 	var bits := 9 if Graphics.full_effects else 4
 	for i in bits:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / float(bits) + randf() * 0.4)
-		_fire_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, 0.9), 0.0), randf_range(0.9, 1.4), out * blast * randf_range(2.4, 3.6) + Vector3.UP * randf_range(0.3, 1.8), randf_range(0.5, 0.78))
+		_fire_puff(out * 0.3 + Vector3(0.0, randf_range(0.3, 0.9), 0.0), randf_range(0.62, 0.98), out * blast * randf_range(2.4, 3.6) + Vector3.UP * randf_range(0.3, 1.8), randf_range(0.5, 0.78))
 	for i in (5 if Graphics.full_effects else 2):
-		_fire_puff(Vector3(randf_range(-0.3, 0.3), 1.0 + 0.25 * i, randf_range(-0.3, 0.3)), randf_range(0.8, 1.2), Vector3(randf_range(-0.6, 0.6), randf_range(2.2, 3.6), randf_range(-0.6, 0.6)), randf_range(0.7, 1.05))
+		_fire_puff(Vector3(randf_range(-0.3, 0.3), 1.0 + 0.25 * i, randf_range(-0.3, 0.3)), randf_range(0.55, 0.85), Vector3(randf_range(-0.6, 0.6), randf_range(2.2, 3.6), randf_range(-0.6, 0.6)), randf_range(0.7, 1.05))
 	for i in 12:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + randf() * 0.3)
 		var hot: bool = i % 3 == 0
@@ -231,11 +231,29 @@ func _fireball(blast: float) -> void:
 		_throw(chunk, out * 0.3 + Vector3(0.0, 0.5, 0.0), out * randf_range(3.5, 6.5) + Vector3.UP * randf_range(2.5, 5.0), Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), 0.04)
 
 func _ring(blast: float, cold: bool = false) -> void:
-	var ring := Combat.drawn(Combat.torus(), Combat.solid(Color("9cc8e8") if cold else Color("f0660f"), Color("ffffff") if cold else Color("fff2b8")), DRAW_LAYER)
-	ring.position = Vector3(0.0, 0.34, 0.0)
-	ring.scale = Vector3(blast * 0.35, 1.55, blast * 0.35)
-	ring.set_meta("span", blast * 1.05)
+	var body := Color("9cc8e8") if cold else Color("f0660f")
+	var core := Color("ffffff") if cold else Color("fff2b8")
+	var ring := Combat.drawn(Combat.hoop(), Combat.husk(body, core) if Graphics.full_effects else Combat.solid(body, core), DRAW_LAYER)
+	ring.position = Vector3(0.0, 0.32, 0.0)
+	ring.scale = Vector3(blast * 0.32, 0.95, blast * 0.32)
+	ring.set_meta("span", blast * 0.88)
 	add_child(ring)
+	var heart := Combat.drawn(Combat.hoop(), Combat.solid(core, Color.WHITE), DRAW_LAYER)
+	heart.name = "RingCore"
+	heart.scale = Vector3(0.9, 0.55, 0.9)
+	ring.add_child(heart)
+	if Graphics.full_effects:
+		var shell := Combat.drawn(Combat.hoop(), Combat.husk(body, core), DRAW_LAYER)
+		shell.name = "RingShell"
+		shell.scale = Vector3(1.08, 0.65, 1.08)
+		ring.add_child(shell)
+		for i in 5:
+			var bit := Combat.drawn(Combat.shard(), Combat.solid(body, core), DRAW_LAYER)
+			var yaw := float(i) * TAU / 5.0 + 0.3
+			bit.position = Vector3(sin(yaw), 0.1, cos(yaw)) * 0.98
+			bit.rotation = Vector3(0.7, yaw, 0.15)
+			bit.scale = Vector3(0.14, 0.26, 0.14)
+			ring.add_child(bit)
 	_flashes.append({"node": ring, "born": 0.0, "life": 0.42})
 	if Graphics.full_effects and not cold:
 		var warp := MeshInstance3D.new()
@@ -342,7 +360,9 @@ func _fire_puff(at: Vector3, size: float, speed: Vector3, life: float) -> void:
 
 func _puff(at: Vector3, size: float, speed: Vector3, life: float, tones: Array[Color]) -> Puff:
 	var puff := Puff.new()
-	puff.node = Combat.drawn(Combat.sphere(), Combat.solid(tones[1], tones[0]))
+	# The outer ball is a broken shell, so the hot core and shards make the silhouette.
+	var outer: Material = Combat.husk(tones[1], tones[0]) if size >= 0.4 else Combat.solid(tones[1], tones[0])
+	puff.node = Combat.drawn(Combat.sphere(), outer)
 	add_child(puff.node)
 	puff.node.position = at
 	puff.speed = speed
@@ -350,26 +370,57 @@ func _puff(at: Vector3, size: float, speed: Vector3, life: float, tones: Array[C
 	puff.life = life
 	puff.size = size
 	_tone(puff, tones, tones, 0.0)
-	puff.node.scale = Vector3.ONE * size * (0.72 if puff.fire else 0.3)
+	if size >= 0.4:
+		var heart := Combat.drawn(Combat.sphere(), Combat.solid(tones[0], Color.WHITE))
+		heart.name = "Core"
+		heart.scale = Vector3.ONE * 0.42
+		puff.node.add_child(heart)
+		var shards := 4 if puff.fire else 2
+		if Combat.cheap():
+			shards = 2
+		for i in shards:
+			var bit := Combat.drawn(Combat.shard(), Combat.solid(tones[1], tones[0]))
+			bit.name = "Shard%d" % i
+			var yaw := float(i) * TAU / float(shards) + 0.35
+			bit.rotation = Vector3(0.7, yaw, 0.3)
+			bit.position = Vector3(sin(yaw), 0.18, cos(yaw)) * 0.55
+			bit.scale = Vector3(1.15, 1.7, 1.15)
+			puff.node.add_child(bit)
+	puff.node.scale = Vector3.ONE * size * (0.52 if puff.fire else 0.26)
 	_puffs.append(puff)
 	return puff
 
 func _tone(puff: Puff, from: Array[Color], to: Array[Color], share: float) -> void:
-	var paint: ShaderMaterial = puff.node.material_override as ShaderMaterial
-	paint.set_shader_parameter("core_color", from[0].lerp(to[0], share))
-	paint.set_shader_parameter("body_color", from[1].lerp(to[1], share))
+	_tone_node(puff.node, from, to, share)
+
+func _tone_node(node: Node, from: Array[Color], to: Array[Color], share: float) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
+		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
+		if str(node.name) == "Core":
+			paint.set_shader_parameter("core_color", Color.WHITE)
+			paint.set_shader_parameter("body_color", from[0].lerp(to[0], share))
+		else:
+			paint.set_shader_parameter("core_color", from[0].lerp(to[0], share))
+			paint.set_shader_parameter("body_color", from[1].lerp(to[1], share))
+	for child in node.get_children():
+		_tone_node(child, from, to, share)
 
 func _flash(at: Vector3, size: float, points: float, life: float, tone: Color) -> void:
-	var star: MeshInstance3D = Combat.drawn(Combat.sphere(), Combat.solid(tone, Color(1.0, 0.98, 0.92)))
+	var star: MeshInstance3D = Combat.drawn(Combat.sphere(), Combat.husk(tone, Color(1.0, 0.98, 0.92)))
 	star.position = at
-	star.scale = Vector3.ONE * size * 0.55
+	star.scale = Vector3.ONE * size * 0.38
 	add_child(star)
+	var heart := Combat.drawn(Combat.sphere(), Combat.solid(Color(1.0, 0.98, 0.92), Color.WHITE))
+	heart.name = "Core"
+	heart.scale = Vector3.ONE * 0.4
+	star.add_child(heart)
 	var spikes := 4 if not Graphics.full_effects else 6
 	for i in spikes:
-		var spike := Combat.drawn(Combat.spark(), Combat.solid(tone, Color(1.0, 0.98, 0.92)))
+		var spike := Combat.drawn(Combat.shard(), Combat.solid(tone, Color(1.0, 0.98, 0.92)))
 		var yaw := randf() * TAU + float(i) * TAU / float(spikes)
-		spike.scale = Vector3(0.07, 0.07, 0.42)
-		spike.rotation = Vector3(randf_range(-0.35, 0.35), yaw, 0.0)
+		spike.scale = Vector3(0.22, 0.7, 0.22)
+		spike.rotation = Vector3(randf_range(-0.35, 0.35), yaw, 0.15)
+		spike.position = Vector3(sin(yaw), 0.05, cos(yaw)) * 0.28
 		star.add_child(spike)
 	_flashes.append({"node": star, "born": _age, "life": life})
 
@@ -392,7 +443,7 @@ func _process(delta: float) -> void:
 			if node.has_meta("span"):
 				var span: float = float(node.get_meta("span"))
 				var grow: float = lerpf(0.28, 1.0, 1.0 - pow(1.0 - t, 3.0))
-				node.scale = Vector3(span * grow, 1.35 + 0.35 * (1.0 - t), span * grow)
+				node.scale = Vector3(span * grow, 0.72 + 0.22 * (1.0 - t), span * grow)
 			_fade_solid(node, t)
 	for piece in _pieces.duplicate():
 		_move_piece(piece, delta)
@@ -520,7 +571,6 @@ func _move_puff(puff: Puff, delta: float) -> void:
 		_puffs.erase(puff)
 		puff.node.queue_free()
 		return
-	var paint: ShaderMaterial = puff.node.material_override as ShaderMaterial
 	var drop: bool = puff.speed.y != 0.0 and not puff.fire and puff.size < 0.3
 	if drop:
 		puff.speed.y -= GRAVITY * delta
@@ -536,18 +586,25 @@ func _move_puff(puff: Puff, delta: float) -> void:
 	if puff.fire:
 		# Snap out fast, then linger while the noise eats the cloud.
 		var snap: float = 1.0 - pow(1.0 - minf(t * 8.0, 1.0), 4.0)
-		puff.node.scale = Vector3.ONE * puff.size * lerpf(0.72, 1.05, snap)
-		paint.set_shader_parameter("worn", smoothstep(0.38, 1.0, t))
-		paint.set_shader_parameter("age", t)
+		puff.node.scale = Vector3.ONE * puff.size * lerpf(0.52, 0.78, snap)
+		_wear(puff.node, smoothstep(0.38, 1.0, t), t, lerpf(1.6, 0.85, minf(t * 1.4, 1.0)))
 		if t < 0.32:
 			_tone(puff, FIRE, EMBER, smoothstep(0.08, 0.32, t))
 		else:
 			_tone(puff, EMBER, SMOKE, smoothstep(0.32, 0.78, t))
-		paint.set_shader_parameter("power", lerpf(1.6, 0.85, minf(t * 1.4, 1.0)))
 	else:
 		puff.node.scale = Vector3.ONE * puff.size * (0.3 + 0.7 * (1.0 - pow(1.0 - minf(t * 2.2, 1.0), 3.0)))
-		paint.set_shader_parameter("worn", smoothstep(0.45, 1.0, t))
-		paint.set_shader_parameter("age", t)
+		_wear(puff.node, smoothstep(0.45, 1.0, t), t, 1.0)
+
+func _wear(node: Node, worn: float, age: float, power: float) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
+		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
+		paint.set_shader_parameter("worn", worn)
+		paint.set_shader_parameter("age", age)
+		paint.set_shader_parameter("power", power)
+		paint.set_shader_parameter("fade", 1.0 - age * 0.65)
+	for child in node.get_children():
+		_wear(child, worn, age, power)
 
 func _fade_solid(node: Node, t: float) -> void:
 	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:

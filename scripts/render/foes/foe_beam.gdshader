@@ -1,21 +1,37 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_back, depth_draw_opaque, shadows_disabled;
-// Solid beam. The mesh is a rod; the node scale sets width and length.
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_opaque, shadows_disabled;
+// Solid beam. The mesh is a rod; the node scale sets width and length. Gaps show the inner core.
 
 uniform vec3 colour : source_color = vec3(1.0, 0.3, 0.2);
 uniform int kind = 0;
 uniform float power = 1.0;
 uniform float age = 0.0;
 uniform float seed = 0.0;
+uniform float cut = 1.0;
+
+varying vec3 model_at;
+
+void vertex() {
+	model_at = VERTEX;
+}
 
 void fragment() {
+	if (cut > 0.01) {
+		float spin = atan(model_at.x, model_at.y);
+		float slot = fract(spin / TAU * 6.0 + seed * 0.2);
+		if (slot < 0.36) {
+			discard;
+		}
+	}
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float rim = 1.0 - facing;
-	vec3 hot = mix(colour, vec3(1.0), 0.45);
-	// Keep the tube red on the body and brighter on the faces the camera sees, so it reads as a rod.
-	vec3 tone = mix(colour * 0.7, hot, 0.22 + 0.78 * pow(facing, 1.35));
+	vec3 hot = mix(colour, vec3(1.0), 0.55);
+	float band = floor(facing * 3.0) / 3.0;
+	vec3 tone = mix(colour * 0.62, hot, 0.2 + 0.7 * band);
+	float edge = smoothstep(0.4, 0.6, rim) * (1.0 - smoothstep(0.76, 0.94, rim));
+	tone = mix(tone, hot, edge);
 	if (rim > 0.8) {
-		tone = mix(tone, colour * 0.32, smoothstep(0.8, 0.98, rim));
+		tone = mix(tone, colour * 0.22, smoothstep(0.8, 0.98, rim));
 	}
 	float flow = 0.9 + 0.1 * sin(UV.y * 28.0 - TIME * 18.0 + seed * 6.0);
 	if (kind == 5 || kind == 7) {

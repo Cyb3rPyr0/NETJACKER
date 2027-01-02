@@ -34,13 +34,38 @@ func _ready() -> void:
 	var core_paint := Combat.solid(GLOW, Color(1.0, 0.95, 0.78))
 	core_paint.set_shader_parameter("half_len", 1.0)
 	var core := Combat.drawn(Combat.capsule(), core_paint)
-	core.scale = Vector3(0.28, 0.42, 0.28)
+	core.scale = Vector3(0.16, 0.4, 0.16)
 	core.rotation.x = PI * 0.5
 	_body.add_child(core)
+	var hull_paint := Combat.husk(GLOW, Color(1.0, 0.95, 0.78)) if Graphics.full_effects else Combat.solid(GLOW, Color(1.0, 0.95, 0.78))
+	hull_paint.set_shader_parameter("half_len", 1.0)
+	var hull := Combat.drawn(Combat.capsule(), hull_paint)
+	hull.name = "ShotHull"
+	hull.scale = Vector3(0.24, 0.38, 0.24)
+	hull.rotation.x = PI * 0.5
+	_body.add_child(hull)
+	var collar := Combat.drawn(Combat.hoop(), Combat.solid(GLOW, Color(1.0, 0.95, 0.78)))
+	collar.scale = Vector3(0.3, 0.16, 0.3)
+	collar.rotation.x = PI * 0.5
+	collar.position = Vector3(0, 0, -0.12)
+	_body.add_child(collar)
+	if Graphics.full_effects:
+		var shell_paint := Combat.husk(GLOW, Color(1.0, 0.95, 0.78))
+		shell_paint.set_shader_parameter("half_len", 1.0)
+		var shell := Combat.drawn(Combat.capsule(), shell_paint)
+		shell.scale = Vector3(0.3, 0.36, 0.3)
+		shell.rotation.x = PI * 0.5
+		_body.add_child(shell)
+		for i in 2:
+			var fin := Combat.drawn(Combat.shard(), Combat.solid(GLOW, Color(1.0, 0.95, 0.78)))
+			fin.scale = Vector3(0.12, 0.28, 0.22)
+			fin.rotation = Vector3(PI * 0.5, 0.0, float(i) * PI)
+			fin.position = Vector3(0.12 if i == 0 else -0.12, 0.0, -0.08)
+			_body.add_child(fin)
 	var halo_paint := Combat.shell(GLOW, Color(1.0, 0.95, 0.78))
 	halo_paint.set_shader_parameter("half_len", 1.0)
 	var halo := Combat.drawn(Combat.capsule(), halo_paint)
-	halo.scale = Vector3(0.40, 0.70, 0.40)
+	halo.scale = Vector3(0.32, 0.52, 0.32)
 	halo.rotation.x = PI * 0.5
 	_body.add_child(halo)
 	_trail = ShotFx.trail(_body, ShotFx.FLAME, GLOW, 0.42, 1.5, 0.05)

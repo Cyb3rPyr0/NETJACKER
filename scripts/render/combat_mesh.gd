@@ -76,6 +76,42 @@ static func torus() -> TorusMesh:
 	_meshes[key] = mesh
 	return mesh
 
+## Thin energy hoop. Outer radius 1, same layout as torus().
+static func hoop() -> TorusMesh:
+	var key := "hoop%d" % int(cheap())
+	if _meshes.has(key):
+		return _meshes[key]
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.84 if not cheap() else 0.80
+	mesh.outer_radius = 1.0
+	mesh.rings = 12 if cheap() else 22
+	mesh.ring_segments = 5 if cheap() else 6
+	_meshes[key] = mesh
+	return mesh
+
+## Faceted shard along Y, length 1, width about 0.34.
+static func shard() -> ArrayMesh:
+	var key := "shard%d" % int(cheap())
+	if _meshes.has(key):
+		return _meshes[key]
+	var sides := 5 if cheap() else 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tip := Vector3(0.0, 0.5, 0.0)
+	var butt := Vector3(0.0, -0.42, 0.0)
+	for i in sides:
+		var a0 := float(i) / float(sides) * TAU
+		var a1 := float(i + 1) / float(sides) * TAU
+		var r0 := Vector3(cos(a0), 0.0, sin(a0)) * 0.17
+		var r1 := Vector3(cos(a1), 0.0, sin(a1)) * 0.17
+		var n0 := (r0 + Vector3.UP * 0.08).normalized()
+		var n1 := (r1 + Vector3.UP * 0.08).normalized()
+		_tri(st, tip, n0, r0, n0, r1, n1)
+		_tri(st, butt, -n0, r1, -n1, r0, -n0)
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
 ## Partial tube lying in XZ, centred on +Z. `span` is the full sweep in radians.
 static func arc(span: float) -> ArrayMesh:
 	var sweep := clampf(span, 0.4, TAU)
@@ -84,8 +120,8 @@ static func arc(span: float) -> ArrayMesh:
 		return _meshes[key]
 	var around := 6 if cheap() else 12
 	var tube := 5 if cheap() else 7
-	var major := 0.70
-	var thick := 0.26
+	var major := 0.80
+	var thick := 0.13
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in around:
@@ -231,12 +267,18 @@ static func rod() -> ArrayMesh:
 	_meshes[key] = mesh
 	return mesh
 
-static func solid(body: Color, core: Color = Color(0.95, 1.0, 1.0)) -> ShaderMaterial:
+static func solid(body: Color, core: Color = Color(0.95, 1.0, 1.0), gaps := 0.0) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
 	paint.shader = SOLID
 	paint.set_shader_parameter("body_color", body)
 	paint.set_shader_parameter("core_color", core)
+	paint.set_shader_parameter("cut", gaps)
+	paint.set_shader_parameter("cut_axis", 1.0)
 	return paint
+
+## Broken outer shell. Gaps show the core underneath.
+static func husk(body: Color, core: Color = Color(0.95, 1.0, 1.0)) -> ShaderMaterial:
+	return solid(body, core, 1.0)
 
 static func shell(body: Color, core: Color = Color(0.95, 1.0, 1.0)) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
@@ -253,6 +295,29 @@ static func drawn(mesh: Mesh, paint: Material, layer: int = 2) -> MeshInstance3D
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.extra_cull_margin = 2.0
 	return node
+
+## Puts a bright core, a broken shell and a few shards on a drawn solid.
+static func dress(host: MeshInstance3D, body: Color, core: Color, shards := 3) -> void:
+	if host == null:
+		return
+	var heart := drawn(sphere(), solid(core, Color.WHITE))
+	heart.name = "Core"
+	heart.scale = Vector3.ONE * 0.46
+	host.add_child(heart)
+	if cheap():
+		return
+	var shell := drawn(host.mesh if host.mesh != null else sphere(), husk(body, core))
+	shell.name = "Husk"
+	shell.scale = Vector3.ONE * 1.18
+	host.add_child(shell)
+	for i in shards:
+		var bit := drawn(shard(), solid(body, core))
+		bit.name = "Shard%d" % i
+		var yaw := float(i) * TAU / float(maxi(shards, 1)) + 0.4
+		bit.rotation = Vector3(0.55, yaw, 0.25)
+		bit.position = Vector3(sin(yaw), 0.12, cos(yaw)) * 0.42
+		bit.scale = Vector3(0.7, 0.95, 0.7)
+		host.add_child(bit)
 
 ## Turns a Y-up mesh so its length follows `direction`.
 static func along(direction: Vector3) -> Basis:

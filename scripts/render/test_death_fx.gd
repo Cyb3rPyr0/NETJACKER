@@ -105,14 +105,14 @@ func _start(enemy: Node3D) -> void:
 		for i in 5:
 			_later(i * 0.1, _pop.bind(i))
 	else:
-		_flash(_centre, 1.3 * _power, 7.0, OVERLOAD + 0.03, _glow)
+		_flash(_centre, 1.0 * _power, 7.0, OVERLOAD + 0.03, _glow)
 	_later(_wait, _explode)
 
 func _pop(i: int) -> void:
 	var at := _centre + Vector3(randf_range(-1.2, 1.2), randf_range(-0.3, 1.0), randf_range(-0.4, 0.8))
-	_flash(at, 2.4, 8.0, 0.12, _glow)
+	_flash(at, 1.7, 8.0, 0.12, _glow)
 	for k in 3:
-		_fire_puff(at, randf_range(0.9, 1.4), Vector3(randf_range(-3, 3), randf_range(0, 3), randf_range(-2, 2)), 0.45)
+		_fire_puff(at, randf_range(0.62, 0.95), Vector3(randf_range(-3, 3), randf_range(0, 3), randf_range(-2, 2)), 0.45)
 	Sfx.cue(get_parent(), "boss-pop", -7.0, 0.9 + i * 0.06, 0.05, 0.05)
 	_jolt(0.08)
 
@@ -138,26 +138,26 @@ func _explode() -> void:
 		parts = _make_scrap()
 	Sfx.cue(get_parent(), "boss-die" if _boss else "foe-die", -1.0 if _boss else -5.0, 1.0 if _boss else 1.15 - (_power - 1.0) * 0.4, 0.08, 0.08)
 	_jolt(0.3 if _boss else 0.07 * p)
-	_flash(_centre, 3.4 * p, 9.0, 0.14, _glow)
+	_flash(_centre, 2.5 * p, 9.0, 0.14, _glow)
 	_light = OmniLight3D.new()
 	_light.light_color = _glow
 	_light.omni_range = 5.5 * p
 	_light.position = _centre + Vector3.UP * 0.5
 	add_child(_light)
 	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
-	_ring(1.9 * p)
+	_ring(1.55 * p)
 	var ring: Dictionary = _flashes[-1]
 	ring["born"] = _age
 	var shock := (ring["node"] as MeshInstance3D).material_override as ShaderMaterial
 	shock.set_shader_parameter("core_color", _hot[0])
 	shock.set_shader_parameter("body_color", _glow)
-	_fire_puff(_centre, 2.0 * p, Vector3.UP * 1.0, 0.72)
+	_fire_puff(_centre, 1.45 * p, Vector3.UP * 1.0, 0.72)
 	var count := 8 if full else 4
 	for i in count:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / count + randf() * 0.4)
-		_fire_puff(_centre + out * 0.2 * p, randf_range(0.9, 1.35) * p, out * randf_range(7.5, 11.0) * p + Vector3.UP * randf_range(-0.5, 2.0), randf_range(0.48, 0.74))
+		_fire_puff(_centre + out * 0.2 * p, randf_range(0.62, 0.95) * p, out * randf_range(7.5, 11.0) * p + Vector3.UP * randf_range(-0.5, 2.0), randf_range(0.48, 0.74))
 	for i in (3 if full else 1):
-		_fire_puff(_centre + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)) * p, randf_range(0.9, 1.2) * p, Vector3(randf_range(-0.8, 0.8), randf_range(2.5, 4.0), randf_range(-0.8, 0.8)) * p, randf_range(0.82, 1.12))
+		_fire_puff(_centre + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)) * p, randf_range(0.62, 0.88) * p, Vector3(randf_range(-0.8, 0.8), randf_range(2.5, 4.0), randf_range(-0.8, 0.8)) * p, randf_range(0.82, 1.12))
 	if _boss:
 		for i in 4:
 			_later(0.12 + i * 0.13, _pop.bind(i))
