@@ -74,22 +74,30 @@ float one_trace(vec2 uv, float idx, float side) {
 	float x_end = side < 0.5 ? depth : 1.0 - depth;
 	float y = trace_y(idx, side);
 	vec2 start = vec2(x_edge, y);
-	vec2 tip = vec2(x_end, y);
-	float m = finish(uv, start, tip);
-	if (mod(idx + side * 5.0, 10.0) > 8.5) {
-		float pitch = 0.9 / TRACES;
-		float stub = 0.055 + hash(vec2(idx, side)) * 0.035;
+	float pitch = 0.9 / TRACES;
+	vec2 tip;
+	float m;
+	bool straight = mod(idx + side * 3.0, 9.0) < 1.0;
+	if (straight) {
+		tip = vec2(x_end, y);
+		m = finish(uv, start, tip);
+	} else {
+		float tier = mod(idx, 4.0);
+		float stub = 0.038 + tier * 0.013 + hash(vec2(idx, side)) * 0.01;
 		vec2 knee = vec2(x_edge + dir * stub, y);
-		float d45 = min(0.038 + hash1(idx + side * 5.0) * 0.016, pitch * 0.26);
+		float leg = pitch * (0.26 + hash1(idx + side * 9.0) * 0.12);
+		leg = min(leg, pitch * 0.38);
 		float sign = mod(idx, 2.0) < 0.5 ? 1.0 : -1.0;
-		vec2 turn = vec2(knee.x + dir * d45, clamp(knee.y + sign * d45, y - pitch * 0.26, y + pitch * 0.26));
-		bool room = side < 0.5 ? (turn.x + 0.022 < x_end) : (turn.x - 0.022 > x_end);
+		vec2 turn = vec2(knee.x + dir * leg, clamp(knee.y + sign * leg, y - pitch * 0.36, y + pitch * 0.36));
+		bool room = side < 0.5 ? (turn.x + 0.016 < x_end) : (turn.x - 0.016 > x_end);
 		if (room) {
 			tip = vec2(x_end, turn.y);
-			m = 0.0;
-			m = max(m, join(uv, start, knee));
+			m = join(uv, start, knee);
 			m = max(m, join(uv, knee, turn));
 			m = max(m, finish(uv, turn, tip));
+		} else {
+			tip = vec2(x_end, y);
+			m = finish(uv, start, tip);
 		}
 	}
 	m = max(m, pad_ring(uv, tip));
