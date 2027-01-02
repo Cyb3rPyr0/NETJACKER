@@ -1,5 +1,5 @@
 extends Node
-## Combat hit-feel. Freezes only the shooter and the target. Camera, particles and other shots keep going.
+## Combat hit-feel. Camera, particles and other shots keep going.
 
 const Slash := preload("res://scripts/render/test_slash.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 		_impact = maxf(_impact - delta, 0.0)
 	_paint()
 
-## A landed hit: stop the two bodies and kick the camera along the hit.
+## A landed hit: kick the camera along the hit.
 static func struck(host: Node, target: Node, shooter: Node, dir: Vector3, damage: float, melee := false) -> void:
 	if quiet or host == null:
 		return
@@ -87,10 +87,7 @@ static func boss_kill(host: Node, at: Vector3, dir: Vector3, enemy: Node3D = nul
 		return
 	feel._boss_kill(at, dir)
 
-func _struck(target: Node, shooter: Node, dir: Vector3, damage: float, melee: bool) -> void:
-	var frames := _frames(damage, melee)
-	_hold(shooter, frames)
-	_hold(target, frames)
+func _struck(_target: Node, _shooter: Node, dir: Vector3, damage: float, _melee: bool) -> void:
 	_kick(dir, 0.16 + minf(damage, 4.0) * 0.04)
 
 func _player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node) -> void:
