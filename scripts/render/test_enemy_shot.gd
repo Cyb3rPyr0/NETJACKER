@@ -13,6 +13,7 @@ var direction: Vector3 = Vector3.RIGHT
 var speed: float = 260.0
 var max_range: float = 520.0
 var damage: float = 1.0
+var shooter: Node
 
 var _travelled: float = 0.0
 var _hit: bool = false
@@ -101,5 +102,5 @@ func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("enemy") or body.name == "Floor":
 		return
 	if body.name == "Player" and body.has_method("take_damage"):
-		body.call("take_damage", body.call("foe_hit", int(damage)), Vector2(direction.x, direction.z))
+		body.call("take_damage", body.call("foe_hit", int(damage)), Vector2(direction.x, direction.z), 0.0, shooter)
 	_burst(body)

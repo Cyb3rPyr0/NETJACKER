@@ -404,6 +404,8 @@ func part(what: String) -> Node3D:
 func _process(delta: float) -> void:
 	var owner_foe := get_parent()
 	if owner_foe != null and owner_foe.get("hitch") != null and float(owner_foe.get("hitch")) > 0.0:
+		if flashing():
+			_shade("flash", Color(1, 1, 1, 1))
 		return
 	_time += delta
 	if _dead >= 0.0:
@@ -424,9 +426,9 @@ func _process(delta: float) -> void:
 		if host_node != null:
 			var at: Vector3 = global_position + Vector3(randf_range(-0.4, 0.4), randf_range(1.2, 2.6), randf_range(-0.4, 0.4)) * _size
 			preload("res://scripts/render/foes/foe_fx.gd").mote(host_node, at, Vector3.UP * 1.4, light, 0.45, 0.22)
-	_flash -= delta
-	if _flash > 0.0:
-		_shade("flash", Color(1, 1, 1, 0.45))
+	_flash = 1.0 if flashing() else 0.0
+	if flashing():
+		_shade("flash", Color(1, 1, 1, 1))
 	elif tint.a > 0.0:
 		_shade("flash", tint)
 	else:

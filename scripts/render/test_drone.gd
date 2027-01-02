@@ -130,6 +130,7 @@ func _shoot() -> void:
 	shot.set("direction", aim)
 	shot.set("speed", BULLET_SPEED)
 	shot.set("damage", BULLET_DAMAGE)
+	shot.set("shooter", self)
 	_rig.kick()
 
 func make_elite() -> void:

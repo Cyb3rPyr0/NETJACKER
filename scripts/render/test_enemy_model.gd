@@ -86,6 +86,7 @@ var _stride := 0.0
 var _walk := 0.0
 var _kick := 0.0
 var _flash := 0.0
+var _flash_until := -1
 var _crouch := 0.0
 var _dead := -1.0
 var _turned := false
@@ -147,7 +148,11 @@ func _build(what: String, biome: String) -> void:
 		_gait = Gait.new(self, _parts, _rest)
 
 func hit() -> void:
-	_flash = 0.12
+	_flash = 2.0 / 60.0
+	# Two drawn frames. Process frames, not wall clock, so a slow capture still shows the flash.
+	_flash_until = Engine.get_process_frames() + 1
+	# Paint now. Hit-stop disables this body before its next _process.
+	_shade("flash", Color(1, 1, 1, 1))
 	if _gait != null:
 		_gait._drop_v -= 1.6
 
@@ -165,7 +170,23 @@ func snap() -> void:
 	rotation.y = atan2(face.x, face.y)
 	_turned = true
 
+func flashing() -> bool:
+	return _flash_until >= 0 and Engine.get_process_frames() <= _flash_until
+
+## Hit-stop freezes this body, so the flash has to be cleared from outside.
+func end_flash() -> void:
+	_flash_until = -1
+	_flash = 0.0
+	if _dead >= 0.0:
+		return
+	if tint.a > 0.0:
+		_shade("flash", tint)
+	else:
+		_shade("flash", Color(light, 0.1 * _crouch))
+
 func _shade(key: String, value: Variant) -> void:
+	if key == "flash" and flashing():
+		value = Color(1, 1, 1, 1)
 	for paint in _paints:
 		paint.set_shader_parameter(key, value)
 
@@ -188,9 +209,9 @@ func _process(delta: float) -> void:
 	_stride += delta * (speed * 7.0 + 1.0) * _walk
 	_kick = move_toward(_kick, 0.0, delta * 4.0)
 	_crouch = move_toward(_crouch, charge, delta * 8.0)
-	_flash -= delta
-	if _flash > 0.0:
-		_shade("flash", Color(1, 1, 1, 0.45))
+	_flash = 1.0 if flashing() else 0.0
+	if flashing():
+		_shade("flash", Color(1, 1, 1, 1))
 	elif tint.a > 0.0:
 		_shade("flash", tint)
 	else:

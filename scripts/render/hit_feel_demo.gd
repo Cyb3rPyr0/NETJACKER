@@ -1,0 +1,147 @@
+extends Node
+## Stages one hit-feel clip. Pass -- clip=<name> after --.
+
+const ROOM: PackedScene = preload("res://scenes/render/test_room.tscn")
+const DRONE: PackedScene = preload("res://scenes/render/test_drone.tscn")
+const FOE := preload("res://scripts/render/foes/foe.gd")
+const HitFeel := preload("res://scripts/render/hit_feel.gd")
+const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
+const Slash := preload("res://scripts/render/test_slash.gd")
+const DeathFx := preload("res://scripts/render/test_death_fx.gd")
+const KATANA: Resource = preload("res://data/weapons/katana.tres")
+
+var _room: Node3D
+var _clip := "flash"
+var _t := 0.0
+var _foe: Node3D
+var _phase := 0
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("clip="):
+			_clip = arg.substr(5)
+	_room = ROOM.instantiate() as Node3D
+	add_child(_room)
+	await get_tree().process_frame
+	_room.call("_on_menu_level", "forge")
+	var waited := 0.0
+	while waited < 25.0:
+		var menu := _room.get_node_or_null("MainMenu")
+		var loader := _room.get_node_or_null("Loader")
+		var loading := loader != null and bool(loader.get("busy"))
+		if bool(_room.get_node("Player").visible) and (menu == null or not bool(menu.visible)) and not loading:
+			break
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	await get_tree().create_timer(0.4).timeout
+	_stage()
+
+func _stage() -> void:
+	var player: Node3D = _room.get_node("Player")
+	player.set("safe", false)
+	_room.set("_on_main_menu", false)
+	_clear_foes(player)
+	_t = 0.0
+	if _clip == "boss":
+		_foe = DRONE.instantiate() as Node3D
+		_room.add_child(_foe)
+		_foe.global_position = player.global_position + Vector3(3.0, 0, 0)
+		_foe.add_to_group("boss")
+		_foe.set("health", 8.0)
+		_foe.died.connect(func() -> void: DeathFx.blow(_room, _foe))
+	elif _clip == "debris":
+		_foe = DRONE.instantiate() as Node3D
+		_room.add_child(_foe)
+		_foe.global_position = player.global_position + Vector3(2.2, 0, 0)
+		_foe.died.connect(func() -> void: DeathFx.blow(_room, _foe))
+	else:
+		_foe = DRONE.instantiate() as Node3D
+		_room.add_child(_foe)
+		_foe.global_position = player.global_position + Vector3(2.6, 0, 0)
+		_foe.set_physics_process(false)
+		_foe.set("health", 40.0)
+	if _clip == "melee":
+		player.get_node("Weapon").call("set_weapon", KATANA)
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.get("graphics").values.zoom = 160 if _clip == "debris" else 130
+		settings.call("graphics_changed")
+	if _clip == "shake-off" and settings != null:
+		settings.get("graphics").values.shake = false
+		settings.call("graphics_changed")
+
+func _process(delta: float) -> void:
+	_t += delta
+	var player: Node3D = _room.get_node_or_null("Player") as Node3D
+	if player == null:
+		return
+	if is_instance_valid(_foe):
+		_clear_foes(_foe)
+	elif _clip != "debris" and _clip != "boss":
+		return
+	match _clip:
+		"flash", "sparks":
+			if _phase == 0 and _t > 0.35:
+				_phase = 1
+				_hit_foe(player, 1.0, false)
+			if _phase == 1 and _t > 0.7:
+				_phase = 2
+				_hit_foe(player, 1.0, false)
+		"stop":
+			Input.action_press("move_right")
+			if _phase == 0 and _t > 0.45:
+				_phase = 1
+				_hit_foe(player, 1.0, false)
+			if _phase == 1 and _t > 0.95:
+				_phase = 2
+				_hit_foe(player, 2.5, false)
+		"shake", "shake-off":
+			if _phase == 0 and _t > 0.3:
+				_phase = 1
+				_hit_foe(player, 2.5, false)
+		"melee":
+			if _phase == 0 and _t > 0.3:
+				_phase = 1
+				player.set("aim_direction", Vector2.RIGHT)
+				_foe.global_position = player.global_position + Vector3(1.4, 0, 0)
+				_hit_foe(player, 2.5, true)
+		"boss":
+			if _phase == 0 and _t > 0.45:
+				_phase = 1
+				if is_instance_valid(_foe) and _foe.has_method("take_damage"):
+					_foe.call("take_damage", 9999.0, Vector2.RIGHT, 0.0)
+		"hurt":
+			if _phase == 0 and _t > 0.3:
+				_phase = 1
+				player.call("take_damage", 1, Vector2.LEFT, 0.0, _foe)
+		"debris":
+			if _phase == 0 and _t > 0.25:
+				_phase = 1
+				if is_instance_valid(_foe):
+					_foe.global_position = player.global_position + Vector3(2.2, 0, 0)
+					_foe.call("take_damage", 9999.0, Vector2.RIGHT, 80.0)
+			if _phase == 1 and _t > 3.4:
+				_phase = 2
+				Input.action_press("move_right")
+		_:
+			pass
+
+func _clear_foes(keep: Node) -> void:
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node != keep and is_instance_valid(node):
+			# Hide them. Freeing them clears the room and covers the clip.
+			node.set("visible", false)
+			node.set_process(false)
+			node.set_physics_process(false)
+			if node is CollisionObject3D:
+				(node as CollisionObject3D).collision_layer = 0
+
+func _hit_foe(player: Node3D, damage: float, melee: bool) -> void:
+	var dir := Vector3.RIGHT
+	if _clip == "sparks":
+		ShotFx.strike(_room, _foe.global_position + Vector3(0, 0.8, 0), dir, _foe, ShotFx.PLAYER, 1.2)
+	if is_instance_valid(_foe) and _foe.has_method("take_damage"):
+		_foe.call("take_damage", damage, Vector2(dir.x, dir.z), 40.0)
+	HitFeel.struck(_room, _foe, player, dir, damage, melee)
+	if melee:
+		Slash.spawn(player, Vector2.RIGHT, 1.0, 2.2)

@@ -38,6 +38,7 @@ var _knock := Vector3.ZERO
 var _lean := Vector2.ZERO
 var _swing := Vector2.ZERO
 var _flash := 0.0
+var _flash_left := 0.0
 var _down := 0.0
 var _idle := 0.0
 var _bar: Node3D
@@ -84,6 +85,12 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 	health -= amount
 	_idle = 0.0
 	_flash = 1.0
+	_flash_left = float(Engine.get_process_frames() + 1)
+	_veil.albedo_color = Color(1, 1, 1, 1)
+	if not _veiled:
+		_veiled = true
+		for m in _meshes:
+			m.material_overlay = _veil
 	var way := dir.normalized() if dir != Vector2.ZERO else Vector2.from_angle(randf() * TAU)
 	_swing += way * clampf(2.0 + amount * 1.5, 2.0, 9.0)
 	if knockback > 0.0 and rail <= 0.0:
@@ -95,6 +102,11 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, knockback: float = 
 		_fall()
 	else:
 		_show_bar()
+
+func end_hit_flash() -> void:
+	_flash_left = 0.0
+	_flash = 0.0
+	_paint(0.0)
 
 func give() -> float:
 	return 1.0 if health > 0.0 and rail <= 0.0 else 0.0
@@ -184,10 +196,11 @@ func _physics_process(delta: float) -> void:
 	_body.rotation = Vector3(local.z, 0, -local.x)
 
 func _paint(delta: float) -> void:
-	_flash = maxf(_flash - delta * 8.0, 0.0)
+	var lit := _flash_left > 0.0 and float(Engine.get_process_frames()) <= _flash_left
+	_flash = 1.0 if lit else 0.0
 	var c: Color = _rig.tint
-	if _flash > 0.0:
-		c = Color(1, 1, 1, 0.7 * _flash)
+	if lit:
+		c = Color(1, 1, 1, 1)
 	if c.a > 0.0:
 		_veil.albedo_color = c
 	if (c.a > 0.0) != _veiled:

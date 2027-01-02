@@ -251,6 +251,9 @@ func _ready() -> void:
 	_loader.name = "Loader"
 	add_child(_loader)
 	Graphics.live.attach(self)
+	var feel = load("res://scripts/render/hit_feel.gd").new()
+	feel.name = "HitFeel"
+	add_child(feel)
 	get_viewport().gui_focus_changed.connect(Sfx.hover)
 	get_tree().node_added.connect(_use_hand_cursor)
 	_mark_hand_cursors(self)

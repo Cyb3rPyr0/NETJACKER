@@ -321,6 +321,8 @@ func _meet(w: Dictionary) -> void:
 	var host := get_parent()
 	if body.has_method("take_damage"):
 		body.call("take_damage", damage if kind != "plasma" else damage * 4.0, K.v2(dir), push)
+		if body.is_in_group("enemy"):
+			preload("res://scripts/render/hit_feel.gd").struck(host, body, get_tree().get_first_node_in_group("player"), dir, damage, false)
 	match kind:
 		"rocket":
 			_explode()

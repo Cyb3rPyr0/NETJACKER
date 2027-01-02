@@ -20,6 +20,7 @@ const DEBUG_KEYS: Dictionary = {
 const PROJECTILE: PackedScene = preload("res://scenes/render/test_projectile.tscn")
 const PISTOL: Resource = preload("res://data/weapons/pistol.tres")
 const Slash := preload("res://scripts/render/test_slash.gd")
+const HitFeel := preload("res://scripts/render/hit_feel.gd")
 const Arsenal := preload("res://scripts/render/weapons/arsenal.gd")
 ## Sound, loudness and pitch of each weapon.
 const SOUNDS: Dictionary = {
@@ -293,6 +294,8 @@ func _swing_hit(node: Node, aim: Vector2, reach: float, damage: float, knockback
 	if offset.normalized().dot(aim) < 0.35 - bulk * 0.3:
 		return
 	body.call("take_damage", damage, aim, knockback)
+	if body.is_in_group("enemy"):
+		HitFeel.struck(_player.get_parent(), body, _player, Vector3(aim.x, 0.0, aim.y), damage, true)
 	if _weapon_id() == "frying_pan" and body.is_in_group("enemy"):
 		var st: Node = load("res://scripts/render/weapons/arsenal_kit.gd").status(body)
 		if st != null:

@@ -1,0 +1,176 @@
+extends Node
+## Combat hit-feel. Freezes only the shooter and the target. Camera, particles and other shots keep going.
+
+const Slash := preload("res://scripts/render/test_slash.gd")
+const Graphics := preload("res://scripts/autoload/graphics.gd")
+const FRAME := 1.0 / 60.0
+## Two frames of unlit white on the body that was hit.
+const FLASH := 2.0 * FRAME
+const IMPACT := 0.14
+
+static var quiet := false
+
+var _held: Array[Dictionary] = []
+var _overlay: ColorRect
+var _impact := 0.0
+var _kill := 0
+## Two drawn frames of white, counted on the engine clock so hit-stop cannot stretch it.
+const FLASH_FRAMES := 2
+
+static func of(host: Node) -> Node:
+	if host == null or not host.is_inside_tree():
+		return null
+	var tree := host.get_tree()
+	var node := tree.get_first_node_in_group("hit_feel")
+	if node != null:
+		return node
+	var room := host
+	while room.get_parent() != null and room.get_parent() != tree.root:
+		room = room.get_parent()
+	var made = load("res://scripts/render/hit_feel.gd").new()
+	made.name = "HitFeel"
+	room.add_child(made)
+	return made
+
+func _ready() -> void:
+	add_to_group("hit_feel")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_overlay()
+
+func _process(delta: float) -> void:
+	var keep: Array[Dictionary] = []
+	for item in _held:
+		var node: Node = item.node
+		item.left = int(item.left) - 1
+		if is_instance_valid(node) and Engine.get_process_frames() > int(item.flash_until):
+			_end_flash(node)
+		if int(item.left) > 0 and is_instance_valid(node) and not node.is_queued_for_deletion():
+			keep.append(item)
+		elif is_instance_valid(node):
+			node.process_mode = item.was
+	_held = keep
+	if _impact > 0.0:
+		_impact = maxf(_impact - delta, 0.0)
+	_paint()
+
+## A landed hit: stop the two bodies, kick the camera along the hit, and mark a melee cut.
+static func struck(host: Node, target: Node, shooter: Node, dir: Vector3, damage: float, melee := false) -> void:
+	if quiet or host == null:
+		return
+	var feel = of(host)
+	if feel == null:
+		return
+	feel._struck(target, shooter, dir, damage, melee)
+
+## Player took a hit: white flash is already on the body. Punch the view and show the edge HUD.
+static func player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node = null) -> void:
+	if player == null:
+		return
+	var feel = of(player)
+	if feel == null:
+		return
+	feel._player_hurt(player, dir, amount, shooter)
+
+static func boss_kill(host: Node, at: Vector3, dir: Vector3) -> void:
+	var feel = of(host)
+	if feel == null:
+		return
+	feel._boss_kill(at, dir)
+
+func _struck(target: Node, shooter: Node, dir: Vector3, damage: float, melee: bool) -> void:
+	var frames := _frames(damage, melee)
+	_hold(shooter, frames)
+	_hold(target, frames)
+	_kick(dir, 0.16 + minf(damage, 4.0) * 0.04)
+
+func _player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node) -> void:
+	var frames := _frames(float(amount) * 1.5, false)
+	_hold(player, frames)
+	_hold(shooter, frames)
+	var way := Vector3(dir.x, 0.0, dir.y)
+	if way.length() < 0.05:
+		way = Vector3.BACK
+	_kick(way, 0.22 + float(amount) * 0.04)
+	var cam := player.get_viewport().get_camera_3d()
+	if cam != null and cam.has_method("fov_punch"):
+		cam.call("fov_punch", 5.0 + float(amount) * 1.5)
+	_impact = IMPACT
+	_paint()
+
+func _boss_kill(at: Vector3, dir: Vector3) -> void:
+	_kill = 1
+	var host := get_parent()
+	var aim := Vector2(dir.x, dir.z)
+	if aim.length() < 0.05:
+		aim = Vector2.RIGHT
+	var mark := Node3D.new()
+	host.add_child(mark)
+	mark.global_position = Vector3(at.x, 0.0, at.z)
+	Slash.spawn(mark, aim.normalized(), 1.0, 3.4, Color(1.0, 1.0, 1.0, 1.0), deg_to_rad(70.0), 0.35)
+	get_tree().create_timer(0.4).timeout.connect(mark.queue_free)
+	_kick(dir if dir.length() > 0.05 else Vector3.BACK, 0.34)
+	_paint()
+	# Stay up through this draw, then drop before the next frame.
+	if not RenderingServer.frame_post_draw.is_connected(_end_kill_flash):
+		RenderingServer.frame_post_draw.connect(_end_kill_flash, CONNECT_ONE_SHOT)
+
+func _end_kill_flash() -> void:
+	_kill = 0
+	_paint()
+
+func _frames(damage: float, melee: bool) -> int:
+	if melee or damage >= 2.4:
+		return 4
+	if damage >= 1.4:
+		return 3
+	return 2
+
+func _hold(node: Node, frames: int) -> void:
+	if node == null or not is_instance_valid(node) or frames <= 0:
+		return
+	if node.is_in_group("hit_feel") or node is Camera3D:
+		return
+	for item in _held:
+		if item.node == node:
+			item.left = maxi(int(item.left), frames)
+			return
+	_held.append({"node": node, "left": frames, "was": node.process_mode, "flash_until": Engine.get_process_frames() + FLASH_FRAMES - 1})
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+
+func _end_flash(node: Node) -> void:
+	if node.has_method("end_hit_flash"):
+		node.call("end_hit_flash")
+		return
+	var rig: Variant = node.get("_rig")
+	if rig is Node and (rig as Node).has_method("end_flash"):
+		(rig as Node).call("end_flash")
+
+func _kick(dir: Vector3, size: float) -> void:
+	if not Graphics.shake:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.has_method("kick"):
+		cam.call("kick", dir, size)
+
+func _build_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.name = "HitFeelLayer"
+	add_child(layer)
+	_overlay = ColorRect.new()
+	_overlay.name = "HitFeelOverlay"
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.color = Color(1, 1, 1, 0)
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://scripts/render/hit_feel.gdshader")
+	_overlay.material = paint
+	layer.add_child(_overlay)
+
+func _paint() -> void:
+	if _overlay == null:
+		return
+	var mat := _overlay.material as ShaderMaterial
+	mat.set_shader_parameter("impact", clampf(_impact / IMPACT, 0.0, 1.0))
+	mat.set_shader_parameter("kill", 1.0 if _kill > 0 else 0.0)
+	_overlay.visible = _impact > 0.0 or _kill > 0

@@ -159,6 +159,8 @@ func _explode() -> void:
 			_later(0.12 + i * 0.13, _pop.bind(i))
 	_scorch()
 	_scatter(parts)
+	if _boss:
+		preload("res://scripts/render/hit_feel.gd").boss_kill(get_parent(), global_position + _centre, Vector3.RIGHT)
 	# Sparks and small shrapnel burn out in the air.
 	for i in (14 if full else 6):
 		var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
@@ -457,14 +459,71 @@ func _cool(t: float) -> void:
 func _tone(puff: Puff, from: Array[Color], to: Array[Color], share: float) -> void:
 	super._tone(puff, _hot if from == FIRE else _warm if from == EMBER else from, _hot if to == FIRE else _warm if to == EMBER else to, share)
 
+func _floor_y(at: Vector3) -> float:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return global_position.y
+	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(at.y, 0.0) + 3.0, at.z), Vector3(at.x, -2.0, at.z), 1)
+	var skip: Array[RID] = []
+	for group in ["enemy", "player"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node is CollisionObject3D:
+				skip.append((node as CollisionObject3D).get_rid())
+	query.exclude = skip
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return global_position.y
+	return (hit.position as Vector3).y
+
+func _lowest(node: Node3D) -> float:
+	var low := INF
+	var meshes: Array = node.find_children("*", "GeometryInstance3D", true, false)
+	if node is GeometryInstance3D:
+		meshes.append(node)
+	for item in meshes:
+		var drawn := item as GeometryInstance3D
+		if drawn == null or drawn.mesh == null:
+			continue
+		var box: AABB = drawn.global_transform * drawn.mesh.get_aabb()
+		low = minf(low, box.position.y)
+	if low == INF:
+		return node.global_position.y
+	return low
+
 func _move_piece(piece: Piece, delta: float) -> void:
-	if piece.node.get_meta("stays", false):
-		super._move_piece(piece, delta)
+	var age: float = _age - piece.born
+	var stays: bool = piece.node.get_meta("stays", false)
+	if age >= piece.life and (not stays or _lowest(piece.node) <= _floor_y(piece.node.global_position) + 0.04):
+		if _holder == null or not stays:
+			_pieces.erase(piece)
+			piece.node.queue_free()
+		else:
+			_keep(piece)
 		return
-	var held := _holder
-	_holder = null
-	super._move_piece(piece, delta)
-	_holder = held
+	piece.speed.y -= GRAVITY * delta
+	var before: Vector3 = piece.node.position
+	piece.node.position += piece.speed * delta
+	if _holder != null and get_parent().has_method("debris_inside") and not get_parent().call("debris_inside", global_position + piece.node.position) and get_parent().call("debris_inside", global_position + before):
+		piece.node.position = Vector3(before.x, piece.node.position.y, before.z)
+		piece.speed = Vector3(-piece.speed.x * 0.4, piece.speed.y, -piece.speed.z * 0.4)
+	var turn: float = piece.spin.length()
+	if turn > 0.01:
+		piece.node.global_rotate(piece.spin / turn, turn * delta)
+	var floor_y := _floor_y(piece.node.global_position)
+	var low := _lowest(piece.node)
+	if low < floor_y and piece.speed.y <= 0.0:
+		piece.node.global_position.y += floor_y - low + 0.008
+		piece.speed = Vector3(piece.speed.x * 0.55, -piece.speed.y * 0.28, piece.speed.z * 0.55)
+		piece.spin *= 0.45
+		if piece.speed.y < 0.55:
+			piece.speed = Vector3(piece.speed.x * 0.4, 0.0, piece.speed.z * 0.4)
+			_settle(piece)
+			if stays and _holder != null and piece.speed.length() < 0.35:
+				_keep(piece)
+				return
+	if not stays:
+		var left: float = piece.life - age
+		piece.node.scale = Vector3.ONE * maxf(minf(left / SHRINK_TIME, 1.0), 0.01)
 
 func _size_of(piece: Piece) -> Vector3:
 	return piece.node.get_meta("size")
@@ -496,15 +555,12 @@ func _keep(piece: Piece) -> void:
 	if not piece.node.get_meta("stays", false) or not get_parent().call("debris_fits", at):
 		piece.node.queue_free()
 		return
-	var size := _size_of(piece)
-	var thin := minf(size.x, minf(size.y, size.z))
-	# Thick parts sink a little, so they lie low on the floor.
-	var squash := minf(1.0, 0.4 * sqrt(_power) / maxf(thin, 0.01))
-	var basis := Basis.from_scale(Vector3(1.0, squash, 1.0)) * Basis(Vector3.RIGHT, randf_range(-0.12, 0.12)) * _flat(piece)
-	at.y = global_position.y + thin * squash * 0.42 + 0.01
+	var basis := Basis(Vector3.RIGHT, randf_range(-0.06, 0.06)) * _flat(piece)
 	remove_child(piece.node)
 	_holder.add_child(piece.node)
 	piece.node.global_transform = Transform3D(basis, at)
+	var floor_y := _floor_y(piece.node.global_position)
+	piece.node.global_position.y += floor_y - _lowest(piece.node) + 0.01
 	for part in piece.node.get_children():
 		(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

@@ -207,7 +207,7 @@ func _touch_player() -> void:
 	away.y = 0.0
 	if away.length() > _contact_reach():
 		return
-	_player.take_damage(_player.call("foe_hit", hit_damage), Vector2(away.x, away.z))
+	_player.take_damage(_player.call("foe_hit", hit_damage), Vector2(away.x, away.z), 0.0, self)
 	if _state == State.JUMP:
 		_hit_player = true
 

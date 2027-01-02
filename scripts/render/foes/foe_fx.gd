@@ -132,7 +132,7 @@ static func hurt(player: Node3D, amount: int, push: Vector3, from: Node = null) 
 	if player == null or amount <= 0 or guarded(player):
 		return false
 	var before: int = int(player.health)
-	player.take_damage(player.foe_hit(amount), Vector2(push.x, push.z))
+	player.take_damage(player.foe_hit(amount), Vector2(push.x, push.z), 0.0, from)
 	var landed: bool = player.dead or int(player.health) < before
 	if landed and from != null and from.get("grand") == true:
 		var attacker: Node = from

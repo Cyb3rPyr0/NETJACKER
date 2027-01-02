@@ -31,10 +31,10 @@ const FLASH_LIFE: float = 0.09
 const FLASH_SIZE: float = 0.7
 const STAR_LIFE: float = 0.18
 const STAR_SIZE: float = 1.2
-const SPARK_LIFE: float = 0.30
+const SPARK_LIFE: float = 0.22
 const SPARKS: int = 11
-const SPARK_LENGTH: float = 0.46
-const SPARK_WIDTH: float = 0.17
+const SPARK_LENGTH: float = 0.78
+const SPARK_WIDTH: float = 0.055
 ## A shot that hits a wall or a prop bursts this far above the floor.
 const LOW_BURST: float = 0.42
 const REACH_LOW: float = 0.15
@@ -99,9 +99,9 @@ static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") 
 		pool.emit(Bits.CHUNK, at - d * 0.35, side * randf_range(1.5, 2.5) + Vector3.UP * 3.0 - d * 0.5, 0.6, 0.09, Color(0.95, 0.72, 0.25) if id != "shotgun" else Color(0.85, 0.2, 0.15), 14.0, 0.5)
 
 static func sparks(host: Node, at: Vector3, shot_dir: Vector3, colours: Array[Color] = PLAYER, size := 1.0) -> void:
-	var burst: Node3D = _spawn(host, at - shot_dir.normalized() * 0.1, "HitSparks", STAR_LIFE, STAR_SIZE * size, 6.0, colours, POP)
+	var burst: Node3D = _spawn(host, at - shot_dir.normalized() * 0.1, "HitSparks", STAR_LIFE, 0.42 * size, 6.0, colours, POP)
 	if burst != null:
-		burst._throw_sparks((-shot_dir.normalized() + Vector3(0.0, 0.7, 0.0)).normalized(), colours)
+		burst._throw_sparks((shot_dir.normalized() + Vector3(0.0, 0.18, 0.0)).normalized(), colours)
 
 ## A burst on the room itself sits low, on the part of a wall or prop the player sees.
 static func strike(host: Node, at: Vector3, shot_dir: Vector3, body: Node, colours: Array[Color] = PLAYER, size := 1.0) -> void:
@@ -231,8 +231,8 @@ func _throw_sparks(bounce: Vector3, colours: Array[Color]) -> void:
 	_sparks.mesh = QuadMesh.new()
 	_sparks.instance_count = SPARKS
 	for i in SPARKS:
-		var loose := Vector3(randf_range(-1.0, 1.0), randf_range(-0.5, 1.0), randf_range(-1.0, 1.0))
-		_speed.append((bounce + loose * 0.95).normalized() * randf_range(3.4, 7.6))
+		var loose := Vector3(randf_range(-0.35, 0.35), randf_range(-0.12, 0.28), randf_range(-0.35, 0.35))
+		_speed.append((bounce + loose).normalized() * randf_range(6.2, 11.4))
 		_at.append(_speed[i] * 0.012)
 		_size.append(randf_range(0.6, 1.15))
 	var drawn := MultiMeshInstance3D.new()

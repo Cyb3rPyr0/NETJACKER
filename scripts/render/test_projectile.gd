@@ -5,6 +5,7 @@ const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Kit := preload("res://scripts/render/weapons/arsenal_kit.gd")
+const HitFeel := preload("res://scripts/render/hit_feel.gd")
 var _mark: Node3D
 
 const WIDTH: float = 0.08
@@ -196,6 +197,8 @@ func _on_body_entered(body: Node) -> void:
 				load("res://scripts/render/weapons/streamers.gd").burst(get_parent(), at)
 		else:
 			body.call("take_damage", damage, push, knockback)
+		if body.is_in_group("enemy") or body.is_in_group("player"):
+			HitFeel.struck(get_parent(), body, get_tree().get_first_node_in_group("player"), direction, damage, false)
 	_burst(body)
 	if pierce > 0 and body.is_in_group("enemy"):
 		pierce -= 1

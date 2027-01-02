@@ -17,6 +17,7 @@ uniform float shine[16];
 uniform bool room_lit = true;
 // Robot player only. Restores the shine from before the later reduction.
 uniform bool player_shine = false;
+uniform float hit_flash = 0.0;
 
 const vec3 KEY = vec3(-0.449, 0.639, 0.619);
 varying flat int slot;
@@ -47,7 +48,10 @@ void fragment() {
 	}
 	ALBEDO = tone * dye;
 	EMISSION = tone * dye * own;
-	if (room_lit) {
+	if (hit_flash > 0.5) {
+		ALBEDO = vec3(1.0);
+		EMISSION = vec3(1.0);
+	} else if (room_lit) {
 		EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	}
 	bool lit_part = self_light > 1.0;
