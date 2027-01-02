@@ -50,10 +50,12 @@ const PROPS: Dictionary = {
 	"clinic": {
 		"shop": [["clinic-boxes", -7.2, 6.3, 0.0], ["clinic-totes", -6.0, 6.35, 0.0], ["clinic-box", -4.9, 6.4, 0.15], ["clinic-cart", 3.4, 6.4, 0.0]],
 		"item": [["clinic-cold", -7.3, 6.0, 1.57], ["clinic-box", -7.3, 7.3, 0.0], ["clinic-totes", 7.3, 6.2, -1.57], ["clinic-monitor", 7.4, 7.4, -1.57]],
+		"cache": [["cache-locker", 2.05, -2.05, 0.0]],
 	},
 	"vault": {
 		"shop": [["vault-boxes", -7.0, 6.3, 0.0], ["vault-flight", -5.7, 6.35, 0.1], ["vault-drives", -4.4, 6.4, -0.1], ["vault-ups", -3.3, 6.4, 0.0]],
 		"item": [["vault-battery", -8.8, 5.3, 0.0], ["vault-case", -7.4, 5.4, 0.2], ["vault-blades", 8.8, 5.3, 0.0], ["vault-drives", 7.5, 5.4, -0.2]],
+		"cache": [["cache-locker", 2.05, -2.05, 0.0]],
 	},
 }
 ## Furniture along the walls of the item room, as [kind, x, z, yaw in degrees].

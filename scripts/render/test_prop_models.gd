@@ -93,6 +93,7 @@ const PROPS: Dictionary = {
 	"forge-beams": {"model": preload("res://assets/models/props/forge-beams.glb"), "solid": Vector3(1.7, 0.58, 0.8), "health": 3.0, "bits": ["grey", "rust", "steel"]},
 	"forge-generator": {"model": preload("res://assets/models/props/forge-generator.glb"), "solid": Vector3(1.2, 0.85, 0.75), "health": 3.0, "bits": ["orange", "dark", "grey"]},
 	"toxic-barrel": {"model": preload("res://assets/models/props/toxic-barrel.glb"), "solid": Vector3(0.66, 0.96, 0.66), "health": 2.0},
+	"cache-locker": {"model": preload("res://assets/models/props/cache-locker.glb"), "solid": Vector3(0.96, 1.26, 0.75), "health": 3.0, "bits": ["steel", "dark", "yellow"]},
 }
 
 static func has(kind: String) -> bool:
@@ -144,6 +145,8 @@ static func _wheel_face(model: Node3D) -> void:
 static func build(kind: String) -> Node3D:
 	if Later.PROPS.has(kind):
 		return later(kind)
+	if kind == "cache-locker":
+		return _cache_locker()
 	var model: Node3D = (PROPS[kind]["model"] as PackedScene).instantiate() as Node3D
 	if PROPS[kind].has("bits"):
 		paint_kit(model, kind.begins_with("vault"), kind.begins_with("forge"))
@@ -158,6 +161,26 @@ static func build(kind: String) -> Node3D:
 			mesh.set_surface_override_material(0, _wood("many", false))
 		return model
 	paint_kit(model, false, true)
+	return model
+
+## Cache rooms sit on every floor, so the locker takes that floor's kit colours.
+static func _cache_locker() -> Node3D:
+	var model: Node3D = Join.scene("res://assets/models/props/cache-locker.glb").instantiate() as Node3D
+	var biome: String = EnvInterior.biome
+	if Later.FLOORS.has(biome) or Later.HOMES.has(biome):
+		for node in model.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			mesh.layers = Toon.DRAW_LAYER
+			var joined: String = Join.kit(mesh)
+			if joined != "":
+				mesh.set_surface_override_material(0, _kit(joined, false, false, false, biome))
+				continue
+			for i in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(i, _kit(mesh.mesh.surface_get_material(i).resource_name, false, false, false, biome))
+		preload("res://scripts/render/env/screen_detail.gd").attach(model, "cache-locker")
+		return model
+	paint_kit(model, biome == "vault", biome == "forge")
+	preload("res://scripts/render/env/screen_detail.gd").attach(model, "cache-locker")
 	return model
 
 static func hub(stem: String) -> Node3D:

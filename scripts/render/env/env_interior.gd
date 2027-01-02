@@ -32,7 +32,7 @@ static var theme: String = "fight"
 ## Crates and barrels with a set place, as [kind, x, z, yaw].
 const PROPS: Dictionary = {
 	"shop": [["boxes-b", -6.6, 5.6, 0.7], ["boxes-c", -8.3, 4.0, 0.9], ["oil-barrel", -5.0, 6.0, 0.0]],
-	"cache": [],
+	"cache": [["cache-locker", 2.05, -2.05, 0.0]],
 	"item": [["boxes-c", 7.0, 3.4, -0.8], ["boxes-a", -7.0, 3.4, 0.8], ["oil-barrel", -3.4, 7.0, 0.0]],
 }
 
