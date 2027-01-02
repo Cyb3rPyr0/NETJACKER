@@ -20,3 +20,6 @@ desktop.ini
 
 # Local editor settings
 .vscode/settings.json
+
+# Screen-capture stills. Rebuilt by scripts/capture/screen_capture.gd.
+/captures/
