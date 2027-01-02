@@ -1263,8 +1263,10 @@ func _build_ui() -> void:
 	_name.modulate.a = 0.0
 	_ui.add_child(_name)
 	_status = Art.slant("", 20, Art.CYAN)
+	_status.visible = false
 	_ui.add_child(_status)
-	_skip = Art.label("TAP TO SKIP" if HudKey.touch else "ESC  SKIP", 15, Art.DIM, true)
+	_skip = Art.label("TAP TO SKIP" if HudKey.touch else "", 15, Art.DIM, true)
+	_skip.visible = HudKey.touch
 	_skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_skip.size = Vector2(200, 24)
 	_ui.add_child(_skip)
