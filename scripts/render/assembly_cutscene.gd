@@ -42,7 +42,9 @@ const T_FLEX := T_BUILD + STEP * 3.0
 const T_CHARGE := T_FLEX + 1.2
 const T_WAKE := T_CHARGE + 2.6
 const T_GUN := T_WAKE + 1.5
-const T_TITLE := T_WAKE + 2.1
+## He knocks the pistol, bobbles it, then catches it.
+const T_CATCH := T_GUN + 0.75
+const T_TITLE := T_WAKE + 2.55
 const T_OUT := T_WAKE + 5.0
 const T_HOP := T_OUT + 0.7
 const T_DOWN := T_HOP + 0.6
@@ -559,6 +561,9 @@ func _script_cues() -> void:
 			_steam(Vector3(_x, 0.5, 0) + d, d * 6.0 + Vector3.UP * 0.5, 1.0, 1))
 	_say(T_WAKE + 0.7, "slam-light", -10.0, 0.8)
 	_cue(T_GUN, func():
+		_snd("slam-light", -9.0, 1.15)
+		_knock(0.04))
+	_cue(T_CATCH, func():
 		_snd("catch", -7.0); _snd("reload-in", -10.0)
 		_knock(0.05)
 		_go_live())
@@ -642,10 +647,10 @@ func _move_line() -> void:
 func _move_body(delta: float) -> void:
 	_body.position = Vector3(_x, _lift, _step)
 	if _live:
-		var yaw := lerpf(0.0, 0.35, _s(T_GUN, T_TITLE)) * (1.0 - _s(T_OUT + 0.1, T_HOP))
+		var yaw := lerpf(0.0, 0.35, _s(T_CATCH, T_TITLE)) * (1.0 - _s(T_OUT + 0.1, T_HOP))
 		_body.set("_yaw", yaw)
 		_body.set("_target_yaw", yaw)
-		if t > T_GUN + 0.15 and t < T_OUT + 0.2:
+		if t > T_CATCH + 0.15 and t < T_OUT + 0.2:
 			_body.get("_hold").steady(0.35)
 		var moving := t > T_DOWN - 0.1 and t < T_DOWN + 0.6
 		_body.call("animate", delta, Vector2(0, 3.5) if moving else Vector2.ZERO, false)
@@ -685,14 +690,29 @@ func _move_body(delta: float) -> void:
 		_me.blend(P.surge, P.crouch, _s(T_WAKE + 0.6, T_WAKE + 0.8))
 	else:
 		_me.blend(P.crouch, P.reach, _s(T_WAKE + 1.05, T_GUN - 0.1))
-	# The pistol, thrown in from the side.
-	var g := _k(T_GUN - 0.45, T_GUN)
-	_gun.visible = g > 0.0
-	if _gun.visible:
-		var hand := _me.sk.global_transform * _me.where("hand.R") - _home
-		_gun.position = (hand + Vector3(-3.5, 1.2, 0.5)).lerp(hand, g) + Vector3.UP * sin(g * PI) * 0.6
-		_gun.rotation = Vector3(g * TAU * 2.0, PI / 2, 0)
-		_gun.scale = Vector3.ONE * SIZE
+		if t >= T_GUN:
+			var dip := sin(_k(T_GUN, T_CATCH) * PI)
+			_me.arm("R", Vector3(1.0, 0.1 - 0.28 * dip, 0.28), Vector3(1.0, 0.22 - 0.12 * dip, 0.32))
+			_me.turn("chest", Vector3(0.08 * dip, -0.25, 0.06 * dip))
+			_me.turn("head", Vector3(0.1 * dip, -0.45, 0))
+	# The pistol, thrown in from the side, then fumbled and caught.
+	var hand := _me.sk.global_transform * _me.where("hand.R") - _home
+	_gun.scale = Vector3.ONE * SIZE
+	if t < T_GUN:
+		var g := _k(T_GUN - 0.45, T_GUN)
+		_gun.visible = g > 0.0
+		if _gun.visible:
+			_gun.position = (hand + Vector3(-3.5, 1.2, 0.5)).lerp(hand, g) + Vector3.UP * sin(g * PI) * 0.6
+			_gun.rotation = Vector3(g * TAU * 2.0, PI / 2, 0)
+	elif t < T_CATCH:
+		_gun.visible = true
+		var f := _k(T_GUN, T_CATCH)
+		var slip := sin(f * PI)
+		var home := _s(T_GUN + 0.42, T_CATCH)
+		_gun.position = hand + Vector3(-0.16, -0.26, 0.12) * slip * (1.0 - home)
+		_gun.rotation = Vector3(TAU * 2.0 + f * TAU * 0.9 * (1.0 - home), PI / 2, slip * 0.55)
+	else:
+		_gun.visible = false
 
 func _claw_at() -> Vector3:
 	var hold := REST + Vector3(0, GRIP, 0)
@@ -965,7 +985,7 @@ func _move_eyes() -> void:
 		open *= _dart.z
 	elif t < T_LAND:
 		open = 1.35
-	if t > T_GUN and t < T_OUT:
+	if t > T_CATCH and t < T_OUT:
 		open = 0.75
 	open *= lerpf(0.4, 1.0, _s(T_ON + 0.4, T_ON + 0.85))
 	var lead := (_glance - _look)
