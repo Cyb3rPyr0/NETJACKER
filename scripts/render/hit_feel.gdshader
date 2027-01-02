@@ -6,12 +6,15 @@ uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 const vec3 PINK = vec3(0.9372549, 0.0, 0.5686275);
-const float LINE_R = 0.0027;
-const float LINE_AA = 0.00085;
-const float PAD_R = 0.011;
-const float PAD_W = 0.0018;
-const float MAX_X = 0.38;
-const float TRACE_COUNT = 20.0;
+const float BANDS = 18.0;
+const float PITCH = 1.0 / BANDS;
+const float LINE_R = 0.00265;
+const float LINE_AA = 0.0008;
+const float PAD_R = 0.0105;
+const float PAD_W = 0.00175;
+const float MAX_REACH = 0.36;
+const float CENTER_LO = 0.34;
+const float CENTER_HI = 0.66;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -40,74 +43,74 @@ float pad_ring(vec2 p, vec2 c) {
 	return outer * inner;
 }
 
-float limit_x(float x, float side) {
-	return side < 0.5 ? min(x, MAX_X) : max(x, 1.0 - MAX_X);
+float limit_depth(float depth, float side) {
+	if (side < 0.5) {
+		return min(depth, MAX_REACH);
+	}
+	return max(1.0 - depth, 1.0 - MAX_REACH);
 }
 
-float trace_index(vec2 uv, float i, float side) {
-	float pick = hash(vec2(i * 1.91, side * 23.0 + 4.0));
-	if (pick < 0.48) {
+float band_trace(vec2 uv, float band, float side) {
+	float dir = side < 0.5 ? 1.0 : -1.0;
+	float x_edge = side < 0.5 ? 0.0 : 1.0;
+	if (side < 0.5 && uv.x > MAX_REACH + PAD_R + 0.015) {
 		return 0.0;
 	}
-	float y = 0.04 + hash1(i + side * 41.0) * 0.92;
-	float dir = side < 0.5 ? 1.0 : -1.0;
-	float x0 = side < 0.5 ? 0.0 : 1.0;
-	float h0 = mix(0.045, 0.16, hash(vec2(i, side)));
-	vec2 p0 = vec2(x0, y);
-	vec2 p1 = vec2(limit_x(x0 + dir * h0, side), y);
-	float m = line_mask(uv, p0, p1);
-	vec2 tip = p1;
-	float bend = hash(vec2(i + side, 0.27));
-	if (bend > 0.22) {
-		float d45 = mix(0.042, 0.105, hash1(i * 1.3 + side));
-		float sign = hash(vec2(i, side + 9.0)) > 0.5 ? 1.0 : -1.0;
-		vec2 p2 = vec2(p1.x + dir * d45, p1.y + sign * d45);
-		m = max(m, line_mask(uv, p1, p2));
-		float h1 = mix(0.055, 0.21, hash(vec2(i + side * 2.0, 1.0)));
-		vec2 p3 = vec2(limit_x(p2.x + dir * h1, side), p2.y);
-		m = max(m, line_mask(uv, p2, p3));
-		tip = p3;
-		if (bend > 0.58) {
-			vec2 p4 = vec2(p3.x, p3.y + sign * mix(0.035, 0.085, hash1(i + side)));
-			m = max(m, line_mask(uv, p3, p4));
-			float h2 = mix(0.04, 0.14, hash1(i * 0.7 + side));
-			vec2 p5 = vec2(limit_x(p4.x + dir * h2, side), p4.y);
-			m = max(m, line_mask(uv, p4, p5));
-			tip = p5;
-		}
+	if (side >= 0.5 && uv.x < 1.0 - MAX_REACH - PAD_R - 0.015) {
+		return 0.0;
 	}
-	m = max(m, pad_ring(uv, tip));
+	float y = (band + 0.5) * PITCH;
+	y += (hash1(band + side * 31.0) - 0.5) * PITCH * 0.12;
+	float depth = mix(0.13, MAX_REACH, hash(vec2(band, side * 11.0)));
+	depth += fract((band + 1.0) * 0.23) * 0.05;
+	depth = limit_depth(depth, side);
+	float m = 0.0;
+	vec2 tip;
+	vec2 start = vec2(x_edge, y);
+	bool routed = hash(vec2(band * 0.53, side + 2.0)) > 0.28;
+	if (!routed) {
+		tip = vec2(side < 0.5 ? depth : 1.0 - depth, y);
+		m = line_mask(uv, start, tip);
+	} else {
+		float h0 = mix(0.03, 0.085, hash(vec2(band, side)));
+		vec2 elbow = vec2(x_edge + dir * h0, y);
+		m = line_mask(uv, start, elbow);
+		float d45 = mix(0.028, PITCH * 0.42, hash1(band + side * 3.0));
+		float sign = mod(band, 2.0) < 0.5 ? 1.0 : -1.0;
+		vec2 knee = vec2(elbow.x + dir * d45, elbow.y + sign * d45);
+		m = max(m, line_mask(uv, elbow, knee));
+		float x_end = side < 0.5 ? depth : 1.0 - depth;
+		if (side < 0.5) {
+			x_end = max(x_end, knee.x + 0.025);
+		} else {
+			x_end = min(x_end, knee.x - 0.025);
+		}
+		tip = vec2(x_end, knee.y);
+		m = max(m, line_mask(uv, knee, tip));
+	}
+	vec2 pad_c = tip;
+	vec2 to_pad = normalize(vec2(dir, 0.0));
+	m = max(m, line_mask(uv, tip, pad_c + to_pad * 0.0001));
+	m = max(m, pad_ring(uv, pad_c));
 	return m;
 }
 
-float side_field(vec2 uv, float side) {
-	if (side < 0.5 && uv.x > MAX_X + PAD_R + 0.02) {
-		return 0.0;
-	}
-	if (side >= 0.5 && uv.x < 1.0 - MAX_X - PAD_R - 0.02) {
-		return 0.0;
-	}
-	float best = 0.0;
-	for (float i = 0.0; i < TRACE_COUNT; i += 1.0) {
-		best = max(best, trace_index(uv, i, side));
-	}
-	return best;
-}
-
 float pcb_traces(vec2 uv) {
-	if (uv.x > 0.33 && uv.x < 0.67) {
+	if (uv.x > CENTER_LO && uv.x < CENTER_HI) {
 		return 0.0;
 	}
-	float lane = min(uv.x, 1.0 - uv.x);
-	float boost = smoothstep(0.31, 0.0, lane);
-	float traces = max(side_field(uv, 0.0), side_field(uv, 1.0));
-	return traces * boost * impact;
+	float traces = 0.0;
+	for (float band = 0.0; band < BANDS; band += 1.0) {
+		traces = max(traces, band_trace(uv, band, 0.0));
+		traces = max(traces, band_trace(uv, band, 1.0));
+	}
+	return traces * impact;
 }
 
 void fragment() {
 	vec2 uv = UV;
 	vec3 col = PINK;
-	float alpha = pcb_traces(uv) * 0.97;
+	float alpha = pcb_traces(uv);
 	if (kill > 0.5) {
 		vec3 src = texture(screen, SCREEN_UV).rgb;
 		vec3 punched = mix(src, vec3(1.0), 0.50);
