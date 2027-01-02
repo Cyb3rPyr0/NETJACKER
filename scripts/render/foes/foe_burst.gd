@@ -27,8 +27,11 @@ func _process(delta: float) -> void:
 	if t >= 1.0:
 		queue_free()
 		return
-	_paint.set_shader_parameter("age", t)
-	if fade:
-		_paint.set_shader_parameter("power", 1.0 - t)
+	if _paint != null:
+		_paint.set_shader_parameter("age", t)
+		if fade:
+			_paint.set_shader_parameter("power", 1.0 - t)
+			if _paint.shader != null and str(_paint.shader.resource_path).contains("combat_"):
+				_paint.set_shader_parameter("fade", 1.0 - t)
 	if grow != Vector2.ONE:
 		_mesh.scale = _base * lerpf(grow.x, grow.y, 1.0 - (1.0 - t) * (1.0 - t))

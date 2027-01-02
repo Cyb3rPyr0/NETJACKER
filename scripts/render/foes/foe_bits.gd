@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 ## One pool of loose particles shared by every enemy effect in the room, drawn in a single call.
 
 const SHADER: Shader = preload("res://scripts/render/foes/foe_bits.gdshader")
+const Combat := preload("res://scripts/render/combat_mesh.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 enum { SPARK, PUFF, CHUNK, MOTE, PLUS }
 const MOST := 420
@@ -42,7 +43,7 @@ func _init() -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
 	multimesh.use_custom_data = true
-	multimesh.mesh = QuadMesh.new()
+	multimesh.mesh = Combat.sphere()
 	multimesh.instance_count = MOST
 	multimesh.visible_instance_count = 0
 	material_override = _paint
@@ -96,7 +97,8 @@ func _process(delta: float) -> void:
 				s *= 1.0 - t * 0.7
 				var sp := v.length()
 				var z := v / sp if sp > 0.01 else Vector3.UP
-				b = Basis(Vector3(s, 0, 0), Vector3.UP, z * clampf(sp * 0.07, s, 1.4))
+				# Sphere mesh, stretched along the flight so a spark reads as a solid needle.
+				b = Combat.along(z) * Basis.from_scale(Vector3(s * 0.55, clampf(sp * 0.08, s, 1.2), s * 0.55))
 			PUFF:
 				b = Basis.from_scale(Vector3.ONE * s * (0.5 + 0.7 * sqrt(t)))
 			_:

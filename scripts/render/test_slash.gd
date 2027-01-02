@@ -1,27 +1,26 @@
 extends MeshInstance3D
-## Blade sweep effect. Follows the player for its short life.
+## Blade sweep effect. A curved tube, not a flat card.
 
-const SHADER: Shader = preload("res://scripts/render/test_slash.gdshader")
-const FRONT: Shader = preload("res://scripts/render/test_slash_front.gdshader")
+const Combat := preload("res://scripts/render/combat_mesh.gd")
 const SWEEP_TIME: float = 0.13
 const FADE_TIME: float = 0.15
 const HALF_ANGLE: float = deg_to_rad(88.0)
 const INNER: float = 0.55
-const STEPS: int = 36
 const HEIGHT: float = 1.0
 const TILT: float = deg_to_rad(9.0)
+## Combat.arc outer radius, so the drawn tip matches the old reach.
+const ARC_OUTER: float = 0.94
 
 var _time: float = 0.0
 var _material: ShaderMaterial
+var _reach: float = 1.6
+var _side: float = 1.0
 
 ## `side` is 1 for a right to left cut and -1 for left to right.
 static func spawn(host: Node3D, aim: Vector2, side: float, reach: float, tint := Color(0, 0, 0, 0), half := HALF_ANGLE, inner := INNER) -> MeshInstance3D:
 	var slash = new()
 	slash.name = "Slash"
-	slash._build(side, reach, half, inner)
-	if tint.a > 0.0:
-		slash._material.set_shader_parameter("body_color", tint)
-		slash._material.set_shader_parameter("edge_color", tint.lerp(Color.WHITE, 0.75))
+	slash._build(side, reach, half, inner, tint)
 	host.add_child(slash)
 	slash.global_position = host.global_position + Vector3(0.0, HEIGHT, 0.0)
 	slash.global_rotation = Vector3(0.0, atan2(aim.x, aim.y), 0.0)
@@ -32,25 +31,22 @@ static func spawn(host: Node3D, aim: Vector2, side: float, reach: float, tint :=
 func draw_in_front() -> void:
 	if _material == null:
 		return
-	_material.shader = FRONT
 	_material.render_priority = 16
 
-func _build(side: float, reach: float, half: float, inner: float) -> void:
-	var strip := SurfaceTool.new()
-	strip.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in STEPS + 1:
-		var along: float = float(i) / float(STEPS)
-		var angle: float = lerpf(-half, half, along) * side
-		var out := Vector3(sin(angle), 0.0, cos(angle))
-		for row in 2:
-			strip.set_uv(Vector2(along, float(row)))
-			strip.add_vertex(out * lerpf(inner, reach, float(row)))
-	mesh = strip.commit()
-	_material = ShaderMaterial.new()
-	_material.shader = SHADER
+func _build(side: float, reach: float, half: float, _inner: float, tint: Color) -> void:
+	_side = -1.0 if side < 0.0 else 1.0
+	_reach = maxf(reach, 0.4)
+	mesh = Combat.arc(half * 2.0)
+	var body := Color(0.07, 0.62, 0.82)
+	var core := Color(0.75, 0.97, 1.0)
+	if tint.a > 0.0:
+		body = tint
+		core = tint.lerp(Color.WHITE, 0.75)
+	_material = Combat.solid(body, core)
 	material_override = _material
 	layers = 2
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	extra_cull_margin = 2.0
 	_show()
 
 func _process(delta: float) -> void:
@@ -62,5 +58,10 @@ func _process(delta: float) -> void:
 
 func _show() -> void:
 	var sweep: float = clampf(_time / SWEEP_TIME, 0.0, 1.0)
-	_material.set_shader_parameter("head", lerpf(0.25, 1.0, 1.0 - pow(1.0 - sweep, 2.0)))
-	_material.set_shader_parameter("fade", 1.0 - clampf((_time - SWEEP_TIME) / FADE_TIME, 0.0, 1.0))
+	var head: float = lerpf(0.28, 1.0, 1.0 - pow(1.0 - sweep, 2.0))
+	var fade: float = 1.0 - clampf((_time - SWEEP_TIME) / FADE_TIME, 0.0, 1.0)
+	var span: float = _reach / ARC_OUTER * head
+	scale = Vector3(_side * span, span * 1.35, span)
+	if _material != null:
+		_material.set_shader_parameter("age", 1.0 - fade)
+		_material.set_shader_parameter("fade", fade)

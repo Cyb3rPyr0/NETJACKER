@@ -4,8 +4,7 @@ extends Node3D
 const DURATION: float = 0.28
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
-const PULSE: Shader = preload("res://scripts/render/test_pulse.gdshader")
-const STAR: Shader = preload("res://scripts/render/test_burst_star.gdshader")
+const Combat := preload("res://scripts/render/combat_mesh.gd")
 const DRAW_LAYER: int = 2
 
 var radius: float = 2.2
@@ -25,55 +24,58 @@ func execute(params: Dictionary) -> void:
 	chain = bool(params.get("chain", false))
 	duration = maxf(float(params.get("duration", DURATION)), 0.08)
 	var colour: Color = params.get("colour", Color(0.25, 0.95, 1.0))
-	_ring = _plane(radius * 2.05)
-	var mat := ShaderMaterial.new()
-	mat.shader = PULSE
-	mat.set_shader_parameter("colour", Color(colour.r, colour.g, colour.b))
-	mat.set_shader_parameter("seed", randf() * TAU)
-	mat.set_shader_parameter("cheap", 0.0 if Graphics.full_effects else 1.0)
-	_ring.material_override = mat
-	_ring.position = Vector3(0, 0.12, 0)
+	_ring = Combat.drawn(Combat.torus(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.75)), DRAW_LAYER)
+	_ring.position = Vector3(0, 0.42, 0)
+	_ring.scale = Vector3(radius * 0.25, 2.15, radius * 0.25)
 	add_child(_ring)
+	if Graphics.full_effects:
+		var inner := Combat.drawn(Combat.torus(), Combat.solid(colour.lerp(Color.WHITE, 0.4), Color.WHITE), DRAW_LAYER)
+		inner.name = "InnerRing"
+		inner.position = Vector3(0, 0.32, 0)
+		inner.scale = Vector3(radius * 0.16, 1.45, radius * 0.16)
+		add_child(inner)
 	_flash = _peak(colour)
 	_hit()
 
-func _plane(span: float) -> MeshInstance3D:
-	var ring := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * span
-	ring.mesh = plane
-	ring.layers = DRAW_LAYER
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return ring
-
 func _peak(colour: Color) -> MeshInstance3D:
-	var q := MeshInstance3D.new()
-	q.mesh = QuadMesh.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = STAR
-	mat.set_shader_parameter("core_color", Color(1.0, 1.0, 1.0))
-	mat.set_shader_parameter("body_color", colour)
-	mat.set_shader_parameter("points", 6.0)
-	mat.set_shader_parameter("turn", randf() * TAU)
-	q.material_override = mat
-	q.layers = DRAW_LAYER
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var q := Combat.drawn(Combat.sphere(), Combat.solid(colour, Color.WHITE), DRAW_LAYER)
 	q.position = Vector3(0, 0.7, 0)
-	q.scale = Vector3.ONE * 1.6
+	q.scale = Vector3.ONE * 0.9
 	add_child(q)
+	var spikes := 4 if not Graphics.full_effects else 6
+	for i in spikes:
+		var spike := Combat.drawn(Combat.spark(), Combat.solid(colour, Color.WHITE), DRAW_LAYER)
+		spike.scale = Vector3(0.08, 0.08, 0.7)
+		spike.rotation.y = float(i) * TAU / float(spikes)
+		q.add_child(spike)
 	return q
 
 func _process(delta: float) -> void:
 	_age += delta
 	var t: float = clampf(_age / duration, 0.0, 1.0)
 	if _ring != null:
-		(_ring.material_override as ShaderMaterial).set_shader_parameter("age", t)
+		var grow: float = lerpf(0.22, 1.0, 1.0 - pow(1.0 - t, 3.0))
+		_ring.scale = Vector3(radius * grow, 1.85 + 0.45 * (1.0 - t), radius * grow)
 		_ring.rotation.y += delta * 4.0
+		_fade(_ring, t)
+		var inner := get_node_or_null("InnerRing") as MeshInstance3D
+		if inner != null:
+			inner.scale = Vector3(radius * grow * 0.72, 1.35, radius * grow * 0.72)
+			inner.rotation.y -= delta * 5.5
+			_fade(inner, t)
 	if _flash != null:
-		(_flash.material_override as ShaderMaterial).set_shader_parameter("age", minf(t * 4.5, 1.0))
+		_fade(_flash, minf(t * 4.5, 1.0))
 		_flash.visible = t < 0.18
 	if _age >= duration:
 		queue_free()
+
+func _fade(node: Node, t: float) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).material_override is ShaderMaterial:
+		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
+		paint.set_shader_parameter("age", t)
+		paint.set_shader_parameter("fade", 1.0 - t)
+	for child in node.get_children():
+		_fade(child, t)
 
 func _hit() -> void:
 	var origin := Vector2(global_position.x, global_position.z)

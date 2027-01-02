@@ -5,6 +5,7 @@ const BOLT: Shader = preload("res://scripts/render/test_bolt.gdshader")
 const SPARK: Shader = preload("res://scripts/render/test_spark.gdshader")
 const BULLET: Shader = preload("res://scripts/render/test_bullet.gdshader")
 const GLOW: Shader = preload("res://scripts/render/foes/shot_glow.gdshader")
+const Combat := preload("res://scripts/render/combat_mesh.gd")
 const Bits := preload("res://scripts/render/foes/foe_bits.gd")
 const Paint := preload("res://scripts/render/paint.gd")
 const DRAW_LAYER: int = 2
@@ -35,7 +36,7 @@ const STAR_SIZE: float = 1.2
 const SPARK_LIFE: float = 0.42
 const SPARKS: int = 11
 const SPARK_LENGTH: float = 0.96
-const SPARK_WIDTH: float = 0.07
+const SPARK_WIDTH: float = 0.11
 ## A shot that hits a wall or a prop bursts this far above the floor.
 const LOW_BURST: float = 0.42
 const REACH_LOW: float = 0.15
@@ -84,8 +85,34 @@ static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") 
 	var burst: Node3D = _spawn(host, at + d * 0.05, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE * size, 4.0, colours, JET)
 	if burst == null:
 		return
-	var l := 1.0 * size
-	burst._star.transform = Transform3D(Basis.looking_at(d, Vector3.UP, true) * Basis.from_scale(Vector3(1.1 * size, 1.0, l)), d * l * 0.38)
+	var l := 1.15 * size
+	burst._star.scale = Vector3.ONE * FLASH_SIZE * size * 0.78
+	var along := Combat.along(d)
+	# Local Z of Combat.along points down, so a taller Z scale gives the jet real height.
+	var jet := Combat.drawn(Combat.cone(), Combat.solid(colours[1], colours[0]))
+	jet.name = "MuzzleJet"
+	jet.transform = Transform3D(along * Basis.from_scale(Vector3(0.78 * size, l * 1.45, 0.92 * size)), d * l * 0.52)
+	burst.add_child(jet)
+	var core := Combat.drawn(Combat.cone(), Combat.solid(colours[0], Color.WHITE))
+	core.name = "MuzzleCore"
+	core.transform = Transform3D(along * Basis.from_scale(Vector3(0.34 * size, l * 0.95, 0.4 * size)), d * l * 0.4)
+	burst.add_child(core)
+	if Bits.Graphics.full_effects:
+		var collar := Combat.drawn(Combat.torus(), Combat.solid(colours[1], colours[0]))
+		collar.name = "MuzzleCollar"
+		collar.transform = Transform3D(along * Basis.from_scale(Vector3(0.46 * size, 0.28 * size, 0.46 * size)), d * 0.06)
+		burst.add_child(collar)
+		for i in 3:
+			var bead := Combat.drawn(Combat.sphere(), Combat.solid(colours[1], colours[0]))
+			bead.name = "MuzzleBead%d" % i
+			var lift := 0.1 * size if i == 1 else -0.04 * size
+			var side := 0.12 * size * float(i - 1)
+			bead.scale = Vector3.ONE * (0.28 - 0.05 * float(i)) * size
+			bead.position = d * (0.28 + 0.22 * float(i)) * size + Vector3.UP * lift + d.cross(Vector3.UP).normalized() * side
+			burst.add_child(bead)
+	var flash_glow := burst._star.get_node_or_null("FlashGlow") as MeshInstance3D
+	if flash_glow != null:
+		flash_glow.scale = Vector3.ONE * 1.22
 	bounce(burst, Vector3.ZERO, colours[1], 1.35 * size, 2.4 * size)
 	if not Bits.Graphics.full_effects:
 		return
@@ -169,8 +196,13 @@ static func glow_paint(kind: int, c: Color, shared := true, power := 1.0) -> Sha
 	return m
 
 static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.ZERO, power := 1.0) -> MeshInstance3D:
-	var q := _quad()
-	q.material_override = glow_paint(kind, c, true, power)
+	var q: MeshInstance3D
+	if kind >= POOL:
+		q = _quad()
+		q.material_override = glow_paint(kind, c, true, power)
+	else:
+		q = Combat.drawn(Combat.sphere(), Combat.shell(c, c.lerp(Color.WHITE, 0.7)))
+		(q.material_override as ShaderMaterial).set_shader_parameter("glow", power)
 	q.scale = Vector3.ONE * size
 	q.position = at
 	q.extra_cull_margin = 3.0
@@ -179,8 +211,12 @@ static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.Z
 
 ## A trail whose head sits at local z.
 static func trail(parent: Node, kind: int, c: Color, width: float, length: float, z := 0.0, power := 1.0) -> MeshInstance3D:
-	var q := glow(parent, kind, c, 1.0, Vector3(0, 0, z - length * 0.5), power)
+	var q := Combat.drawn(Combat.rod(), Combat.shell(c, c.lerp(Color.WHITE, 0.55)))
+	(q.material_override as ShaderMaterial).set_shader_parameter("glow", power)
+	(q.material_override as ShaderMaterial).set_shader_parameter("half_len", 0.5)
 	q.scale = Vector3(width, width, length)
+	q.position = Vector3(0, 0, z - length * 0.5)
+	parent.add_child(q)
 	q.set_meta("trail", Vector3(width, length, z))
 	return q
 
@@ -220,11 +256,13 @@ static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float,
 	effect.name = node_name
 	effect._star_life = star_life
 	effect._life = star_life
-	effect._star = _quad()
-	var material := glow_paint(kind, colours[1], false)
-	effect._star.material_override = material
-	effect._star.scale = Vector3.ONE * star_size
+	effect._star = Combat.drawn(Combat.sphere(), Combat.solid(colours[1], colours[0]))
+	effect._star.scale = Vector3(star_size, star_size, star_size)
 	effect.add_child(effect._star)
+	var shell := Combat.drawn(Combat.sphere(), Combat.shell(colours[1], colours[0]))
+	shell.name = "FlashGlow"
+	shell.scale = Vector3.ONE * 1.15
+	effect._star.add_child(shell)
 	host.add_child(effect)
 	effect.global_position = at
 	return effect
@@ -241,12 +279,11 @@ static func _quad() -> MeshInstance3D:
 
 func _throw_sparks(bounce: Vector3, colours: Array[Color]) -> void:
 	if not _spark_materials.has(colours):
-		_spark_materials[colours] = _drawn(SPARK, colours)
-		_spark_materials[colours].set_shader_parameter("glow", 0.7)
+		_spark_materials[colours] = Combat.solid(colours[1], colours[0])
 	_life = SPARK_LIFE
 	_sparks = MultiMesh.new()
 	_sparks.transform_format = MultiMesh.TRANSFORM_3D
-	_sparks.mesh = QuadMesh.new()
+	_sparks.mesh = Combat.capsule()
 	_sparks.instance_count = SPARKS
 	for i in SPARKS:
 		var loose := Vector3(randf_range(-0.35, 0.35), randf_range(-0.12, 0.28), randf_range(-0.35, 0.35))
@@ -269,7 +306,18 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_star.visible = _age < _star_life
-	(_star.material_override as ShaderMaterial).set_shader_parameter("age", minf(_age / _star_life, 1.0))
+	var flash_t := minf(_age / _star_life, 1.0)
+	(_star.material_override as ShaderMaterial).set_shader_parameter("age", flash_t)
+	(_star.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 - flash_t)
+	var flash_glow := _star.get_node_or_null("FlashGlow") as MeshInstance3D
+	if flash_glow != null:
+		(flash_glow.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 - flash_t)
+	for child in get_children():
+		if child is MeshInstance3D and str(child.name).begins_with("Muzzle"):
+			var bit := child as MeshInstance3D
+			bit.visible = _age < _star_life
+			(bit.material_override as ShaderMaterial).set_shader_parameter("age", flash_t)
+			(bit.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 - flash_t)
 	var lamp := get_node_or_null("BounceLight") as OmniLight3D
 	if lamp != null:
 		var peak: float = float(lamp.get_meta("peak", lamp.light_energy))
@@ -289,5 +337,6 @@ func _place_sparks() -> void:
 	var left: float = 1.0 - _age / SPARK_LIFE
 	for i in _at.size():
 		var size: float = _size[i] * (0.55 + 0.45 * left)
-		var along := Basis.looking_at(_speed[i], Vector3.UP if absf(_speed[i].normalized().y) < 0.98 else Vector3.RIGHT, true)
-		_sparks.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(SPARK_WIDTH * size, 1.0, SPARK_LENGTH * size)), _at[i]))
+		var along := Combat.along(_speed[i])
+		var wide := SPARK_WIDTH * 1.7 * size
+		_sparks.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(wide, SPARK_LENGTH * 0.5 * size, wide)), _at[i]))
