@@ -8,18 +8,25 @@ const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const BAY := 4.0
 const WALLS: Array[String] = ["wall", "pods", "booth", "board", "pods", "wall", "shutter", "wall"]
-const GAPS: Array = [["head", "arms.L"], ["legs"], ["chest", "arms.R"], ["arms"], ["legs.L", "hands.R"], ["head"]]
+const GAPS: Array = [["head", "arms.L"], ["arms.R", "hands.L"], ["chest", "arms.R"], ["arms"], ["hands.R"], ["head"]]
 
 static var _made: Dictionary = {}
 static var _wreck_paint: ShaderMaterial
 static var _scar_paint: StandardMaterial3D
 static var _scrape_paint: StandardMaterial3D
+## Wall bays from the last plant shell, so wrecks can sit against the real face.
+static var _bays: Array[Dictionary] = []
+## Room host during the late seat, after crates have spawned.
+static var _seat_host: Node3D
+static var _pose_serial := 0
 
 ## Tall factory bays, with the camera-side wall kept low.
 static func walls(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
 	var root := Node3D.new()
 	root.name = "EnvWalls"
 	parent.add_child(root)
+	_bays.clear()
+	_pose_serial = 0
 	var lamps: Array[Dictionary] = []
 	for i in outline.size():
 		var a: Vector2 = outline[i]
@@ -189,14 +196,13 @@ static func prop(stem: String) -> Node3D:
 			root.add_child(act)
 			_add(act, _lever(), Vector3.ZERO)
 		"wreck":
-			_wreck_on(root, ["arms.L", "feet.R"], "sit", 11, 0.0)
+			_wreck_on(root, ["arms.L", "feet.R"], _next_pose(), _next_seed(11), 0.0)
 		"wreck2":
-			_wreck_on(root, ["head", "arms.R"], "lie", 19, 0.0)
+			_wreck_on(root, ["head", "arms.R"], _next_pose(), _next_seed(19), 0.0)
 		"junk":
 			_junk_on(root, 23)
 		"table":
 			_add(root, F.mesh("table"), Vector3.ZERO)
-			_wreck_on(root, ["head", "arms.R", "legs.L"], "lie", 29, 0.8)
 		"stock":
 			_add(root, F.mesh("shelf"), Vector3.ZERO)
 			_stock_on(root)
@@ -228,16 +234,33 @@ static func dress(parent: Node3D, outline: PackedVector2Array, doors: Array, the
 			continue
 		var dir: Vector2 = (b - a) / length
 		var inward: Vector2 = EnvWalls.inward_of(a, b, outline)
-		var yaw: float = atan2(-inward.x, -inward.y)
+		# Face into the room so the back rests on the wall.
+		var yaw: float = atan2(inward.x, inward.y)
 		var along := 1.6
 		while along < length - 1.6:
-			var at: Vector2 = a + dir * along + inward * 1.35
+			var wall_at: Vector2 = a + dir * along
 			along += step
-			if not _free(at, outline, doors, blocked, solid, middle, clear, 0.85):
-				continue
 			var pick: int = rng.randi_range(0, 2)
 			var kind := "wreck" if pick == 0 else "wreck2" if pick == 1 else "junk"
-			_stand_prop(root, kind, at, yaw + rng.randf_range(-0.35, 0.35), solid)
+			var bay := _bay_near(wall_at, inward)
+			# Pod bays already hold seated wrecks. A second wreck there sits out on the floor.
+			if kind != "junk" and str(bay.get("id", "")) == "pods":
+				continue
+			var inset := 0.42
+			if kind != "junk":
+				inset = _floor_inset(kind, bay)
+			var at: Vector2 = wall_at + inward * inset
+			if not _free(at, outline, doors, blocked, solid, middle, clear, 0.7):
+				continue
+			if kind != "junk" and (_origin_blocked(at, 0.35) or _body_blocked(at, yaw, 0.28)):
+				continue
+			if kind != "junk" and not _back_to_support(at, yaw, outline, kind):
+				continue
+			if kind == "junk" and at.distance_to(_closest_on_outline(at, outline)) > 0.7:
+				continue
+			_stand_prop(root, kind, at, yaw if kind != "junk" else yaw + rng.randf_range(-0.2, 0.2), solid)
+	_seat_wrecks(parent, outline, doors)
+	_seat_after_props(parent, outline, doors)
 	return solid
 
 static func door_wall(low: bool) -> ArrayMesh:
@@ -289,12 +312,17 @@ static func _run(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, s
 		var at: Vector2 = origin + dir * (start + (i + 0.5) * width)
 		var id: String = "low_wall" if low else WALLS[(i + turn) % WALLS.size()]
 		_stand(root, F.mesh(id), at, inward, width / BAY)
+		_bays.append({"at": at, "inward": inward, "id": id, "low": low, "half": width * 0.5})
 		if id == "pods" and not low:
 			var yaw := atan2(inward.x, inward.y)
 			var side := Vector2(inward.y, -inward.x)
 			for s in 2:
-				var p: Vector2 = at + side * (-0.85 + s * 1.7) + inward * 0.55
-				_hang(root, p, yaw, turn * 2 + s)
+				var n := turn * 2 + s
+				var pose := _floor_pose(n)
+				var missing: Array = GAPS[n % GAPS.size()]
+				# Pod floor is raised. Sit on the room floor in front, back against the bay lip.
+				var p: Vector2 = at + side * (-0.85 + s * 1.7) + inward * (1.04 + _mesh_back_of(missing, pose, 40 + n) + 0.05)
+				_hang(root, p, yaw, n)
 		if not low:
 			var warm: bool = id in ["wall", "shutter", "board"]
 			lamps.append(_lamp(at, inward, Color(1.0, 0.65, 0.3) if warm else Color(0.35, 0.8, 1.0), 2.2 if warm else 2.0, 6.0))
@@ -546,14 +574,67 @@ static func _wreck_mesh(missing: Array, pose: String, seed_value: int) -> ArrayM
 	if _made.has(key):
 		return _made[key]
 	var holder := Node3D.new()
+	# Bone globals only settle once the rig is in the tree.
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		tree.root.add_child(holder)
 	var body := _tool()
 	var ink := _tool()
-	Pose.freeze(Pose.wreck(holder, missing, pose, seed_value), body, ink)
+	var wreck := Pose.wreck(holder, missing, pose, seed_value)
+	var rig = wreck.get_meta("rig")
+	rig.sk.force_update_all_bone_transforms()
+	var stumps := _limb_stumps(wreck, missing)
+	Pose.freeze(wreck, body, ink)
+	if holder.get_parent() != null:
+		holder.get_parent().remove_child(holder)
 	holder.free()
 	var mesh := Pose.still_mesh(body, ink)
+	var lift := maxf(-mesh.get_aabb().position.y, 0.0)
+	mesh = _ground_mesh(mesh, lift)
+	for i in stumps.size():
+		stumps[i].y += lift
+	_made[key + "-stumps"] = stumps
 	mesh.surface_set_material(0, wreck_paint())
+	mesh.set_meta("pose", pose)
 	_made[key] = mesh
 	return mesh
+
+## Lift a posed wreck so its lowest point sits on the floor.
+static func _ground_mesh(mesh: ArrayMesh, lift: float) -> ArrayMesh:
+	if lift <= 0.005:
+		return mesh
+	var grounded := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in verts.size():
+			verts[i].y += lift
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		grounded.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		grounded.surface_set_material(s, mesh.surface_get_material(s))
+	return grounded
+
+## Shoulder, wrist, hip or ankle left open by a missing limb. Head and chest gaps stay quiet.
+static func _limb_stumps(wreck: Node3D, missing: Array) -> Array[Vector3]:
+	var me = wreck.get_meta("rig")
+	var place: Transform3D = wreck.transform * (wreck.get_child(0) as Node3D).transform
+	var spots: Array[Vector3] = []
+	for side in ["L", "R"]:
+		if "arms" in missing or ("arms." + side) in missing:
+			spots.append(place * me.sk.get_bone_global_pose(me.sk.find_bone("upper." + side)).origin)
+		elif ("hands." + side) in missing:
+			spots.append(place * me.sk.get_bone_global_pose(me.sk.find_bone("hand." + side)).origin)
+		if "legs" in missing or ("legs." + side) in missing:
+			spots.append(place * me.sk.get_bone_global_pose(me.sk.find_bone("thigh." + side)).origin)
+		elif ("feet." + side) in missing:
+			spots.append(place * me.sk.get_bone_global_pose(me.sk.find_bone("foot." + side)).origin)
+	return spots
+
+static func _wreck_stumps(missing: Array, pose: String, seed_value: int) -> Array[Vector3]:
+	_wreck_mesh(missing, pose, seed_value)
+	var spots: Array[Vector3] = []
+	spots.assign(_made["wreck-%s-%s-%d-stumps" % [pose, str(missing), seed_value]])
+	return spots
 
 static func _junk_mesh(seed_value: int) -> ArrayMesh:
 	var key := "junk-%d" % seed_value
@@ -561,9 +642,9 @@ static func _junk_mesh(seed_value: int) -> ArrayMesh:
 		return _made[key]
 	var body := _tool()
 	var ink := _tool()
-	var bits := [["head", Vector3(-0.45, 0.16, 0.1), Vector3(0.3, 0.5, 0.6)], ["arms.R", Vector3(0.2, 0.12, -0.2), Vector3(0, 0.4, 0.3)],
-		["legs.L", Vector3(0.35, 0.16, 0.15), Vector3(0.4, 0, 1.1)], ["chest", Vector3(-0.05, 0.12, 0.15), Vector3(-1.2, 0.3, 0)],
-		["hands.L", Vector3(0.55, 0.1, -0.2), Vector3(0, 1, 0.5)]]
+	# Loose limbs only. A head and chest laid together read as a whole robot lying flat.
+	var bits := [["arms.L", Vector3(-0.28, 0.1, 0.08), Vector3(0.2, 1.1, 0.5)], ["legs.R", Vector3(0.22, 0.1, -0.12), Vector3(1.3, 0.2, 0.4)],
+		["hands.R", Vector3(0.02, 0.08, 0.26), Vector3(0.1, 0.4, 0.8)], ["feet.L", Vector3(-0.08, 0.08, -0.22), Vector3(0.4, 0.9, 0.2)]]
 	for p: Array in bits:
 		Pose.loose_part("%s/frame/%s/1.00/1.00" % [str(p[0]).get_slice(".", 0), str(p[0]).get_slice(".", 1) if str(p[0]).contains(".") else ""], Transform3D(Basis.from_euler(p[2]).scaled(Vector3.ONE * 1.15), p[1]), body, ink)
 	var mesh := Pose.still_mesh(body, ink)
@@ -571,7 +652,7 @@ static func _junk_mesh(seed_value: int) -> ArrayMesh:
 	_made[key] = mesh
 	return mesh
 
-static func _show_wreck(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float) -> void:
+static func _show_wreck(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float, spots: Array[Vector3] = []) -> void:
 	var drawn := MeshInstance3D.new()
 	drawn.mesh = mesh
 	drawn.position = at
@@ -582,16 +663,17 @@ static func _show_wreck(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float) 
 	_mark_damage(root, mesh, at, yaw)
 
 static func _wreck_on(root: Node3D, missing: Array, pose: String, seed_value: int, y: float) -> void:
-	_show_wreck(root, _wreck_mesh(missing, pose, seed_value), Vector3(0, y, 0), PI * 0.5 if pose == "lie" and y > 0.2 else 0.0)
+	_show_wreck(root, _wreck_mesh(missing, pose, seed_value), Vector3(0, y, 0), 0.0, _wreck_stumps(missing, pose, seed_value))
 
 static func _junk_on(root: Node3D, seed_value: int) -> void:
 	_show_wreck(root, _junk_mesh(seed_value), Vector3.ZERO, 0.0)
 
 static func _stock_on(root: Node3D) -> void:
+	# Loose limbs only. Heads and chests on a shelf read as robots lying flat.
 	for i in 3:
-		_part_on(root, "head", Vector3(-0.75 + i * 0.75, 2.07, 0.05), Vector3(0, (i - 1) * 0.2, 0))
-		_part_on(root, "chest", Vector3(-0.75 + i * 0.75, 1.28, 0.05), Vector3.ZERO)
-		_part_on(root, "legs.L" if i % 2 else "legs.R", Vector3(-0.75 + i * 0.75, 0.42, 0.0), Vector3(PI / 2, 0, 0))
+		_part_on(root, "arms.L" if i % 2 else "arms.R", Vector3(-0.75 + i * 0.75, 2.02, 0.06), Vector3(0.15, (i - 1) * 0.25, 0.9))
+		_part_on(root, "legs.L" if i % 2 else "legs.R", Vector3(-0.75 + i * 0.75, 1.22, 0.04), Vector3(0.2, 0.15, 0.35))
+		_part_on(root, "hands.R" if i % 2 else "feet.L", Vector3(-0.75 + i * 0.75, 0.40, 0.02), Vector3(0.3, 0.2, 0.4))
 
 static func _part_on(root: Node3D, key: String, at: Vector3, turn: Vector3) -> void:
 	var slot := key.get_slice(".", 0)
@@ -606,8 +688,28 @@ static func _part_on(root: Node3D, key: String, at: Vector3, turn: Vector3) -> v
 		_made[cache] = mesh
 	_show_wreck(root, _made[cache], at, turn.y)
 
+## Distinct floor poses for discarded frames. Each one stays seated or slumped.
+const FLOOR_POSES: Array[String] = ["seated", "seated-fold", "seated-wide", "slumped", "slumped-fold", "slumped-side"]
+
+static func _floor_pose(n: int) -> String:
+	return FLOOR_POSES[posmod(n, FLOOR_POSES.size())]
+
+static func _next_pose() -> String:
+	var pose := _floor_pose(_pose_serial)
+	_pose_serial += 1
+	return pose
+
+static func _next_seed(base: int) -> int:
+	return base + _pose_serial * 3
+
 static func _hang(root: Node3D, at: Vector2, yaw: float, n: int) -> void:
-	_show_wreck(root, _wreck_mesh(GAPS[n % GAPS.size()], "hang", 40 + n), Vector3(at.x, 0.75, at.y), yaw)
+	var missing: Array = GAPS[n % GAPS.size()]
+	var pose := _floor_pose(n)
+	_show_wreck(root, _wreck_mesh(missing, pose, 40 + n), Vector3(at.x, 0.0, at.y), yaw, _wreck_stumps(missing, pose, 40 + n))
+	for child in root.get_children():
+		if child is MeshInstance3D:
+			child.name = "plant-hang"
+			break
 
 static func _stand_prop(root: Node3D, kind: String, at: Vector2, yaw: float, solid: Array[Dictionary]) -> void:
 	var piece := prop("plant-" + kind)
@@ -631,9 +733,446 @@ static func _free(at: Vector2, outline: PackedVector2Array, doors: Array, blocke
 		if at.distance_to(Vector2(hole.at.x, hole.at.z)) < float(hole.radius) + radius:
 			return false
 	for fit in EnvBiome.fittings:
-		if at.distance_to(fit.at) < maxf(fit.size.x, fit.size.y) * 0.45 + radius:
+		if _inside_box(at, Vector2(fit.at), float(fit.turn), Vector2(fit.size) * 0.5, radius):
+			return false
+	if _origin_blocked(at, radius):
+		return false
+	return true
+
+## How far the baked wreck reaches behind its origin.
+static func _mesh_back_of(missing: Array, pose: String, seed_value: int) -> float:
+	var mesh := _wreck_mesh(missing, pose, seed_value)
+	return maxf(-mesh.get_aabb().position.z, 0.04)
+
+static func _piece_back(kind: String) -> float:
+	# Dress wrecks cycle poses, so clear the wall with the deepest back in the set.
+	var missing: Array = ["head", "arms.R"] if kind == "wreck2" else ["arms.L", "feet.R"]
+	var seed_value := 19 if kind == "wreck2" else 11
+	var back := 0.04
+	for pose in FLOOR_POSES:
+		back = maxf(back, _mesh_back_of(missing, pose, seed_value))
+	return back
+
+## Inset from the inner floor edge so the wreck's back meets the wall face.
+static func _floor_inset(kind: String, bay: Dictionary) -> float:
+	var face := 0.04
+	if str(bay.get("id", "")) == "pods":
+		# Sit on the open floor. The bay lip stands about 1.02 m in from the wall face.
+		face = 1.04
+	elif bool(bay.get("low", false)):
+		face = 0.02
+	else:
+		face = 0.06
+	return maxf(face, 0.02) + _piece_back(kind) + 0.05
+
+static func _bay_near(at: Vector2, inward: Vector2) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	var side := Vector2(inward.y, -inward.x)
+	for bay in _bays:
+		if (bay.inward as Vector2).dot(inward) < 0.7:
+			continue
+		# Stay inside this bay. A neighbour pod must not pull a plain-wall wreck inward.
+		if absf((at - Vector2(bay.at)).dot(side)) > float(bay.half) + 0.2:
+			continue
+		var d: float = at.distance_to(bay.at)
+		if d < best_d:
+			best_d = d
+			best = bay
+	if not best.is_empty():
+		return best
+	for bay in _bays:
+		if (bay.inward as Vector2).dot(inward) < 0.7:
+			continue
+		var d: float = at.distance_to(bay.at)
+		if d < best_d:
+			best_d = d
+			best = bay
+	return best
+
+## True when the wreck's back is against a wall or a permanent prop.
+static func _back_to_support(at: Vector2, yaw: float, outline: PackedVector2Array, kind: String = "wreck") -> bool:
+	var back := Vector2(-sin(yaw), -cos(yaw))
+	var mesh_back := _piece_back(kind)
+	var edge := _closest_on_outline(at, outline)
+	var inward_gap := at.distance_to(edge)
+	var outward := _outward(at, edge, outline)
+	if inward_gap <= mesh_back + 0.28 and back.dot(outward) > 0.55:
+		return true
+	var behind: Vector2 = at + back * (mesh_back + 0.08)
+	for fit in EnvBiome.fittings:
+		var fit_kind := str(fit.kind)
+		if fit_kind.contains("wreck") or fit_kind.contains("junk"):
+			continue
+		if _prop_holds(behind, at, back, fit):
+			return true
+	return false
+
+## Direction from the room out through the nearest wall.
+static func _outward(at: Vector2, edge: Vector2, outline: PackedVector2Array) -> Vector2:
+	var delta := edge - at
+	if delta.length() < 0.001:
+		return Vector2(0, -1)
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return delta.normalized()
+	return -delta.normalized()
+
+static func _closest_on_outline(at: Vector2, outline: PackedVector2Array) -> Vector2:
+	var best: Vector2 = outline[0]
+	var best_d := INF
+	for i in outline.size():
+		var p: Vector2 = Geometry2D.get_closest_point_to_segment(at, outline[i], outline[(i + 1) % outline.size()])
+		var d := at.distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+## True when `behind` sits on the prop and the wreck's back faces it.
+static func _prop_holds(behind: Vector2, at: Vector2, back: Vector2, fit: Dictionary) -> bool:
+	var to_fit: Vector2 = Vector2(fit.at) - at
+	if to_fit.length() < 0.05 or back.dot(to_fit.normalized()) < 0.55:
+		return false
+	var half: Vector2 = Vector2(fit.size) * 0.5
+	var local := (behind - Vector2(fit.at)).rotated(-float(fit.turn))
+	return absf(local.x) <= half.x + 0.18 and absf(local.y) <= half.y + 0.18
+
+## Slide every floor wreck until its back meets a wall or prop, or remove it.
+static func _seat_wrecks(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+	var wrecks: Array[Node3D] = []
+	_collect_wrecks(parent, wrecks)
+	for node in wrecks:
+		if not is_instance_valid(node):
+			continue
+		_seat_one(node, outline, doors)
+	# A late crate or belt must not keep a wreck on the conveyor.
+	wrecks.clear()
+	_collect_wrecks(parent, wrecks)
+	for node in wrecks:
+		if is_instance_valid(node) and _on_belt(node):
+			_drop_wreck(node)
+
+## Godot renames a second plant-wreck sibling, so recognise the baked mesh too.
+static func _is_floor_wreck(node: Node) -> bool:
+	var node_name := str(node.name)
+	if node_name.begins_with("plant-hang") or node_name.begins_with("plant-wreck"):
+		return true
+	if node is MeshInstance3D:
+		var mesh := (node as MeshInstance3D).mesh
+		return mesh != null and mesh.has_meta("pose")
+	if node.get_child_count() == 0:
+		return false
+	var child := node.get_child(0)
+	if not child is MeshInstance3D or (child as MeshInstance3D).mesh == null:
+		return false
+	if (child as MeshInstance3D).mesh.has_meta("pose"):
+		return true
+	if not node_name.begins_with("@"):
+		return false
+	if (child as MeshInstance3D).material_override != wreck_paint():
+		return false
+	var box: AABB = (child as MeshInstance3D).mesh.get_aabb()
+	return box.size.y > 0.7 and box.size.y < 1.85 and box.size.x < 1.45
+
+static func _collect_wrecks(node: Node, out: Array[Node3D]) -> void:
+	if node is Node3D and _is_floor_wreck(node):
+		if node.get_parent() == null or not str(node.get_parent().name).begins_with("plant-table"):
+			out.append(node)
+	for child in node.get_children():
+		_collect_wrecks(child, out)
+
+static func _seat_one(node: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	var yaw := node.global_rotation.y
+	var mesh_back := _node_back(node)
+	var edge := _closest_on_outline(at, outline)
+	var wall_gap := at.distance_to(edge)
+	var outward := _outward(at, edge, outline)
+	var back := Vector2(-sin(yaw), -cos(yaw))
+	# A wreck set near a wall must face into the room.
+	if wall_gap < 1.8 and back.dot(outward) < 0.35 and Vector2(sin(yaw), cos(yaw)).dot(outward) > 0.45:
+		yaw += PI
+		back = -back
+		_move_wreck(node, at, yaw)
+	var bay := _bay_near(edge + outward * EnvEdge.DEPTH, -outward)
+	var face := 0.04
+	if str(bay.get("id", "")) == "pods":
+		face = 1.04
+	var target_gap := face + mesh_back + 0.05
+	if str(node.name).begins_with("plant-hang"):
+		# Pod wrecks sit in front of the raised bay, back against the lip.
+		if back.dot(outward) < 0.45:
+			_drop_wreck(node)
+			return
+		var hang_gap := wall_gap - mesh_back
+		if hang_gap >= face - 0.06 and hang_gap <= face + 0.22 and _finish_seat(node, outline):
+			return
+		var hang_target: Vector2 = edge - outward * target_gap
+		if _seat_clear(hang_target, outline, doors, node):
+			_move_wreck(node, hang_target, yaw)
+			_note_fitting(at, hang_target)
+			if _finish_seat(node, outline):
+				return
+		_drop_wreck(node)
+		return
+	if wall_gap < 2.4 and back.dot(outward) > 0.55:
+		var target: Vector2 = edge - outward * target_gap
+		if _seat_clear(target, outline, doors, node):
+			_move_wreck(node, target, yaw)
+			_note_fitting(at, target)
+			if _finish_seat(node, outline):
+				return
+	if _back_to_support(at, yaw, outline, "wreck2" if _node_back(node) < 0.1 else "wreck") and _finish_seat(node, outline):
+		return
+	var propped := _prop_target(at, back, mesh_back)
+	if not propped.is_empty() and _seat_clear(propped.target, outline, doors, node):
+		_move_wreck(node, propped.target, yaw)
+		_note_fitting(at, propped.target)
+		if _finish_seat(node, outline):
+			return
+	_drop_wreck(node)
+	_forget_fitting(at)
+
+static func _node_back(node: Node3D) -> float:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return maxf(-(node as MeshInstance3D).mesh.get_aabb().position.z, 0.04)
+	for child in node.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+			return maxf(-(child as MeshInstance3D).mesh.get_aabb().position.z, 0.04)
+	return 0.2
+
+static func _prop_behind(at: Vector2, back: Vector2) -> bool:
+	# The back itself must meet the prop. A gap leaves the wreck out on the floor.
+	var behind := at + back * 0.22
+	for fit in EnvBiome.fittings:
+		var kind := str(fit.kind)
+		if kind.contains("wreck") or kind.contains("junk"):
+			continue
+		if _prop_holds(behind, at, back, fit):
+			return true
+	return false
+
+static func _prop_target(at: Vector2, back: Vector2, mesh_back: float) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for fit in EnvBiome.fittings:
+		var kind := str(fit.kind)
+		if kind.contains("wreck") or kind.contains("junk"):
+			continue
+		var to_fit: Vector2 = Vector2(fit.at) - at
+		var dist := to_fit.length()
+		if dist < 0.05 or dist > maxf(float(fit.size.x), float(fit.size.y)) * 0.7 + 1.3:
+			continue
+		if back.dot(to_fit.normalized()) < 0.55:
+			continue
+		var local_back := back.rotated(-float(fit.turn))
+		var half: Vector2 = Vector2(fit.size) * 0.5
+		var extent := absf(local_back.x) * half.x + absf(local_back.y) * half.y
+		var target: Vector2 = Vector2(fit.at) - back * (extent + mesh_back + 0.06)
+		if dist < best_d:
+			best_d = dist
+			best = {"target": target}
+	return best
+
+static func _seat_clear(at: Vector2, outline: PackedVector2Array, doors: Array, skip: Node3D) -> bool:
+	if not Geometry2D.is_point_in_polygon(at, outline):
+		return false
+	for door in doors:
+		if at.distance_to(door.position) < 2.2:
+			return false
+	if _origin_blocked(at, 0.28) or _body_blocked(at, skip.global_rotation.y, 0.22):
+		return false
+	var skip_at := Vector2(skip.global_position.x, skip.global_position.z)
+	for other in _wreck_nodes(skip):
+		if other == skip:
+			continue
+		var other_at := Vector2(other.global_position.x, other.global_position.z)
+		if other_at.distance_to(skip_at) < 0.05:
+			continue
+		if at.distance_to(other_at) < 1.45:
 			return false
 	return true
+
+static func _wreck_nodes(node: Node) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var root := node
+	while root.get_parent() != null:
+		root = root.get_parent()
+	_collect_wrecks(root, out)
+	return out
+
+static func _move_wreck(node: Node3D, next: Vector2, yaw: float) -> void:
+	var old := Vector2(node.global_position.x, node.global_position.z)
+	var host := node.get_parent()
+	node.global_position = Vector3(next.x, node.global_position.y, next.y)
+	node.global_rotation.y = yaw
+	if host == null:
+		return
+	for child in host.get_children():
+		if child is StaticBody3D and Vector2(child.global_position.x, child.global_position.z).distance_to(old) < 0.08:
+			(child as Node3D).global_position = Vector3(next.x, child.global_position.y, next.y)
+			(child as Node3D).global_rotation.y = yaw
+
+static func _drop_wreck(node: Node3D) -> void:
+	var old := Vector2(node.global_position.x, node.global_position.z)
+	var host := node.get_parent()
+	if host != null:
+		for child in host.get_children():
+			if child is StaticBody3D and Vector2(child.global_position.x, child.global_position.z).distance_to(old) < 0.08:
+				child.free()
+	node.free()
+
+static func _note_fitting(old: Vector2, next: Vector2) -> void:
+	for fit in EnvBiome.fittings:
+		if str(fit.kind).contains("wreck") and Vector2(fit.at).distance_to(old) < 0.08:
+			fit.at = next
+
+## Seat again once crates and bins are in the room.
+static func _seat_after_props(parent: Node3D, outline: PackedVector2Array, doors: Array) -> void:
+	var pass_node := SeatPass.new()
+	pass_node.name = "PlantWreckSeat"
+	pass_node.host = parent
+	pass_node.outline = outline.duplicate()
+	pass_node.doors = doors.duplicate(true)
+	parent.add_child(pass_node)
+
+## Hips stay down against a wall or prop, and the forward legs stay off conveyors and crates.
+static func _finish_seat(node: Node3D, outline: PackedVector2Array) -> bool:
+	if not is_instance_valid(node):
+		return false
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	var yaw := node.global_rotation.y
+	if _origin_blocked(at, 0.28) or _body_blocked(at, yaw, 0.2) or _on_belt(node):
+		return false
+	return _tight_back(node, outline)
+
+## Legs reach about a metre forward. Keep that span off belts, shelves and crates.
+static func _body_blocked(at: Vector2, yaw: float, pad: float) -> bool:
+	var face := Vector2(sin(yaw), cos(yaw))
+	for dist in [0.42, 0.84]:
+		if _origin_blocked(at + face * dist, pad):
+			return true
+	return false
+
+## True when the hips or the forward legs sit on a conveyor.
+static func _on_belt(node: Node3D) -> bool:
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	var yaw := node.global_rotation.y
+	var face := Vector2(sin(yaw), cos(yaw))
+	for fit in EnvBiome.fittings:
+		var kind := str(fit.kind)
+		if not (kind.contains("belt") or kind.contains("conveyor")):
+			continue
+		for dist in [0.0, 0.45, 0.9]:
+			var sample: Vector2 = at + face * dist
+			if _inside_box(sample, Vector2(fit.at), float(fit.turn), Vector2(fit.size) * 0.5, 0.12):
+				return true
+	return false
+
+static func _tight_back(node: Node3D, outline: PackedVector2Array) -> bool:
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	var yaw := node.global_rotation.y
+	var back := Vector2(-sin(yaw), -cos(yaw))
+	var mesh_back := _node_back(node)
+	var edge := _closest_on_outline(at, outline)
+	var wall_gap := at.distance_to(edge)
+	var outward := _outward(at, edge, outline)
+	var face := 0.04
+	if str(node.name).begins_with("plant-hang"):
+		face = 1.04
+	var gap := wall_gap - mesh_back
+	if back.dot(outward) > 0.55 and gap >= face - 0.08 and gap <= face + 0.24:
+		return true
+	return _prop_behind(at, back)
+
+## True when a seat sits inside furniture or a crate that has not spawned yet.
+static func _origin_blocked(at: Vector2, pad: float) -> bool:
+	for fit in EnvBiome.fittings:
+		var kind := str(fit.kind)
+		if kind.contains("wreck") or kind.contains("junk"):
+			continue
+		if _inside_box(at, Vector2(fit.at), float(fit.turn), Vector2(fit.size) * 0.5, pad):
+			return true
+	for prop in EnvBiome.Layout.props:
+		var half := _prop_half(str(prop.kind))
+		var spot := Vector2(prop.at.x, prop.at.z) if prop.at is Vector3 else Vector2(prop.at)
+		if _inside_box(at, spot, float(prop.turn), half, pad):
+			return true
+	if _seat_host != null:
+		for child in _seat_host.get_children():
+			if not str(child.name).begins_with("Breakable") or not child is Node3D:
+				continue
+			var prop := child as Node3D
+			var half := _prop_half(str(prop.get("kind")))
+			if _inside_box(at, Vector2(prop.global_position.x, prop.global_position.z), prop.global_rotation.y, half, pad):
+				return true
+	return false
+
+static func _inside_box(at: Vector2, centre: Vector2, turn: float, half: Vector2, pad: float) -> bool:
+	var local := (at - centre).rotated(-turn)
+	return absf(local.x) < half.x + pad and absf(local.y) < half.y + pad
+
+static func _prop_half(kind: String) -> Vector2:
+	var Later = load("res://scripts/render/env/themes/kit.gd")
+	if Later.PROPS.has(kind):
+		var solid: Vector3 = Later.PROPS[kind].solid
+		return Vector2(solid.x, solid.z) * 0.5 * 1.15
+	return Vector2(0.7, 0.7)
+
+## Move a wreck off a conveyor or crate and rest its back on that prop.
+static func _step_off(node: Node3D, outline: PackedVector2Array, doors: Array) -> bool:
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	var mesh_back := _node_back(node)
+	var blocker := _blocker_at(at)
+	if blocker.is_empty():
+		return false
+	var centre: Vector2 = blocker.at
+	var mid := Vector2.ZERO
+	for point in outline:
+		mid += point
+	mid /= float(outline.size())
+	var away := mid - centre
+	if away.length() < 0.05:
+		away = at - centre
+	if away.length() < 0.05:
+		return false
+	away = away.normalized()
+	var target := at
+	var clear := false
+	for step in 16:
+		target = centre + away * (0.35 + mesh_back + float(step) * 0.12)
+		if not _origin_blocked(target, 0.28) and Geometry2D.is_point_in_polygon(target, outline):
+			clear = true
+			break
+	if not clear:
+		return false
+	var yaw := atan2(away.x, away.y)
+	if not _seat_clear(target, outline, doors, node):
+		return false
+	var old := at
+	_move_wreck(node, target, yaw)
+	_note_fitting(old, target)
+	return true
+
+static func _blocker_at(at: Vector2) -> Dictionary:
+	for fit in EnvBiome.fittings:
+		var kind := str(fit.kind)
+		if kind.contains("wreck") or kind.contains("junk"):
+			continue
+		if _inside_box(at, Vector2(fit.at), float(fit.turn), Vector2(fit.size) * 0.5, 0.28):
+			return {"at": Vector2(fit.at), "half": Vector2(fit.size) * 0.5}
+	for prop in EnvBiome.Layout.props:
+		var half := _prop_half(str(prop.kind))
+		var spot := Vector2(prop.at.x, prop.at.z) if prop.at is Vector3 else Vector2(prop.at)
+		if _inside_box(at, spot, float(prop.turn), half, 0.28):
+			return {"at": spot, "half": half}
+	return {}
+
+static func _forget_fitting(old: Vector2) -> void:
+	for i in range(EnvBiome.fittings.size() - 1, -1, -1):
+		var fit: Dictionary = EnvBiome.fittings[i]
+		if str(fit.kind).contains("wreck") and Vector2(fit.at).distance_to(old) < 0.08:
+			EnvBiome.fittings.remove_at(i)
 
 ## Dark cuts and lighter scrapes laid on the existing robot surface. The body mesh stays as it is.
 static func _mark_damage(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float) -> void:
@@ -784,3 +1323,24 @@ class WreckSpark extends Node3D:
 			var bit := _bits[i]
 			bit.position = at + Vector3(randf_range(-0.05, 0.05), randf_range(0.0, 0.08), randf_range(-0.05, 0.05))
 			bit.visible = true
+
+
+## Runs after the room has spawned its crates, then seats the wrecks again.
+class SeatPass extends Node:
+	var host: Node3D
+	var outline: PackedVector2Array
+	var doors: Array
+
+	func _ready() -> void:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree():
+			queue_free()
+			return
+		var KitScript := load("res://scripts/render/env/plant_kit.gd")
+		KitScript._seat_host = host
+		KitScript._seat_wrecks(host, outline, doors)
+		KitScript._seat_host = null
+		queue_free()
+
