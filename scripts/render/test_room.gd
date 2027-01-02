@@ -3416,8 +3416,8 @@ func _lesson_items() -> void:
 	Sfx.cue(self, "hatch-open", -7.0, 1.0, 0.0)
 
 func _raise_lesson_portal() -> void:
-	# Locked a little left of the old fight-room spot so the tutorial portal stays put.
-	var at := Vector3(-0.6, 0.0, -3.0)
+	# Locked to the tutorial fight-room spot shown on the finish screenshots.
+	var at := Vector3(0.0, 0.0, -3.0)
 	_portal = _make_portal("ExitPortal", at, false, false)
 	_home = _portal
 	_portal.call("label", "WORKSHOP", "FINISH TUTORIAL", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])

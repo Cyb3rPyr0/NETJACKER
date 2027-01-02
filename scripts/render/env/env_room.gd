@@ -158,7 +158,7 @@ static func _shift_tutorial_press(parent: Node3D, blocked: Array) -> void:
 		if str(fit.kind) == "plant-arm" and (fit.at as Vector2).distance_to(Vector2(old.x, old.z)) < 0.25:
 			fit.at = Vector2(next.x, next.z)
 
-## The belt sits against the finish portal. Slide it west so the portal can sit a little left.
+## The belt's front-right corner sits on the portal pad's left hazard corner. Slide it a little west.
 static func _shift_tutorial_belt(parent: Node3D, blocked: Array) -> void:
 	var interior := parent.get_node_or_null("EnvInterior") as Node3D
 	if interior == null:
@@ -171,7 +171,6 @@ static func _shift_tutorial_belt(parent: Node3D, blocked: Array) -> void:
 	if belt == null:
 		return
 	var old := belt.position
-	# Keep the same gap the portal had before it moved 0.6 left.
 	var next := Vector3(old.x - 0.6, 0.0, old.z)
 	var delta := next - old
 	belt.position = next
