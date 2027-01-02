@@ -10,9 +10,10 @@ const DOOR_STYLES: Array[String] = ["a", "b"]
 ## Set by the tutorial fight room so the press is moved before the room is baked.
 static var tutorial_clear_press := false
 
-## Assembly-plant kit for fight rooms, the workshop, and side wings. Special rooms use the later-floor shell instead.
+## Assembly-plant kit for fight rooms, the Line Heap arena, the workshop, and side wings.
+## Other plant special rooms keep the later-floor shell.
 static func _factory_shell(biome: String, theme: String = "fight") -> bool:
-	if biome == "plant" and theme in EnvShapes.SPECIAL:
+	if biome == "plant" and theme in EnvShapes.SPECIAL and theme != "boss":
 		return false
 	return biome == "plant" or biome in ["armoury", "archive"]
 
