@@ -9,8 +9,8 @@ const Toon := preload("res://scripts/render/test_toon.gd")
 const SPOT := Vector2(0.50, 0.80)
 const SPOT_SIZE := 1.12
 const VIEW := Vector2(520, 620)
-## With a run to show beside it, the robot steps left of centre, just past the menu column.
-const ASIDE := Vector2(0.47, 0.84)
+## With a run to show beside it, feet centred on the red mark in title-menu-robot-mark.jpg (x=646), nudged so the mesh clears the menu.
+const ASIDE := Vector2(662.0 / 1280.0, 0.85)
 const ASIDE_SIZE := 1.06
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
