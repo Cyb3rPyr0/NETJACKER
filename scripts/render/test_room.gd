@@ -1211,6 +1211,11 @@ func _move_doors(delta: float) -> void:
 		var shown: float = 1.0 - pow(1.0 - float(door.open), 2.0)
 		shown += 0.05 * float(door.shock) * absf(sin(float(door.shock) * TAU))
 		door.door.position = door.closed + Vector3.UP * DOOR_LIFT * shown
+		if door.get("plain", false) and door.has("base_paint"):
+			var glow: bool = float(door.open) > 0.18
+			if glow != bool(door.get("glow_on", false)):
+				door.glow_on = glow
+				EnvDoorGlow.set_open(door.door, door.base_paint, glow, _biome)
 		# Solid from the moment the room locks, so nobody is caught in the doorway.
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
 		if door.has("mark"):

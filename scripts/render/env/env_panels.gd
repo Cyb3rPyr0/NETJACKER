@@ -30,7 +30,6 @@ const INK := 5
 const INK_WIDTH := 0.02
 ## Standard door leaves (a/b) get a heavier ink line so they read in combat rooms.
 const DOOR_INK_WIDTH := 0.034
-const DOOR_OUTLINE := preload("res://scripts/render/test_player_outline.gdshader")
 const INK_DROP := 0.005
 ## Trim is grown by this much, so it never flickers against the slab it sits on.
 const TRIM_LIFT := 0.003
@@ -323,18 +322,9 @@ static func standard_door_stem(stem: String) -> bool:
 	return stem == "door-a" or stem == "door-b"
 
 ## A door rises into the wall above it. Whatever would stick out over the top is not drawn.
-static var _door_outline: ShaderMaterial
-
 static func door_material(base: ShaderMaterial) -> ShaderMaterial:
 	var paint: ShaderMaterial = base.duplicate() as ShaderMaterial
 	paint.set_shader_parameter("ceiling", WALL_HEIGHT - 0.06)
-	if _door_outline == null:
-		_door_outline = ShaderMaterial.new()
-		_door_outline.shader = DOOR_OUTLINE
-		# Wider than characters so flat door panels read from the gameplay camera.
-		_door_outline.set_shader_parameter("width", 0.034)
-		_door_outline.set_shader_parameter("line_color", Vector3(0.008, 0.01, 0.032))
-	paint.next_pass = _door_outline
 	return paint
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.

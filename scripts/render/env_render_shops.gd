@@ -4,12 +4,14 @@ extends Node3D
 
 const EnvRoom := preload("res://scripts/render/env/env_room.gd")
 const EnvShapes := preload("res://scripts/render/env/env_shapes.gd")
+const DoorGlow := preload("res://scripts/render/env/env_door_glow.gd")
 const Factory := preload("res://scripts/render/cutscene/factory.gd")
 const PortalScript := preload("res://scripts/render/test_portal.gd")
 
 const MEDIA := "/cursor/stores/bc-7d6790d9-6d59-428c-b898-9b59c55e08ef/media"
 const CAM_OFFSET := Vector3(0.0, 14.0, 12.0)
 const CAM_FOV := 40.0
+const DOOR_LIFT := 2.12
 
 ## One fight and one shop per run floor.
 const FLOOR_FIGHTS: Array = [
@@ -40,14 +42,9 @@ const FLOOR_SHOPS: Array = [
 ]
 
 func _ready() -> void:
-	if "--standard-door-only" in OS.get_cmdline_user_args():
-		await _capture_door_close(
-			"%s/standard-door-forge-fight-close.png" % MEDIA,
-			"forge",
-			"fight",
-			71,
-			Vector3(0.55, 2.05, 3.15)
-		)
+	if "--open-door-glow" in OS.get_cmdline_user_args():
+		await _capture_open_standard_door("%s/open-door-glow-forge-fight.png" % MEDIA, "forge", "fight", 71)
+		await _capture_open_standard_door("%s/open-door-glow-vault-fight.png" % MEDIA, "vault", "vault", 74)
 		get_tree().quit()
 		return
 	for row in FLOOR_FIGHTS:
@@ -68,6 +65,31 @@ func _ready() -> void:
 ## Matches gameplay: Forge and plant keep theme fight; every other floor uses its biome id.
 func _fight_theme(biome: String) -> String:
 	return "fight" if biome == "forge" or biome == "plant" else biome
+
+## Standard leaf, lifted open, with the floor's doorway glow for proof shots.
+func _capture_open_standard_door(path: String, biome: String, theme: String, seed_value: int, offset: Vector3 = Vector3(0.55, 2.05, 3.15)) -> void:
+	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
+	var outline := EnvShapes.outline(shape, biome)
+	var spec: Dictionary = _doors(outline, theme)[0]
+	var focus := Vector3(spec.position.x, 1.2, spec.position.y)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.world_3d = World3D.new()
+	add_child(vp)
+	var world := Node3D.new()
+	vp.add_child(world)
+	_place_gameplay_cam(world, focus, offset)
+	_add_light(world)
+	var built: Dictionary = EnvRoom.build(world, outline, _doors(outline, theme), seed_value, theme, biome)
+	var leaf: Dictionary = built.doors[0]
+	leaf.door.position = leaf.closed + Vector3.UP * DOOR_LIFT
+	if leaf.get("plain", false):
+		DoorGlow.set_open(leaf.door, leaf.base_paint, true, biome)
+	await _frames(24)
+	if await _write(vp, path):
+		print("saved ", path)
+	vp.queue_free()
 
 ## Tight framing on the north doorway for threshold and frame checks.
 func _capture_door_close(path: String, biome: String, theme: String, seed_value: int, offset: Vector3 = Vector3(0.0, 5.5, 6.8)) -> void:

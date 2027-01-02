@@ -4,6 +4,7 @@ extends RefCounted
 
 const Batch := preload("res://scripts/render/env/env_batch.gd")
 const DoorMark := preload("res://scripts/render/env/env_door_mark.gd")
+const DoorGlow := preload("res://scripts/render/env/env_door_glow.gd")
 const Tiles := preload("res://scripts/render/env/env_tiles.gd")
 const DOOR_STYLES: Array[String] = ["a", "b"]
 
@@ -201,4 +202,8 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		mark.name = "EnvDoorMark%d" % index
 		parent.add_child(mark)
 		made["mark"] = mark
+	var plain: bool = kind == "" and not _factory_shell(EnvDoors.biome, EnvInterior.theme)
+	if plain and panel.material_override is ShaderMaterial:
+		made["plain"] = true
+		made["base_paint"] = panel.material_override
 	return made
