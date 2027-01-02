@@ -6,12 +6,13 @@ uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 const vec3 PINK = vec3(0.9372549, 0.0, 0.5686275);
-const float TRACES = 16.0;
-const float LINE_R = 0.0026;
-const float LINE_AA = 0.00075;
-const float PAD_R = 0.011;
-const float PAD_W = 0.0028;
-const float MAX_REACH = 0.36;
+const float TRACES = 36.0;
+const float LANES = 4.0;
+const float LINE_R = 0.00185;
+const float LINE_AA = 0.00065;
+const float PAD_R = 0.0072;
+const float PAD_W = 0.00215;
+const float MAX_REACH = 0.39;
 const float CENTER_LO = 0.34;
 const float CENTER_HI = 0.66;
 
@@ -53,53 +54,83 @@ float pad_ring(vec2 p, vec2 c) {
 	return smoothstep(r_in - LINE_AA, r_in, d) * (1.0 - smoothstep(r_out, r_out + LINE_AA, d));
 }
 
-float limit_depth(float depth) {
-	return min(depth, MAX_REACH);
+float trace_y(float idx) {
+	return 0.028 + idx * (0.944 / (TRACES - 1.0));
 }
 
-float trace_y(float idx, float side) {
-	float jitter = (hash1(idx + side * 41.0) - 0.5) * (0.35 / TRACES);
-	return clamp(0.04 + (idx + 0.5) / TRACES * 0.9 + jitter, 0.03, 0.97);
+float bundle_id(float idx) {
+	return floor(idx / LANES);
 }
 
 float trace_depth(float idx, float side) {
-	float tier = mod(idx + side * 7.0, 5.0);
-	return 0.11 + tier * 0.052 + hash(vec2(idx, side * 19.0 + 3.0)) * 0.018;
+	float b = bundle_id(idx);
+	float lane = mod(idx, LANES);
+	float uneven = hash(vec2(idx, side * 13.0 + 2.0)) * 0.055 + lane * 0.006;
+	float tier = mod(b + side * 5.0, 6.0);
+	float depth = 0.08 + tier * 0.045 + hash(vec2(b, side + 9.0)) * 0.04 + uneven;
+	return min(depth, MAX_REACH);
 }
 
 float one_trace(vec2 uv, float idx, float side) {
 	float dir = side < 0.5 ? 1.0 : -1.0;
 	float x_edge = side < 0.5 ? 0.0 : 1.0;
-	float depth = limit_depth(trace_depth(idx, side));
-	float x_end = side < 0.5 ? depth : 1.0 - depth;
-	float y = trace_y(idx, side);
+	float y = trace_y(idx);
 	vec2 start = vec2(x_edge, y);
-	float pitch = 0.9 / TRACES;
-	vec2 tip;
-	float m;
-	bool straight = mod(idx + side * 3.0, 9.0) < 1.0;
-	if (straight) {
-		tip = vec2(x_end, y);
-		m = finish(uv, start, tip);
-	} else {
-		float tier = mod(idx, 4.0);
-		float stub = 0.038 + tier * 0.013 + hash(vec2(idx, side)) * 0.01;
-		vec2 knee = vec2(x_edge + dir * stub, y);
-		float leg = pitch * (0.26 + hash1(idx + side * 9.0) * 0.12);
-		leg = min(leg, pitch * 0.38);
-		float sign = mod(idx, 2.0) < 0.5 ? 1.0 : -1.0;
-		vec2 turn = vec2(knee.x + dir * leg, clamp(knee.y + sign * leg, y - pitch * 0.36, y + pitch * 0.36));
-		bool room = side < 0.5 ? (turn.x + 0.016 < x_end) : (turn.x - 0.016 > x_end);
-		if (room) {
-			tip = vec2(x_end, turn.y);
-			m = join(uv, start, knee);
-			m = max(m, join(uv, knee, turn));
-			m = max(m, finish(uv, turn, tip));
-		} else {
-			tip = vec2(x_end, y);
-			m = finish(uv, start, tip);
-		}
+	float depth = trace_depth(idx, side);
+	float x_end = side < 0.5 ? depth : 1.0 - depth;
+	float b = bundle_id(idx);
+	float bundle_h = hash1(b + side * 17.0);
+	float sign = mod(b + side, 2.0) < 0.5 ? 1.0 : -1.0;
+	float stub = 0.01 + mod(b, 5.0) * 0.0035 + bundle_h * 0.006;
+	float leg1 = 0.0065 + hash(vec2(b, side)) * 0.0045;
+	float run1 = 0.007 + hash1(b + side * 3.0) * 0.007;
+	float leg2 = 0.006 + hash(vec2(b + 4.0, side)) * 0.004;
+	float run2 = 0.006 + hash1(b + side * 11.0) * 0.006;
+	float leg3 = 0.0055 + hash(vec2(b + 7.0, side + 1.0)) * 0.0035;
+	float run3 = 0.005 + hash1(b + side * 19.0) * 0.005;
+	vec2 p = start;
+	float m = 0.0;
+	vec2 knee = vec2(x_edge + dir * stub, y);
+	m = max(m, join(uv, p, knee));
+	p = knee;
+	knee = vec2(p.x + dir * leg1, p.y + sign * leg1);
+	m = max(m, join(uv, p, knee));
+	p = knee;
+	knee = vec2(p.x + dir * run1, p.y);
+	m = max(m, join(uv, p, knee));
+	p = knee;
+	knee = vec2(p.x + dir * leg2, p.y - sign * leg2);
+	m = max(m, join(uv, p, knee));
+	p = knee;
+	knee = vec2(p.x + dir * run2, p.y);
+	m = max(m, join(uv, p, knee));
+	p = knee;
+	if (mod(b, 2.0) > 0.5) {
+		knee = vec2(p.x + dir * leg3, p.y + sign * leg3);
+		m = max(m, join(uv, p, knee));
+		p = knee;
+		knee = vec2(p.x + dir * run3, p.y);
+		m = max(m, join(uv, p, knee));
+		p = knee;
 	}
+	vec2 tip = vec2(x_end, p.y);
+	float tail = abs(tip.x - p.x);
+	if (tail > 0.016) {
+		float leg4 = min(0.008, tail * 0.35);
+		knee = vec2(p.x + dir * leg4, p.y - sign * leg4);
+		m = max(m, join(uv, p, knee));
+		p = knee;
+		knee = vec2(p.x + dir * min(0.01, tail * 0.35), p.y);
+		m = max(m, join(uv, p, knee));
+		p = knee;
+		tip = vec2(x_end, p.y);
+	}
+	if (side < 0.5) {
+		tip.x = max(tip.x, p.x + 0.008);
+	} else {
+		tip.x = min(tip.x, p.x - 0.008);
+	}
+	m = max(m, finish(uv, p, tip));
 	m = max(m, pad_ring(uv, tip));
 	return m;
 }
