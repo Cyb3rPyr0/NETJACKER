@@ -43,8 +43,8 @@ const FLOOR_SHOPS: Array = [
 
 func _ready() -> void:
 	if "--open-door-glow" in OS.get_cmdline_user_args():
-		await _capture_open_door_framed("%s/forge-standard-door-open-rim.png" % MEDIA, "forge", "fight", 71)
-		await _capture_open_door_framed("%s/vault-standard-door-open-rim.png" % MEDIA, "vault", "vault", 74)
+		await _capture_open_door_framed("%s/forge-open-standard-door-glow.png" % MEDIA, "forge", "fight", 71)
+		await _capture_open_door_framed("%s/vault-open-standard-door-glow.png" % MEDIA, "vault", "vault", 74)
 		get_tree().quit()
 		return
 	for row in FLOOR_FIGHTS:
@@ -88,11 +88,14 @@ func _capture_open_door_framed(path: String, biome: String, theme: String, seed_
 		DoorGlow.set_rim_visible(leaf.rim, true)
 	else:
 		push_error("no rim on north door for %s" % biome)
+	var leaf_paint := leaf.door.material_override as ShaderMaterial
+	if leaf_paint != null:
+		EnvPanels.set_door_ceiling(leaf_paint, true)
 	var out: Vector3 = leaf.outward
 	var into: Vector3 = -out.normalized()
-	var focus: Vector3 = leaf.closed + into * 0.65 + Vector3(0.0, 1.15, 0.0)
-	var cam_pos: Vector3 = leaf.closed + into * 3.35 + Vector3(0.0, 5.75, 0.0)
-	_place_cam(world, cam_pos, focus, 34.0)
+	var focus: Vector3 = leaf.closed + into * 1.0 + Vector3(0.0, 1.55, 0.0)
+	var cam_pos: Vector3 = leaf.closed + into * 6.0 + Vector3(0.0, 11.0, 0.0)
+	_place_cam(world, cam_pos, focus, CAM_FOV)
 	await _frames(24)
 	if await _write(vp, path):
 		print("saved ", path)

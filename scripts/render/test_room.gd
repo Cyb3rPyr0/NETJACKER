@@ -1216,6 +1216,9 @@ func _move_doors(delta: float) -> void:
 			if glow != bool(door.get("glow_on", false)):
 				door.glow_on = glow
 				EnvDoorGlow.set_rim_visible(door.rim, glow)
+				var leaf_paint := door.door.material_override as ShaderMaterial
+				if leaf_paint != null:
+					EnvPanels.set_door_ceiling(leaf_paint, glow)
 		# Solid from the moment the room locks, so nobody is caught in the doorway.
 		door.body.collision_layer = 1 if _locked or float(door.open) < 0.85 else 0
 		if door.has("mark"):

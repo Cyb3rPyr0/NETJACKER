@@ -19,6 +19,8 @@ const WALL_HEIGHT := 2.4
 const WALL_THICK := 0.16
 const DOOR_OPENING := 1.1
 const DOOR_HEIGHT := 2.08
+## Matches test_room; used so the lifted leaf is not shader-clipped.
+const DOOR_LIFT := 2.12
 ## Drops a floor tile so its raised plates sit level with the ground.
 const FLOOR_DROP := 0.092
 const FLOOR_THICK := 0.08
@@ -324,8 +326,21 @@ static func standard_door_stem(stem: String) -> bool:
 ## A door rises into the wall above it. Whatever would stick out over the top is not drawn.
 static func door_material(base: ShaderMaterial) -> ShaderMaterial:
 	var paint: ShaderMaterial = base.duplicate() as ShaderMaterial
-	paint.set_shader_parameter("ceiling", WALL_HEIGHT - 0.06)
+	paint.set_shader_parameter("ceiling", _door_ceiling_closed())
 	return paint
+
+
+## Clip hidden when the leaf is lifted clear of the doorway.
+static func _door_ceiling_closed() -> float:
+	return WALL_HEIGHT - 0.06
+
+
+static func _door_ceiling_open() -> float:
+	return WALL_HEIGHT + DOOR_LIFT + DOOR_HEIGHT + 0.35
+
+
+static func set_door_ceiling(paint: ShaderMaterial, open: bool) -> void:
+	paint.set_shader_parameter("ceiling", _door_ceiling_open() if open else _door_ceiling_closed())
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.
 static func scatter(root: Node3D, mesh: ArrayMesh, places: Array[Transform3D], paint: Material = null) -> void:
