@@ -36,8 +36,6 @@ const REWARDS: RoomClearRewards = preload("res://data/rewards/room_clear.tres")
 const POOL: ItemPool = preload("res://data/items/floor_1_item_pool.tres")
 const STOCK: ShopStock = preload("res://data/shops/floor_1_shop.tres")
 const RobotParts := preload("res://scripts/render/robot/robot_parts.gd")
-const PART_PRICE: int = 10
-const REROLL_PRICE := 3
 ## Extra heart container from a dead boss.
 const BOSS_HEART_CHANCE := 0.5
 ## Uncommon malware pedestal after a boss. Taking it costs a heart slot.
@@ -1784,7 +1782,7 @@ func _sync_reroll() -> void:
 	if _reroll_dismissed or bool(saved.get("rerolled", false)):
 		$Hud.hide_reroll()
 		return
-	$Hud.show_reroll(REROLL_PRICE)
+	$Hud.show_reroll(STOCK.reroll_price)
 
 func _dismiss_reroll() -> void:
 	_reroll_dismissed = true
@@ -1805,8 +1803,8 @@ func _reroll_shop() -> void:
 		_flash("NOTHING TO REROLL")
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
-	if not Run.spend_scrap(REROLL_PRICE):
-		_flash("NEED %d SCRAP" % REROLL_PRICE)
+	if not Run.spend_scrap(STOCK.reroll_price):
+		_flash("NEED %d SCRAP" % STOCK.reroll_price)
 		Sfx.cue(self, "denied", -7.0, 1.0, 0.0, 0.2)
 		return
 	saved["rerolled"] = true
@@ -1982,7 +1980,7 @@ func _part_offer(skip: Resource = null) -> Resource:
 	var offer := ShopItemData.new()
 	offer.kind = ShopItemData.Kind.CYBERNETIC
 	offer.display_name = str(part.get("display_name"))
-	offer.price = PART_PRICE
+	offer.price = STOCK.part_price
 	offer.cybernetic = part
 	return offer
 
