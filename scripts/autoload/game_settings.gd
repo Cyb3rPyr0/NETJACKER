@@ -27,7 +27,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
-	_fps = Art.label("", 16, Art.GOLD, true)
+	_fps = Art.label("", 16, Art.PINK, true)
 	_fps.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_fps.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

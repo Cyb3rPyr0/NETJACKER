@@ -384,8 +384,8 @@ func _draw_front() -> void:
 		var edge := w - 330.0
 		_front.draw_rect(Rect2(edge, 0, 330, h), Color(dark, 0.8))
 		Art.fade(_front, Vector2(edge, 0), Vector2(-140, h), Color(dark, 0.8))
-	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(look.accent, 0.75), 3.0)
-	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, look.accent)
+	Art.brackets(_front, Rect2(Vector2.ZERO, size).grow(-22), 34, Color(Art.PINK, 0.75), 3.0)
+	Art.slashes(_front, Vector2(w - 150, 40), 16, 6, Art.PINK)
 	Art.slashes(_front, Vector2(48, h - 56), 16, 6, look.bolt)
 	Art.fade(_front, Vector2(150, h - 49), Vector2(260, 2), Color(look.accent, 0.6))
 	if dim:
