@@ -66,11 +66,20 @@ func _stage() -> void:
 		_foe.global_position = player.global_position + Vector3(2.6, 0, 0)
 		_foe.set_physics_process(false)
 		_foe.set("health", 40.0)
+	if _clip == "stop" and _foe is CollisionObject3D:
+		# The walk has to keep going, or a blocked step hides the hit-stop.
+		(_foe as CollisionObject3D).collision_layer = 0
+		(_foe as CollisionObject3D).collision_mask = 0
 	if _clip == "melee":
 		player.get_node("Weapon").call("set_weapon", KATANA)
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
-		settings.get("graphics").values.zoom = 160 if _clip == "debris" or _clip == "check" else 130
+		var zoom := 130
+		if _clip == "debris" or _clip == "check":
+			zoom = 160
+		elif _clip == "sparks":
+			zoom = 180
+		settings.get("graphics").values.zoom = zoom
 		settings.get("graphics").values.debris = true
 		settings.call("graphics_changed")
 	# Demo clips must not depend on the saved screen-shake option.
@@ -102,9 +111,11 @@ func _process(delta: float) -> void:
 			Input.action_press("move_right")
 			if _phase == 0 and _t > 0.45:
 				_phase = 1
+				print("HIT_FEEL_ACTION stop t=", _t, " x=", player.global_position.x)
 				_hit_foe(player, 1.0, false)
 			if _phase == 1 and _t > 0.95:
 				_phase = 2
+				print("HIT_FEEL_ACTION stop-heavy t=", _t, " x=", player.global_position.x)
 				_hit_foe(player, 2.5, false)
 		"shake", "shake-off":
 			if _phase == 0 and _t > 0.3:
@@ -163,7 +174,7 @@ func _clear_foes(keep: Node) -> void:
 
 func _hit_foe(player: Node3D, damage: float, melee: bool) -> void:
 	var dir := Vector3.RIGHT
-	if _clip == "sparks":
+	if _clip == "sparks" or _clip == "stop":
 		ShotFx.strike(_room, _foe.global_position + Vector3(0, 0.8, 0), dir, _foe, ShotFx.PLAYER, 1.2)
 	if is_instance_valid(_foe) and _foe.has_method("take_damage"):
 		_foe.call("take_damage", damage, Vector2(dir.x, dir.z), 40.0)
