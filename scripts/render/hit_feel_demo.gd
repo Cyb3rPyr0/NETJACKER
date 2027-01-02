@@ -66,9 +66,10 @@ func _stage() -> void:
 	if settings != null:
 		settings.get("graphics").values.zoom = 160 if _clip == "debris" else 130
 		settings.call("graphics_changed")
-	if _clip == "shake-off" and settings != null:
-		settings.get("graphics").values.shake = false
-		settings.call("graphics_changed")
+	# Demo clips must not depend on the saved screen-shake option.
+	if settings != null:
+		settings.get("graphics").values.shake = _clip != "shake-off"
+		settings.call("apply_graphics")
 
 func _process(delta: float) -> void:
 	_t += delta
