@@ -127,6 +127,9 @@ func _process(delta: float) -> void:
 		fill = fill * fill * (3.0 - 2.0 * fill)
 	_mat.set_shader_parameter("fill", fill)
 	_mat.set_shader_parameter("pulse", 0.5 + 0.5 * sin(_time * 2.2))
+	if fill > 0.02:
+		for made in _signs:
+			made.visible = true
 	_step_bits(delta)
 	if fill >= 1.0 and not ready_to_leave:
 		_finish()
