@@ -175,10 +175,24 @@ float pcb_traces(vec2 uv) {
 	return acc * impact;
 }
 
+float edge_glow(vec2 uv) {
+	if (uv.x > CENTER_LO && uv.x < CENTER_HI) {
+		return 0.0;
+	}
+	float left_end = CENTER_LO - 0.045;
+	float right_end = 1.0 - CENTER_HI + 0.045;
+	float from_left = smoothstep(left_end, 0.0, uv.x);
+	float from_right = smoothstep(right_end, 0.0, 1.0 - uv.x);
+	return max(from_left, from_right) * 0.42;
+}
+
 void fragment() {
 	vec2 uv = UV;
 	vec3 col = PINK;
 	float alpha = pcb_traces(uv);
+	if (kill < 0.5) {
+		alpha = max(alpha, edge_glow(uv) * impact);
+	}
 	if (kill > 0.5) {
 		vec3 src = texture(screen, SCREEN_UV).rgb;
 		vec3 punched = mix(src, vec3(1.0), 0.50);
