@@ -92,7 +92,11 @@ func _struck(_target: Node, _shooter: Node, dir: Vector3, damage: float, _melee:
 
 func _player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node) -> void:
 	var frames := _frames(float(amount) * 1.5, false)
-	_hold(player, frames)
+	# Pause the player without disabling physics, so hurt knockback can still slide.
+	if player.has_method("hurt_pause"):
+		player.call("hurt_pause", float(frames) / 60.0)
+	else:
+		_hold(player, frames)
 	_hold(shooter, frames)
 	var way := Vector3(dir.x, 0.0, dir.y)
 	if way.length() < 0.05:
