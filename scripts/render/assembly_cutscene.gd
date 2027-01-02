@@ -324,6 +324,17 @@ func _sparks(at: Vector3, n: int, speed := 4.0, dir := Vector3.ZERO, c := SPARK)
 		var v := (Vector3(randf_range(-1, 1), randf_range(-0.2, 1.2), randf_range(-1, 1)) + dir * 1.5).normalized()
 		p.emit(Bits.SPARK, _w(at), v * speed * randf_range(0.4, 1.3), randf_range(0.3, 0.8), randf_range(0.018, 0.035), c if randf() < 0.7 else Color(1, 0.95, 0.8), 9.0, 1.2)
 
+## Sparks leave the missing-arm socket sideways, close to level.
+func _socket_sparks(at: Vector3, out: Vector3) -> void:
+	var way := Vector3(out.x, 0.0, out.z)
+	if way.length_squared() < 0.0001:
+		way = Vector3.RIGHT
+	way = way.normalized()
+	var p = Bits.pool(_fx)
+	for i in Bits.count(26):
+		var v := (way + Vector3(randf_range(-0.18, 0.18), randf_range(-0.05, 0.05), randf_range(-0.18, 0.18))).normalized()
+		p.emit(Bits.SPARK, _w(at), v * 3.8 * randf_range(0.5, 1.15), randf_range(0.28, 0.5), randf_range(0.018, 0.035), SPARK if randf() < 0.7 else Color(1, 0.95, 0.8), 1.6, 1.2)
+
 ## A soft cloud of steam.
 func _steam(at: Vector3, v: Vector3, size := 0.6, n := 4) -> void:
 	for i in Bits.count(n):
@@ -563,11 +574,13 @@ func _script_cues() -> void:
 			var d := Fx.way(i * TAU / 8.0)
 			_steam(Vector3(_x, 0.5, 0) + d, d * 6.0 + Vector3.UP * 0.5, 1.0, 1))
 	_say(T_WAKE + 0.7, "slam-light", -10.0, 0.8)
-	# One burst at the reject's missing arm, once the camera has pulled back to that corner.
+	# One burst sideways out of the reject's missing-arm socket, once that corner is on camera.
 	_cue(3.88, func():
 		var at: Vector3 = _works.get("_reject_spark")
+		var out: Vector3 = _works.get("_reject_out")
 		if at != Vector3.ZERO:
-			_sparks(at, 26, 3.6, Vector3(0.15, 0.7, 0.25))
+			_socket_sparks(at, out)
+			_snd("zap", -8.0, 1.05)
 			_knock(0.03))
 	_cue(T_GUN, func():
 		_snd("catch", -7.0)
@@ -622,8 +635,20 @@ func _frame(delta: float) -> void:
 	_move_tools(delta)
 	_move_eyes()
 	_move_camera()
+	_reject_lamps()
 	_light_up()
 	_draw_ui()
+
+## The reject's lamps come on with the spark, flicker, and go out after about a second.
+func _reject_lamps() -> void:
+	if _works == null or not _works.has_method("reject_lamps"):
+		return
+	var age := t - 3.88
+	var on := 0.0
+	if age >= 0.0 and age < 1.0:
+		var dip := (age > 0.16 and age < 0.24) or (age > 0.42 and age < 0.50)
+		on = 0.0 if dip else 1.0
+	_works.call("reject_lamps", on)
 
 func _move_line() -> void:
 	var x := DROP_X
@@ -700,6 +725,8 @@ func _move_body(delta: float) -> void:
 	else:
 		_me.blend(P.crouch, P.reach, _s(T_WAKE + 1.05, T_GUN - 0.1))
 		_catch_hand()
+	# Crouch and limp drop the soles through the belt. Stand him back on the deck.
+	_plant_on_deck()
 	# The pistol comes in handle-first. The hand is already turned to the grip.
 	var g := _k(T_GUN - 0.45, T_GUN)
 	_gun.visible = g > 0.0 and t < T_CATCH
@@ -714,18 +741,60 @@ func _move_body(delta: float) -> void:
 		if t >= T_GUN:
 			_gun.global_transform = held
 
-## Opens the hand, turns it onto the grip, then closes the fingers around the handle.
+## Opens the hand, turns it onto the grip, then closes as the gun arrives.
 func _catch_hand() -> void:
 	var shut := 0.92
 	if t >= T_GUN - 0.55:
 		shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, T_GUN - 0.28))
-	_pistol_fingers(0.0 if t < T_GUN else _s(T_GUN, T_CATCH))
-	if t < T_GUN:
+	# Start closing on the open-hand reach, and finish when the gun stops.
+	var curl := 0.0
+	if t >= T_GUN - 0.22:
+		curl = _s(T_GUN - 0.22, T_GUN)
+	_pistol_fingers(curl)
+	if curl <= 0.0:
 		_me.fist("R", shut)
 	var turn := _s(T_GUN - 0.5, T_GUN - 0.12)
 	if t >= T_GUN - 0.12:
 		turn = 1.0
 	_face_grip(turn)
+
+## Raises the body so the lowest sole stays on the belt.
+func _plant_on_deck() -> void:
+	var sk: Skeleton3D = _body.get("_skeleton")
+	sk.force_update_all_bone_transforms()
+	var low := minf(_sole_y("feet.L"), _sole_y("feet.R"))
+	if low < DECK:
+		_body.position.y += DECK - low
+
+## Lowest skinned point of one of J4ck's feet, in world height.
+func _sole_y(id: String) -> float:
+	var sk: Skeleton3D = _body.get("_skeleton")
+	var rig = _body.get("rig")
+	var mesh: MeshInstance3D = rig._mounts[id].meshes[0]
+	var skin: Skin = mesh.skin
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var stride := 4 if bones.size() < verts.size() * 8 else 8
+	var low := 999.0
+	for i in verts.size():
+		var posed := Vector3.ZERO
+		var total := 0.0
+		for k in stride:
+			var w: float = weights[i * stride + k]
+			if w <= 0.0:
+				continue
+			var bind := bones[i * stride + k]
+			var bone := skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = sk.find_bone(skin.get_bind_name(bind))
+			posed += ((sk.get_bone_global_pose(bone) * skin.get_bind_pose(bind)) * verts[i]) * w
+			total += w
+		if total > 0.0:
+			posed /= total
+		low = minf(low, (sk.global_transform * posed).y)
+	return low
 
 ## Finger curl of the live pistol hold: the handle sits in the fist, the index stays on the trigger.
 func _pistol_fingers(k: float) -> void:

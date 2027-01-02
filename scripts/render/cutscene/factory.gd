@@ -45,8 +45,12 @@ var _ram: Node3D
 var _time := 0.0
 var _lit := 1.0
 var _due := 0.0
-## Missing left shoulder of the reject beside the waking head.
+## Missing left shoulder of the reject beside the waking head, and the way out of that socket.
 var _reject_spark := Vector3.ZERO
+var _reject_out := Vector3.ZERO
+var _reject_paint: ShaderMaterial
+var _reject_body: SurfaceTool
+var _reject_ink: SurfaceTool
 
 # While building.
 ## Pieces are baked in blocks, so the ones off screen are not drawn.
@@ -140,9 +144,11 @@ func _make() -> void:
 	if _built.is_empty():
 		_plan()
 	_reject_spark = _built.get("reject_spark", Vector3.ZERO)
+	_reject_out = _built.get("reject_out", Vector3.ZERO)
 	_show(_built.ground)
 	for m: Mesh in _built.meshes:
 		_show(m)
+	_show_reject()
 	add_child(Batch._caster(_built.shade))
 	Kit.switch(1.0)
 	Pose.still_paint().set_shader_parameter("dusk", 1.0)
@@ -211,6 +217,9 @@ func park() -> void:
 func dim(dusk: float, gain: float, lit: float) -> void:
 	Pose.still_paint().set_shader_parameter("dusk", dusk)
 	Pose.still_paint().set_shader_parameter("gain", gain)
+	if _reject_paint != null:
+		_reject_paint.set_shader_parameter("dusk", dusk)
+		_reject_paint.set_shader_parameter("gain", gain)
 	Kit.switch(lit)
 	if is_equal_approx(lit, _lit):
 		return
@@ -311,18 +320,28 @@ func _wreck(missing: Array, pose: String, x: float, z: float, yaw := 0.0, y := 0
 	r.position = Vector3(x, y, z)
 	r.rotation.y = yaw
 	# The reject by the waking head had its left foot through the floor.
-	if pose == "sit" and missing == ["arms.L"] and is_equal_approx(x, REST.x - 2.1) and is_equal_approx(z, REST.z - 0.7):
-		_plant_reject(r, yaw)
+	var reject := pose == "sit" and missing == ["arms.L"] and is_equal_approx(x, REST.x - 2.1) and is_equal_approx(z, REST.z - 0.7)
+	if reject:
+		_plant_reject(r)
 	_solids.append({"at": Vector3(x, 0.0, z), "radius": 1.15})
+	# This one stays on its own paint, so its lamps can flicker without lighting every wreck.
+	if reject:
+		_reject_body = _tool()
+		_reject_ink = _tool()
+		Pose.freeze(r, _reject_body, _reject_ink)
+		return
 	var st := _block("f", x, z)
 	Pose.freeze(r, st[0], st[1])
 
-## Raise the sunk left foot, then lift the frame so both soles sit on the floor.
-func _plant_reject(r: Node3D, yaw: float) -> void:
+## Square both feet, then lift the frame so both soles sit on the floor.
+func _plant_reject(r: Node3D) -> void:
 	var me = r.get_meta("rig")
-	me.leg("L", Vector3(0.25, 0.55, 1.0), Vector3(0.1, -0.35, 0.9))
-	me.flat_foot("L", yaw)
-	me.flat_foot("R", yaw)
+	# Same seated bend on both sides, shins forward, so the feet can sit square.
+	me.leg("L", Vector3(0.18, 0.22, 1.0), Vector3(0.08, -0.2, 1.0))
+	me.leg("R", Vector3(0.18, 0.22, 1.0), Vector3(0.08, -0.2, 1.0))
+	# Yaw is already on the root. A second yaw twists the soles off the rest heading.
+	me.flat_foot("L")
+	me.flat_foot("R")
 	me.sk.force_update_all_bone_transforms()
 	var left := _sole(me, "feet.L")
 	var right := _sole(me, "feet.R")
@@ -331,8 +350,36 @@ func _plant_reject(r: Node3D, yaw: float) -> void:
 	if lift > 0.0:
 		r.position.y += lift
 		me.sk.force_update_all_bone_transforms()
-	var shoulder: Vector3 = r.transform * (r.get_child(0) as Node3D).transform * me.sk.get_bone_global_pose(me.sk.find_bone("upper.L")).origin
+	var place: Transform3D = r.transform * (r.get_child(0) as Node3D).transform
+	var shoulder: Vector3 = place * me.sk.get_bone_global_pose(me.sk.find_bone("upper.L")).origin
+	var chest: Vector3 = place * me.sk.get_bone_global_pose(me.sk.find_bone("chest")).origin
+	var out := shoulder - chest
+	out.y = 0.0
+	if out.length_squared() < 0.0001:
+		out = Vector3(-1, 0, 0)
 	_reject_spark = shoulder
+	_reject_out = out.normalized()
+
+## The reject that sparks, drawn apart from the other still frames.
+func _show_reject() -> void:
+	var mesh: Mesh = _built.get("reject_mesh")
+	if mesh == null:
+		return
+	_reject_paint = Pose.still_paint().duplicate() as ShaderMaterial
+	_reject_paint.set_shader_parameter("lamp_on", 0.0)
+	_reject_paint.set_shader_parameter("dusk", 1.0)
+	_reject_paint.set_shader_parameter("gain", 1.0)
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.layers = 2
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.set_surface_override_material(0, _reject_paint)
+	add_child(m)
+
+## Lamps on this reject only. Other dead frames stay dark.
+func reject_lamps(k: float) -> void:
+	if _reject_paint != null:
+		_reject_paint.set_shader_parameter("lamp_on", k)
 
 ## Lowest skinned point of one foot, in the factory's space.
 func _sole(me: Object, id: String) -> float:
@@ -408,7 +455,12 @@ func _plan() -> void:
 			solid.surface_set_material(1, Kit._ink())
 		meshes.append(solid)
 	_blocks.clear()
-	_built = {"ground": _ground(), "meshes": meshes, "shade": Batch._shade_mesh(_shade), "lamps": _lamps, "words": _words, "solids": _solids, "reject_spark": _reject_spark}
+	var reject_mesh: Mesh = null
+	if _reject_body != null:
+		reject_mesh = Pose.still_mesh(_reject_body, _reject_ink)
+		_reject_body = null
+		_reject_ink = null
+	_built = {"ground": _ground(), "meshes": meshes, "shade": Batch._shade_mesh(_shade), "lamps": _lamps, "words": _words, "solids": _solids, "reject_spark": _reject_spark, "reject_out": _reject_out, "reject_mesh": reject_mesh}
 	_shade = PackedVector3Array()
 
 func _walls() -> void:
