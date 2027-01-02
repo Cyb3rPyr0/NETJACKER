@@ -743,13 +743,15 @@ func _move_body(delta: float) -> void:
 
 ## Opens the hand, turns it onto the grip, then closes as the gun arrives.
 func _catch_hand() -> void:
+	# The raised hand is out and open at 25.67. Start closing on that pose, and finish when the gun stops.
+	var close_from := 25.65
 	var shut := 0.92
 	if t >= T_GUN - 0.55:
-		shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, T_GUN - 0.28))
-	# Start closing on the open-hand reach, and finish when the gun stops.
+		shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, close_from))
 	var curl := 0.0
-	if t >= T_GUN - 0.22:
-		curl = _s(T_GUN - 0.22, T_GUN)
+	if t >= close_from:
+		# Fingers bend on the raised-hand frame, then keep closing until the gun stops.
+		curl = lerpf(0.52, 1.0, _k(close_from, T_GUN))
 	_pistol_fingers(curl)
 	if curl <= 0.0:
 		_me.fist("R", shut)
@@ -1200,14 +1202,14 @@ func _move_camera() -> void:
 		var k := _s(0.0, 3.8)
 		eye = _orbit(REST, 0.25 - k * 0.2, 0.08, lerpf(2.3, 1.4, k))
 		at = REST
-	elif t < 4.7:
-		# Over the shoulder, following the gaze left.
+	elif t < 5.40:
+		# Hold the reject in view until its lamps go out.
 		var k := _k(3.8, 4.7)
 		eye = REST + Vector3(0.4 - k * 0.15, 0.3, 1.5)
 		at = REST + Vector3(-0.9, -0.05, -0.4)
 		fov = 45.0
 	elif t < 5.5:
-		var k := _k(4.7, 5.5)
+		var k := _k(5.40, 5.5)
 		eye = REST + Vector3(-0.5 + k * 0.15, 0.6, 1.6)
 		at = REST + Vector3(0.9, -0.25, -0.7)
 		fov = 45.0
