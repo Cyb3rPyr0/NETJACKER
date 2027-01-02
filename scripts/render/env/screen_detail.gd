@@ -183,10 +183,32 @@ func _process(delta: float) -> void:
 func _build(screens: Array, stem: String) -> void:
 	_paint()
 	var fill := stem in FILL
+	var live := _live_index(screens, stem)
 	for i in screens.size():
-		_one(screens[i], stem, i, fill)
+		_one(screens[i], stem, i, fill, i == live)
+	set_process(not _bits.is_empty())
 
-func _one(screen: Dictionary, stem: String, index: int, fill: bool) -> void:
+## Grouped screens keep one moving display. A lone screen moves only sometimes.
+func _live_index(screens: Array, stem: String) -> int:
+	if screens.is_empty():
+		return -1
+	if screens.size() == 1:
+		return 0 if _solo_moves(stem, screens[0]) else -1
+	var best := 0
+	var best_area := 0.0
+	for i in screens.size():
+		var area := float(screens[i].w) * float(screens[i].h)
+		if area > best_area:
+			best_area = area
+			best = i
+	return best
+
+func _solo_moves(stem: String, screen: Dictionary) -> bool:
+	var c: Vector3 = screen.c
+	var key := "%s|%d|%d|%d" % [stem, int(round(c.x * 20.0)), int(round(c.y * 20.0)), int(round(c.z * 20.0))]
+	return absi(key.hash()) % 3 == 0
+
+func _one(screen: Dictionary, stem: String, index: int, fill: bool, live: bool) -> void:
 	var n: Vector3 = (screen.n as Vector3).normalized()
 	var w: float = screen.w
 	var h: float = screen.h
@@ -226,6 +248,8 @@ func _one(screen: Dictionary, stem: String, index: int, fill: bool) -> void:
 			bars.append(bar)
 	var scan := _quad(centre + n * (lift + 0.008), basis, Vector2(w * 0.9, maxf(0.012, h * 0.045)), _scan)
 	var tick := _quad(centre + n * (lift + 0.007) + up * (-h * 0.32), basis, Vector2(w * 0.22, maxf(0.01, h * 0.04)), _cyan)
+	if not live:
+		return
 	var phase := float(index) * 0.37 + float(stem.hash() % 17) * 0.05
 	_bits.append({
 		"scan": scan,
