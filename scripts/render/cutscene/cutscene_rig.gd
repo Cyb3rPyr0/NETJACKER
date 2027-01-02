@@ -171,6 +171,15 @@ func fist(side: String, k: float) -> void:
 	_curl("tha." + side, Vector3.RIGHT, 35.0 * k)
 	_curl("thb." + side, Vector3.BACK, -o * 25.0 * k)
 
+## Folds the fingers far enough that the raised hand reads as a shut grip.
+func grip(side: String, k: float) -> void:
+	var o := 1.0 if side == "L" else -1.0
+	for i in 4:
+		_curl("f%da.%s" % [i, side], Vector3.BACK, -o * 95.0 * k)
+		_curl("f%db.%s" % [i, side], Vector3.BACK, -o * 115.0 * k)
+	_curl("tha." + side, Vector3.RIGHT, 50.0 * k)
+	_curl("thb." + side, Vector3.BACK, -o * 40.0 * k)
+
 func _curl(n: String, axis: Vector3, deg: float) -> void:
 	var b := bone(n)
 	var parent := sk.get_bone_global_rest(sk.get_bone_parent(b)).basis

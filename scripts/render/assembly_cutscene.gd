@@ -741,18 +741,18 @@ func _move_body(delta: float) -> void:
 		if t >= T_GUN:
 			_gun.global_transform = held
 
-## Opens the hand, turns it onto the grip, then closes as the gun arrives.
+## Opens the hand, turns it onto the grip, then closes before the gun arrives.
 func _catch_hand() -> void:
-	# The raised hand is out and open at 25.67. Start closing on that pose, and finish shut when the gun stops.
+	# The raised hand is out and open at 25.67. Curl into a grip before the gun arrives, and hold it shut.
 	var close_from := 25.67
+	var close_to := 25.78
 	if t < close_from:
 		var shut := 0.92
 		if t >= T_GUN - 0.55:
 			shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, close_from))
 		_me.fist("R", shut)
 	else:
-		# Fold the fist closed while the gun is still coming in, and finish shut when it stops.
-		_me.fist("R", _out(_k(close_from, T_GUN)))
+		_me.grip("R", _out(_k(close_from, close_to)))
 	var turn := _s(T_GUN - 0.5, T_GUN - 0.12)
 	if t >= T_GUN - 0.12:
 		turn = 1.0
