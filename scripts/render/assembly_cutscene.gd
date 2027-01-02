@@ -42,8 +42,10 @@ const T_FLEX := T_BUILD + STEP * 3.0
 const T_CHARGE := T_FLEX + 1.2
 const T_WAKE := T_CHARGE + 2.6
 const T_GUN := T_WAKE + 1.5
-## The hand opens for the throw, then closes on the grip.
+## The hand turns to the grip, then the fingers close around the handle.
 const T_CATCH := T_GUN + 0.34
+## Pistol in the right hand, matching the live hold. Grip at the origin, barrel along -Z.
+const HOLD_GUN := Transform3D(Basis(Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 0.0)), Vector3(-0.055385, 0.065769, -0.048462))
 const T_TITLE := T_WAKE + 2.1
 const T_OUT := T_WAKE + 5.0
 const T_HOP := T_OUT + 0.7
@@ -561,6 +563,12 @@ func _script_cues() -> void:
 			var d := Fx.way(i * TAU / 8.0)
 			_steam(Vector3(_x, 0.5, 0) + d, d * 6.0 + Vector3.UP * 0.5, 1.0, 1))
 	_say(T_WAKE + 0.7, "slam-light", -10.0, 0.8)
+	# One burst at the reject's missing arm, once the camera has pulled back to that corner.
+	_cue(3.88, func():
+		var at: Vector3 = _works.get("_reject_spark")
+		if at != Vector3.ZERO:
+			_sparks(at, 26, 3.6, Vector3(0.15, 0.7, 0.25))
+			_knock(0.03))
 	_cue(T_GUN, func():
 		_snd("catch", -7.0)
 		_knock(0.04))
@@ -692,91 +700,71 @@ func _move_body(delta: float) -> void:
 	else:
 		_me.blend(P.crouch, P.reach, _s(T_WAKE + 1.05, T_GUN - 0.1))
 		_catch_hand()
-	# The pistol, thrown in from the side into the open palm.
+	# The pistol comes in handle-first. The hand is already turned to the grip.
 	var g := _k(T_GUN - 0.45, T_GUN)
 	_gun.visible = g > 0.0 and t < T_CATCH
 	if _gun.visible:
-		var palm := _palm()
-		_gun.position = (palm + Vector3(-3.5, 1.2, 0.5)).lerp(palm, g) + Vector3.UP * sin(g * PI) * 0.55
-		_gun.rotation = Vector3(g * TAU * 2.0, PI / 2.0, 0.0)
+		var held := _held_gun()
+		var from := held.origin + Vector3(-3.5, 1.15, 0.45)
+		_gun.global_transform = Transform3D(Basis.from_euler(Vector3(g * TAU * 2.0, PI / 2.0, 0.0)), from.lerp(held.origin, g) + Vector3.UP * sin(g * PI) * 0.45)
 		_gun.scale = Vector3.ONE * SIZE
-		var settle := _s(T_GUN - 0.16, T_GUN)
+		var settle := _s(T_GUN - 0.18, T_GUN)
 		if settle > 0.0:
-			_gun.global_transform = _gun.global_transform.interpolate_with(_grip_in_palm(), settle)
+			_gun.global_transform = _gun.global_transform.interpolate_with(held, settle)
+		if t >= T_GUN:
+			_gun.global_transform = held
 
-## Closes the reaching hand, opens it for the throw, then shuts on the grip.
+## Opens the hand, turns it onto the grip, then closes the fingers around the handle.
 func _catch_hand() -> void:
 	var shut := 0.92
 	if t >= T_GUN - 0.55:
-		shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, T_GUN - 0.22))
-	if t >= T_GUN + 0.06:
-		shut = _s(T_GUN + 0.06, T_CATCH)
-	_me.fist("R", shut)
-	# Turn the open palm up so the pistol lands in the hand.
-	var open := _s(T_GUN - 0.55, T_GUN - 0.2)
-	if t >= T_GUN:
-		open = 1.0
-	_face_catch_palm(open)
+		shut = lerpf(0.92, 0.0, _s(T_GUN - 0.55, T_GUN - 0.28))
+	_pistol_fingers(0.0 if t < T_GUN else _s(T_GUN, T_CATCH))
+	if t < T_GUN:
+		_me.fist("R", shut)
+	var turn := _s(T_GUN - 0.5, T_GUN - 0.12)
+	if t >= T_GUN - 0.12:
+		turn = 1.0
+	_face_grip(turn)
 
-## Palm, finger and thumb directions of the right hand, in skeleton space.
-func _hand_axes() -> Dictionary:
-	var wrist := _me.where("hand.R")
-	var knuckles := Vector3.ZERO
+## Finger curl of the live pistol hold: the handle sits in the fist, the index stays on the trigger.
+func _pistol_fingers(k: float) -> void:
+	if k <= 0.0:
+		return
+	var o := -1.0
 	for i in 4:
-		knuckles += _me.where("f%da.R" % i)
-	knuckles /= 4.0
-	var fingers := (knuckles - wrist).normalized()
-	var across := (_me.where("f3a.R") - _me.where("f0a.R")).normalized()
-	var palm := fingers.cross(across).normalized()
-	if (_me.where("tha.R") - wrist).dot(palm) < 0.0:
-		palm = -palm
-	return {"wrist": wrist, "knuckles": knuckles, "fingers": fingers, "palm": palm}
+		var first := 8.0 if i == 0 else 30.0
+		var second := 6.0 if i == 0 else 62.0
+		_me._curl("f%da.R" % i, Vector3.BACK, -o * first * k)
+		_me._curl("f%db.R" % i, Vector3.BACK, -o * second * k)
+	_me._curl("tha.R", Vector3.RIGHT, 40.0 * k)
+	_me._curl("thb.R", Vector3.BACK, -o * 20.0 * k)
 
-func _face_catch_palm(weight: float) -> void:
+## Turns the right hand so the pistol grip sits where the live hold puts it.
+func _face_grip(weight: float) -> void:
 	if weight <= 0.0:
 		return
-	var axes := _hand_axes()
-	var fingers: Vector3 = axes.fingers
-	var palm: Vector3 = axes.palm
-	var inv := _me.sk.global_transform.basis.inverse()
-	var want_palm := (inv * Vector3(0.05, 1.0, 0.28)).normalized()
-	var want_fingers := (inv * Vector3(-0.7, 0.12, 0.48)).normalized()
-	want_fingers = (want_fingers - want_palm * want_fingers.dot(want_palm)).normalized()
-	var from := _hand_basis(fingers, palm)
-	var to := _hand_basis(want_fingers, want_palm)
-	var turn := (to * from.inverse()).orthonormalized()
-	var spun := Basis(Quaternion.IDENTITY.slerp(turn.get_rotation_quaternion(), weight))
 	var bone := _me.bone("hand.R")
 	var posed := _me.sk.get_bone_global_pose(bone)
-	_me._set_basis(bone, spun * posed.basis)
+	var want := (_grip_gun_basis() * HOLD_GUN.basis.inverse()).orthonormalized()
+	var spun := posed.basis.orthonormalized().slerp(want, weight)
+	_me._set_basis(bone, spun)
 
-func _hand_basis(fingers: Vector3, palm: Vector3) -> Basis:
-	var y := palm.normalized()
-	var z := (fingers - y * fingers.dot(y)).normalized()
-	var x := y.cross(z).normalized()
-	return Basis(x, y, z)
+## Barrel toward the throw, top of the pistol up, in skeleton space.
+func _grip_gun_basis() -> Basis:
+	var barrel := Vector3(-0.9, 0.06, 0.32).normalized()
+	var z := -barrel
+	var x := Vector3.UP.cross(z).normalized()
+	var y := z.cross(x).normalized()
+	var world := Basis(x, y, z)
+	return (_me.sk.global_transform.basis.inverse() * world).orthonormalized()
 
-func _palm() -> Vector3:
-	var axes := _hand_axes()
-	var wrist: Vector3 = axes.wrist
-	var knuckles: Vector3 = axes.knuckles
-	var palm: Vector3 = axes.palm
-	var cup := wrist.lerp(knuckles, 0.42) + palm * 0.02
-	return _me.sk.global_transform * cup - _home
-
-## Pistol grip sitting in the open palm, barrel along the fingers.
-func _grip_in_palm() -> Transform3D:
-	var axes := _hand_axes()
-	var sk := _me.sk.global_transform
-	var fingers: Vector3 = (sk.basis * (axes.fingers as Vector3)).normalized()
-	var palm: Vector3 = (sk.basis * (axes.palm as Vector3)).normalized()
-	var y := palm
-	var z := -fingers
-	z = (z - y * z.dot(y)).normalized()
-	var x := y.cross(z).normalized()
-	z = x.cross(y).normalized()
-	var at := sk * ((axes.wrist as Vector3).lerp(axes.knuckles as Vector3, 0.42) + (axes.palm as Vector3) * 0.02)
-	return Transform3D(Basis(x, y, z), at)
+## The thrown pistol seated in the right hand, same offset as the live hold.
+func _held_gun() -> Transform3D:
+	var hand := _me.sk.get_bone_global_pose(_me.bone("hand.R"))
+	var held := _me.sk.global_transform * hand * HOLD_GUN
+	held.basis = held.basis.orthonormalized()
+	return held
 
 func _claw_at() -> Vector3:
 	var hold := REST + Vector3(0, GRIP, 0)

@@ -45,6 +45,8 @@ var _ram: Node3D
 var _time := 0.0
 var _lit := 1.0
 var _due := 0.0
+## Missing left shoulder of the reject beside the waking head.
+var _reject_spark := Vector3.ZERO
 
 # While building.
 ## Pieces are baked in blocks, so the ones off screen are not drawn.
@@ -137,6 +139,7 @@ static func build(room: Node3D, exit: bool = false) -> Dictionary:
 func _make() -> void:
 	if _built.is_empty():
 		_plan()
+	_reject_spark = _built.get("reject_spark", Vector3.ZERO)
 	_show(_built.ground)
 	for m: Mesh in _built.meshes:
 		_show(m)
@@ -307,9 +310,58 @@ func _wreck(missing: Array, pose: String, x: float, z: float, yaw := 0.0, y := 0
 	var r := Pose.wreck(self, missing, pose, seed)
 	r.position = Vector3(x, y, z)
 	r.rotation.y = yaw
+	# The reject by the waking head had its left foot through the floor.
+	if pose == "sit" and missing == ["arms.L"] and is_equal_approx(x, REST.x - 2.1) and is_equal_approx(z, REST.z - 0.7):
+		_plant_reject(r, yaw)
 	_solids.append({"at": Vector3(x, 0.0, z), "radius": 1.15})
 	var st := _block("f", x, z)
 	Pose.freeze(r, st[0], st[1])
+
+## Raise the sunk left foot, then lift the frame so both soles sit on the floor.
+func _plant_reject(r: Node3D, yaw: float) -> void:
+	var me = r.get_meta("rig")
+	me.leg("L", Vector3(0.25, 0.55, 1.0), Vector3(0.1, -0.35, 0.9))
+	me.flat_foot("L", yaw)
+	me.flat_foot("R", yaw)
+	me.sk.force_update_all_bone_transforms()
+	var left := _sole(me, "feet.L")
+	var right := _sole(me, "feet.R")
+	var floor_y := 0.016
+	var lift := floor_y - minf(left, right)
+	if lift > 0.0:
+		r.position.y += lift
+		me.sk.force_update_all_bone_transforms()
+	var shoulder: Vector3 = r.transform * (r.get_child(0) as Node3D).transform * me.sk.get_bone_global_pose(me.sk.find_bone("upper.L")).origin
+	_reject_spark = shoulder
+
+## Lowest skinned point of one foot, in the factory's space.
+func _sole(me: Object, id: String) -> float:
+	var mesh := me.mounts[id].meshes[0] as MeshInstance3D
+	var sk: Skeleton3D = me.sk
+	var skin: Skin = mesh.skin
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var stride := 4 if bones.size() < verts.size() * 8 else 8
+	var low := 999.0
+	for i in verts.size():
+		var posed := Vector3.ZERO
+		var total := 0.0
+		for k in stride:
+			var w: float = weights[i * stride + k]
+			if w <= 0.0:
+				continue
+			var bind := bones[i * stride + k]
+			var bone := skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = sk.find_bone(skin.get_bind_name(bind))
+			posed += ((sk.get_bone_global_pose(bone) * skin.get_bind_pose(bind)) * verts[i]) * w
+			total += w
+		if total > 0.0:
+			posed /= total
+		low = minf(low, (sk.global_transform * posed).y)
+	return low
 
 func _part(key: String, at: Vector3, turn := Vector3.ZERO, size := 1.15) -> void:
 	var slot := key.get_slice(".", 0)
@@ -356,7 +408,7 @@ func _plan() -> void:
 			solid.surface_set_material(1, Kit._ink())
 		meshes.append(solid)
 	_blocks.clear()
-	_built = {"ground": _ground(), "meshes": meshes, "shade": Batch._shade_mesh(_shade), "lamps": _lamps, "words": _words, "solids": _solids}
+	_built = {"ground": _ground(), "meshes": meshes, "shade": Batch._shade_mesh(_shade), "lamps": _lamps, "words": _words, "solids": _solids, "reject_spark": _reject_spark}
 	_shade = PackedVector3Array()
 
 func _walls() -> void:
