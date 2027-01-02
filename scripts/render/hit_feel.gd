@@ -100,7 +100,8 @@ func _player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node) -> voi
 	_paint()
 
 func _boss_kill(at: Vector3, dir: Vector3) -> void:
-	_kill = 1
+	# Two drawn frames so a 30 fps capture still keeps the short flash.
+	_kill = 2
 	var host := get_parent()
 	var aim := Vector2(dir.x, dir.z)
 	if aim.length() < 0.05:
@@ -111,21 +112,21 @@ func _boss_kill(at: Vector3, dir: Vector3) -> void:
 	_boss_mark = mark
 	_boss_aim = aim.normalized()
 	get_tree().create_timer(0.55).timeout.connect(mark.queue_free)
+	# Slash starts with the kill so it stays readable over the blast and the flash.
+	var slash := Slash.spawn(mark, _boss_aim, 1.0, 3.2, Color(0, 0, 0, 0), deg_to_rad(78.0), 0.62)
+	if slash != null and slash.has_method("draw_in_front"):
+		slash.draw_in_front()
 	_kick(dir if dir.length() > 0.05 else Vector3.BACK, 0.34)
 	_paint()
-	# Stay up through this draw, then drop before the next frame.
 	if not RenderingServer.frame_post_draw.is_connected(_end_kill_flash):
 		RenderingServer.frame_post_draw.connect(_end_kill_flash, CONNECT_ONE_SHOT)
 
 func _end_kill_flash() -> void:
-	_kill = 0
+	_kill = maxi(_kill - 1, 0)
 	_paint()
-	# The slash starts after the one-frame flash, drawn in front of the blast.
-	if is_instance_valid(_boss_mark):
-		# Same cyan crescent as a melee hit, sized to read across the death blast.
-		var slash := Slash.spawn(_boss_mark, _boss_aim, 1.0, 3.2, Color(0, 0, 0, 0), deg_to_rad(78.0), 0.62)
-		if slash != null and slash.has_method("draw_in_front"):
-			slash.draw_in_front()
+	if _kill > 0:
+		RenderingServer.frame_post_draw.connect(_end_kill_flash, CONNECT_ONE_SHOT)
+		return
 	_boss_mark = null
 
 func _frames(damage: float, melee: bool) -> int:
@@ -170,7 +171,7 @@ func _build_overlay() -> void:
 	_overlay = ColorRect.new()
 	_overlay.name = "HitFeelOverlay"
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.color = Color(1, 1, 1, 0)
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://scripts/render/hit_feel.gdshader")

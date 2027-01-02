@@ -178,8 +178,10 @@ func _finish_when_shown() -> void:
 			end = 2.4
 		"debris":
 			end = 6.4
-		"flash", "sparks":
+		"flash":
 			end = 1.4
+		"sparks":
+			end = 1.7
 	if _t < end:
 		return
 	_done = true

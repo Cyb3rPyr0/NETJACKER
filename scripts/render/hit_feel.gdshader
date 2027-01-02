@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix;
 
 uniform float impact = 0.0;
 uniform float kill = 0.0;
+uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -28,12 +29,12 @@ void fragment() {
 	vec3 col = mix(ink, cyan, trace);
 	float alpha = max(vig * 0.58, trace * 0.92);
 	if (kill > 0.5) {
-		col = vec3(1.0);
+		// One-frame kill flash: lift the whole view and keep the room readable.
+		vec3 src = texture(screen, SCREEN_UV).rgb;
+		vec3 punched = mix(src, vec3(1.0), 0.50);
+		punched = clamp((punched - 0.48) * 1.22 + 0.54, 0.0, 1.0);
+		col = punched;
 		alpha = 1.0;
-		// One-frame high-contrast flash: white field, black rim.
-		if (rim < 0.08) {
-			col = vec3(0.02);
-		}
 	}
 	COLOR = vec4(col, alpha);
 }

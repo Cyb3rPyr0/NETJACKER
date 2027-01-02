@@ -2,6 +2,7 @@ extends Node3D
 ## Drawn flash at the barrel and spark burst on a hit, blue for the player and orange for enemies. Frees itself when done.
 
 const BOLT: Shader = preload("res://scripts/render/test_bolt.gdshader")
+const SPARK: Shader = preload("res://scripts/render/test_spark.gdshader")
 const BULLET: Shader = preload("res://scripts/render/test_bullet.gdshader")
 const GLOW: Shader = preload("res://scripts/render/foes/shot_glow.gdshader")
 const Bits := preload("res://scripts/render/foes/foe_bits.gd")
@@ -31,10 +32,10 @@ const FLASH_LIFE: float = 0.09
 const FLASH_SIZE: float = 0.7
 const STAR_LIFE: float = 0.18
 const STAR_SIZE: float = 1.2
-const SPARK_LIFE: float = 0.22
+const SPARK_LIFE: float = 0.42
 const SPARKS: int = 11
-const SPARK_LENGTH: float = 0.78
-const SPARK_WIDTH: float = 0.055
+const SPARK_LENGTH: float = 0.96
+const SPARK_WIDTH: float = 0.07
 ## A shot that hits a wall or a prop bursts this far above the floor.
 const LOW_BURST: float = 0.42
 const REACH_LOW: float = 0.15
@@ -223,8 +224,8 @@ static func _quad() -> MeshInstance3D:
 
 func _throw_sparks(bounce: Vector3, colours: Array[Color]) -> void:
 	if not _spark_materials.has(colours):
-		_spark_materials[colours] = _drawn(BOLT, colours)
-		_spark_materials[colours].set_shader_parameter("glow", 0.5)
+		_spark_materials[colours] = _drawn(SPARK, colours)
+		_spark_materials[colours].set_shader_parameter("glow", 0.7)
 	_life = SPARK_LIFE
 	_sparks = MultiMesh.new()
 	_sparks.transform_format = MultiMesh.TRANSFORM_3D
@@ -233,8 +234,9 @@ func _throw_sparks(bounce: Vector3, colours: Array[Color]) -> void:
 	for i in SPARKS:
 		var loose := Vector3(randf_range(-0.35, 0.35), randf_range(-0.12, 0.28), randf_range(-0.35, 0.35))
 		_speed.append((bounce + loose).normalized() * randf_range(6.2, 11.4))
-		_at.append(_speed[i] * 0.012)
-		_size.append(randf_range(0.6, 1.15))
+		# Start clear of the body so the needles read on the hit, not a frame later.
+		_at.append(_speed[i] * 0.045)
+		_size.append(randf_range(0.75, 1.25))
 	var drawn := MultiMeshInstance3D.new()
 	drawn.multimesh = _sparks
 	drawn.material_override = _spark_materials[colours]
@@ -264,6 +266,6 @@ func _process(delta: float) -> void:
 func _place_sparks() -> void:
 	var left: float = 1.0 - _age / SPARK_LIFE
 	for i in _at.size():
-		var size: float = _size[i] * sqrt(left)
+		var size: float = _size[i] * (0.55 + 0.45 * left)
 		var along := Basis.looking_at(_speed[i], Vector3.UP if absf(_speed[i].normalized().y) < 0.98 else Vector3.RIGHT, true)
 		_sparks.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(SPARK_WIDTH * size, 1.0, SPARK_LENGTH * size)), _at[i]))
