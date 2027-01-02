@@ -7,11 +7,11 @@ const Body := preload("res://scripts/render/test_player_body.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 ## Where the robot stands, as a share of the screen. Closer to the camera, centred across the screen.
 const SPOT := Vector2(0.50, 0.80)
-const SPOT_SIZE := 1.12
+const SPOT_SIZE := 1.20
 const VIEW := Vector2(520, 620)
 ## With a run to show beside it, feet centred on the red mark in title-menu-robot-mark.jpg (x=646), nudged so the mesh clears the menu.
 const ASIDE := Vector2(662.0 / 1280.0, 0.85)
-const ASIDE_SIZE := 1.06
+const ASIDE_SIZE := 1.14
 const Records := preload("res://scripts/autoload/run_records.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const EnvBiome := preload("res://scripts/render/env/env_biome.gd")
@@ -364,13 +364,12 @@ func _draw_bay() -> void:
 func _draw_live() -> void:
 	var t := _time
 	var k := size.y / 720.0 * _scale
-	var look := _look()
 	# Circle under the robot's feet. The outer ring stays gone.
 	_live.draw_set_transform(size * spot_at, 0.0, Vector2(1.0, 0.28) * k)
-	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(look.accent, 0.95), 5.0, true)
-	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(look.accent, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
+	_live.draw_arc(Vector2.ZERO, 118, 0, TAU, 48, Color(Art.PINK, 0.95), 5.0, true)
+	_live.draw_arc(Vector2.ZERO, 96, 0, TAU, 48, Color(Art.PINK, 0.28 + sin(t * 2.2) * 0.10), 3.0, true)
 	var pulse := fmod(t * 0.55, 1.0)
-	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(look.accent, (1.0 - pulse) * 0.45), 3.0, true)
+	_live.draw_arc(Vector2.ZERO, 118 + pulse * 70, 0, TAU, 48, Color(Art.PINK, (1.0 - pulse) * 0.45), 3.0, true)
 	_live.draw_set_transform(Vector2.ZERO)
 
 func _draw_front() -> void:
