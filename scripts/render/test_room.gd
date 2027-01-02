@@ -200,10 +200,7 @@ func _ready() -> void:
 	_touch.name = "Touch"
 	add_child(_touch)
 	_touch.pause_pressed.connect(func() -> void:
-		if _lesson >= 0:
-			_end_tutorial(false)
-		else:
-			_pause.pause())
+		_pause.pause())
 	_touch.touch_changed.connect(_on_touch_changed)
 	_touch.setup(_player, hud)
 	hud.reroll_purchased.connect(_reroll_shop)
@@ -3015,6 +3012,7 @@ func _stage_tutorial() -> void:
 func _begin_lessons() -> void:
 	_tutorial.visible = true
 	_lesson = -1
+	_pause.call("set_allow_pause", true)
 	_next_lesson()
 
 ## A death in the tutorial puts the player back at the start of the lesson they died in.
@@ -3220,10 +3218,6 @@ func _tick_tutorial(delta: float) -> void:
 	if _lesson < 0 or _tutorial == null or not _tutorial.visible:
 		return
 	_lesson_wait += delta
-	# The press that skipped the cutscene or closed a reveal must not also leave.
-	if _lesson_wait > 0.3 and (Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_cancel")):
-		_end_tutorial(false)
-		return
 	for foe in _lesson_foes:
 		if is_instance_valid(foe) and float(foe.get("health")) > 0.0:
 			foe.set("_hover_time", float(foe.get("_hover_time")) + delta * 3.2)
