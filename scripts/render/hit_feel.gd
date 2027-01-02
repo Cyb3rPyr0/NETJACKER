@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 		_impact = maxf(_impact - delta, 0.0)
 	_paint()
 
-## A landed hit: stop the two bodies, kick the camera along the hit, and mark a melee cut.
+## A landed hit: stop the two bodies and kick the camera along the hit.
 static func struck(host: Node, target: Node, shooter: Node, dir: Vector3, damage: float, melee := false) -> void:
 	if quiet or host == null:
 		return

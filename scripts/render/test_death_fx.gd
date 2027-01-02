@@ -512,15 +512,19 @@ func _move_piece(piece: Piece, delta: float) -> void:
 	var floor_y := _floor_y(piece.node.global_position)
 	var low := _lowest(piece.node)
 	if low < floor_y and piece.speed.y <= 0.0:
-		piece.node.global_position.y += floor_y - low + 0.008
+		_seat(piece)
 		piece.speed = Vector3(piece.speed.x * 0.55, -piece.speed.y * 0.28, piece.speed.z * 0.55)
 		piece.spin *= 0.45
 		if piece.speed.y < 0.55:
 			piece.speed = Vector3(piece.speed.x * 0.4, 0.0, piece.speed.z * 0.4)
 			_settle(piece)
+			# Flattening changes the lowest point, so seat again on the floor.
+			_seat(piece)
 			if stays and _holder != null and piece.speed.length() < 0.35:
 				_keep(piece)
 				return
+	elif piece.speed.y == 0.0:
+		_seat(piece)
 	if not stays:
 		var left: float = piece.life - age
 		piece.node.scale = Vector3.ONE * maxf(minf(left / SHRINK_TIME, 1.0), 0.01)
@@ -543,6 +547,10 @@ func _flat(piece: Piece) -> Basis:
 		return basis
 	return Basis(Quaternion(up, want)) * basis
 
+func _seat(piece: Piece) -> void:
+	var floor_y := _floor_y(piece.node.global_position)
+	piece.node.global_position.y += floor_y - _lowest(piece.node) + 0.01
+
 func _settle(piece: Piece) -> void:
 	piece.spin = Vector3.ZERO
 	piece.node.basis = _flat(piece)
@@ -559,8 +567,7 @@ func _keep(piece: Piece) -> void:
 	remove_child(piece.node)
 	_holder.add_child(piece.node)
 	piece.node.global_transform = Transform3D(basis, at)
-	var floor_y := _floor_y(piece.node.global_position)
-	piece.node.global_position.y += floor_y - _lowest(piece.node) + 0.01
+	piece.node.global_position.y += _floor_y(piece.node.global_position) - _lowest(piece.node) + 0.01
 	for part in piece.node.get_children():
 		(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
