@@ -44,8 +44,9 @@ const T_WAKE := T_CHARGE + 2.6
 const T_GUN := T_WAKE + 1.5
 ## The hand turns to the grip, then the fingers close around the handle.
 const T_CATCH := T_GUN + 0.34
-## Pistol in the right hand, matching the live hold. Grip at the origin, barrel along -Z.
-const HOLD_GUN := Transform3D(Basis(Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 0.0)), Vector3(-0.055385, 0.065769, -0.048462))
+## Pistol in the right hand. Grip at the origin, barrel along -Z.
+## Seated behind the closed fingers so they wrap in front of the handle.
+const HOLD_GUN := Transform3D(Basis(Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 0.0)), Vector3(-0.056481, 0.048325, 0.000697))
 const T_TITLE := T_WAKE + 2.1
 const T_OUT := T_WAKE + 5.0
 const T_HOP := T_OUT + 0.7
