@@ -3,7 +3,6 @@ extends Node
 
 const ROOM: PackedScene = preload("res://scenes/render/test_room.tscn")
 const DRONE: PackedScene = preload("res://scenes/render/test_drone.tscn")
-const FOE := preload("res://scripts/render/foes/foe.gd")
 const HitFeel := preload("res://scripts/render/hit_feel.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
 const Slash := preload("res://scripts/render/test_slash.gd")
@@ -15,6 +14,8 @@ var _clip := "flash"
 var _t := 0.0
 var _foe: Node3D
 var _phase := 0
+var _staged := false
+var _walk_from := 0.0
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -35,6 +36,8 @@ func _ready() -> void:
 		waited += get_process_delta_time()
 	await get_tree().create_timer(0.4).timeout
 	_stage()
+	_staged = true
+	print("HIT_FEEL_STAGED clip=", _clip)
 
 func _stage() -> void:
 	var player: Node3D = _room.get_node("Player")
@@ -42,6 +45,8 @@ func _stage() -> void:
 	_room.set("_on_main_menu", false)
 	_clear_foes(player)
 	_t = 0.0
+	_phase = 0
+	_walk_from = player.global_position.x
 	if _clip == "boss":
 		_foe = DRONE.instantiate() as Node3D
 		_room.add_child(_foe)
@@ -49,7 +54,7 @@ func _stage() -> void:
 		_foe.add_to_group("boss")
 		_foe.set("health", 8.0)
 		_foe.died.connect(func() -> void: DeathFx.blow(_room, _foe))
-	elif _clip == "debris":
+	elif _clip == "debris" or _clip == "check":
 		_foe = DRONE.instantiate() as Node3D
 		_room.add_child(_foe)
 		_foe.global_position = player.global_position + Vector3(2.4, 0, 0)
@@ -65,7 +70,7 @@ func _stage() -> void:
 		player.get_node("Weapon").call("set_weapon", KATANA)
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
-		settings.get("graphics").values.zoom = 160 if _clip == "debris" else 130
+		settings.get("graphics").values.zoom = 160 if _clip == "debris" or _clip == "check" else 130
 		settings.get("graphics").values.debris = true
 		settings.call("graphics_changed")
 	# Demo clips must not depend on the saved screen-shake option.
@@ -74,18 +79,21 @@ func _stage() -> void:
 		settings.call("apply_graphics")
 
 func _process(delta: float) -> void:
+	if not _staged or _room == null:
+		return
 	_t += delta
 	var player: Node3D = _room.get_node_or_null("Player") as Node3D
 	if player == null:
 		return
 	if is_instance_valid(_foe):
 		_clear_foes(_foe)
-	elif _clip != "debris" and _clip != "boss":
+	elif _clip != "debris" and _clip != "boss" and _clip != "check":
 		return
 	match _clip:
 		"flash", "sparks":
 			if _phase == 0 and _t > 0.35:
 				_phase = 1
+				print("HIT_FEEL_ACTION ", _clip, " t=", _t)
 				_hit_foe(player, 1.0, false)
 			if _phase == 1 and _t > 0.7:
 				_phase = 2
@@ -117,18 +125,29 @@ func _process(delta: float) -> void:
 			if _phase == 0 and _t > 0.3:
 				_phase = 1
 				player.call("take_damage", 1, Vector2.LEFT, 0.0, _foe)
-		"debris":
+		"debris", "check":
 			if _phase == 0 and _t > 0.25:
 				_phase = 1
+				print("HIT_FEEL_ACTION ", _clip, " t=", _t)
 				if is_instance_valid(_foe):
 					_foe.global_position = player.global_position + Vector3(2.4, 0, 0)
 					_foe.call("take_damage", 9999.0, Vector2.RIGHT, 80.0)
 			if _phase == 1 and _t > 3.6:
 				_phase = 2
+				_walk_from = player.global_position.x
+				player.set_physics_process(false)
+				if _clip == "check":
+					_report_debris()
 			if _phase == 2:
 				# Walk through the settled parts so the clip shows they do not block movement.
-				player.global_position.x += 3.4 * delta
-				player.global_position.y = 0.0
+				if player.global_position.x < _walk_from + 4.0:
+					player.global_position.x += 3.4 * delta
+					player.global_position.y = 0.0
+				elif _clip == "check" and _phase == 2:
+					_phase = 3
+					print("PLAYER_X ", _walk_from, " -> ", player.global_position.x)
+					print("CHECK_DONE")
+					get_tree().quit()
 		_:
 			pass
 
@@ -151,3 +170,56 @@ func _hit_foe(player: Node3D, damage: float, melee: bool) -> void:
 	HitFeel.struck(_room, _foe, player, dir, damage, melee)
 	if melee:
 		Slash.spawn(player, Vector2.RIGHT, 1.0, 2.2)
+
+func _report_debris() -> void:
+	var holder: Node3D = _room.call("debris_holder") as Node3D
+	var count := 0
+	var worst_sink := 0.0
+	var worst_float := 0.0
+	var has_collider := false
+	print("FLOOR_Y 0.0")
+	for child in holder.get_children():
+		# The scorch mark is a floor decal, not a settled part.
+		if child is MeshInstance3D:
+			continue
+		if child is CollisionObject3D:
+			has_collider = true
+		for nested in child.find_children("*", "CollisionObject3D", true, false):
+			has_collider = true
+		var low := _lowest(child as Node3D)
+		var gap := low - 0.0
+		print("PIECE low=", low, " gap=", gap)
+		worst_sink = maxf(worst_sink, maxf(-gap, 0.0))
+		worst_float = maxf(worst_float, gap)
+		count += 1
+	print("DEBRIS_COUNT ", count)
+	print("WORST_SINK ", worst_sink)
+	print("WORST_FLOAT ", worst_float)
+	print("HAS_COLLIDER ", has_collider)
+	print("CHECK_OK ", count > 0 and worst_sink <= 0.01 and worst_float <= 0.02 and not has_collider)
+
+func _lowest(node: Node3D) -> float:
+	var low := INF
+	var meshes: Array = node.find_children("*", "GeometryInstance3D", true, false)
+	if node is GeometryInstance3D:
+		meshes.append(node)
+	for item in meshes:
+		var drawn := item as GeometryInstance3D
+		if drawn == null or drawn.mesh == null:
+			continue
+		var xf := drawn.global_transform
+		var counted := false
+		for surface in drawn.mesh.get_surface_count():
+			var arrays: Array = drawn.mesh.surface_get_arrays(surface)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for point in points:
+				low = minf(low, (xf * point).y)
+				counted = true
+		if not counted:
+			var box: AABB = xf * drawn.mesh.get_aabb()
+			low = minf(low, box.position.y)
+	if low == INF:
+		return node.global_position.y
+	return low
