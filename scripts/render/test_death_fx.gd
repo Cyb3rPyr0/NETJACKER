@@ -35,6 +35,10 @@ var _body_scale := Vector3.ONE
 var _body_at := Vector3.ZERO
 var _looks: Dictionary = {}
 
+static func is_boss_death(enemy: Node) -> bool:
+	return enemy != null and enemy.is_in_group("boss")
+
+
 static func blow(host: Node, enemy: Node3D) -> void:
 	if host == null or not host.is_inside_tree() or not enemy.is_inside_tree():
 		return
@@ -49,7 +53,7 @@ static func blow(host: Node, enemy: Node3D) -> void:
 
 func _start(enemy: Node3D) -> void:
 	_enemy = enemy
-	_boss = enemy.is_in_group("boss")
+	_boss = is_boss_death(enemy)
 	if enemy is CollisionObject3D:
 		(enemy as CollisionObject3D).set_deferred("collision_layer", 0)
 	var rig = enemy.get("_rig")
@@ -160,7 +164,7 @@ func _explode() -> void:
 	_scorch()
 	_scatter(parts)
 	if _boss:
-		preload("res://scripts/render/hit_feel.gd").boss_kill(get_parent(), global_position + _centre, Vector3.RIGHT)
+		preload("res://scripts/render/hit_feel.gd").boss_kill(get_parent(), global_position + _centre, Vector3.RIGHT, _enemy)
 	# Sparks and small shrapnel burn out in the air.
 	for i in (14 if full else 6):
 		var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)

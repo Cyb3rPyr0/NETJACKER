@@ -64,6 +64,8 @@ func _ready() -> void:
 		_base_tint = Color(colour, 0.35)
 		_rig.tint = _base_tint
 		cool = 0.8
+		if is_in_group("boss"):
+			remove_from_group("boss")
 		return
 	add_to_group("boss")
 	grand = true
