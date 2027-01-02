@@ -186,6 +186,7 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 		var walk_quiet: Dictionary = l.walk.duplicate()
 		walk_quiet["chase"] = 0.0
 		Path.paint(paint, walk_quiet)
+		paint.set_shader_parameter("run_count", 0)
 	else:
 		Path.paint(paint, l.walk)
 	var chunks: Dictionary = {}

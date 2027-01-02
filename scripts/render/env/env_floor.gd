@@ -131,7 +131,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 				if biome in ["clinic", "vault"]:
 					continue
 				_cut_tile(root, _place(at, rng.randi_range(0, 3), step), at, outline)
-			elif theme not in EnvShapes.SPECIAL and on_path(at, doors, spots.middle):
+			elif on_path(at, doors, spots.middle):
 				_lay(places, PATH_TILE, _place(at, rng.randi_range(0, 3), step))
 				walk[Vector2i(x, y)] = true
 			else:

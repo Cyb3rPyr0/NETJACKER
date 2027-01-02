@@ -1,71 +1,81 @@
 extends Node3D
-## Headless shop snapshots: godot --path . --headless res://scenes/render/env_render_shops.tscn
+## Plant PARTS shop capture: godot --path . --headless res://scenes/render/env_render_shops.tscn
 
 const EnvRoom := preload("res://scripts/render/env/env_room.gd")
 const EnvShapes := preload("res://scripts/render/env/env_shapes.gd")
-const EnvTheme := preload("res://scripts/render/env/env_theme.gd")
 
-const EARLY: Array[String] = ["forge", "undercity", "clinic", "vault"]
-const LATER: Array[String] = ["market", "transit", "casino", "station", "dojo", "plant"]
-
-@export var only := ""
+@export var out_path := "/opt/cursor/artifacts/plant-shop-fixed.png"
 
 func _ready() -> void:
-	await _capture_all()
-
-func _capture_all() -> void:
-	var list := EARLY + LATER
-	if only != "":
-		list = [only]
-	for biome in list:
-		await _capture_shop(biome)
+	await _capture_plant_shop()
 	await _capture_clinic_fight()
 	get_tree().quit()
 
-func _make_view() -> SubViewport:
+func _capture_plant_shop() -> void:
+	var vp := _viewport()
+	var world: Node3D = vp.get_child(0)
+	var outline := EnvShapes.outline("shop", "plant")
+	EnvRoom.build(world, outline, _doors(outline), 42, "shop", "plant")
+	await _frames(20)
+	if await _write(vp, out_path):
+		print("saved ", out_path)
+	vp.queue_free()
+
+func _capture_clinic_fight() -> void:
+	var vp := _viewport()
+	var world: Node3D = vp.get_child(0)
+	var outline := EnvShapes.outline("fight", "clinic")
+	EnvRoom.build(world, outline, _doors(outline), 91, "clinic", "clinic")
+	await _frames(20)
+	var path := "/opt/cursor/artifacts/clinic-fight-guides.png"
+	if await _write(vp, path):
+		print("saved ", path)
+	vp.queue_free()
+
+func _viewport() -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.world_3d = World3D.new()
 	add_child(vp)
 	var world := Node3D.new()
 	vp.add_child(world)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 24, 0)
+	cam.position = Vector3(0, 26, 0)
 	cam.rotation.x = -PI / 2
 	cam.current = true
 	world.add_child(cam)
+	var env := WorldEnvironment.new()
+	var bg := Environment.new()
+	bg.background_mode = Environment.BG_COLOR
+	bg.background_color = Color(0.08, 0.09, 0.11)
+	env.environment = bg
+	world.add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation.x = -0.75
-	sun.light_energy = 1.15
+	sun.rotation.x = -0.7
+	sun.light_energy = 1.2
 	world.add_child(sun)
-	world.set_meta("root", world)
 	return vp
 
-func _capture_shop(biome: String) -> void:
-	var outline := EnvShapes.outline("shop", biome)
-	if outline.is_empty():
-		print("skip ", biome)
-		return
-	var vp := _make_view()
-	var world: Node3D = vp.get_child(0)
-	EnvRoom.build(world, outline, _doors(outline), 91, "shop", biome)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var path := "/opt/cursor/artifacts/shop-%s.png" % biome
-	vp.get_texture().get_image().save_png(path)
-	print("saved ", path)
-	vp.queue_free()
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
 
-func _capture_clinic_fight() -> void:
-	var vp := _make_view()
-	var world: Node3D = vp.get_child(0)
-	var outline := EnvShapes.outline("fight", "clinic")
-	EnvRoom.build(world, outline, _doors(outline), 42, "clinic", "clinic")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	vp.get_texture().get_image().save_png("/opt/cursor/artifacts/clinic-fight-guides.png")
-	print("saved clinic-fight-guides")
-	vp.queue_free()
+func _write(vp: SubViewport, path: String) -> bool:
+	await RenderingServer.frame_post_draw
+	var tex := vp.get_texture()
+	if tex == null:
+		push_error("no viewport texture for %s" % path)
+		return false
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		push_error("empty image for %s" % path)
+		return false
+	var err := img.save_png(path)
+	if err != OK:
+		push_error("save_png failed %s err=%s" % [path, err])
+		return false
+	return true
 
 func _doors(outline: PackedVector2Array) -> Array:
 	var b := Rect2(outline[0], Vector2.ZERO)
