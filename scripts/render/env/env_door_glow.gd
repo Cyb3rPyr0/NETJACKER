@@ -1,13 +1,13 @@
 class_name EnvDoorGlow
 extends RefCounted
-## Glowing rim on standard room doors while they are open, tinted to the current floor.
+## Thin emissive frame around a plain doorway while the door is open. The opening stays empty.
 
 const Props := preload("res://scripts/render/test_prop_models.gd")
 const SHADER: Shader = preload("res://scripts/render/env/env_door_glow.gdshader")
-const WIDTH := 0.032
-const STRENGTH := 3.5
+const BAND := 0.055
+const LIP := 0.028
 
-static var _rims: Dictionary = {}
+static var _mats: Dictionary = {}
 
 
 static func theme_colour(biome: String) -> Color:
@@ -20,24 +20,49 @@ static func theme_colour(biome: String) -> Color:
 	return EnvLights.colours("fight")[0]
 
 
-static func set_open(mesh: MeshInstance3D, base_paint: ShaderMaterial, open: bool, biome: String) -> void:
-	if mesh == null or base_paint == null:
-		return
-	if not open:
-		mesh.material_override = base_paint
-		return
-	var paint: ShaderMaterial = base_paint.duplicate() as ShaderMaterial
-	paint.next_pass = _rim(biome)
-	mesh.material_override = paint
+static func build_rim(biome: String) -> MeshInstance3D:
+	var drawn := MeshInstance3D.new()
+	drawn.mesh = _frame_mesh()
+	drawn.material_override = _material(biome)
+	drawn.visible = false
+	return drawn
 
 
-static func _rim(biome: String) -> ShaderMaterial:
-	if not _rims.has(biome):
-		var rim := ShaderMaterial.new()
-		rim.shader = SHADER
+static func set_rim_visible(rim: Node3D, open: bool) -> void:
+	if rim != null:
+		rim.visible = open
+
+
+static func _material(biome: String) -> ShaderMaterial:
+	if not _mats.has(biome):
+		var paint := ShaderMaterial.new()
+		paint.shader = SHADER
 		var tone: Color = theme_colour(biome)
-		rim.set_shader_parameter("width", WIDTH)
-		rim.set_shader_parameter("strength", STRENGTH)
-		rim.set_shader_parameter("line_color", tone)
-		_rims[biome] = rim
-	return _rims[biome]
+		paint.set_shader_parameter("glow", tone)
+		paint.set_shader_parameter("strength", 2.4 if tone.get_luminance() > 0.35 else 2.8)
+		_mats[biome] = paint
+	return _mats[biome]
+
+
+static func _frame_mesh() -> ArrayMesh:
+	var half_w: float = EnvPanels.DOOR_OPENING * 0.5
+	var height: float = EnvPanels.DOOR_HEIGHT
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var out := Vector3(0.0, 0.0, 1.0)
+	_quad(st, Vector3(-half_w - BAND, 0.0, LIP), Vector3((half_w + BAND) * 2.0, BAND, 0.0), out)
+	_quad(st, Vector3(-half_w - BAND, height - BAND, LIP), Vector3((half_w + BAND) * 2.0, BAND, 0.0), out)
+	_quad(st, Vector3(-half_w - BAND, BAND, LIP), Vector3(BAND, height - BAND * 2.0, 0.0), out)
+	_quad(st, Vector3(half_w, BAND, LIP), Vector3(BAND, height - BAND * 2.0, 0.0), out)
+	return st.commit()
+
+
+static func _quad(st: SurfaceTool, corner: Vector3, size: Vector3, normal: Vector3) -> void:
+	var a: Vector3 = corner
+	var b: Vector3 = corner + Vector3(size.x, 0.0, 0.0)
+	var c: Vector3 = corner + Vector3(size.x, size.y, 0.0)
+	var d: Vector3 = corner + Vector3(0.0, size.y, 0.0)
+	st.set_normal(normal)
+	for tri in [[a, b, c], [a, c, d]]:
+		for p in tri:
+			st.add_vertex(p)

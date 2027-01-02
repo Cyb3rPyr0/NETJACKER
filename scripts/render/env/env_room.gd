@@ -203,7 +203,11 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 		parent.add_child(mark)
 		made["mark"] = mark
 	var plain: bool = kind == "" and not _factory_shell(EnvDoors.biome, EnvInterior.theme)
-	if plain and panel.material_override is ShaderMaterial:
+	if plain:
 		made["plain"] = true
-		made["base_paint"] = panel.material_override
+		var rim: MeshInstance3D = DoorGlow.build_rim(EnvDoors.biome)
+		rim.name = "EnvDoorRim%d" % index
+		rim.transform = place.translated_local(Vector3(0.0, 0.0, 0.05))
+		parent.add_child(rim)
+		made["rim"] = rim
 	return made

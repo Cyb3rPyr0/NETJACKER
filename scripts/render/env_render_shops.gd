@@ -43,8 +43,8 @@ const FLOOR_SHOPS: Array = [
 
 func _ready() -> void:
 	if "--open-door-glow" in OS.get_cmdline_user_args():
-		await _capture_open_standard_door("%s/open-door-glow-forge-fight.png" % MEDIA, "forge", "fight", 71)
-		await _capture_open_standard_door("%s/open-door-glow-vault-fight.png" % MEDIA, "vault", "vault", 74)
+		await _capture_open_door_room("%s/open-door-rim-forge-fight.png" % MEDIA, "forge", "fight", 71)
+		await _capture_open_door_room("%s/open-door-rim-vault-fight.png" % MEDIA, "vault", "vault", 74)
 		get_tree().quit()
 		return
 	for row in FLOOR_FIGHTS:
@@ -66,26 +66,19 @@ func _ready() -> void:
 func _fight_theme(biome: String) -> String:
 	return "fight" if biome == "forge" or biome == "plant" else biome
 
-## Standard leaf, lifted open, with the floor's doorway glow for proof shots.
-func _capture_open_standard_door(path: String, biome: String, theme: String, seed_value: int, offset: Vector3 = Vector3(0.55, 2.05, 3.15)) -> void:
+## Fight room from the normal gameplay camera with the north door open and its frame rim lit.
+func _capture_open_door_room(path: String, biome: String, theme: String, seed_value: int) -> void:
 	var shape := theme if theme in EnvShapes.SPECIAL else "fight"
 	var outline := EnvShapes.outline(shape, biome)
-	var spec: Dictionary = _doors(outline, theme)[0]
-	var focus := Vector3(spec.position.x, 1.2, spec.position.y)
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1280, 720)
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.world_3d = World3D.new()
-	add_child(vp)
-	var world := Node3D.new()
-	vp.add_child(world)
-	_place_gameplay_cam(world, focus, offset)
-	_add_light(world)
+	var middle := EnvShapes.middle(outline)
+	var focus := Vector3(middle.x, 0.0, middle.y)
+	var vp := _viewport(focus)
+	var world: Node3D = vp.get_child(0)
 	var built: Dictionary = EnvRoom.build(world, outline, _doors(outline, theme), seed_value, theme, biome)
-	var leaf: Dictionary = built.doors[0]
-	leaf.door.position = leaf.closed + Vector3.UP * DOOR_LIFT
-	if leaf.get("plain", false):
-		DoorGlow.set_open(leaf.door, leaf.base_paint, true, biome)
+	for leaf: Dictionary in built.doors:
+		leaf.door.position = leaf.closed + Vector3.UP * DOOR_LIFT
+		if leaf.has("rim"):
+			DoorGlow.set_rim_visible(leaf.rim, true)
 	await _frames(24)
 	if await _write(vp, path):
 		print("saved ", path)
