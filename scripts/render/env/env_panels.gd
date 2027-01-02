@@ -434,14 +434,35 @@ static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool
 		if paint == LAMP and not lit:
 			paint = LAMP_OFF
 		var rim: bool = standard_door_stem(stem)
+		var drop_band := stem.begins_with("wall-") and paint == 3
+		var band_root := {}
+		if drop_band:
+			band_root = _band_roots(points, index)
+		# Large dark insets read as framed bands across the wall. Small dark fittings stay.
+		var drop_inset := stem.begins_with("wall-") and (paint == 4 or paint == 1)
+		var inset_root := {}
+		if drop_inset:
+			inset_root = _wide_roots(points, index, paint == 1)
+		# Thin wall ink is a black band. The doorway opening stays dark.
+		var ink_band := {}
+		if paint == INK and stem.begins_with("wall-"):
+			ink_band = _band_roots(points, index, 0.2, 0.25)
 		for i in range(0, index.size(), 3):
 			var a: Vector3 = points[index[i]]
 			var flat: Vector3 = (points[index[i + 2]] - a).cross(points[index[i + 1]] - a).normalized()
 			if face == Vector3.UP and flat.y < -0.5:
 				continue
+			if drop_band and band_root.has(_spot(a)):
+				continue
+			if drop_inset and inset_root.has(_spot(a)):
+				continue
+			# Raised ink strips still read as bands after they are recoloured.
+			if ink_band.has(_spot(a)):
+				continue
 			for j in 3:
 				_vertex(st, points[index[i + j]], flat, paint, rim and paint != INK)
-		if paint != INK:
+		# Wall panels already meet as plates. Extra ink outlines read as dark bands across the wall.
+		if paint != INK and not stem.begins_with("wall-"):
 			var ink_w: float = CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH
 			if standard_door_stem(stem):
 				ink_w = DOOR_INK_WIDTH
@@ -573,6 +594,64 @@ static func lamp_spots(source: Mesh) -> Array[Vector3]:
 		for part in bounds:
 			spots.append((bounds[part] as AABB).get_center())
 	return spots
+
+## A dark plate wider than a fitting is a banded inset, not a small detail.
+static func _wide_roots(points: PackedVector3Array, index: PackedInt32Array, skip_shell: bool = false) -> Dictionary:
+	var parent: Dictionary = {}
+	var spots: Array[Vector3i] = []
+	for i in points.size():
+		var spot := _spot(points[i])
+		spots.append(spot)
+		parent[spot] = spot
+	for i in range(0, index.size(), 3):
+		var a: Vector3i = _root(parent, spots[index[i]])
+		for j in [1, 2]:
+			parent[_root(parent, spots[index[i + j]])] = a
+	var bounds: Dictionary = {}
+	for i in points.size():
+		var part: Vector3i = _root(parent, spots[i])
+		bounds[part] = (bounds[part] as AABB).expand(points[i]) if bounds.has(part) else AABB(points[i], Vector3.ZERO)
+	var drop := {}
+	for part in bounds:
+		var size: Vector3 = (bounds[part] as AABB).size
+		if skip_shell and size.x > 1.8 and size.y > 2.0:
+			continue
+		if size.x > 0.45 and size.y > 0.45:
+			drop[part] = true
+	var marked := {}
+	for i in points.size():
+		if drop.has(_root(parent, spots[i])):
+			marked[spots[i]] = true
+	return marked
+
+## Long thin metal strips on a wall read as dark horizontal or vertical bands.
+static func _band_roots(points: PackedVector3Array, index: PackedInt32Array, thin_most: float = 0.16, long_least: float = 0.7) -> Dictionary:
+	var parent: Dictionary = {}
+	var spots: Array[Vector3i] = []
+	for i in points.size():
+		var spot := _spot(points[i])
+		spots.append(spot)
+		parent[spot] = spot
+	for i in range(0, index.size(), 3):
+		var a: Vector3i = _root(parent, spots[index[i]])
+		for j in [1, 2]:
+			parent[_root(parent, spots[index[i + j]])] = a
+	var bounds: Dictionary = {}
+	for i in points.size():
+		var part: Vector3i = _root(parent, spots[i])
+		bounds[part] = (bounds[part] as AABB).expand(points[i]) if bounds.has(part) else AABB(points[i], Vector3.ZERO)
+	var drop := {}
+	for part in bounds:
+		var size: Vector3 = (bounds[part] as AABB).size
+		var long := maxf(size.x, size.y)
+		var thin := minf(size.x, size.y)
+		if long > long_least and thin < thin_most:
+			drop[part] = true
+	var marked := {}
+	for i in points.size():
+		if drop.has(_root(parent, spots[i])):
+			marked[spots[i]] = true
+	return marked
 
 static func _spot(point: Vector3) -> Vector3i:
 	return Vector3i((point * 5000.0).round())

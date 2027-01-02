@@ -262,11 +262,37 @@ static func _source(mesh: Mesh, paint: ShaderMaterial) -> Dictionary:
 		else:
 			parts.append([fv, fn, fu, fc])
 	var box := mesh.get_aabb()
-	var src := {"parts": parts, "box": box, "shade": _blocks(every, box) if box.size.y > LOW else PackedVector3Array()}
+	var shade := PackedVector3Array()
+	if box.size.y > LOW:
+		shade = _wall_slab(box) if _wall_slab_box(box) else _blocks(every, box)
+	var src := {"parts": parts, "box": box, "shade": shade}
 	if _ready_meshes.size() > 600:
 		_ready_meshes.clear()
 	_ready_meshes[mesh] = src
 	return src
+
+## Wall panels are thin slabs. A column grid on them throws jagged and rectangular shadows on the wall face.
+static func _wall_slab_box(box: AABB) -> bool:
+	var thin := minf(box.size.x, box.size.z)
+	var wide := maxf(box.size.x, box.size.z)
+	if box.size.y < 2.0 or thin > 0.45:
+		return false
+	return wide > 0.7 or (box.size.x < 0.45 and box.size.z < 0.45)
+
+## One box, pulled back from the inner face so the wall does not shadow itself.
+static func _wall_slab(box: AABB) -> PackedVector3Array:
+	var a := box.position
+	var b := box.end
+	if box.size.z <= box.size.x:
+		b.z -= minf(0.06, box.size.z * 0.35)
+	else:
+		b.x -= minf(0.06, box.size.x * 0.35)
+	var q: Array[Vector3] = [Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z),
+		Vector3(a.x, b.y, a.z), Vector3(b.x, b.y, a.z), Vector3(b.x, b.y, b.z), Vector3(a.x, b.y, b.z)]
+	var out := PackedVector3Array()
+	for f in [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [0, 3, 2, 1]]:
+		out.append_array([q[f[0]], q[f[1]], q[f[2]], q[f[0]], q[f[2]], q[f[3]]])
+	return out
 
 ## A rough stand-in for casting shadows: a grid of columns, each as tall as the model there.
 static func _blocks(v: PackedVector3Array, box: AABB) -> PackedVector3Array:

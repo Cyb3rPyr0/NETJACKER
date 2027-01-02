@@ -185,6 +185,8 @@ func apply() -> void:
 		key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		key.directional_shadow_max_distance = 42.0
 		key.directional_shadow_fade_start = 0.9
+		key.shadow_bias = 0.08
+		key.shadow_normal_bias = 1.4
 	var holder := _world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if holder != null and holder.environment != null:
 		holder.environment.glow_enabled = values.glow

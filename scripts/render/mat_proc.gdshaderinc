@@ -120,9 +120,6 @@ void mp_wall(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emissi
 	float close = mp_close(uv);
 	float panel = mp_hash(floor(vec2(uv.x / 2.0, world.y / 2.4)));
 	albedo *= 0.84 + panel * 0.24;
-	float seam = mp_seam(vec2(uv.x, world.y), 2.0, 0.10);
-	float rise = mp_seam(vec2(world.y, uv.x), 2.4, 0.11);
-	albedo *= 1.0 - max(seam, rise) * 0.32;
 	float foot = 1.0 - smoothstep(0.0, 0.85, world.y);
 	albedo *= 1.0 - foot * 0.28;
 	float streak = mp_scrape(vec2(uv.x, world.y), 2.0, 0.10) * (0.4 + foot);
@@ -132,7 +129,7 @@ void mp_wall(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emissi
 	float grit = mp_noise(uv * 12.0 + panel * 5.0);
 	albedo *= 1.0 - close * smoothstep(0.66, 0.92, grit) * 0.06;
 	mp_tint(albedo, emission, was);
-	normal = mp_bump(normal, max(seam, rise) * 0.65 + foot * 0.2 + blot * 0.15, 0.5);
+	normal = mp_bump(normal, foot * 0.2 + blot * 0.15, 0.5);
 	roughness = mix(roughness, clamp(0.70 + foot * 0.12 + blot * 0.06, 0.38, 0.95), 0.5);
 	metallic = mix(metallic, 0.16 + panel * 0.08, 0.35);
 }
