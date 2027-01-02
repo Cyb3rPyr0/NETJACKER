@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "scavenger_chip"
 display_name = "Scavenge Script"
-description = "Shop prices are lower. Burst recharges slower."
+description = "Shop prices are lower."
 shop_discount = 0.12
-pulse_cooldown_multiplier = 1.15

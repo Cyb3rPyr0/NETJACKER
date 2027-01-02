@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "blood_pump"
 display_name = "Kill Counter"
-description = "Every 8 kills restores half a heart. Walk slower."
+description = "Every 8 kills restores half a heart."
 kill_heal_every = 8
-speed_multiplier = 0.9

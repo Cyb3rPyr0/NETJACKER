@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "top_hat"
+display_name = "Top Hat"
+description = "Shop prices are 5% lower."
+part_slot = "hat"
+shop_discount = 0.05

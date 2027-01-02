@@ -30,6 +30,8 @@ const SHOVE_WIND := 0.06
 
 var burn := 0.0
 var hunt := false
+var _gear: Dictionary = {}
+var _lamp: OmniLight3D
 var _wait := 0.0
 var _time := 0.0
 var _aura: MeshInstance3D
@@ -49,6 +51,7 @@ var _stab_foe: Node3D
 func set_effects(effects: Dictionary) -> void:
 	burn = float(effects.get("burn", 0.0))
 	hunt = bool(effects.get("hunt", false))
+	_gear = effects
 	if burn > 0.0 and _aura == null:
 		_aura = _ring(self, BURN_REACH, FIRE, 0.97, 0.3)
 		(_aura.material_override as ShaderMaterial).set_shader_parameter("gaps", 16.0)
@@ -115,6 +118,35 @@ func _physics_process(delta: float) -> void:
 					Fx.sparks(host.get_parent(), foe.global_position + Vector3.UP * 0.8, FIRE, Vector3.UP)
 					foe.call("take_damage", burn, Vector2.ZERO, 0.0)
 					Fx.Sfx.cue(host, "burn", -8.0, 1.0, 0.1, 0.5)
+	if _lamp == null and bool(_gear.get("lantern", false)):
+		_lamp = OmniLight3D.new()
+		_lamp.light_color = Color(1.0, 0.92, 0.7)
+		_lamp.light_energy = 1.4
+		_lamp.omni_range = 7.0
+		_lamp.shadow_enabled = false
+		add_child(_lamp)
+	if _lamp != null:
+		_lamp.visible = bool(_gear.get("lantern", false)) and not off
+	if bool(_gear.get("traffic", false)) and not off:
+		for foe in alive:
+			var gap := Fx.flat(foe.global_position - host.global_position).length()
+			if gap <= 4.5:
+				var status: Node = load("res://scripts/render/weapons/arsenal_kit.gd").status(foe)
+				if status != null:
+					status.call("slow", 0.86, 0.25)
+	if bool(_gear.get("radar", false)) or bool(_gear.get("spot", false)):
+		var mark_all: bool = bool(_gear.get("radar", false))
+		var nearest: Node3D = null
+		var best := INF
+		for foe in alive:
+			var gap := Fx.flat(foe.global_position - host.global_position).length()
+			if gap < best:
+				best = gap
+				nearest = foe
+			if mark_all:
+				foe.set_meta("part_mark", true)
+		if nearest != null and bool(_gear.get("spot", false)):
+			nearest.set_meta("part_mark", true)
 	if _mark != null and hunt:
 		if not _mark.visible and not off and alive.size() == 1:
 			Fx.Sfx.cue(host, "mark", -8.0, 1.0, 0.0, 1.0)
@@ -219,8 +251,14 @@ func _update_stab(delta: float, host: Node3D, alive: Array[Node3D], off: bool) -
 				Fx.flash(host.get_parent(), point, SHOVE, 1.0, 0.12)
 				Fx.puff(host.get_parent(), Fx.flat(point) + Vector3.UP * 0.4, dir * 3.0, Fx.DUST, 0.7, 0.35, 0.6)
 				Fx.Sfx.cue(host, "shove", -9.0, 1.1, 0.1, 0.1)
+				var worn: Dictionary = host.get("parts") as Dictionary
+				if float(worn.get("shove_hit", 0.0)) > 0.0 and is_instance_valid(foe):
+					foe.call("take_damage", float(worn.shove_hit), way, 0.0)
 			if is_instance_valid(foe) and foe.has_method("knock"):
-				foe.call("knock", way, PUSH)
+				var worn_push: Dictionary = host.get("parts") as Dictionary
+				var push := PUSH * float(worn_push.get("speaker", 1.0))
+				var dir_push := -way if worn_push.has("grapple") else way
+				foe.call("knock", dir_push, push)
 		return
 	if _stab_wait > 0.0:
 		return

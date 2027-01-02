@@ -6,6 +6,5 @@
 script = ExtResource("1_chip")
 id = "spare_cell"
 display_name = "Spare Cycle"
-description = "Burst recharges faster. Walk slower."
+description = "Burst recharges faster."
 pulse_cooldown_multiplier = 0.82
-speed_multiplier = 0.92

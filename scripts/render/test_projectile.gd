@@ -3,6 +3,7 @@ extends Area3D
 
 const Scale := preload("res://scripts/render/world_scale.gd")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
+const Combat := preload("res://scripts/render/combat_mesh.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Kit := preload("res://scripts/render/weapons/arsenal_kit.gd")
 const HitFeel := preload("res://scripts/render/hit_feel.gd")
@@ -36,6 +37,8 @@ var _struck: Array[Node] = []
 var _travelled: float = 0.0
 var _hit: bool = false
 var _material: ShaderMaterial
+var _glow_material: ShaderMaterial
+var _glow: MeshInstance3D
 var _light: OmniLight3D
 
 func _ready() -> void:
@@ -49,10 +52,20 @@ func _ready() -> void:
 		_banana()
 	if gun == "kunai":
 		_kunai()
-	_material = ShotFx.bolt_material(gun, 1 if homing else (2 if pierce > 0 else 0))
-	_material.set_shader_parameter("glow", bolt_glow * 1.3)
+	var colours := ShotFx.gun_colours(gun)
+	_material = Combat.solid(colours[1], colours[0])
+	_material.set_shader_parameter("half_len", 1.0)
+	$Mesh.mesh = Combat.capsule()
 	$Mesh.material_override = _material
 	$Mesh.extra_cull_margin = 3.0
+	_glow = Combat.drawn(Combat.capsule(), Combat.shell(colours[1], colours[0]))
+	_glow.name = "BoltGlow"
+	_glow_material = _glow.material_override as ShaderMaterial
+	_glow_material.set_shader_parameter("glow", bolt_glow * 1.3)
+	_glow_material.set_shader_parameter("half_len", 1.0)
+	add_child(_glow)
+	if gun == "confetti_cannon" or gun == "banana" or gun == "kunai":
+		_glow.visible = false
 	_light = ShotFx.bounce(self, Vector3(0.0, 0.2, 0.0), _look[1], 0.95 * bolt_glow, 2.1)
 	ShotFx.glow(self, ShotFx.POOL, _look[1], 1.15, Vector3(0.0, 0.06, 0.0), 0.55)
 	_draw_bolt()
@@ -133,9 +146,25 @@ func _spin_banana() -> void:
 
 func _draw_bolt() -> void:
 	var length: float = _look[3]
-	$Mesh.transform = Transform3D(Basis.looking_at(direction, Vector3.UP, true) * Basis.from_scale(Vector3(_look[2], 1.0, length)), Vector3(0.0, lift, 0.0) - direction * (length * 0.4 - BOLT_NOSE))
-	_material.set_shader_parameter("flown", Scale.metres(_travelled) + BOLT_NOSE)
-	_material.set_shader_parameter("fade", clampf((max_range - _travelled) / 90.0, 0.25, 1.0))
+	var wide: float = _look[2]
+	# Same nose as before: the drawn tip leads the shot by BOLT_NOSE.
+	var nose: Vector3 = Vector3(0.0, lift, 0.0) + direction * BOLT_NOSE
+	var body_len: float = length * 0.9
+	var centre: Vector3 = nose - direction * body_len * 0.5
+	var basis := Combat.along(direction)
+	# Capsule mesh is radius 0.5 and height 2, so scale maps those to the bolt.
+	$Mesh.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.42, body_len * 0.5, wide * 0.42)), centre)
+	var flown: float = Scale.metres(_travelled) + BOLT_NOSE
+	var fade: float = clampf((max_range - _travelled) / 90.0, 0.25, 1.0)
+	_material.set_shader_parameter("flown", flown / maxf(body_len * 0.5, 0.001))
+	_material.set_shader_parameter("fade", fade)
+	if _glow != null:
+		# Shell runs past the nose and tail so the glow can finish at both ends.
+		var pad: float = maxf(wide * 0.7, 0.55)
+		var glow_len: float = body_len + pad * 2.0
+		_glow.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.62, glow_len * 0.5, wide * 0.62)), centre)
+		_glow_material.set_shader_parameter("flown", (flown + pad) / maxf(glow_len * 0.5, 0.001))
+		_glow_material.set_shader_parameter("fade", fade)
 
 func _burst(body: Node) -> void:
 	if gun == "confetti_cannon":
@@ -199,7 +228,13 @@ func _on_body_entered(body: Node) -> void:
 			if Kit.hit(body, damage, direction, knockback):
 				load("res://scripts/render/weapons/streamers.gd").burst(get_parent(), at)
 		else:
-			body.call("take_damage", damage, push, knockback)
+			var owner_player: Node = get_tree().get_first_node_in_group("player")
+			var dealt: float = damage
+			if owner_player != null:
+				dealt = load("res://scripts/render/robot/part_rules.gd").shot_damage(owner_player, body, damage)
+			body.call("take_damage", dealt, push, knockback)
+			if owner_player != null:
+				load("res://scripts/render/robot/part_rules.gd").after_shot(owner_player, body)
 		if body.is_in_group("enemy") or body.is_in_group("player"):
 			HitFeel.struck(get_parent(), body, get_tree().get_first_node_in_group("player"), direction, damage, false)
 	_burst(body)

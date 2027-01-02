@@ -3,6 +3,7 @@ extends RefCounted
 
 const MARK: Shader = preload("res://scripts/render/foes/foe_mark.gdshader")
 const ShotFx := preload("res://scripts/render/test_shot_fx.gd")
+const Combat := preload("res://scripts/render/combat_mesh.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const GROUP := "foe_fx"
 const FLY := 0.7
@@ -257,7 +258,7 @@ static func shape_mesh(kind: String) -> Mesh:
 		"quad":
 			m = QuadMesh.new()
 		"orb":
-			var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 32; s.rings = 16; m = s
+			m = Combat.sphere()
 		"tube":
 			# Open ring of radius 1 and height 1. u runs round from +z like the gap test in foe_zone.
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -293,19 +294,37 @@ static func drawn(parent: Node, kind: String, m: Material, size: Vector3, at := 
 	return n
 
 static func glow(parent: Node, kind: int, c: Color, size: float, at := Vector3.ZERO, shared := true, power := 1.0) -> MeshInstance3D:
-	return drawn(parent, "quad", paint(GLOW, kind, c, shared, power), Vector3.ONE * size, at)
+	var n := drawn(parent, "orb", paint(GLOW, kind, c, shared, power), Vector3.ONE * size, at)
+	n.mesh = Combat.sphere()
+	if kind != ORB:
+		n.material_override = Combat.shell(c, c.lerp(Color.WHITE, 0.65))
+		(n.material_override as ShaderMaterial).set_shader_parameter("glow", power)
+	return n
 
 ## A beam from `at` running `length` along local +z.
 static func beam(parent: Node, kind: int, c: Color, width: float, length: float, at := Vector3.ZERO, shared := false, power := 1.0) -> MeshInstance3D:
-	return drawn(parent, "quad", paint(BEAM, kind, c, shared, power), Vector3(width, width, length), at + Vector3(0, 0, length * 0.5))
+	var n := drawn(parent, "orb", paint(BEAM, kind, c, shared, power), Vector3(width, width, length), at + Vector3(0, 0, length * 0.5))
+	n.mesh = Combat.rod()
+	var core := Combat.drawn(Combat.rod(), Combat.solid(c.lerp(Color.WHITE, 0.75), Color.WHITE))
+	core.name = "BeamCore"
+	core.scale = Vector3(0.46, 0.46, 0.98)
+	n.add_child(core)
+	return n
 
 ## An upright beam standing on `at`.
 static func pillar(parent: Node, kind: int, c: Color, width: float, height: float, at := Vector3.ZERO, shared := false, power := 1.0) -> MeshInstance3D:
-	var b := drawn(parent, "quad", paint(BEAM, kind, c, shared, power), Vector3(width, width, height), at + Vector3.UP * height * 0.5)
+	var b := beam(parent, kind, c, width, height, at + Vector3.UP * height * 0.5, shared, power)
 	b.rotation.x = -PI / 2
 	return b
 
 static func wave(parent: Node, kind: int, c: Color, radius: float, at := Vector3(0, 0.1, 0), shared := false, power := 1.0, mesh_kind := "plane") -> MeshInstance3D:
+	# Shock and whirl rings are tubes. Floor marks and pools stay flat cards.
+	if (kind == SHOCK or kind == WHIRL) and mesh_kind == "plane":
+		var ring := Combat.drawn(Combat.torus(), Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
+		ring.scale = Vector3(radius, 2.05 if kind == SHOCK else 1.75, radius)
+		ring.position = at
+		parent.add_child(ring)
+		return ring
 	return drawn(parent, mesh_kind, paint(WAVE, kind, c, shared, power), Vector3(radius * 2.0, 1, radius * 2.0), at)
 
 ## Clears the leftovers of attacks when the room changes.
@@ -358,7 +377,9 @@ static func blast(host: Node, at: Vector3, c: Color, size := 2.0, t := 0.35, o :
 				lamp.queue_free())
 
 static func shock(host: Node, at: Vector3, c: Color, radius := 2.0, t := 0.35, o := {}) -> void:
-	_play(host, flat(at), t, o, func(b): return wave(b, SHOCK, c, radius))
+	var opts := {"grow": Vector2(0.28, 1.0), "fade": true}
+	opts.merge(o, true)
+	_play(host, flat(at), t, opts, func(b): return wave(b, SHOCK, c, radius))
 	if host == null or not host.is_inside_tree() or not Bits.Graphics.full_effects:
 		return
 	var warp := MeshInstance3D.new()
@@ -389,10 +410,12 @@ static func scorch_lane(host: Node, at: Vector3, d: Vector3, length: float, widt
 static func slash(host: Node, at: Vector3, d: Vector3, c: Color, radius: float, arc: float, t := 0.3, loud := true) -> void:
 	if loud:
 		sound(host, "boss-slash" if radius > 3.5 else "foe-slash", false, -7.0 if radius > 3.5 else -9.0)
-	_play(host, flat(at), t, {"yaw": yaw(d)}, func(b):
-		var m := wave(b, SLASH, c, radius, Vector3(0, 0.9, 0))
-		m.material_override.set_shader_parameter("arc", arc)
-		m.material_override.set_shader_parameter("flip", 1.0 if randf() < 0.5 else -1.0)
+	_play(host, flat(at), t, {"yaw": yaw(d), "fade": true}, func(b):
+		# Old slash spanned -arc..+arc, so the tube uses twice that sweep.
+		var m := Combat.drawn(Combat.arc(arc * 2.0), Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
+		m.scale = Vector3(radius, 1.7, radius)
+		m.position = Vector3(0, 0.9, 0)
+		b.add_child(m)
 		return m)
 
 static func cut(host: Node, from: Vector3, to: Vector3, c: Color, width := 1.5, t := 0.35, kind: int = CUT, loud := true) -> void:

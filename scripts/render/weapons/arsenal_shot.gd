@@ -332,6 +332,8 @@ func _meet(w: Dictionary) -> void:
 			_spark(null)
 			Fx.Sfx.cue(host, "ricochet" if kind == "chakram" else "hit-spear", -10.0, 1.0, 0.1)
 			_turn_back()
+		"disc" when _sticky() and bounces <= 0:
+			_turn_back()
 		"disc" when bounces > 0:
 			bounces -= 1
 			var n := Fx.flat(w.normal).normalized()
@@ -359,6 +361,14 @@ func _stick(t: float) -> void:
 	_carry = t
 	if _tail != null:
 		_tail.visible = false
+
+func _sticky() -> bool:
+	var owner_player: Node = get_tree().get_first_node_in_group("player")
+	if owner_player == null:
+		return false
+	var worn: Variant = owner_player.get("parts")
+	return worn is Dictionary and (worn as Dictionary).has("sticky")
+
 
 func _turn_back() -> void:
 	_state = "back"

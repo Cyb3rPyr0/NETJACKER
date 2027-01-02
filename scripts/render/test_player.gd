@@ -27,6 +27,7 @@ const PulseScript := preload("res://scripts/render/test_pulse.gd")
 const Sfx := preload("res://scripts/render/test_sfx.gd")
 const FloorGlow := preload("res://scripts/render/test_floor_glow.gd")
 const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const PartRules := preload("res://scripts/render/robot/part_rules.gd")
 const PartFx := preload("res://scripts/render/robot/part_fx.gd")
 const Weapon := preload("res://scripts/render/test_weapon.gd")
 const KNOCKBACK_SPEED: float = 280.0
@@ -69,6 +70,16 @@ var magazine_delta: int = 0
 var _speed_mult: float = 1.0
 ## Slowing from a heavy weapon in use, and a brief burst of speed from a snack.
 var weapon_pace: float = 1.0
+var _inflatable_spent := false
+var _umbrella_spent := false
+var _hazard_spent := false
+var _trauma_spent := false
+var _quickdraw := false
+var _antenna_speed := 1.0
+var _antenna_damage := 1.0
+var _antenna_fire := 1.0
+var _reverse_left := 0.0
+var _room_ids: Dictionary = {}
 var _rush: float = 1.0
 var _rush_left: float = 0.0
 var _dodge_refresh_mult: float = 1.0
@@ -201,15 +212,28 @@ func _physics_process(delta: float) -> void:
 	if invulnerable:
 		_dodge_time_left -= delta
 		_move_velocity = _dodge_direction * DODGE_SPEED * float(parts.get("glide", 1.0))
+		_trail_step()
 		_knockback = Vector2.ZERO
 		_dodge_strike()
 		if _dodge_time_left <= 0.0:
 			invulnerable = false
 			if parts.has("shockwave"):
 				_part_fx.quake(get_parent(), float(parts.shockwave))
+			if parts.has("tap"):
+				_part_fx.quake(get_parent(), float(parts.tap))
+			if parts.has("reverse"):
+				_reverse_left = 0.7
+			if parts.has("quickdraw"):
+				_quickdraw = true
 	else:
-		var target: Vector2 = input_dir * BASE_SPEED * _speed_mult * weapon_pace * _rush * minf(_oil_multiplier(), _slow)
-		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else FRICTION
+		if parts.has("brace"):
+			weapon_pace = 1.0
+		var pace_mult: float = _speed_mult * _antenna_speed * (1.18 if _reverse_left > 0.0 else 1.0)
+		var target: Vector2 = input_dir * BASE_SPEED * pace_mult * weapon_pace * _rush * minf(_oil_multiplier(), _slow)
+		var rate: float = ACCELERATION if input_dir != Vector2.ZERO else (FRICTION * (1.8 if parts.has("cleats") else 1.0))
+		if parts.has("crab") and input_dir != Vector2.ZERO:
+			_move_velocity = target
+		_reverse_left = maxf(_reverse_left - delta, 0.0)
 		_move_velocity = _move_velocity.move_toward(target, rate * delta)
 
 	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
@@ -294,6 +318,14 @@ func hurt_pause(time: float) -> void:
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0, shooter: Node = null) -> void:
 	if dead or safe or invulnerable or hit_invulnerable or burst_safe() or amount <= 0:
 		return
+	amount = PartRules.guard_hit(self, amount, shooter)
+	if amount < 0:
+		hit_invulnerable = true
+		_hit_invuln_left = 0.35
+		Sfx.cue(self, "shield-break", -6.0)
+		return
+	if amount <= 0:
+		return
 	if shielded:
 		shielded = false
 		shield_changed.emit(false)
@@ -314,7 +346,7 @@ func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback
 		died.emit()
 		return
 	if from_direction != Vector2.ZERO and not parts.has("steady"):
-		_knockback = from_direction.normalized() * KNOCKBACK_SPEED
+		_knockback = from_direction.normalized() * KNOCKBACK_SPEED * PartRules.knock_scale(self)
 	hit_invulnerable = true
 	_hit_invuln_left = HIT_INVULNERABLE_TIME + float(parts.get("grace", 0.0))
 	_hit_flash_left = HIT_FLASH_TIME
@@ -469,6 +501,14 @@ func revive() -> void:
 	_duration_mult = 1.0
 	_burst_safe_left = 0.0
 	dead = false
+	_inflatable_spent = false
+	_trauma_spent = false
+	_hazard_spent = false
+	_umbrella_spent = false
+	_quickdraw = false
+	_antenna_speed = 1.0
+	_antenna_damage = 1.0
+	_antenna_fire = 1.0
 	invulnerable = false
 	hit_invulnerable = false
 	_hit_invuln_left = 0.0
@@ -560,6 +600,9 @@ func equip_chip(data: Resource) -> void:
 		if effects.has("heart") and not _part_gifts.has(gift):
 			_part_gifts[gift] = true
 			add_heart_container()
+		if effects.has("half_heart") and not _part_gifts.has(gift):
+			_part_gifts[gift] = true
+			add_half_heart()
 		if effects.has("floor_shield"):
 			grant_shield()
 	var weapon: Node = get_node_or_null("Weapon")
@@ -603,7 +646,12 @@ func _rebuild_chips() -> void:
 			continue
 		var effects: Dictionary = Parts.info(slot, str(chip.get("id"))).get("effects", {})
 		for key: String in effects:
-			parts[key] = effects[key]
+			if key in ["spread", "range", "reload", "melee", "glide", "reach", "melee_reach", "melee_knock", "speaker", "pulse"]:
+				parts[key] = float(parts.get(key, 1.0)) * float(effects[key])
+			elif key in ["ram", "shove_hit", "grace"]:
+				parts[key] = float(parts.get(key, 0.0)) + float(effects[key])
+			else:
+				parts[key] = effects[key]
 		pulse *= float(effects.get("pulse", 1.0))
 	var grown: int = DODGE_COUNT + bonus
 	if grown > dodge_max:
@@ -612,6 +660,8 @@ func _rebuild_chips() -> void:
 	dodge_charges = mini(dodge_charges, dodge_max)
 	dodge_charges_changed.emit(dodge_charges)
 	_damage_mult = maxf(_cyber_damage * pulse, 0.25)
+	_radius_mult = _cyber_radius * float(parts.get("reach", 1.0))
+	fire_interval_mult *= _antenna_fire
 	_read_parts()
 	var worn: Dictionary = Parts.worn(Run.chips)
 	for slot: String in Parts.SLOTS:
@@ -628,11 +678,69 @@ func _read_parts() -> void:
 
 ## Called on arriving at each later floor.
 func next_floor() -> void:
+	reset_floor_parts()
 	if parts.has("floor_shield"):
 		grant_shield()
 
 func add_heart_container() -> bool:
 	return _add_heart(2)
+
+
+func add_half_heart() -> bool:
+	if not can_add_heart():
+		return false
+	max_health += 1
+	health = mini(health + 1, max_health)
+	Sfx.cue(self, "heart-up", -4.0, 1.0, 0.0, 0.3)
+	health_changed.emit(health, max_health)
+	return true
+
+
+## Called when the player walks into a room.
+func enter_part_room(fresh: bool) -> void:
+	_hazard_spent = false
+	_umbrella_spent = false
+	_antenna_speed = 1.0
+	_antenna_damage = 1.0
+	_antenna_fire = 1.0
+	if parts.has("antenna"):
+		match Run.rng.randi_range(0, 2):
+			0:
+				_antenna_speed = 1.08
+			1:
+				_antenna_damage = 1.08
+			_:
+				_antenna_fire = 0.92
+		_rebuild_chips()
+	if fresh and parts.has("crown"):
+		var room: Node = get_parent()
+		if room != null and room.has_method("_spawn_pickup"):
+			room.call("_spawn_pickup", global_position, "scrap", 1)
+		else:
+			Run.scrap += 1
+
+
+func reset_floor_parts() -> void:
+	_trauma_spent = false
+
+
+func _trail_step() -> void:
+	if not parts.has("ember") and not parts.has("ice"):
+		return
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var body := node as Node3D
+		if body == null:
+			continue
+		var gap := Vector2(body.global_position.x - global_position.x, body.global_position.z - global_position.z).length()
+		if gap > 1.3:
+			continue
+		var status: Node = load("res://scripts/render/weapons/arsenal_kit.gd").status(body)
+		if status == null:
+			continue
+		if parts.has("ember"):
+			status.call("burn", 0.5, 0.8)
+		if parts.has("ice"):
+			status.call("slow", 0.7, 0.8)
 
 
 ## Drops current health and the heart slot itself. Healing cannot restore the lost slot.
@@ -716,7 +824,7 @@ func equip_cybernetic(data: Resource) -> void:
 	ability_changed.emit(1.0 if ability_ready else _ability_charge / _ability_cooldown(), ability_ready)
 
 func _oil_multiplier() -> float:
-	return OIL_SLOW if _oil_count > 0 and not parts.has("steady") else 1.0
+	return OIL_SLOW if _oil_count > 0 and not parts.has("steady") and not parts.has("hover") else 1.0
 
 func _ability_cooldown() -> float:
 	return maxf(PULSE_COOLDOWN * _cooldown_mult * _pulse_chip_mult, 0.2)

@@ -149,8 +149,8 @@ func _explode() -> void:
 	var ring: Dictionary = _flashes[-1]
 	ring["born"] = _age
 	var shock := (ring["node"] as MeshInstance3D).material_override as ShaderMaterial
-	shock.set_shader_parameter("hot", _hot[0])
-	shock.set_shader_parameter("body", _glow)
+	shock.set_shader_parameter("core_color", _hot[0])
+	shock.set_shader_parameter("body_color", _glow)
 	_fire_puff(_centre, 2.0 * p, Vector3.UP * 1.0, 0.72)
 	var count := 8 if full else 4
 	for i in count:

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "toe_blades"
+display_name = "Toe Blades"
+description = "A dodge that touches an enemy deals a little damage."
+part_slot = "feet"

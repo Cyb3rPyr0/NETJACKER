@@ -6,9 +6,9 @@
 script = ExtResource("1_cyber")
 id = "quick_discharge"
 display_name = "Fast Cycle"
-description = "Burst recharges sooner. Burst reach is smaller."
+description = "Burst recharges sooner."
 buff_text = "Burst recharge reduced"
-debuff_text = "Burst reach reduced"
+debuff_text = ""
 ability_cooldown_multiplier = 0.78
-ability_radius_multiplier = 0.82
+ability_radius_multiplier = 1.0
 ability_damage_multiplier = 1.0
