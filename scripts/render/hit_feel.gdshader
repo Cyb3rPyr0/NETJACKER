@@ -6,13 +6,13 @@ uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 const vec3 PINK = vec3(0.9372549, 0.0, 0.5686275);
-const float TRACES = 32.0;
-const float LANES = 4.0;
-const float LINE_R = 0.0019;
-const float LINE_AA = 0.00065;
-const float PAD_R = 0.0075;
-const float PAD_W = 0.0022;
-const float MAX_REACH = 0.4;
+const float TRACES = 30.0;
+const float LANES = 5.0;
+const float LINE_R = 0.00175;
+const float LINE_AA = 0.0006;
+const float PAD_R = 0.0082;
+const float PAD_W = 0.00235;
+const float MAX_IN = 0.31;
 const float CENTER_LO = 0.34;
 const float CENTER_HI = 0.66;
 
@@ -73,72 +73,90 @@ vec2 clip_in(vec2 a, vec2 b, float in_limit, float side) {
 }
 
 float trace_y(float idx) {
-	return 0.026 + idx * (0.948 / (TRACES - 1.0));
+	return 0.012 + idx * (0.976 / (TRACES - 1.0));
 }
 
 float bundle_id(float idx) {
 	return floor(idx / LANES);
 }
 
+float peel_cap() {
+	return min(MAX_IN, CENTER_LO - PAD_R - 0.008);
+}
+
 float peel_depth(float idx, float side) {
 	float h = hash(vec2(idx * 2.31 + side * 7.0, idx + side * 19.0));
 	float h2 = hash1(idx * 1.9 + side * 43.0);
-	return min(0.09 + h * 0.28 + h2 * 0.06, MAX_REACH);
+	float d = 0.1 + h * 0.19 + h2 * 0.05;
+	return min(d, peel_cap());
+}
+
+float seg_h(vec2 uv, vec2 p, float y, float in_to, float side, float m) {
+	vec2 k = at_in(in_to, y, side);
+	return max(m, join(uv, p, k));
+}
+
+float seg_45(vec2 uv, vec2 p, float y, float leg, float s, float in_knee, float side, float in_peel, float m) {
+	vec2 k_full = at_in(in_knee, y + s * leg, side);
+	vec2 k = clip_in(p, k_full, in_peel, side);
+	return max(m, join(uv, p, k));
 }
 
 float one_trace(vec2 uv, float idx, float side) {
-	float x_edge = side < 0.5 ? 0.0 : 1.0;
 	float y0 = trace_y(idx);
-	vec2 p = vec2(x_edge, y0);
+	vec2 p = at_in(0.0, y0, side);
+	float m = max(0.0, join(uv, at_in(-0.0015, y0, side), p));
 	float in_end = peel_depth(idx, side);
 	float b = bundle_id(idx);
 	float bend_sign = mod(b + side, 2.0) < 0.5 ? 1.0 : -1.0;
-	float stub = 0.024 + mod(b, 4.0) * 0.005 + hash1(b + side * 17.0) * 0.012;
-	float leg = 0.014 + hash(vec2(b, side)) * 0.008;
-	float run = 0.022 + hash1(b + side * 3.0) * 0.014;
-	float leg2 = 0.012 + hash(vec2(b + 2.0, side)) * 0.006;
-	float run2 = 0.018 + hash1(b + side * 11.0) * 0.01;
-	float t1 = stub;
-	float t2 = t1 + leg;
-	float t3 = t2 + run;
-	float t4 = t3 + leg2;
-	float t5 = t4 + run2;
-	float m = 0.0;
-	vec2 k;
-	if (in_x(p, side) < in_end) {
-		k = at_in(min(t1, in_end), y0, side);
-		m = max(m, join(uv, p, k));
-		p = k;
+	float leg = 0.011 + hash(vec2(b, side)) * 0.005;
+	float j_a = 0.026 + mod(b, 4.0) * 0.004 + hash1(b + side * 5.0) * 0.008;
+	float j_b = j_a + 0.065 + hash(vec2(b + 1.0, side)) * 0.022;
+	float j_c = j_b + 0.07 + hash1(b + side * 9.0) * 0.018;
+	float j_d = j_c + 0.058 + hash(vec2(b + 3.0, side + 2.0)) * 0.016;
+	float y = y0;
+	float in_p = 0.0;
+	if (in_p < in_end) {
+		m = seg_h(uv, p, y, min(j_a, in_end), side, m);
+		p = at_in(min(j_a, in_end), y, side);
+		in_p = in_x(p, side);
 	}
-	if (in_x(p, side) + 1e-5 < in_end && in_x(p, side) + 1e-5 < t2) {
-		vec2 k_full = at_in(t2, y0 + bend_sign * leg, side);
-		k = clip_in(p, k_full, in_end, side);
-		m = max(m, join(uv, p, k));
-		p = k;
+	if (in_p + 1e-5 < in_end && in_p + 1e-5 < j_a + leg) {
+		m = seg_45(uv, p, y, leg, bend_sign, j_a + leg, side, in_end, m);
+		p = clip_in(p, at_in(j_a + leg, y + bend_sign * leg, side), in_end, side);
+		y = p.y;
+		in_p = in_x(p, side);
 	}
-	float y1 = y0 + bend_sign * leg;
-	if (in_x(p, side) + 1e-5 < in_end && in_x(p, side) + 1e-5 < t3) {
-		k = at_in(min(t3, in_end), y1, side);
-		m = max(m, join(uv, p, k));
-		p = k;
+	if (in_p + 1e-5 < in_end) {
+		m = seg_h(uv, p, y, min(j_b, in_end), side, m);
+		p = at_in(min(j_b, in_end), y, side);
+		in_p = in_x(p, side);
 	}
-	if (mod(b, 3.0) > 0.5 && in_x(p, side) + 1e-5 < in_end && in_x(p, side) + 1e-5 < t4) {
-		vec2 k_full = at_in(t4, y1 - bend_sign * leg2, side);
-		k = clip_in(p, k_full, in_end, side);
-		m = max(m, join(uv, p, k));
-		p = k;
+	if (in_p + 1e-5 < in_end && in_p + 1e-5 < j_b + leg) {
+		m = seg_45(uv, p, y, leg, -bend_sign, j_b + leg, side, in_end, m);
+		p = clip_in(p, at_in(j_b + leg, y - bend_sign * leg, side), in_end, side);
+		y = p.y;
+		in_p = in_x(p, side);
 	}
-	float y2 = y1 - bend_sign * leg2;
-	if (mod(b, 3.0) > 0.5 && in_x(p, side) + 1e-5 < in_end && in_x(p, side) + 1e-5 < t5) {
-		k = at_in(min(t5, in_end), y2, side);
-		m = max(m, join(uv, p, k));
-		p = k;
+	if (in_p + 1e-5 < in_end) {
+		m = seg_h(uv, p, y, min(j_c, in_end), side, m);
+		p = at_in(min(j_c, in_end), y, side);
+		in_p = in_x(p, side);
 	}
-	vec2 tip;
-	if (abs(in_x(p, side) - in_end) < 0.004) {
-		tip = p;
-	} else {
-		tip = at_in(in_end, p.y, side);
+	if (in_p + 1e-5 < in_end && in_p + 1e-5 < j_c + leg) {
+		m = seg_45(uv, p, y, leg, bend_sign, j_c + leg, side, in_end, m);
+		p = clip_in(p, at_in(j_c + leg, y + bend_sign * leg, side), in_end, side);
+		y = p.y;
+		in_p = in_x(p, side);
+	}
+	if (mod(b, 2.0) > 0.5 && in_p + 1e-5 < in_end) {
+		m = seg_h(uv, p, y, min(j_d, in_end), side, m);
+		p = at_in(min(j_d, in_end), y, side);
+		y = p.y;
+		in_p = in_x(p, side);
+	}
+	vec2 tip = at_in(in_end, y, side);
+	if (in_x(p, side) + 1e-4 < in_end) {
 		m = max(m, finish(uv, p, tip));
 	}
 	m = max(m, pad_ring(uv, tip));
