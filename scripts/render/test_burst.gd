@@ -65,16 +65,16 @@ func _make_beam() -> void:
 	Fx.sparks(get_parent(), tip + Vector3(0, -0.25, 0), Color(1.0, 0.55, 0.2), Vector3(aim.x, 0.0, aim.y))
 
 func _ring(colour: Color) -> void:
-	_beam = Combat.drawn(Combat.hoop(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.7)))
+	_beam = Combat.drawn(Combat.band(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.7)))
 	_beam.position = Vector3(0, 0.34, 0)
 	_beam.scale = Vector3(reach * 0.26, 0.9, reach * 0.26)
 	add_child(_beam)
-	var heart := Combat.drawn(Combat.hoop(), Combat.solid(colour.lerp(Color.WHITE, 0.45), Color.WHITE))
+	var heart := Combat.drawn(Combat.band(), Combat.solid(colour.lerp(Color.WHITE, 0.45), Color.WHITE))
 	heart.name = "RingCore"
 	heart.scale = Vector3(0.9, 0.5, 0.9)
 	_beam.add_child(heart)
 	if not Combat.cheap():
-		var shell := Combat.drawn(Combat.hoop(), Combat.husk(colour, colour.lerp(Color.WHITE, 0.3)))
+		var shell := Combat.drawn(Combat.band(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.3)))
 		shell.name = "RingShell"
 		shell.scale = Vector3(1.08, 0.6, 1.08)
 		_beam.add_child(shell)

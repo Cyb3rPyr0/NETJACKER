@@ -7,7 +7,7 @@ uniform int kind = 0;
 uniform float power = 1.0;
 uniform float age = 0.0;
 uniform float seed = 0.0;
-uniform float cut = 1.0;
+uniform float cut = 0.0;
 
 varying vec3 model_at;
 

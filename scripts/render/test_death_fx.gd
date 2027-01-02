@@ -111,8 +111,7 @@ func _start(enemy: Node3D) -> void:
 func _pop(i: int) -> void:
 	var at := _centre + Vector3(randf_range(-1.2, 1.2), randf_range(-0.3, 1.0), randf_range(-0.4, 0.8))
 	_flash(at, 1.7, 8.0, 0.12, _glow)
-	for k in 3:
-		_fire_puff(at, randf_range(0.62, 0.95), Vector3(randf_range(-3, 3), randf_range(0, 3), randf_range(-2, 2)), 0.45)
+	_fire_puff(at, 1.15, Vector3.UP * 0.6, 0.4)
 	Sfx.cue(get_parent(), "boss-pop", -7.0, 0.9 + i * 0.06, 0.05, 0.05)
 	_jolt(0.08)
 
@@ -151,13 +150,15 @@ func _explode() -> void:
 	var shock := (ring["node"] as MeshInstance3D).material_override as ShaderMaterial
 	shock.set_shader_parameter("core_color", _hot[0])
 	shock.set_shader_parameter("body_color", _glow)
-	_fire_puff(_centre, 1.45 * p, Vector3.UP * 1.0, 0.72)
-	var count := 8 if full else 4
-	for i in count:
-		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / count + randf() * 0.4)
-		_fire_puff(_centre + out * 0.2 * p, randf_range(0.62, 0.95) * p, out * randf_range(7.5, 11.0) * p + Vector3.UP * randf_range(-0.5, 2.0), randf_range(0.48, 0.74))
-	for i in (3 if full else 1):
-		_fire_puff(_centre + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)) * p, randf_range(0.62, 0.88) * p, Vector3(randf_range(-0.8, 0.8), randf_range(2.5, 4.0), randf_range(-0.8, 0.8)) * p, randf_range(0.82, 1.12))
+	_fire_puff(_centre, 1.75 * p, Vector3.UP * 0.55, 0.62)
+	for i in (5 if full else 3):
+		var out := Vector3.FORWARD.rotated(Vector3.UP, float(i) * TAU / 5.0 + 0.2)
+		var bit := Combat.drawn(Combat.shard(), Combat.solid(_glow, _hot[0]))
+		bit.position = _centre + out * 0.2
+		bit.rotation = Vector3(0.5, float(i) * 1.2, 0.2)
+		bit.scale = Vector3(0.22, 0.62, 0.22) * p
+		add_child(bit)
+		_flashes.append({"node": bit, "born": _age, "life": 0.26})
 	if _boss:
 		for i in 4:
 			_later(0.12 + i * 0.13, _pop.bind(i))

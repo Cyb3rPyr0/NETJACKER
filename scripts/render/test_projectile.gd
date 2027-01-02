@@ -53,12 +53,12 @@ func _ready() -> void:
 	if gun == "kunai":
 		_kunai()
 	var colours := ShotFx.gun_colours(gun)
-	_material = Combat.husk(colours[1], colours[0]) if not Combat.cheap() else Combat.solid(colours[1], colours[0])
+	_material = Combat.solid(colours[1], colours[0])
 	_material.set_shader_parameter("half_len", 1.0)
-	$Mesh.mesh = Combat.capsule()
+	$Mesh.mesh = Combat.bolt()
 	$Mesh.material_override = _material
 	$Mesh.extra_cull_margin = 3.0
-	_glow = Combat.drawn(Combat.capsule(), Combat.shell(colours[1], colours[0]))
+	_glow = Combat.drawn(Combat.bolt(), Combat.shell(colours[1], colours[0]))
 	_glow.name = "BoltGlow"
 	_glow_material = _glow.material_override as ShaderMaterial
 	_glow_material.set_shader_parameter("glow", bolt_glow * 1.3)
@@ -154,7 +154,7 @@ func _draw_bolt() -> void:
 	var centre: Vector3 = nose - direction * body_len * 0.5
 	var basis := Combat.along(direction)
 	# Capsule mesh is radius 0.5 and height 2, so scale maps those to the bolt.
-	$Mesh.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.34, body_len * 0.5, wide * 0.34)), centre)
+	$Mesh.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.62, body_len * 0.5, wide * 0.62)), centre)
 	var flown: float = Scale.metres(_travelled) + BOLT_NOSE
 	var fade: float = clampf((max_range - _travelled) / 90.0, 0.25, 1.0)
 	_material.set_shader_parameter("flown", flown / maxf(body_len * 0.5, 0.001))
@@ -171,51 +171,28 @@ func _draw_bolt() -> void:
 func _dress_bolt(colours: Array[Color]) -> void:
 	if gun == "confetti_cannon" or gun == "banana" or gun == "kunai":
 		return
-	var heart := Combat.drawn(Combat.capsule(), Combat.solid(colours[0], Color.WHITE))
+	var heart := Combat.drawn(Combat.bolt(), Combat.solid(colours[0], Color.WHITE))
 	heart.name = "BoltCore"
 	(heart.material_override as ShaderMaterial).set_shader_parameter("half_len", 1.0)
 	add_child(heart)
-	var collar := Combat.drawn(Combat.hoop(), Combat.solid(colours[1], colours[0]))
-	collar.name = "BoltCollar"
-	add_child(collar)
-	if Combat.cheap():
-		return
-	var shell := Combat.drawn(Combat.capsule(), Combat.husk(colours[1], colours[0]))
-	shell.name = "BoltShell"
-	(shell.material_override as ShaderMaterial).set_shader_parameter("half_len", 1.0)
-	add_child(shell)
-	for i in 2:
-		var fin := Combat.drawn(Combat.shard(), Combat.solid(colours[1], colours[0]))
-		fin.name = "BoltFin%d" % i
-		add_child(fin)
-	var nose := Combat.drawn(Combat.shard(), Combat.solid(colours[0], Color.WHITE))
-	nose.name = "BoltNose"
-	add_child(nose)
+	var trail := Combat.drawn(Combat.bolt(), Combat.shell(colours[1], colours[0]))
+	trail.name = "BoltTrail"
+	(trail.material_override as ShaderMaterial).set_shader_parameter("half_len", 0.5)
+	add_child(trail)
 
 func _place_bolt(basis: Basis, centre: Vector3, direction: Vector3, wide: float, body_len: float, flown: float, fade: float) -> void:
 	var heart := get_node_or_null("BoltCore") as MeshInstance3D
 	if heart != null:
-		heart.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.16, body_len * 0.46, wide * 0.16)), centre)
-		_bolt_fade(heart, flown / maxf(body_len * 0.46, 0.001), fade)
-	var collar := get_node_or_null("BoltCollar") as MeshInstance3D
-	if collar != null:
-		collar.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.42, wide * 0.22, wide * 0.42)), centre - direction * body_len * 0.18)
-		_bolt_fade(collar, 1000.0, fade)
-	var shell := get_node_or_null("BoltShell") as MeshInstance3D
-	if shell != null:
-		shell.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.4, body_len * 0.48, wide * 0.4)), centre)
-		_bolt_fade(shell, flown / maxf(body_len * 0.48, 0.001), fade)
-	for i in 2:
-		var fin := get_node_or_null("BoltFin%d" % i) as MeshInstance3D
-		if fin == null:
-			continue
-		var side := direction.cross(Vector3.UP).normalized() * (1.0 if i == 0 else -1.0)
-		fin.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.22, body_len * 0.34, wide * 0.7)), centre - direction * body_len * 0.12 + side * wide * 0.2)
-		_bolt_fade(fin, 1000.0, fade)
-	var nose := get_node_or_null("BoltNose") as MeshInstance3D
-	if nose != null:
-		nose.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.22, body_len * 0.22, wide * 0.22)), centre + direction * body_len * 0.42)
-		_bolt_fade(nose, 1000.0, fade)
+		heart.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.22, body_len * 0.42, wide * 0.22)), centre)
+		_bolt_fade(heart, flown / maxf(body_len * 0.42, 0.001), fade)
+	var trail := get_node_or_null("BoltTrail") as MeshInstance3D
+	if trail != null:
+		var tail := centre - direction * (body_len * 0.55)
+		trail.transform = Transform3D(basis * Basis.from_scale(Vector3(wide * 0.28, body_len * 0.7, wide * 0.28)), tail)
+		var paint := trail.material_override as ShaderMaterial
+		if paint != null:
+			paint.set_shader_parameter("fade", fade)
+			paint.set_shader_parameter("glow", 0.7)
 
 func _bolt_fade(node: MeshInstance3D, flown: float, fade: float) -> void:
 	var paint := node.material_override as ShaderMaterial

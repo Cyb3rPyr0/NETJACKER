@@ -36,32 +36,23 @@ func draw_in_front() -> void:
 func _build(side: float, reach: float, half: float, _inner: float, tint: Color) -> void:
 	_side = -1.0 if side < 0.0 else 1.0
 	_reach = maxf(reach, 0.4)
-	mesh = Combat.arc(half * 2.0)
+	mesh = Combat.blade(half * 2.0)
 	var body := Color(0.07, 0.62, 0.82)
 	var core := Color(0.75, 0.97, 1.0)
 	if tint.a > 0.0:
 		body = tint
 		core = tint.lerp(Color.WHITE, 0.75)
-	_material = Combat.husk(body, core) if not Combat.cheap() else Combat.solid(body, core)
+	_material = Combat.solid(body, core)
 	material_override = _material
 	layers = 2
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 2.0
-	var edge := Combat.drawn(Combat.arc(half * 2.0), Combat.solid(core, Color.WHITE))
+	var edge := Combat.drawn(Combat.blade(half * 2.0), Combat.solid(core, Color.WHITE))
 	edge.name = "SlashCore"
-	edge.scale = Vector3(0.86, 0.55, 0.86)
+	# Shrink toward the rim so the bright edge sits on the cutting side, not across the blade.
+	edge.scale = Vector3(1.04, 0.18, 1.04)
+	edge.position = Vector3(0.0, 0.04, 0.0)
 	add_child(edge)
-	if not Combat.cheap():
-		var shell := Combat.drawn(Combat.arc(half * 1.7), Combat.husk(body, core))
-		shell.name = "SlashShell"
-		shell.scale = Vector3(1.04, 0.7, 1.04)
-		add_child(shell)
-		var tip := Combat.drawn(Combat.shard(), Combat.solid(core, Color.WHITE))
-		tip.name = "SlashTip"
-		tip.scale = Vector3(0.28, 0.62, 0.28)
-		tip.position = Vector3(0.0, 0.0, 0.86)
-		tip.rotation.x = PI * 0.5
-		add_child(tip)
 	_show()
 
 func _process(delta: float) -> void:
@@ -75,8 +66,9 @@ func _show() -> void:
 	var sweep: float = clampf(_time / SWEEP_TIME, 0.0, 1.0)
 	var head: float = lerpf(0.28, 1.0, 1.0 - pow(1.0 - sweep, 2.0))
 	var fade: float = 1.0 - clampf((_time - SWEEP_TIME) / FADE_TIME, 0.0, 1.0)
-	var span: float = _reach / ARC_OUTER * head * 0.86
-	scale = Vector3(_side * span, span * 1.05, span)
+	var span: float = _reach / ARC_OUTER * head * 0.88
+	# Keep blade thickness readable without turning the crescent into a tall wall.
+	scale = Vector3(_side * span, 1.15, span)
 	_paint(self, 1.0 - fade, fade)
 
 func _paint(node: Node, age: float, fade: float) -> void:

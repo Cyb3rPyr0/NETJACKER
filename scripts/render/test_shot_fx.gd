@@ -30,7 +30,7 @@ const GUNS: Dictionary = {
 }
 
 const FLASH_LIFE: float = 0.09
-const FLASH_SIZE: float = 0.54
+const FLASH_SIZE: float = 0.58
 const STAR_LIFE: float = 0.18
 const STAR_SIZE: float = 1.2
 const SPARK_LIFE: float = 0.42
@@ -85,44 +85,22 @@ static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") 
 	var burst: Node3D = _spawn(host, at + d * 0.05, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE * size, 4.0, colours, JET)
 	if burst == null:
 		return
-	var l := 0.92 * size
-	burst._star.scale = Vector3.ONE * FLASH_SIZE * size * 0.62
-	Combat.dress(burst._star, colours[1], colours[0], 4)
-	var along := Combat.along(d)
-	# Local Y of Combat.along follows the shot, so the needle and petals stand along the barrel.
-	var jet := Combat.drawn(Combat.shard(), Combat.solid(colours[1], colours[0]))
+	var l := 1.05 * size
+	burst._star.mesh = Combat.flash()
+	burst._star.scale = Vector3.ONE * FLASH_SIZE * size
+	var up := Vector3.UP if absf(d.dot(Vector3.UP)) < 0.96 else Vector3.RIGHT
+	var face := Basis.looking_at(-d, up)
+	var jet := Combat.drawn(Combat.taper(), Combat.solid(colours[1], colours[0]))
 	jet.name = "MuzzleJet"
-	jet.transform = Transform3D(along * Basis.from_scale(Vector3(0.5 * size, l * 1.25, 0.5 * size)), d * l * 0.42)
+	jet.transform = Transform3D(face * Basis.from_scale(Vector3(0.28 * size, 0.34 * size, l * 0.95)), d * l * 0.42)
 	burst.add_child(jet)
-	var core := Combat.drawn(Combat.shard(), Combat.solid(colours[0], Color.WHITE))
+	var core := Combat.drawn(Combat.taper(), Combat.solid(colours[0], Color.WHITE))
 	core.name = "MuzzleCore"
-	core.transform = Transform3D(along * Basis.from_scale(Vector3(0.2 * size, l * 0.85, 0.2 * size)), d * l * 0.34)
+	core.transform = Transform3D(face * Basis.from_scale(Vector3(0.12 * size, 0.16 * size, l * 0.7)), d * l * 0.32)
 	burst.add_child(core)
-	var petals := 3 if not Bits.Graphics.full_effects else 5
-	for i in petals:
-		var petal := Combat.drawn(Combat.shard(), Combat.husk(colours[1], colours[0]) if i % 2 == 0 else Combat.solid(colours[1], colours[0]))
-		petal.name = "MuzzlePetal%d" % i
-		var yaw := float(i) * TAU / float(petals)
-		var tilt := Basis(Vector3.FORWARD, yaw) * Basis(Vector3.RIGHT, 0.55)
-		petal.transform = Transform3D(along * tilt * Basis.from_scale(Vector3(0.38 * size, l * 0.85, 0.3 * size)), d * l * 0.22)
-		burst.add_child(petal)
-	if Bits.Graphics.full_effects:
-		var collar := Combat.drawn(Combat.hoop(), Combat.solid(colours[1], colours[0]))
-		collar.name = "MuzzleCollar"
-		collar.transform = Transform3D(along * Basis.from_scale(Vector3(0.34 * size, 0.16 * size, 0.34 * size)), d * 0.04)
-		burst.add_child(collar)
-		for i in 3:
-			var bead := Combat.drawn(Combat.shard(), Combat.solid(colours[1], colours[0]))
-			bead.name = "MuzzleBead%d" % i
-			var lift := 0.08 * size if i == 1 else -0.03 * size
-			var side := 0.08 * size * float(i - 1)
-			bead.scale = Vector3.ONE * (0.16 - 0.03 * float(i)) * size
-			bead.position = d * (0.22 + 0.16 * float(i)) * size + Vector3.UP * lift + d.cross(Vector3.UP).normalized() * side
-			bead.transform.basis = along * Basis.from_scale(bead.scale)
-			burst.add_child(bead)
 	var flash_glow := burst._star.get_node_or_null("FlashGlow") as MeshInstance3D
 	if flash_glow != null:
-		flash_glow.scale = Vector3.ONE * 1.05
+		flash_glow.visible = false
 	bounce(burst, Vector3.ZERO, colours[1], 1.35 * size, 2.4 * size)
 	if not Bits.Graphics.full_effects:
 		return
@@ -266,11 +244,10 @@ static func _spawn(host: Node, at: Vector3, node_name: String, star_life: float,
 	effect.name = node_name
 	effect._star_life = star_life
 	effect._life = star_life
-	effect._star = Combat.drawn(Combat.sphere(), Combat.solid(colours[1], colours[0]))
-	effect._star.scale = Vector3(star_size, star_size, star_size) * 0.82
+	effect._star = Combat.drawn(Combat.flash(), Combat.solid(colours[1], colours[0]))
+	effect._star.scale = Vector3(star_size, star_size, star_size) * 0.9
 	effect.add_child(effect._star)
-	Combat.dress(effect._star, colours[1], colours[0], 4)
-	var shell := Combat.drawn(Combat.sphere(), Combat.shell(colours[1], colours[0]))
+	var shell := Combat.drawn(Combat.flash(), Combat.shell(colours[1], colours[0]))
 	shell.name = "FlashGlow"
 	shell.scale = Vector3.ONE * 1.02
 	effect._star.add_child(shell)
