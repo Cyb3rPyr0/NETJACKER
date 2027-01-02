@@ -3378,9 +3378,9 @@ func _lesson_items() -> void:
 	Sfx.cue(self, "hatch-open", -7.0, 1.0, 0.0)
 
 func _raise_lesson_portal() -> void:
-	var at := _middle + Vector3(0, 0, -3.0)
-	if _flat_distance(at) < 3.5:
-		at = _middle + Vector3(0, 0, 3.5)
+	var at := _lesson_spot(Vector3(0, 0, -3.0), 3.5)
+	if not _drop_fits(at, 1.4):
+		at = _lesson_spot(Vector3(0, 0, 3.5), 3.5)
 	_portal = _make_portal("ExitPortal", at, false, false)
 	_home = _portal
 	_portal.call("label", "WORKSHOP", "FINISH TUTORIAL", PortalScript.WORKSHOP[0], PortalScript.WORKSHOP[1])

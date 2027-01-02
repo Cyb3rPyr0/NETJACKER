@@ -318,11 +318,11 @@ static func _run(root: Node3D, origin: Vector2, dir: Vector2, inward: Vector2, s
 			var side := Vector2(inward.y, -inward.x)
 			for s in 2:
 				var n := turn * 2 + s
-				var pose := _floor_pose(n)
 				var missing: Array = GAPS[n % GAPS.size()]
+				var pose := _next_pose()
 				# Pod floor is raised. Sit on the room floor in front, back against the bay lip.
 				var p: Vector2 = at + side * (-0.85 + s * 1.7) + inward * (1.04 + _mesh_back_of(missing, pose, 40 + n) + 0.05)
-				_hang(root, p, yaw, n)
+				_hang(root, p, yaw, n, pose)
 		if not low:
 			var warm: bool = id in ["wall", "shutter", "board"]
 			lamps.append(_lamp(at, inward, Color(1.0, 0.65, 0.3) if warm else Color(0.35, 0.8, 1.0), 2.2 if warm else 2.0, 6.0))
@@ -702,10 +702,10 @@ static func _next_pose() -> String:
 static func _next_seed(base: int) -> int:
 	return base + _pose_serial * 3
 
-static func _hang(root: Node3D, at: Vector2, yaw: float, n: int) -> void:
+static func _hang(root: Node3D, at: Vector2, yaw: float, n: int, pose: String) -> void:
 	var missing: Array = GAPS[n % GAPS.size()]
-	var pose := _floor_pose(n)
-	_show_wreck(root, _wreck_mesh(missing, pose, 40 + n), Vector3(at.x, 0.0, at.y), yaw, _wreck_stumps(missing, pose, 40 + n))
+	var seed := 40 + int(at.x * 23 + at.y * 17) + n * 11
+	_show_wreck(root, _wreck_mesh(missing, pose, seed), Vector3(at.x, 0.0, at.y), yaw, _wreck_stumps(missing, pose, seed))
 	for child in root.get_children():
 		if child is MeshInstance3D:
 			child.name = "plant-hang"
