@@ -120,6 +120,8 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 		built.append(_door(parent, ways[i], i))
 	if tutorial_clear_press:
 		_shift_tutorial_press(parent, blocked)
+		_shift_tutorial_belt(parent, blocked)
+		_stand_tutorial_crate(parent, blocked)
 		tutorial_clear_press = false
 	EnvLights.bake(parent)
 	Batch.merge(parent)
@@ -155,6 +157,52 @@ static func _shift_tutorial_press(parent: Node3D, blocked: Array) -> void:
 	for fit in EnvBiome.fittings:
 		if str(fit.kind) == "plant-arm" and (fit.at as Vector2).distance_to(Vector2(old.x, old.z)) < 0.25:
 			fit.at = Vector2(next.x, next.z)
+
+## The belt sits against the finish portal. Slide it west so the portal can sit a little left.
+static func _shift_tutorial_belt(parent: Node3D, blocked: Array) -> void:
+	var interior := parent.get_node_or_null("EnvInterior") as Node3D
+	if interior == null:
+		return
+	var belt: Node3D = null
+	for child in interior.get_children():
+		if str(child.name).begins_with("plant-belt"):
+			belt = child as Node3D
+			break
+	if belt == null:
+		return
+	var old := belt.position
+	# Keep the same gap the portal had before it moved 0.6 left.
+	var next := Vector3(old.x - 0.6, 0.0, old.z)
+	var delta := next - old
+	belt.position = next
+	for child in interior.get_children():
+		if child is StaticBody3D:
+			var body := child as StaticBody3D
+			if Vector2(body.position.x, body.position.z).distance_to(Vector2(old.x, old.z)) < 0.35:
+				body.position += Vector3(delta.x, 0.0, delta.z)
+	for hole in blocked:
+		var at: Vector3 = hole.at
+		if Vector2(at.x, at.z).distance_to(Vector2(old.x, old.z)) < 0.4:
+			hole.at = at + Vector3(delta.x, 0.0, delta.z)
+	for fit in EnvBiome.fittings:
+		if str(fit.kind) == "plant-belt" and (fit.at as Vector2).distance_to(Vector2(old.x, old.z)) < 0.35:
+			fit.at = Vector2(next.x, next.z)
+
+## Existing plant crate on the marked floor spot, south of the fight circle and clear of the portal path.
+static func _stand_tutorial_crate(parent: Node3D, blocked: Array) -> void:
+	var interior := parent.get_node_or_null("EnvInterior") as Node3D
+	if interior == null:
+		return
+	var Plant := preload("res://scripts/render/env/plant_kit.gd")
+	var at := Vector3(0.3, 0.0, 7.2)
+	var crate: Node3D = Plant.prop("plant-crate")
+	crate.name = "TutorialCrate"
+	crate.position = at
+	interior.add_child(crate)
+	var size := Vector3(1.1, 0.98, 1.0)
+	EnvWalls.box(interior, at + Vector3.UP * size.y * 0.5, size, 0.0)
+	blocked.append({"at": at, "radius": 0.62})
+	EnvBiome.fittings.append({"kind": "plant-crate", "at": Vector2(at.x, at.z), "turn": 0.0, "size": Vector2(size.x, size.z)})
 
 static func _fit_floor(parent: Node3D, outline: PackedVector2Array) -> void:
 	var floor_body: StaticBody3D = parent.get_node_or_null("Floor")
