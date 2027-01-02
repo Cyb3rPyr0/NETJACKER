@@ -121,6 +121,7 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	if tutorial_clear_press:
 		_shift_tutorial_press(parent, blocked)
 		_shift_tutorial_belt(parent, blocked)
+		_space_tutorial_scrap(parent, blocked)
 		_stand_tutorial_crate(parent, blocked)
 		tutorial_clear_press = false
 	EnvLights.bake(parent)
@@ -186,6 +187,112 @@ static func _shift_tutorial_belt(parent: Node3D, blocked: Array) -> void:
 	for fit in EnvBiome.fittings:
 		if str(fit.kind) == "plant-belt" and (fit.at as Vector2).distance_to(Vector2(old.x, old.z)) < 0.35:
 			fit.at = Vector2(next.x, next.z)
+
+## Keep a few scrap robots, spaced around the walls, and clear the walk from the north door to the portal.
+static func _space_tutorial_scrap(parent: Node3D, blocked: Array) -> void:
+	var anchors: Array[Vector2] = [
+		Vector2(-12.2, -10.6),
+		Vector2(10.7, -10.6),
+		Vector2(-15.6, 7.2),
+		Vector2(15.6, -6.2),
+		Vector2(15.6, 2.7),
+		Vector2(-13.8, 10.6),
+		Vector2(12.2, 10.6),
+	]
+	var wrecks: Array[Node3D] = []
+	_collect_tutorial_bits(parent, wrecks, true)
+	var kept: Array[Node3D] = []
+	for anchor in anchors:
+		var best: Node3D = null
+		var best_d := 2.4
+		for wreck in wrecks:
+			if wreck in kept or not is_instance_valid(wreck):
+				continue
+			var at := Vector2(wreck.global_position.x, wreck.global_position.z)
+			var gap := at.distance_to(anchor)
+			if gap < best_d:
+				best_d = gap
+				best = wreck
+		if best == null:
+			continue
+		var spot := Vector2(best.global_position.x, best.global_position.z)
+		var crowded := false
+		for other in kept:
+			if spot.distance_to(Vector2(other.global_position.x, other.global_position.z)) < 4.5:
+				crowded = true
+				break
+		if not crowded and not _in_tutorial_lane(spot):
+			kept.append(best)
+	for wreck in wrecks:
+		if is_instance_valid(wreck) and wreck not in kept:
+			_remove_tutorial_bit(wreck, blocked)
+	var junk: Array[Node3D] = []
+	_collect_tutorial_bits(parent, junk, false)
+	var kept_junk: Array[Vector2] = []
+	for bit in junk:
+		if not is_instance_valid(bit):
+			continue
+		var at := Vector2(bit.global_position.x, bit.global_position.z)
+		var drop := _in_tutorial_lane(at)
+		for wreck in kept:
+			if is_instance_valid(wreck) and at.distance_to(Vector2(wreck.global_position.x, wreck.global_position.z)) < 2.3:
+				drop = true
+		for other in kept_junk:
+			if at.distance_to(other) < 3.4:
+				drop = true
+		if drop:
+			_remove_tutorial_bit(bit, blocked)
+		else:
+			kept_junk.append(at)
+
+static func _in_tutorial_lane(at: Vector2) -> bool:
+	# North door down to the finish portal, with a little room either side.
+	return absf(at.x) < 2.3 and at.y > -10.4 and at.y < -0.8
+
+static func _collect_tutorial_bits(parent: Node3D, out: Array[Node3D], wrecks: bool) -> void:
+	var Plant := preload("res://scripts/render/env/plant_kit.gd")
+	for host_name in ["EnvPlant", "EnvInterior"]:
+		var host := parent.get_node_or_null(host_name) as Node3D
+		if host == null:
+			continue
+		for child in host.get_children():
+			if not child is Node3D:
+				continue
+			var node := child as Node3D
+			var is_wreck: bool = Plant._is_floor_wreck(node)
+			if wrecks and is_wreck:
+				out.append(node)
+			elif not wrecks and not is_wreck and _is_tutorial_junk(node):
+				out.append(node)
+
+static func _is_tutorial_junk(node: Node3D) -> bool:
+	var node_name := str(node.name)
+	if node_name.begins_with("plant-junk"):
+		return true
+	if node.get_child_count() == 0 or not node_name.begins_with("@"):
+		return false
+	var child := node.get_child(0)
+	if not child is MeshInstance3D or (child as MeshInstance3D).mesh == null:
+		return false
+	var box: AABB = (child as MeshInstance3D).mesh.get_aabb()
+	return box.size.y > 0.05 and box.size.y < 0.7 and box.size.x < 1.8
+
+static func _remove_tutorial_bit(node: Node3D, blocked: Array) -> void:
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	var host := node.get_parent()
+	if host != null:
+		for child in host.get_children():
+			if child is StaticBody3D and Vector2(child.global_position.x, child.global_position.z).distance_to(at) < 0.45:
+				child.free()
+	for i in range(blocked.size() - 1, -1, -1):
+		var hole: Vector3 = blocked[i].at
+		if Vector2(hole.x, hole.z).distance_to(at) < 0.55:
+			blocked.remove_at(i)
+	for i in range(EnvBiome.fittings.size() - 1, -1, -1):
+		var fit: Dictionary = EnvBiome.fittings[i]
+		if Vector2(fit.at).distance_to(at) < 0.45:
+			EnvBiome.fittings.remove_at(i)
+	node.free()
 
 ## Existing plant crate on the marked floor spot, south of the fight circle and clear of the portal path.
 static func _stand_tutorial_crate(parent: Node3D, blocked: Array) -> void:
