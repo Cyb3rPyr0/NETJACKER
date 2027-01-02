@@ -28,6 +28,9 @@ const VOID_DEPTH := 0.5
 const PAINTS: Array[String] = ["polymer", "gun", "gunlight", "metal", "dark", "ink", "black", "orange", "water"]
 const INK := 5
 const INK_WIDTH := 0.02
+## Standard door leaves (a/b) get a heavier ink line so they read in combat rooms.
+const DOOR_INK_WIDTH := 0.034
+const DOOR_OUTLINE := preload("res://scripts/render/test_player_outline.gdshader")
 const INK_DROP := 0.005
 ## Trim is grown by this much, so it never flickers against the slab it sits on.
 const TRIM_LIFT := 0.003
@@ -316,10 +319,21 @@ static func door_wall_mesh(id: String, lit: bool = false) -> ArrayMesh:
 static func door_mesh(id: String) -> ArrayMesh:
 	return _mesh("door-" + id, Vector3.BACK, true)
 
+static func standard_door_stem(stem: String) -> bool:
+	return stem == "door-a" or stem == "door-b"
+
 ## A door rises into the wall above it. Whatever would stick out over the top is not drawn.
+static var _door_outline: ShaderMaterial
+
 static func door_material(base: ShaderMaterial) -> ShaderMaterial:
 	var paint: ShaderMaterial = base.duplicate() as ShaderMaterial
 	paint.set_shader_parameter("ceiling", WALL_HEIGHT - 0.06)
+	if _door_outline == null:
+		_door_outline = ShaderMaterial.new()
+		_door_outline.shader = DOOR_OUTLINE
+		_door_outline.set_shader_parameter("width", 0.012)
+		_door_outline.set_shader_parameter("line_color", Vector3(0.015, 0.015, 0.035))
+	paint.next_pass = _door_outline
 	return paint
 
 ## Draws many copies of a panel. Split into chunks so each part of the room gets its own lamps.
@@ -419,7 +433,10 @@ static func _build_into(stem: String, face: Vector3, lit: bool, frame_only: bool
 			for j in 3:
 				_vertex(st, points[index[i + j]], flat, paint)
 		if paint != INK:
-			_ink(st, points, normals, index, face, CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH)
+			var ink_w: float = CALM_INK if stem.begins_with("floor-") and not stem.begins_with("floor-hole") else INK_WIDTH
+			if standard_door_stem(stem):
+				ink_w = DOOR_INK_WIDTH
+			_ink(st, points, normals, index, face, ink_w)
 	scene.free()
 	return st
 

@@ -89,7 +89,8 @@ static func _build(biome: String, part: String, lit: bool) -> ArrayMesh:
 		if not inked.is_empty() and not part.ends_with("corner"):
 			var ink := SurfaceTool.new()
 			ink.begin(Mesh.PRIMITIVE_TRIANGLES)
-			EnvPanels._ink(ink, points, normals, inked, face, 0.016)
+			var ink_w: float = EnvPanels.DOOR_INK_WIDTH if EnvPanels.standard_door_stem(part) else 0.016
+			EnvPanels._ink(ink, points, normals, inked, face, ink_w)
 			var lines: Array = ink.commit_to_arrays()
 			if lines.size() > 0 and lines[Mesh.ARRAY_VERTEX] != null:
 				st.set_color(Color8(INK * 8, 0, 0))
