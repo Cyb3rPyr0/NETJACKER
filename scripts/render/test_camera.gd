@@ -7,6 +7,9 @@ extends Camera3D
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const JOLT_TIME: float = 0.22
 const BASE_FOV: float = 40.0
+## Player hurt: overlay slide and this pull share one ease window.
+const HURT_ZOOM_DURATION := 0.20
+const HURT_PULL_PEAK := 0.13
 
 var _target: Node3D
 var _jolt: float = 0.0
@@ -15,6 +18,8 @@ var _kick := Vector3.ZERO
 var _kick_size := 0.0
 var _fov_punch := 0.0
 var _fov_size := 0.0
+var _hurt_zoom := 0.0
+var _hurt_pull := HURT_PULL_PEAK
 var _frame_point: Vector3 = Vector3.ZERO
 var _frame_weight: float = 0.0
 var _frame_left: float = 0.0
@@ -56,7 +61,8 @@ func _physics_process(delta: float) -> void:
 	_zoom = lerpf(_zoom, want, 1.0 - exp(-delta * 10.0))
 	_jolt = maxf(_jolt - delta / JOLT_TIME, 0.0)
 	_kick_size = maxf(_kick_size - delta / 0.16, 0.0)
-	_fov_punch = maxf(_fov_punch - delta / 0.14, 0.0)
+	_fov_punch = maxf(_fov_punch - delta / HURT_ZOOM_DURATION, 0.0)
+	_hurt_zoom = maxf(_hurt_zoom - delta / HURT_ZOOM_DURATION, 0.0)
 	if _frame_left > 0.0:
 		_frame_left -= delta
 		_frame_weight = minf(_frame_weight + delta / 0.45, 1.0)
@@ -101,6 +107,11 @@ func fov_punch(size: float) -> void:
 	_fov_punch = 1.0
 	_fov_size = size
 
+## Quick punch-in on player hurt; eases back over HURT_ZOOM_DURATION.
+func hurt_zoom_pull(scale := 1.0) -> void:
+	_hurt_zoom = 1.0
+	_hurt_pull = HURT_PULL_PEAK * clampf(scale, 0.75, 1.35)
+
 ## Holds the view on a point in front of the boss portal, then returns to the player.
 func frame_rise(at: Vector3, into_room: Vector3, seconds: float) -> void:
 	var inward: Vector3 = into_room
@@ -125,7 +136,8 @@ func _snap() -> void:
 	if _target == null:
 		return
 	var focus: Vector3 = _target.global_position
-	var offset: Vector3 = follow_offset / maxf(_zoom, 0.5)
+	var hurt_scale := 1.0 + _hurt_pull * _hurt_zoom * _hurt_zoom
+	var offset: Vector3 = follow_offset / maxf(_zoom * hurt_scale, 0.5)
 	if _watch > 0.0:
 		var w := smoothstep(0.0, 1.0, _watch)
 		focus += ((_watch_at - focus) * 0.3).limit_length(4.0) * w

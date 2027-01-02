@@ -6,8 +6,8 @@ const Graphics := preload("res://scripts/autoload/graphics.gd")
 const FRAME := 1.0 / 60.0
 ## Two frames of unlit white on the body that was hit.
 const FLASH := 2.0 * FRAME
-## Matches test_camera.gd FOV punch decay (hurt zoom duration).
-const IMPACT := 0.14
+## Matches test_camera.gd hurt pull duration (slide + zoom ease).
+const IMPACT := 0.20
 ## Drawn under the gameplay HUD and touch controls.
 const OVERLAY_LAYER := 8
 
@@ -102,8 +102,8 @@ func _player_hurt(player: Node, dir: Vector2, amount: int, shooter: Node) -> voi
 		way = Vector3.BACK
 	_kick(way, 0.22 + float(amount) * 0.04)
 	var cam := player.get_viewport().get_camera_3d()
-	if cam != null and cam.has_method("fov_punch"):
-		cam.call("fov_punch", 5.0 + float(amount) * 1.5)
+	if cam != null and cam.has_method("hurt_zoom_pull"):
+		cam.call("hurt_zoom_pull", 1.0 + float(amount) * 0.1)
 	_impact = IMPACT
 	_paint()
 
