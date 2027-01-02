@@ -30,7 +30,9 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	EnvPanels.use_biome(biome)
 	EnvPanels.Later.arena = EnvPanels.Later.look(biome).get("arena_walls", "") if theme == "boss" and EnvPanels.Later.has(biome) else ""
 	EnvInterior.biome = biome
+	EnvInterior.theme = theme
 	EnvDoors.biome = biome
+	EnvPanels.Later.Path.clear()
 	EnvPanels.set_lamps((EnvPanels.Later.HOMES[biome].LAMP if theme == "lounge" and EnvLights.own_home(biome) else EnvLights.colours(theme))[0])
 	var walls: PackedVector2Array = EnvEdge.outer(outline)
 	var ways: Array = []
@@ -90,7 +92,6 @@ static func build(parent: Node3D, outline: PackedVector2Array, doors: Array, see
 	Tiles.Vault.clear()
 	if biome == "vault":
 		Tiles.Vault.plan(outline, doors, middle, theme in ["vault", "boss", "challenge"])
-	EnvPanels.Later.Path.clear()
 	if EnvPanels.Later.has(biome):
 		EnvPanels.Later.plan(biome, theme, outline, doors, middle, seed_value)
 	blocked.append_array(EnvInterior.build(parent, theme, doors, lamps, shell, outline, seed_value))
@@ -193,7 +194,7 @@ static func _door(parent: Node3D, door: Dictionary, index: int) -> Dictionary:
 	body.position = closed
 	parent.add_child(body)
 	var made := {"door": panel, "body": body, "closed": closed, "dir": dir, "tangent": tangent, "outward": outward, "at": Vector3(pos.x, 0, pos.y)}
-	if kind == "" and DoorMark.wanted(EnvDoors.biome):
+	if kind == "" and DoorMark.wanted(EnvDoors.biome, EnvInterior.theme):
 		var mark := DoorMark.build(EnvDoors.biome, dir.y > 0, place.translated_local(Vector3.BACK * EnvPanels.WALL_THICK * 0.5))
 		mark.name = "EnvDoorMark%d" % index
 		parent.add_child(mark)

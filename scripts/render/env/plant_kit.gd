@@ -105,8 +105,6 @@ static func floor(root: Node3D, outline: PackedVector2Array, seed_value: int) ->
 		var m: Vector2 = (a + b) * 0.5 + inward * 0.22
 		var along_z: bool = absf(a.x - b.x) < 0.1
 		k.band(Vector3(m.x, 0.016, m.y), a.distance_to(b), 0.3, along_z)
-		var m2: Vector2 = (a + b) * 0.5 + inward * 0.6
-		k.patch(Vector3(m2.x, 0.016, m2.y), 0.06 if along_z else a.distance_to(b) - 1.2, a.distance_to(b) - 1.2 if along_z else 0.06, Kit.OCHRE)
 	var mid := bounds.get_center()
 	if bounds.size.x > 8.0 and bounds.size.y > 8.0:
 		var half := Vector2(minf(bounds.size.x, 14.0), minf(bounds.size.y, 10.0)) * 0.32

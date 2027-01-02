@@ -107,8 +107,10 @@ static func plan(biome: String, theme: String, outline: PackedVector2Array, door
 	Path.clear()
 	if theme == biome:
 		Path.plan(outline, doors, middle, walk, seed_value)
-	elif theme == "shop":
-		Path.plaza = l.get("plaza", Rect2(-6.6, -3.4, 13.2, 7.2))
+	elif theme in ["shop", "item", "malware", "challenge", "cache", "boss"]:
+		if theme == "shop":
+			Path.plaza = l.get("plaza", Rect2(-6.6, -3.4, 13.2, 7.2))
+		# No door spokes or hub medallion strips on special rooms; plaza only for shops.
 
 static func floor_build(root: Node3D, biome: String, theme: String, outline: PackedVector2Array, fittings: Array, seed_value: int) -> void:
 	var l := look(biome)
@@ -179,7 +181,13 @@ static func floor_build(root: Node3D, biome: String, theme: String, outline: Pac
 			made += 1
 	var base: Array = l.get("rooms", {}).get(theme, l.base)
 	var paint := _floor_paint(biome).duplicate() as ShaderMaterial
-	Path.paint(paint, l.walk)
+	if theme != biome:
+		Path.clear()
+		var walk_quiet: Dictionary = l.walk.duplicate()
+		walk_quiet["chase"] = 0.0
+		Path.paint(paint, walk_quiet)
+	else:
+		Path.paint(paint, l.walk)
 	var chunks: Dictionary = {}
 	var spin: bool = l.get("spin", false)
 	for cell in cells:

@@ -28,7 +28,10 @@ static var _paints: Dictionary = {}
 static var _meshes: Dictionary = {}
 
 ## The hideout and its side rooms have arrows of their own painted on the floor.
-static func wanted(biome: String) -> bool:
+## Special rooms (shop, item, boss, and so on) skip these so thin lit spokes do not run in from the doors.
+static func wanted(biome: String, theme: String = "fight") -> bool:
+	if theme in EnvShapes.SPECIAL:
+		return false
 	return not EnvPanels.Later.HOMES.has(biome)
 
 static func build(biome: String, near: bool, place: Transform3D) -> MeshInstance3D:

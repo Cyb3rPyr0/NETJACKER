@@ -27,6 +27,7 @@ const PYLON_LIGHT := {"energy": 1.7, "reach": 5.0}
 const PILLAR_LIGHT := {"energy": 1.9, "reach": 5.6}
 const COUNTER_LIGHT := {"energy": 1.5, "reach": 4.4}
 static var biome: String = "forge"
+static var theme: String = "fight"
 
 ## Crates and barrels with a set place, as [kind, x, z, yaw].
 const PROPS: Dictionary = {
