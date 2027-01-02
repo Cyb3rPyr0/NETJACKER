@@ -463,17 +463,25 @@ func _floor_y(at: Vector3) -> float:
 	var space := get_world_3d().direct_space_state if is_inside_tree() else null
 	if space == null:
 		return global_position.y
-	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(at.y, 0.0) + 3.0, at.z), Vector3(at.x, -2.0, at.z), 1)
 	var skip: Array[RID] = []
 	for group in ["enemy", "player"]:
 		for node in get_tree().get_nodes_in_group(group):
 			if node is CollisionObject3D:
 				skip.append((node as CollisionObject3D).get_rid())
-	query.exclude = skip
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return global_position.y
-	return (hit.position as Vector3).y
+	var from := Vector3(at.x, maxf(at.y, 0.0) + 4.0, at.z)
+	var to := Vector3(at.x, -2.0, at.z)
+	# Walk past walls and other upright hits so the piece lands on the floor plane.
+	for _i in 8:
+		var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+		query.exclude = skip
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var normal: Vector3 = hit.normal
+		if normal.y >= 0.45:
+			return (hit.position as Vector3).y
+		skip.append(hit.rid)
+	return global_position.y
 
 func _lowest(node: Node3D) -> float:
 	var low := INF
@@ -484,8 +492,19 @@ func _lowest(node: Node3D) -> float:
 		var drawn := item as GeometryInstance3D
 		if drawn == null or drawn.mesh == null:
 			continue
-		var box: AABB = drawn.global_transform * drawn.mesh.get_aabb()
-		low = minf(low, box.position.y)
+		var xf := drawn.global_transform
+		var counted := false
+		for surface in drawn.mesh.get_surface_count():
+			var arrays: Array = drawn.mesh.surface_get_arrays(surface)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for point in points:
+				low = minf(low, (xf * point).y)
+				counted = true
+		if not counted:
+			var box: AABB = xf * drawn.mesh.get_aabb()
+			low = minf(low, box.position.y)
 	if low == INF:
 		return node.global_position.y
 	return low
@@ -511,7 +530,7 @@ func _move_piece(piece: Piece, delta: float) -> void:
 		piece.node.global_rotate(piece.spin / turn, turn * delta)
 	var floor_y := _floor_y(piece.node.global_position)
 	var low := _lowest(piece.node)
-	if low < floor_y and piece.speed.y <= 0.0:
+	if low < floor_y - 0.001 or (low < floor_y + 0.03 and piece.speed.y <= 0.0):
 		_seat(piece)
 		piece.speed = Vector3(piece.speed.x * 0.55, -piece.speed.y * 0.28, piece.speed.z * 0.55)
 		piece.spin *= 0.45
@@ -549,7 +568,8 @@ func _flat(piece: Piece) -> Basis:
 
 func _seat(piece: Piece) -> void:
 	var floor_y := _floor_y(piece.node.global_position)
-	piece.node.global_position.y += floor_y - _lowest(piece.node) + 0.01
+	# Sit the lowest vertex on the floor. A hair of lift stops z-fighting, not a hover.
+	piece.node.global_position.y += floor_y - _lowest(piece.node) + 0.004
 
 func _settle(piece: Piece) -> void:
 	piece.spin = Vector3.ZERO
@@ -567,7 +587,7 @@ func _keep(piece: Piece) -> void:
 	remove_child(piece.node)
 	_holder.add_child(piece.node)
 	piece.node.global_transform = Transform3D(basis, at)
-	piece.node.global_position.y += _floor_y(piece.node.global_position) - _lowest(piece.node) + 0.01
+	piece.node.global_position.y += _floor_y(piece.node.global_position) - _lowest(piece.node) + 0.004
 	for part in piece.node.get_children():
 		(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

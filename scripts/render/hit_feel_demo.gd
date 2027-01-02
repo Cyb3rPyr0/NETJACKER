@@ -52,7 +52,8 @@ func _stage() -> void:
 	elif _clip == "debris":
 		_foe = DRONE.instantiate() as Node3D
 		_room.add_child(_foe)
-		_foe.global_position = player.global_position + Vector3(2.2, 0, 0)
+		_foe.global_position = player.global_position + Vector3(2.4, 0, 0)
+		_foe.set_physics_process(false)
 		_foe.died.connect(func() -> void: DeathFx.blow(_room, _foe))
 	else:
 		_foe = DRONE.instantiate() as Node3D
@@ -65,6 +66,7 @@ func _stage() -> void:
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
 		settings.get("graphics").values.zoom = 160 if _clip == "debris" else 130
+		settings.get("graphics").values.debris = true
 		settings.call("graphics_changed")
 	# Demo clips must not depend on the saved screen-shake option.
 	if settings != null:
@@ -119,11 +121,14 @@ func _process(delta: float) -> void:
 			if _phase == 0 and _t > 0.25:
 				_phase = 1
 				if is_instance_valid(_foe):
-					_foe.global_position = player.global_position + Vector3(2.2, 0, 0)
+					_foe.global_position = player.global_position + Vector3(2.4, 0, 0)
 					_foe.call("take_damage", 9999.0, Vector2.RIGHT, 80.0)
-			if _phase == 1 and _t > 3.4:
+			if _phase == 1 and _t > 3.6:
 				_phase = 2
-				Input.action_press("move_right")
+			if _phase == 2:
+				# Walk through the settled parts so the clip shows they do not block movement.
+				player.global_position.x += 3.4 * delta
+				player.global_position.y = 0.0
 		_:
 			pass
 
