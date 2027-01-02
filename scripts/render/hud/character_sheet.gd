@@ -9,9 +9,11 @@ const Parts := preload("res://scripts/render/robot/robot_parts.gd")
 const Toon := preload("res://scripts/render/test_toon.gd")
 const SLOT_NAMES := {"hat": "HAT", "head": "HEAD", "chest": "CHEST", "arms": "ARMS", "hands": "HANDS", "legs": "LEGS", "feet": "FEET"}
 const WIDTH := 420.0
-const PORTRAIT := Vector2(150, 230)
+const PORTRAIT := Vector2(138, 216)
 ## Spider legs need a wider portrait.
-const WIDE := Vector2(185, 230)
+const WIDE := Vector2(168, 216)
+const SLOT := 46.0
+const WEAPON_ICON := Vector2(118, 74)
 const Records := preload("res://scripts/autoload/run_records.gd")
 const UP := Color(0.45, 0.9, 0.55)
 
@@ -39,18 +41,15 @@ func _init() -> void:
 	color = Color(Art.SHADE, 0.9)
 	anchor_bottom = 1.0
 	offset_right = WIDTH
-	var pad := Art.group(24, 12, 10)
+	var pad := Art.group(20, 8, 8)
 	_pad = pad
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(pad)
-	_col.add_theme_constant_override("separation", 4)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pad.clip_contents = true
-	pad.add_child(scroll)
+	add_child(pad)
+	_col.add_theme_constant_override("separation", 2)
+	pad.add_child(_col)
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_col)
+	_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_view.size = Vector2i(PORTRAIT * 1.5)
 	_view.own_world_3d = true
 	_view.transparent_bg = true
@@ -108,14 +107,14 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	var data := Records.weapon(build) as WeaponData
 	var chips := Records.items(build, "chips")
 	var player: Dictionary = build.get("body", {})
-	var head := Art.slant(heading, 26)
+	var head := Art.slant(heading, 22)
 	Art.shadow(head, 2.0)
-	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 10), 14, 5, Art.PINK))
+	head.draw.connect(func() -> void: Art.slashes(head, Vector2(head.size.x - 70, 8), 12, 5, Art.PINK))
 	_col.add_child(head)
 	_pose(data.resource_path.get_file().get_basename(), chips)
 
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 14)
+	top.add_theme_constant_override("separation", 10)
 	_col.add_child(top)
 	var frame := Control.new()
 	var box := _frame_size
@@ -123,12 +122,12 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	frame.custom_minimum_size = box
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.draw.connect(func() -> void:
-		Art.brackets(frame, Rect2(Vector2.ZERO, box), 18, Color(Art.CYAN, 0.7), 2.0)
-		Art.slab(frame, Rect2(14, 20, box.x - 28, 190), Color(Art.PINK, 0.1), 0.0, 50)
-		var r := box.x * 0.5 - 13.0
+		Art.brackets(frame, Rect2(Vector2.ZERO, box), 16, Color(Art.CYAN, 0.7), 2.0)
+		Art.slab(frame, Rect2(12, 16, box.x - 24, box.y - 36), Color(Art.PINK, 0.1), 0.0, 50)
+		var r := box.x * 0.5 - 12.0
 		frame.draw_set_transform(Vector2(box.x * 0.5, box.y * (0.8 if wide else 0.96)), 0.0, Vector2(1, 0.34 if wide else 0.2))
 		frame.draw_circle(Vector2.ZERO, r, Color(Art.CYAN, 0.2))
-		frame.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Art.CYAN, 0.8), 5.0))
+		frame.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Art.CYAN, 0.8), 4.0))
 	top.add_child(frame)
 	var portrait := Art.icon(_view.get_texture(), 0)
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -144,13 +143,13 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_col.add_child(row)
-	row.add_child(_icon(data, Vector2(150, 96)))
+	row.add_child(_icon(data, WEAPON_ICON))
 	var facts := VBoxContainer.new()
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	facts.alignment = BoxContainer.ALIGNMENT_CENTER
 	facts.add_theme_constant_override("separation", 0)
 	row.add_child(facts)
-	facts.add_child(Art.slant(data.display_name.to_upper(), 19, Art.GOLD))
+	facts.add_child(Art.slant(data.display_name.to_upper(), 17, Art.GOLD))
 	var hit := data.damage * _damage_mult(player) * (float(_v(player, "melee_mult")) if data.melee else 1.0)
 	_fact(facts, "DAMAGE", _num(hit) + (" x %d" % data.pellets if data.pellets > 1 and not data.melee else ""))
 	_fact(facts, "SWINGS" if data.melee else "FIRE RATE", "%.1f/S" % (1.0 / maxf(data.fire_interval * float(_v(player, "fire_interval_mult")), 0.01)))
@@ -192,15 +191,13 @@ func show_build(build: Dictionary, past := false, heading := "J4CK") -> void:
 	if _cells.is_empty():
 		_col.add_child(Art.label("None installed." if past else "None installed yet.", 15, Art.DIM))
 	else:
-		_detail_name = Art.slant("", 17, Art.GOLD)
+		_detail_name = Art.slant("", 15, Art.GOLD)
 		_detail_text = _wrapped("")
 		_col.add_child(_detail_name)
 		_col.add_child(_detail_text)
 		_detail(chips[-1] if not chips.is_empty() else owned[0])
 	_show_active(owned)
-	# Leave room under the scrolling sheet so the active list does not cover it.
-	var rows := 1 if owned.is_empty() else ceili(float(owned.size()) / 8.0)
-	_pad.offset_bottom = -(118.0 + float(rows) * 46.0)
+	_pad.offset_bottom = -(_active.get_combined_minimum_size().y + 10.0)
 
 ## Active chips and Burst cybernetics, pinned to the bottom of the sheet.
 func _show_active(owned: Array[Resource]) -> void:
@@ -209,26 +206,26 @@ func _show_active(owned: Array[Resource]) -> void:
 	_active = VBoxContainer.new()
 	_active.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_active.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_active.offset_left = 24
-	_active.offset_right = -16
-	_active.offset_bottom = -14
+	_active.offset_left = 20
+	_active.offset_right = -12
+	_active.offset_bottom = -8
 	_active.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_active.add_theme_constant_override("separation", 2)
+	_active.add_theme_constant_override("separation", 1)
 	add_child(_active)
-	var head := Art.section("ACTIVE", 17)
-	head.custom_minimum_size.y = 26
+	var head := Art.section("ACTIVE", 15)
+	head.custom_minimum_size.y = 20
 	_active.add_child(head)
-	_hover_name = Art.slant("", 15, Art.GOLD)
+	_hover_name = Art.slant("", 14, Art.GOLD)
 	_hover_text = _wrapped("")
-	_hover_text.custom_minimum_size = Vector2(360, 36)
+	_hover_text.custom_minimum_size = Vector2(360, 46)
 	_active.add_child(_hover_name)
 	_active.add_child(_hover_text)
 	if owned.is_empty():
-		_active.add_child(Art.label("No chips or Burst cybernetics.", 14, Art.DIM))
+		_active.add_child(Art.label("No chips or Burst cybernetics.", 13, Art.DIM))
 		return
 	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 4)
-	row.add_theme_constant_override("v_separation", 4)
+	row.add_theme_constant_override("h_separation", 3)
+	row.add_theme_constant_override("v_separation", 3)
 	_active.add_child(row)
 	for item in owned:
 		row.add_child(_active_icon(item))
@@ -237,20 +234,20 @@ func _show_active(owned: Array[Resource]) -> void:
 func _active_icon(item: Resource) -> Button:
 	var cell := Button.new()
 	cell.flat = true
-	cell.custom_minimum_size = Vector2(42, 42)
+	cell.custom_minimum_size = Vector2(34, 34)
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
 	for state in ["normal", "hover", "pressed", "focus"]:
 		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	var icon := ItemView.new(Vector2i(63, 63), true)
+	var icon := ItemView.new(Vector2i(51, 51), true)
 	icon.show_item(item)
 	icon.position = Vector2.ZERO
-	icon.size = Vector2(42, 42)
+	icon.size = Vector2(34, 34)
 	cell.add_child(icon)
 	_icons["active:" + item.resource_path] = icon
 	cell.mouse_entered.connect(_hover.bind(item))
 	cell.focus_entered.connect(_hover.bind(item))
 	cell.draw.connect(func() -> void:
-		Art.ring(cell, Art.cut(Rect2(1, 1, 40, 40), 8), Color(Art.CYAN, 0.55), 1.5))
+		Art.ring(cell, Art.cut(Rect2(1, 1, 32, 32), 7), Color(Art.CYAN, 0.55), 1.5))
 	return cell
 
 func _hover(item: Resource) -> void:
@@ -261,16 +258,17 @@ func _hover(item: Resource) -> void:
 
 func _empty_slot(text: String) -> Control:
 	var cell := Control.new()
-	cell.custom_minimum_size = Vector2(50, 66)
+	cell.custom_minimum_size = Vector2(SLOT, SLOT + 14.0)
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cell.draw.connect(func() -> void: Art.ring(cell, Art.cut(Rect2(1, 1, 48, 48), 9), Color(Art.DIM, 0.3), 1.5))
-	_caption(cell, text, Color(Art.DIM, 0.7))
+	cell.draw.connect(func() -> void: Art.ring(cell, Art.cut(Rect2(1, 1, SLOT - 2.0, SLOT - 2.0), 8), Color(Art.DIM, 0.3), 1.5))
+	_caption(cell, text, Color(Art.DIM, 0.7), SLOT)
 	return cell
 
 func _fill_grid(items: Array[Resource]) -> void:
-	var side := 50.0 if items.size() <= 14 else 38.0
+	var columns := 8 if items.size() <= 16 else 10
+	var side := 40.0 if items.size() <= 16 else 32.0
 	var grid := GridContainer.new()
-	grid.columns = 7 if items.size() <= 14 else 9
+	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 3)
 	grid.add_theme_constant_override("v_separation", 3)
 	_col.add_child(grid)
@@ -278,26 +276,26 @@ func _fill_grid(items: Array[Resource]) -> void:
 		grid.add_child(_cell(item, "", side))
 
 
-func _caption(cell: Control, text: String, tint: Color) -> void:
-	var label := Art.label(text, 11, tint, true)
+func _caption(cell: Control, text: String, tint: Color, side: float = SLOT) -> void:
+	var label := Art.label(text, 10, tint, true)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.position = Vector2(0, 51)
-	label.size = Vector2(50, 14)
+	label.position = Vector2(0, side + 1.0)
+	label.size = Vector2(side, 13)
 	cell.add_child(label)
 
-func _cell(item: Resource, caption: String = "", side: float = 50.0) -> Button:
+func _cell(item: Resource, caption: String = "", side: float = SLOT) -> Button:
 	var cell := Button.new()
 	cell.flat = true
-	cell.custom_minimum_size = Vector2(side, side + (16.0 if caption != "" else 0.0))
+	cell.custom_minimum_size = Vector2(side, side + (14.0 if caption != "" else 0.0))
 	for state in ["normal", "hover", "pressed", "focus"]:
 		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	var icon := _icon(item, Vector2(50, 50))
+	var icon := _icon(item, Vector2(side, side))
 	icon.custom_minimum_size = Vector2.ZERO
 	icon.position = Vector2.ZERO
 	icon.size = Vector2(side, side)
 	cell.add_child(icon)
 	if caption != "":
-		_caption(cell, caption, Art.CYAN)
+		_caption(cell, caption, Art.CYAN, side)
 	cell.mouse_entered.connect(cell.grab_focus)
 	cell.focus_entered.connect(_detail.bind(item))
 	cell.draw.connect(func() -> void:
@@ -368,7 +366,7 @@ func _times(value: float) -> String:
 ## `change` colours the value: above zero is better than the start, below is worse.
 func _fact(box: Control, text: String, value: String, change: float = 0.0) -> void:
 	var row := HBoxContainer.new()
-	var name_label := Art.label(text, 14, Art.DIM)
+	var name_label := Art.label(text, 13, Art.DIM)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 	var tint := Art.PALE
@@ -376,18 +374,18 @@ func _fact(box: Control, text: String, value: String, change: float = 0.0) -> vo
 		tint = UP
 	elif change < -0.005:
 		tint = Art.PINK
-	row.add_child(Art.label(value, 14, tint, true))
+	row.add_child(Art.label(value, 13, tint, true))
 	box.add_child(Art.ruled(row))
 
 func _section(text: String) -> void:
-	var head := Art.section(text, 17)
-	head.custom_minimum_size.y = 26
+	var head := Art.section(text, 15)
+	head.custom_minimum_size.y = 20
 	_col.add_child(head)
 
 func _wrapped(text: String) -> Label:
-	var label := Art.label(text, 13, Art.DIM)
+	var label := Art.label(text, 12, Art.DIM)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = 280
+	label.custom_minimum_size = Vector2(280, 46)
 	return label
 
 ## Each item is drawn once and kept.
