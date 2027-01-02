@@ -22,8 +22,8 @@ float mp_fbm(vec2 p) {
 	return mp_noise(p) * 0.62 + mp_noise(p * 2.17 + 5.1) * 0.38;
 }
 
-vec2 mp_face(vec3 world, vec3 n) {
-	vec3 a = abs(n);
+vec2 mp_face(vec3 world, vec3 face_n) {
+	vec3 a = abs(face_n);
 	if (a.y >= a.x && a.y >= a.z) {
 		return world.xz;
 	}
@@ -78,11 +78,11 @@ vec3 mp_bump(vec3 normal, float height, float amount) {
 }
 
 void mp_tint(inout vec3 albedo, inout vec3 emission, vec3 was) {
-	vec3 scale = albedo / max(was, vec3(0.001));
-	emission *= clamp(scale, vec3(0.65), vec3(1.3));
+	vec3 tone_scale = albedo / max(was, vec3(0.001));
+	emission *= clamp(tone_scale, vec3(0.65), vec3(1.3));
 }
 
-void mp_floor(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
+void mp_floor(vec3 world, vec3 surf_n, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
 	if (skip) {
 		return;
 	}
@@ -111,52 +111,54 @@ void mp_floor(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emiss
 	metallic = mix(metallic, 0.10 + tile * 0.12, 0.4);
 }
 
-void mp_wall(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
+void mp_wall(vec3 world, vec3 surf_n, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
 	if (skip) {
 		return;
 	}
 	vec3 was = albedo;
-	vec2 uv = mp_face(world, n);
+	vec2 uv = mp_face(world, surf_n);
 	float close = mp_close(uv);
-	float panel = mp_hash(floor(vec2(uv.x / 2.0, world.y / 2.4)));
-	albedo *= 0.84 + panel * 0.24;
+	float wall_panel = mp_hash(floor(vec2(uv.x / 2.0, world.y / 2.4)));
+	albedo *= 0.84 + wall_panel * 0.24;
 	float foot = 1.0 - smoothstep(0.0, 0.85, world.y);
 	albedo *= 1.0 - foot * 0.28;
 	float streak = mp_scrape(vec2(uv.x, world.y), 2.0, 0.10) * (0.4 + foot);
 	albedo *= 1.0 - streak * 0.22;
 	float blot = mp_blot(vec2(uv.x, world.y), 2.0, 0.34);
 	albedo *= 1.0 - blot * 0.18;
-	float grit = mp_noise(uv * 12.0 + panel * 5.0);
+	float grit = mp_noise(uv * 12.0 + wall_panel * 5.0);
 	albedo *= 1.0 - close * smoothstep(0.66, 0.92, grit) * 0.06;
 	mp_tint(albedo, emission, was);
 	normal = mp_bump(normal, foot * 0.2 + blot * 0.15, 0.5);
 	roughness = mix(roughness, clamp(0.70 + foot * 0.12 + blot * 0.06, 0.38, 0.95), 0.5);
-	metallic = mix(metallic, 0.16 + panel * 0.08, 0.35);
+	metallic = mix(metallic, 0.16 + wall_panel * 0.08, 0.35);
 }
 
-void mp_room(vec3 world, vec3 n, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
-	if (abs(n.y) > 0.55) {
-		mp_floor(world, n, skip, albedo, emission, normal, roughness, metallic);
+void mp_room(vec3 world, vec3 surf_n, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
+	if (abs(surf_n.y) > 0.55) {
+		mp_floor(world, surf_n, skip, albedo, emission, normal, roughness, metallic);
 	} else {
-		mp_wall(world, n, skip, albedo, emission, normal, roughness, metallic);
+		mp_wall(world, surf_n, skip, albedo, emission, normal, roughness, metallic);
 	}
 }
 
-void mp_metal(vec3 world, vec3 n, float edge_raw, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
+void mp_metal(vec3 world, vec3 surf_n, float edge_raw, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
 	if (skip) {
 		return;
 	}
 	vec3 was = albedo;
-	vec2 uv = mp_face(world, n);
+	vec2 uv = mp_face(world, surf_n);
 	float close = mp_close(uv);
-	float blot = mp_blot(uv, 1.2, 0.36);
-	albedo *= 1.0 - blot * 0.16;
+	// Broad stains and scrapes stay readable at the gameplay camera.
+	float blot = mp_blot(uv, 1.6, 0.42);
+	float wide = mp_blot(uv + vec2(2.7, -1.4), 2.8, 0.36);
+	albedo *= 1.0 - blot * 0.26 - wide * 0.16;
 	float edge = smoothstep(0.01, 0.08, edge_raw);
 	albedo = mix(albedo, min(albedo * 1.14 + vec3(0.025), vec3(1.0)), edge * 0.32);
 	float foot = 1.0 - smoothstep(0.0, 0.35, world.y);
 	albedo *= 1.0 - foot * 0.12;
-	float scrape = mp_scrape(uv, 0.8, 0.04);
-	albedo = mix(albedo, min(albedo * 1.1 + vec3(0.015), vec3(1.0)), scrape * 0.22);
+	float scrape = mp_scrape(uv, 1.2, 0.08);
+	albedo = mix(albedo, min(albedo * 1.1 + vec3(0.015), vec3(1.0)), scrape * 0.28);
 	float grit = mp_noise(uv * 16.0);
 	albedo *= 1.0 - close * smoothstep(0.7, 0.94, grit) * 0.06;
 	mp_tint(albedo, emission, was);
@@ -165,19 +167,22 @@ void mp_metal(vec3 world, vec3 n, float edge_raw, bool skip, inout vec3 albedo, 
 	metallic = mix(metallic, 0.46, 0.45);
 }
 
-void mp_plate(vec3 local, vec3 n, float edge_raw, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
+void mp_plate(vec3 local, vec3 surf_n, float edge_raw, bool skip, inout vec3 albedo, inout vec3 emission, inout vec3 normal, inout float roughness, inout float metallic) {
 	if (skip) {
 		return;
 	}
 	vec3 was = albedo;
-	vec2 uv = mp_face(local, n);
+	vec2 uv = mp_face(local, surf_n);
 	float close = mp_close(uv);
-	float plate = mp_hash3(floor(local * 4.0 + 0.5));
-	albedo *= 0.92 + plate * 0.12;
+	// Panel tone and a stain sized to read on a body at the gameplay camera.
+	float plate = mp_hash3(floor(local * 2.2 + 0.5));
+	albedo *= 0.86 + plate * 0.22;
+	float stain = mp_blot(uv, 0.75, 0.40);
+	albedo *= 1.0 - stain * 0.18;
 	float edge = smoothstep(0.012, 0.09, edge_raw);
 	albedo = mix(albedo, min(albedo * 1.12 + vec3(0.02), vec3(1.0)), edge * 0.28);
-	float scrape = mp_scrape(uv, 0.35, 0.025);
-	albedo = mix(albedo, min(albedo * 1.08 + vec3(0.012), vec3(1.0)), scrape * 0.2);
+	float scrape = mp_scrape(uv, 0.6, 0.05);
+	albedo = mix(albedo, min(albedo * 1.08 + vec3(0.012), vec3(1.0)), scrape * 0.26);
 	float grit = mp_noise(uv * 18.0 + plate);
 	albedo *= 1.0 - close * smoothstep(0.72, 0.95, grit) * 0.05;
 	mp_tint(albedo, emission, was);

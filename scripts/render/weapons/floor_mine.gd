@@ -24,11 +24,9 @@ func _ready() -> void:
 	disc.height = 0.08
 	mesh.mesh = disc
 	mesh.position.y = 0.04
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.22, 0.24)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.35, 0.12)
-	mat.emission_energy_multiplier = 0.4
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/render/chip_look.gdshader")
+	mat.set_shader_parameter("colour", Color(0.28, 0.3, 0.32))
 	mesh.material_override = mat
 	mesh.name = "Body"
 	add_child(mesh)
@@ -40,7 +38,7 @@ func _arm() -> void:
 	armed = true
 	var body := get_node_or_null("Body") as MeshInstance3D
 	if body != null:
-		(body.material_override as StandardMaterial3D).emission_energy_multiplier = 1.4
+		(body.material_override as ShaderMaterial).set_shader_parameter("colour", Color(0.72, 0.32, 0.12))
 
 func _touch(body: Node) -> void:
 	if armed and body.is_in_group("enemy"):

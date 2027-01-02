@@ -111,9 +111,9 @@ func _banana() -> void:
 	mesh.height = 0.28
 	body.mesh = mesh
 	body.scale = Vector3(0.7, 0.7, 1.6)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.96, 0.8, 0.12)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/render/chip_look.gdshader")
+	mat.set_shader_parameter("colour", Color(0.96, 0.8, 0.12))
 	body.material_override = mat
 	add_child(body)
 
@@ -123,9 +123,9 @@ func _kunai() -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.04, 0.012, 0.28)
 	body.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.72, 0.74, 0.78)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/render/chip_look.gdshader")
+	mat.set_shader_parameter("colour", Color(0.72, 0.74, 0.78))
 	body.material_override = mat
 	add_child(body)
 

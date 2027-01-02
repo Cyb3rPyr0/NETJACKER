@@ -12,8 +12,8 @@ const GAPS: Array = [["head", "arms.L"], ["arms.R", "hands.L"], ["chest", "arms.
 
 static var _made: Dictionary = {}
 static var _wreck_paint: ShaderMaterial
-static var _scar_paint: StandardMaterial3D
-static var _scrape_paint: StandardMaterial3D
+static var _scar_paint: ShaderMaterial
+static var _scrape_paint: ShaderMaterial
 ## Wall bays from the last plant shell, so wrecks can sit against the real face.
 static var _bays: Array[Dictionary] = []
 ## Room host during the late seat, after crates have spawned.
@@ -1255,7 +1255,7 @@ static func _ribbon(st: SurfaceTool, origin: Vector3, along: Vector3, across: Ve
 		st.set_normal(n)
 		st.add_vertex(p)
 
-static func _wear_paint(bright: bool) -> StandardMaterial3D:
+static func _wear_paint(bright: bool) -> ShaderMaterial:
 	if bright:
 		if _scrape_paint == null:
 			_scrape_paint = _flat_paint(Color(0.62, 0.64, 0.70))
@@ -1264,11 +1264,10 @@ static func _wear_paint(bright: bool) -> StandardMaterial3D:
 		_scar_paint = _flat_paint(Color(0.05, 0.055, 0.07))
 	return _scar_paint
 
-static func _flat_paint(colour: Color) -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = colour
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+static func _flat_paint(colour: Color) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://scripts/render/chip_look.gdshader")
+	paint.set_shader_parameter("colour", colour)
 	return paint
 
 ## A short cyan spark, then a quiet gap, on one damaged robot.

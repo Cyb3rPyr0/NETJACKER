@@ -12,6 +12,7 @@ varying vec3 world_at;
 varying float heat;
 
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
+#include "res://scripts/render/mat_proc.gdshaderinc"
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -73,5 +74,12 @@ void fragment() {
 			c = mix(c, yellow, ring * (1.0 - t));
 		}
 	}
+	// Broad crust stains stay readable at the gameplay camera. Fine grain only up close.
+	vec2 wear_uv = world_at.xz;
+	float close = mp_close(wear_uv);
+	float stain = mp_blot(wear_uv, 2.2, 0.34);
+	c *= 1.0 - stain * 0.16;
+	float grit = mp_noise(wear_uv * 16.0);
+	c *= 1.0 - close * smoothstep(0.68, 0.94, grit) * 0.08;
 	ALBEDO = c * glow;
 }

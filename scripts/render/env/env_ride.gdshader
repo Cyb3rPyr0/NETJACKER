@@ -6,6 +6,8 @@ uniform float speed = 45.0;
 uniform float layer = 0.0; // 0 guideway, 1 city
 varying vec3 at;
 
+#include "res://scripts/render/mat_proc.gdshaderinc"
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -50,6 +52,18 @@ void fragment() {
 		float traffic2 = step(abs(f.y - 0.09), 0.012) * step(0.75, fract(p.x / 7.0 + hash(vec2(cell.y, 2.0))));
 		c += vec3(0.9, 0.85, 0.7) * traffic2 * 0.6;
 		c *= 1.0 - smoothstep(40.0, 110.0, z) * 0.7;
+	}
+	if (layer < 0.5) {
+		// Broad wear on the guideway, with finer grain only when the camera is close.
+		vec2 wear_uv = vec2(x, at.z);
+		float close = mp_close(wear_uv);
+		float stain = mp_blot(wear_uv, 2.4, 0.36);
+		float wide = mp_blot(wear_uv + vec2(1.8, -2.2), 3.6, 0.34);
+		c *= 1.0 - stain * 0.22 - wide * 0.12;
+		float scrape = mp_scrape(wear_uv, 1.8, 0.08);
+		c = mix(c, min(c * 1.12 + vec3(0.02), vec3(1.0)), scrape * 0.22);
+		float grit = mp_noise(wear_uv * 14.0);
+		c *= 1.0 - close * smoothstep(0.7, 0.94, grit) * 0.07;
 	}
 	ALBEDO = c;
 }

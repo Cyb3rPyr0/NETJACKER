@@ -335,14 +335,15 @@ static func _ring(root: Node3D, radius: float, y: float, colour: Color, at: Vect
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mesh)
 
-static func _paint(colour: Color) -> StandardMaterial3D:
+static func _paint(colour: Color) -> ShaderMaterial:
 	var key := colour.to_html(false)
 	if _paints.has(key):
 		return _paints[key]
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = colour
+	var paint := ShaderMaterial.new()
+	paint.shader = CHIP
+	paint.set_shader_parameter("colour", colour)
 	_paints[key] = paint
 	return paint
 
+const CHIP: Shader = preload("res://scripts/render/chip_look.gdshader")
 static var _paints: Dictionary = {}

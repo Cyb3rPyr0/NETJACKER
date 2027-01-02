@@ -9,6 +9,7 @@ uniform float self_light = 0.6;
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
 #include "res://scripts/render/pbr_look.gdshaderinc"
+#include "res://scripts/render/mat_proc.gdshaderinc"
 
 void fragment() {
 	if (in_hatch((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) {
@@ -24,6 +25,7 @@ void fragment() {
 	SPECULAR = 0.0;
 	vec3 pbr_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	mp_metal(pbr_at, pbr_n, length(fwidth(pbr_n)), false, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
 	pbr_finish(ALBEDO, false, false, true, pbr_at, pbr_n, ALBEDO, EMISSION, METALLIC, ROUGHNESS, SPECULAR);
 	NORMAL = pbr_bump(pbr_at, NORMAL);
 }

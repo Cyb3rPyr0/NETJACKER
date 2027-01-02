@@ -84,7 +84,14 @@ void fragment() {
 	}
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
 	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-	mp_metal((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), slot >= 12 && slot <= 16, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
+	vec3 pbr_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bool lamp = slot >= 12 && slot <= 16;
+	// Flat floor plates get the same large floor marks as the other rooms.
+	if (!lamp && pbr_at.y < 0.05 && abs(pbr_n.y) > 0.7) {
+		mp_floor(pbr_at, pbr_n, false, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
+	} else {
+		mp_metal(pbr_at, pbr_n, length(fwidth(pbr_n)), lamp, ALBEDO, EMISSION, NORMAL, ROUGHNESS, METALLIC);
+	}
 	vec3 pbr_mapped;
 	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), slot >= 12 && slot <= 16, 0, false, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
 	if (dot(pbr_mapped, pbr_mapped) > 0.0) {

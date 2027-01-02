@@ -1366,7 +1366,7 @@ func _on_room_cleared() -> void:
 	_state[_cell] = saved
 
 func _spawn_room_content(outline: PackedVector2Array, seed_value: int, kind: String) -> void:
-	if _tutorial_run or _lesson >= 0 or _kind_for(_cell) in ["malware", "curse"]:
+	if _tutorial_run or _lesson >= 0:
 		return
 	var saved: Dictionary = _room_state()
 	if kind == "item":
