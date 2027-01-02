@@ -2,7 +2,7 @@ class_name AbilityData
 extends Resource
 ## Data for the player's main ability. Create new abilities as .tres files in data/abilities/.
 
-@export var display_name: String = "Cyber Pulse"
+@export var display_name: String = "Burst"
 ## Seconds to fully recharge after use.
 @export var cooldown: float = 6.0
 ## Damage dealt to each enemy in range. 2 is one full heart of player health.

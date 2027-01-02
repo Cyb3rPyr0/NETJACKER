@@ -6,5 +6,5 @@
 script = ExtResource("1_chip")
 id = "capacitor_chest"
 display_name = "Capacitor Chest"
-description = "Pulse deals 20% more damage."
+description = "Burst deals 20% more damage."
 part_slot = "chest"

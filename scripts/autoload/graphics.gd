@@ -20,6 +20,7 @@ const OPTIONS: Dictionary = {
 	"show_fps": ["SHOW FPS", [false, true], ["OFF", "ON"]],
 	"shake": ["SCREEN SHAKE", [false, true], ["OFF", "ON"]],
 	"zoom": ["CAMERA", [75, 85, 100, 115, 130], ["FAR", "WIDE", "NORMAL", "CLOSE", "NEAR"]],
+	"pbr": ["PBR LOOK", [false, true], ["OFF", "ON"]],
 }
 ## Browser builds use the Compatibility renderer, so they start lighter than the local game.
 const WEB: Dictionary = {"aa": 0, "scale": 75, "shadows": 0, "lights": 1, "glow": true, "effects": 1, "debris": true}
@@ -29,7 +30,7 @@ const PRESETS: Dictionary = {
 	"MEDIUM": {"aa": 2, "scale": 100, "shadows": 1, "lights": 2, "glow": true, "effects": 1, "debris": true},
 	"HIGH": {"aa": 4, "scale": 100, "shadows": 2, "lights": 2, "glow": true, "effects": 1, "debris": true},
 }
-const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100}
+const OTHERS: Dictionary = {"fsr": 0, "brightness": 100, "fps": 0, "vsync": true, "show_fps": false, "shake": true, "zoom": 100, "pbr": false}
 const MSAA: Dictionary = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
 const UPSCALERS: Array[Viewport.Scaling3DMode] = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2]
 ## Render scale taken when upscaling is switched on at full resolution, where it would do nothing.
@@ -128,6 +129,8 @@ func attach(world: Node) -> void:
 func apply() -> void:
 	full_effects = values.effects == 1
 	shake = values.shake
+	RenderingServer.global_shader_parameter_set("pbr_look", bool(values.get("pbr", false)))
+	_fit_solids()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
@@ -197,3 +200,122 @@ func fit(node: Node) -> void:
 			if child is OmniLight3D:
 				child.visible = values.lights == 2 or (values.lights == 1 and i % 2 == 0)
 				i += 1
+
+## Plain materials that are not drawn by the room shaders.
+func _fit_solids() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	if not tree.node_added.is_connected(_on_solid_added):
+		tree.node_added.connect(_on_solid_added)
+	_fit_node(tree.root)
+
+func _on_solid_added(node: Node) -> void:
+	_fit_node(node)
+
+func _fit_node(node: Node) -> void:
+	if node is MeshInstance3D:
+		_fit_mesh(node as MeshInstance3D)
+	for child in node.get_children():
+		_fit_node(child)
+
+func _player_body(mesh: MeshInstance3D) -> bool:
+	var node: Node = mesh
+	while node != null:
+		if node.name == "Weapon":
+			return false
+		if node.name == "Player":
+			return true
+		node = node.get_parent()
+	return false
+
+func _shine_paint(paint: Material) -> void:
+	var shader_paint := paint as ShaderMaterial
+	if shader_paint != null and shader_paint.shader != null and shader_paint.shader.code.contains("player_shine"):
+		shader_paint.set_shader_parameter("player_shine", true)
+
+func _fit_mesh(mesh: MeshInstance3D) -> void:
+	var on := bool(values.get("pbr", false))
+	if _player_body(mesh):
+		_shine_paint(mesh.material_override)
+		if mesh.mesh != null:
+			for i in mesh.mesh.get_surface_count():
+				_shine_paint(mesh.get_surface_override_material(i))
+	if mesh.material_override != null:
+		_fit_material(mesh.material_override, on)
+	elif on and mesh.mesh != null and mesh.get_surface_override_material_count() == 0 and mesh.mesh.get_surface_count() > 0 and mesh.mesh.surface_get_material(0) == null:
+		var Maps := preload("res://scripts/render/pbr_maps.gd")
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color(0.55, 0.57, 0.62)
+		paint.metallic = 0.55
+		paint.roughness = 0.5
+		Maps.bind_solid(paint, true)
+		mesh.material_override = paint
+		mesh.set_meta("pbr_fallback", true)
+	elif not on and mesh.has_meta("pbr_fallback"):
+		mesh.material_override = null
+		mesh.remove_meta("pbr_fallback")
+	if mesh.mesh == null:
+		return
+	for i in mesh.mesh.get_surface_count():
+		var over := mesh.get_surface_override_material(i)
+		if over != null:
+			_fit_material(over, on)
+		var own := mesh.mesh.surface_get_material(i)
+		if own != null:
+			_fit_material(own, on)
+		elif on and over == null and mesh.material_override == null:
+			var Maps := preload("res://scripts/render/pbr_maps.gd")
+			var paint := StandardMaterial3D.new()
+			var src := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+			paint.albedo_color = src.albedo_color if src != null else Color(0.55, 0.57, 0.62)
+			if src != null and src.albedo_texture != null:
+				paint.albedo_texture = src.albedo_texture
+			if src != null and src.normal_texture != null:
+				paint.normal_enabled = true
+				paint.normal_texture = src.normal_texture
+			Maps.bind_solid(paint, true)
+			mesh.set_surface_override_material(i, paint)
+			mesh.set_meta("pbr_fallback", true)
+		elif not on and mesh.has_meta("pbr_fallback") and over is StandardMaterial3D and (over as StandardMaterial3D).roughness_texture != null:
+			mesh.set_surface_override_material(i, null)
+
+func _fit_material(material: Material, on: bool) -> void:
+	var Maps := preload("res://scripts/render/pbr_maps.gd")
+	var shaded := material as ShaderMaterial
+	if shaded != null:
+		if shaded.shader != null and shaded.shader.code.contains("pbr_finish"):
+			Maps.bind(shaded, true)
+		return
+	var solid := material as StandardMaterial3D
+	if solid == null:
+		return
+	if solid.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or solid.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return
+	if on:
+		if not solid.has_meta("pbr_saved"):
+			solid.set_meta("pbr_saved", {
+				"metallic": solid.metallic,
+				"roughness": solid.roughness,
+				"specular": solid.metallic_specular,
+				"albedo": solid.albedo_texture,
+				"normal": solid.normal_texture,
+				"rough_tex": solid.roughness_texture,
+				"metal_tex": solid.metallic_texture,
+				"normal_on": solid.normal_enabled,
+			})
+		solid.metallic = 0.55
+		solid.roughness = 0.5
+		solid.metallic_specular = 0.4
+		Maps.bind_solid(solid, solid.metallic >= 0.4)
+	elif solid.has_meta("pbr_saved"):
+		var saved: Dictionary = solid.get_meta("pbr_saved")
+		solid.metallic = saved.metallic
+		solid.roughness = saved.roughness
+		solid.metallic_specular = saved.specular
+		solid.albedo_texture = saved.albedo
+		solid.normal_texture = saved.normal
+		solid.roughness_texture = saved.rough_tex
+		solid.metallic_texture = saved.metal_tex
+		solid.normal_enabled = saved.normal_on
+		solid.remove_meta("pbr_saved")

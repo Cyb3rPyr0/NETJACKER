@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Modelled walls, borders and doors of the later floors. The vertex colour picks a kit palette colour.
 // Slot 28 is the room's lamp, 29 is ink.
 
@@ -41,6 +41,7 @@ float noise(vec2 p) {
 }
 
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_maps.gdshaderinc"
 
 void fragment() {
 	if (world_at.y > ceiling) {
@@ -163,7 +164,7 @@ void fragment() {
 			tone *= 0.7 + 0.3 * k;
 		}
 		ALBEDO = tone;
-		EMISSION = tone * k;
+		EMISSION = tone * k * lamp_flicker;
 	} else {
 		vec3 tone = palette[slot].rgb;
 		float lit = dot(normalize(NORMAL), normalize(KEY)) * 0.5 + 0.5;
@@ -180,6 +181,10 @@ void fragment() {
 		EMISSION = c * self_light * mood(world_at);
 	}
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL));
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
+	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	vec3 pbr_mapped;
+	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), slot == 28 || slot == 29 || slot == rush || (slot >= 12 && slot <= 16), 0, false, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
+	if (dot(pbr_mapped, pbr_mapped) > 0.0) {
+		NORMAL = normalize(mat3(VIEW_MATRIX) * pbr_mapped);
+	}
 }

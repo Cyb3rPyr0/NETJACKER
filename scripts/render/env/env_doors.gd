@@ -5,9 +5,9 @@ extends RefCounted
 ## Built facing the room: x along the wall, y up, z into the room.
 
 ## When two special rooms share a door, the first of these wins.
-const KINDS: Array[String] = ["boss", "cache", "challenge", "item", "shop"]
+const KINDS: Array[String] = ["boss", "cache", "challenge", "item", "shop", "malware"]
 const KEYHOLE := Color("ff4303")
-const LEAVES: Dictionary = {"boss": "boss", "cache": "locked", "item": "item", "shop": "shop", "challenge": "boss"}
+const LEAVES: Dictionary = {"boss": "boss", "cache": "locked", "item": "item", "shop": "shop", "challenge": "boss", "malware": "item"}
 static var biome: String = "forge"
 
 ## Inside the shop every door shows what is beyond it, so the way back to a fight is a plain door.
@@ -32,11 +32,49 @@ static func leaf_material(kind: String) -> ShaderMaterial:
 	return paint
 
 static func leaf(kind: String) -> ArrayMesh:
+	if kind == "malware":
+		var parts: Array = [
+			[Vector3(0.0, 1.04, 0.0), Vector3(1.08, 2.08, 0.08), "gun"],
+			[Vector3(0.0, 1.04, 0.05), Vector3(0.86, 1.7, 0.03), "dark"],
+			[Vector3(0.0, 1.72, 0.07), Vector3(0.62, 0.04, 0.03), "orange"],
+			[Vector3(0.0, 0.42, 0.07), Vector3(0.62, 0.04, 0.03), "orange"],
+			[Vector3(-0.28, 1.04, 0.07), Vector3(0.05, 1.2, 0.03), "metal"],
+			[Vector3(0.28, 1.04, 0.07), Vector3(0.05, 1.2, 0.03), "metal"],
+		]
+		for y in [0.4, 1.04, 1.68]:
+			parts.append([Vector3(-0.42, y, 0.07), Vector3(0.06, 0.06, 0.04), "gunlight"])
+			parts.append([Vector3(0.42, y, 0.07), Vector3(0.06, 0.06, 0.04), "gunlight"])
+		return EnvPanels.boxes(parts)
 	return EnvPanels.door_mesh(LEAVES[kind])
 
+## Dark metal door paint, so a malware door does not take the floor's wall colours.
+static func malware_material() -> ShaderMaterial:
+	var tones := PackedColorArray()
+	var rows: Array = [
+		["0e0e0e", "181818", "242424", "323232"],
+		["121212", "202020", "303030", "444444"],
+		["1e1e1e", "303030", "444444", "5c5c5c"],
+		["161616", "242424", "343434", "484848"],
+		["080808", "0e0e0e", "161616", "202020"],
+		["030303", "030303", "030303", "030303"],
+		["020202", "020202", "020202", "020202"],
+		["fba21c", "fba21c", "fba21c", "fba21c"],
+		["1a2420", "1a2420", "1a2420", "1a2420"],
+	]
+	for row in rows:
+		for tone in row:
+			tones.append(Color(str(tone)))
+	var paint := ShaderMaterial.new()
+	paint.shader = EnvPanels.SHADER
+	paint.set_shader_parameter("tones", tones)
+	paint.set_shader_parameter("lamp", Color("39ff8a"))
+	paint.set_shader_parameter("self_light", 0.22)
+	return paint
+
 static func frame(kind: String) -> ArrayMesh:
-	if EnvPanels.Later.has(biome):
-		return EnvPanels.Later.mesh(biome, "frame-" + ("boss" if kind == "challenge" else kind))
+	if kind != "malware" and EnvPanels.Later.has(biome):
+		var frame_kind := "boss" if kind == "challenge" else kind
+		return EnvPanels.Later.mesh(biome, "frame-" + frame_kind)
 	var heavy: bool = kind in ["boss", "cache", "challenge"]
 	var post: float = 0.24 if heavy else 0.16
 	var parts: Array = []
@@ -76,6 +114,22 @@ static func frame(kind: String) -> ArrayMesh:
 		"cache":
 			parts.append([Vector3(0.0, 2.32, 0.30), Vector3(0.34, 0.20, 0.10), "gunlight"])
 			_keyhole(parts, Vector3(0.0, 2.33, 0.36), 0.5)
+		"malware":
+			parts.append([Vector3(0.0, 2.34, 0.28), Vector3(0.28, 0.08, 0.06), "orange"])
+			parts.append([Vector3(0.0, 2.34, 0.28), Vector3(0.08, 0.28, 0.06), "orange"])
+			parts.append([Vector3(0.0, 2.48, 0.22), Vector3(0.72, 0.08, 0.1), "gunlight"])
+			parts.append([Vector3(0.0, 2.48, 0.28), Vector3(0.42, 0.03, 0.04), "orange"])
+			for side in [-1.0, 1.0]:
+				parts.append([Vector3(side * 0.78, 1.12, 0.28), Vector3(0.08, 1.9, 0.06), "metal"])
+				parts.append([Vector3(side * 0.78, 1.7, 0.32), Vector3(0.04, 0.9, 0.03), "orange"])
+				for y in [0.42, 1.12, 1.82]:
+					parts.append([Vector3(side * 0.78, y, 0.33), Vector3(0.05, 0.05, 0.04), "gunlight"])
+				parts.append([Vector3(side * 0.52, 0.08, 0.42), Vector3(0.16, 0.06, 0.16), "ink"])
+				parts.append([Vector3(side * 0.52, 0.12, 0.42), Vector3(0.08, 0.04, 0.08), "gunlight"])
+			for i in 4:
+				parts.append([Vector3((i - 1.5) * 0.16, 2.18, 0.3), Vector3(0.08, 0.04, 0.04), "ink"])
+			parts.append([Vector3(0.0, 0.02, 0.7), Vector3(1.2, 0.03, 0.16), "gun"])
+			parts.append([Vector3(0.0, 0.035, 0.7), Vector3(0.9, 0.02, 0.06), "orange"])
 	return EnvPanels.boxes(parts)
 
 static func _keyhole(parts: Array, at: Vector3, size: float) -> void:

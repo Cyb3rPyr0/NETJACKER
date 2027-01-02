@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChipData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chip_data.gd" id="1_chip"]
+
+[resource]
+script = ExtResource("1_chip")
+id = "triage_script"
+display_name = "Triage Script"
+description = "Every 6 kills restores half a heart. Guns fire slower."
+fire_interval_multiplier = 1.12
+kill_heal_every = 6

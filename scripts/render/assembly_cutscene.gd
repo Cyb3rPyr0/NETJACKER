@@ -1008,14 +1008,15 @@ func _light_up() -> void:
 		(sh.material_override as ShaderMaterial).set_shader_parameter("power", 0.16 * on * (1.0 - _k(T_OUT, T_OUT + 0.6)))
 	var home := _s(T_OUT, T_OUT + 2.0)
 	var dim := 1.0 - 0.55 * _s(T_CHARGE + 0.3, T_CHARGE + 1.0) * (1.0 - _k(T_WAKE, T_WAKE + 0.05))
-	var level := lerpf(0.03 + 0.6 * bay * dim, 1.0, home)
+	var flick := EnvLights.falter(EnvLights.clock) if bay > 0.85 or home > 0.2 else 1.0
+	var level := lerpf(0.03 + 0.6 * bay * dim, 1.0, home) * flick
 	var was := EnvLights.shown
 	var cool := Vector3(0.8, 0.9, 1.15).lerp(Vector3.ONE, maxf(bay, home))
 	RenderingServer.global_shader_parameter_set("room_light", Vector4(was.x * level * cool.x, was.y * level * cool.y, was.z * level * cool.z, was.w))
-	_key.light_energy = _key_was * lerpf(0.8 * bay * dim, 1.0, home)
-	_env.ambient_light_energy = _amb_was * lerpf(0.05 + 0.7 * bay * dim, 1.0, home)
+	_key.light_energy = _key_was * lerpf(0.8 * bay * dim, 1.0, home) * lerpf(1.0, flick, 0.55)
+	_env.ambient_light_energy = _amb_was * lerpf(0.05 + 0.7 * bay * dim, 1.0, home) * lerpf(1.0, flick, 0.4)
 	_me.set_all("dusk", lerpf(0.04 + 0.9 * bay * lerpf(dim, 1.0, 0.5), 1.0, home))
-	_works.call("dim", lerpf(0.03 + 0.5 * bay * dim, 1.0, home), lerpf(1.2, 1.0, bay), bay)
+	_works.call("dim", lerpf(0.03 + 0.5 * bay * dim, 1.0, home) * flick, lerpf(1.2, 1.0, bay), bay)
 	if _claw.visible and t < T_BAY + 0.3:
 		_light(_claw.position + Vector3(0.3, 0.5, 0.8), Color(1, 0.3, 0.2), _k(T_CLAW - 0.5, T_CLAW) * (1.0 - _s(T_BAY - 0.2, T_BAY + 0.3)), 3.5)
 	if _burst > 0.0:

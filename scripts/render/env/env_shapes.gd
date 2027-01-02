@@ -33,6 +33,7 @@ const OUTLINES: Dictionary = {
 	"item": [[-2, -10], [2, -10], [10, -2], [10, 2], [2, 10], [-2, 10], [-10, 2], [-10, -2]],
 	"challenge": [[-10, -12], [10, -12], [14, -8], [14, 8], [10, 12], [-10, 12], [-14, 8], [-14, -8]],
 	"cache": [[-2, -4], [2, -4], [4, -2], [4, 2], [2, 4], [-2, 4], [-4, 2], [-4, -2]],
+	"malware": [[-9, -8], [9, -8], [9, 8], [-9, 8]],
 	"boss": [
 		[-4, -14], [4, -14], [4, -12], [10, -12], [16, -6], [16, -4], [18, -4], [18, 4], [16, 4], [16, 6], [10, 12], [4, 12],
 		[4, 14], [-4, 14], [-4, 12], [-10, 12], [-16, 6], [-16, 4], [-18, 4], [-18, -4], [-16, -4], [-16, -6], [-10, -12], [-4, -12],
@@ -68,7 +69,7 @@ const THEMED: Dictionary = {
 }
 
 ## Room kinds that always use their own outline and interior.
-const SPECIAL: Array[String] = ["shop", "item", "boss", "cache", "challenge"]
+const SPECIAL: Array[String] = ["shop", "item", "boss", "cache", "challenge", "malware"]
 const MIDDLE_GAP := 1.6
 const MIDDLE_SEARCH_GAP := 2.4
 

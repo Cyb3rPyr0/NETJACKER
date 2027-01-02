@@ -465,7 +465,7 @@ func a_crane(_o: Dictionary) -> void:
 		claw.global_position = p + Vector3.UP
 		stretch(cable, top, p + Vector3.UP)
 		Fx.mote(host, p + Vector3.UP, -way * 10.0, colour, 0.25, 0.14, Fx.Bits.SPARK)
-		if Fx.flat(player.global_position - p).length() < 1.3 + Fx.bulk(player) and not player.invulnerable and not player.dead:
+		if Fx.flat(player.global_position - p).length() < 1.3 + Fx.bulk(player) and not Fx.guarded(player):
 			caught = true
 			break
 	Fx.flash(host, claw.global_position, colour, 4.0, 0.2)
@@ -1487,7 +1487,7 @@ func a_grab(_o: Dictionary) -> void:
 		var p := global_position + way * gone
 		claw.global_position = p + Vector3.UP
 		stretch(cable, top, p + Vector3.UP)
-		if Fx.flat(player.global_position - p).length() < 1.2 + Fx.bulk(player) and not player.invulnerable and not player.dead:
+		if Fx.flat(player.global_position - p).length() < 1.2 + Fx.bulk(player) and not Fx.guarded(player):
 			caught = true
 			break
 	Fx.sound(host, "grab", false, -7.0)

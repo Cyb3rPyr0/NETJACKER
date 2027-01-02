@@ -36,12 +36,16 @@ const HIT_INVULNERABLE_TIME: float = 1.0
 const GUIDE_PACE: float = 3.0
 const HIT_FLASH_TIME: float = 0.18
 const HIT_TINT: Color = Color(4.5, 1.3, 1.3)
+const GHOST_TINT: Color = Color(0.55, 0.85, 1.45)
 ## How much larger the body is drawn while it has extra bulk.
 const BULK_SIZE: float = 1.25
 
 var aim_direction: Vector2 = Vector2.RIGHT
 ## Aim set by the touch controls. Zero leaves the aim to the cursor.
 var touch_aim: Vector2 = Vector2.ZERO
+## True while the right stick owns aim, including after it is released until the mouse moves.
+var _pad_aiming: bool = false
+var _mouse_seen: Vector2 = Vector2.INF
 var health: int = MAX_HEALTH
 var max_health: int = MAX_HEALTH
 var gun_damage_mult: float = 1.0
@@ -152,6 +156,8 @@ func _physics_process(delta: float) -> void:
 		_try_pulse()
 	if _burst_safe_left > 0.0:
 		_burst_safe_left -= delta
+		if _burst_safe_left <= 0.0 and _hit_flash_left <= 0.0:
+			_paint_body(Color.WHITE)
 
 	if hit_invulnerable:
 		_hit_invuln_left -= delta
@@ -159,7 +165,14 @@ func _physics_process(delta: float) -> void:
 			hit_invulnerable = false
 	if _hit_flash_left > 0.0:
 		_hit_flash_left -= delta
-		_paint_body(HIT_TINT if _hit_flash_left > 0.0 else Color.WHITE)
+		if _hit_flash_left > 0.0:
+			_paint_body(HIT_TINT)
+		elif _burst_safe_left > 0.0:
+			_paint_body(GHOST_TINT)
+		else:
+			_paint_body(Color.WHITE)
+	elif _burst_safe_left > 0.0:
+		_paint_body(GHOST_TINT)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_rush_left -= delta
 	if _rush_left <= 0.0:
@@ -240,15 +253,18 @@ var foe_extra: float = 0.0
 var _foe_owed: float = 0.0
 
 func foe_hit(amount: int) -> int:
-	if foe_extra <= 0.0 or dead or safe or invulnerable or hit_invulnerable or _burst_safe_left > 0.0 or shielded or amount <= 0:
+	if foe_extra <= 0.0 or dead or safe or invulnerable or hit_invulnerable or burst_safe() or shielded or amount <= 0:
 		return amount
 	_foe_owed += foe_extra
 	var more: int = floori(_foe_owed)
 	_foe_owed -= more
 	return amount + more
 
+func burst_safe() -> bool:
+	return _burst_safe_left > 0.0
+
 func take_damage(amount: int, from_direction: Vector2 = Vector2.ZERO, _knockback_strength: float = 0.0) -> void:
-	if dead or safe or invulnerable or hit_invulnerable or _burst_safe_left > 0.0 or amount <= 0:
+	if dead or safe or invulnerable or hit_invulnerable or burst_safe() or amount <= 0:
 		return
 	if shielded:
 		shielded = false
@@ -285,14 +301,45 @@ func _paint_body(color: Color) -> void:
 	_body.set_tint(color)
 
 func _update_aim() -> void:
+	var stick: Vector2 = pad_aim()
+	if touch_aim == Vector2.ZERO and stick != Vector2.ZERO:
+		_pad_aiming = true
+		_mouse_seen = get_viewport().get_mouse_position()
+		aim_direction = stick.normalized()
+		return
+	if touch_aim == Vector2.ZERO and _pad_holds_aim():
+		return
 	var flat: Vector2 = cursor_offset(Weapon.FLIGHT_HEIGHT)
 	if flat.length() > 0.05:
 		aim_direction = flat.normalized()
+
+## Right-stick aim, or zero inside the deadzone.
+func pad_aim() -> Vector2:
+	return Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+
+## Mouse, R2, or a deflected right stick. Stick fire does not need R2.
+func wants_fire() -> bool:
+	return Input.is_action_pressed("shoot") or pad_aim() != Vector2.ZERO
+
+## Keep the last stick aim until the mouse moves.
+func _pad_holds_aim() -> bool:
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	if not _pad_aiming:
+		_mouse_seen = mouse
+		return false
+	if _mouse_seen != Vector2.INF and mouse.distance_squared_to(_mouse_seen) > 4.0:
+		_pad_aiming = false
+		_mouse_seen = mouse
+		return false
+	_mouse_seen = mouse
+	return true
 
 ## Where the cursor points at `height` above the floor, measured from the player. Zero when it points nowhere.
 func cursor_offset(height: float) -> Vector2:
 	if touch_aim != Vector2.ZERO:
 		return touch_aim * TOUCH_AIM_REACH
+	if _pad_aiming:
+		return aim_direction * TOUCH_AIM_REACH
 	if _camera == null:
 		_camera = get_viewport().get_camera_3d()
 	if _camera == null:
@@ -480,7 +527,7 @@ func equip_chip(data: Resource) -> void:
 		weapon.call("refresh_ammo_cap")
 
 
-## Chip bonuses come only from the chips still held. One body part per slot.
+## Chip bonuses come only from the chips still held. One body mod per slot.
 func _rebuild_chips() -> void:
 	_speed_mult = 1.0
 	_dodge_refresh_mult = 1.0
@@ -547,6 +594,24 @@ func next_floor() -> void:
 func add_heart_container() -> bool:
 	return _add_heart(2)
 
+
+## Drops current health and the heart slot itself. Healing cannot restore the lost slot.
+func lose_heart_slot() -> bool:
+	if dead or max_health <= 2:
+		return false
+	max_health -= 2
+	health = mini(health - 2, max_health)
+	if health <= 0:
+		health = 0
+		dead = true
+		invulnerable = true
+		health_changed.emit(health, max_health)
+		died.emit()
+		return true
+	Sfx.cue(self, "curse", -4.0, 0.9, 0.0, 0.2)
+	health_changed.emit(health, max_health)
+	return true
+
 ## Adds one empty heart, then heals a single half heart.
 func add_health_module() -> bool:
 	return _add_heart(1)
@@ -608,6 +673,7 @@ func equip_cybernetic(data: Resource) -> void:
 	_rebuild_chips()
 	if ability_ready:
 		_ability_charge = _ability_cooldown()
+	ability_changed.emit(1.0 if ability_ready else _ability_charge / _ability_cooldown(), ability_ready)
 
 func _oil_multiplier() -> float:
 	return OIL_SLOW if _oil_count > 0 and not parts.has("steady") else 1.0
@@ -637,6 +703,7 @@ func _try_pulse() -> void:
 	var reach: float = Scale.metres(PULSE_RADIUS * _radius_mult)
 	if _burst_form == "ghost":
 		_burst_safe_left = 1.4 * _duration_mult
+		_paint_body(GHOST_TINT)
 		Sfx.cue(self, "shield-up", -4.0, 1.0, 0.0, 0.3)
 	elif _burst_form in ["laser", "freeze", "pull", "mine"]:
 		var burst: Node3D = load("res://scripts/render/test_burst.gd").new() as Node3D
@@ -663,5 +730,6 @@ func _try_pulse() -> void:
 			"radius": reach,
 			"knockback": PULSE_KNOCKBACK,
 			"chain": _chain_pulse,
+			"duration": 0.28 * _duration_mult,
 		})
 	ability_changed.emit(0.0, false)

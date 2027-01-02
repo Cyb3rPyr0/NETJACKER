@@ -38,6 +38,7 @@ func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("lamp_box", Vector4(0, 0, 1, 0))
 	RenderingServer.global_shader_parameter_set("lamp_live", 0)
 	RenderingServer.global_shader_parameter_set("live_col0", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("lamp_flicker", 1.0)
 
 func bake(level: int) -> void:
 	if level == _level and not _stale:
@@ -104,14 +105,39 @@ func bake(level: int) -> void:
 		_map.update(image)
 	RenderingServer.global_shader_parameter_set("lamp_box", Vector4(box.position.x, box.position.y, 1.0 / side, _space()))
 
+var _held := false
+
 ## Hands the lamps to a cutscene, which then drives the moving lights itself.
 func hold(on: bool) -> void:
-	set_process(not on)
+	_held = on
+	set_process(true)
 	_shown = 0
 	RenderingServer.global_shader_parameter_set("lamp_live", 0)
 	RenderingServer.global_shader_parameter_set("live_col0", Vector4(0, 0, 0, 1.0 if on else 0.0))
 
-func _process(_delta: float) -> void:
+func _flicker(delta: float) -> void:
+	EnvLights.clock += delta
+	var k: float = EnvLights.falter(EnvLights.clock)
+	RenderingServer.global_shader_parameter_set("lamp_flicker", k)
+	# The cutscene owns room_light while the lamps are held.
+	if _held:
+		return
+	var shown: Vector4 = EnvLights.shown
+	RenderingServer.global_shader_parameter_set("room_light", Vector4(shown.x * k, shown.y * k, shown.z * k, shown.w))
+	var room := get_parent().get_parent() if get_parent() != null else null
+	if room == null:
+		return
+	var key := room.get_node_or_null("KeyLight") as DirectionalLight3D
+	if key != null:
+		key.light_energy = EnvLights.key_rest * lerpf(1.0, k, 0.55)
+	var world := get_viewport().get_world_3d()
+	if world != null and world.environment != null:
+		world.environment.ambient_light_energy = EnvLights.amb_rest * lerpf(1.0, k, 0.4)
+
+func _process(delta: float) -> void:
+	_flicker(delta)
+	if _held:
+		return
 	var found: Array = []
 	var cam := get_viewport().get_camera_3d()
 	var eye := Vector3.ZERO

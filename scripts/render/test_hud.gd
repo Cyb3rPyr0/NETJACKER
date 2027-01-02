@@ -1,7 +1,7 @@
 extends CanvasLayer
 signal reroll_purchased
 signal reroll_dismissed
-## Readout of the 3D game: hearts, scrap, pulse, weapon, dodge, map, boss and messages.
+## Readout of the 3D game: hearts, scrap, Burst, weapon, dodge, map, boss and messages.
 
 const Art := preload("res://scripts/render/hud/hud_art.gd")
 const HudKey := preload("res://scripts/render/hud/hud_key.gd")
@@ -333,8 +333,12 @@ func _on_cybernetics() -> void:
 	_build()
 	var names: PackedStringArray = PackedStringArray()
 	for item in Run.cybernetics + Run.chips:
-		if item != null and not str(item.get("display_name")).is_empty():
-			names.append(str(item.get("display_name")).to_upper())
+		if item == null or str(item.get("display_name")).is_empty():
+			continue
+		# Body mods stay off the cybernetic list.
+		if item is ChipData and (item as ChipData).is_body_mod():
+			continue
+		names.append(str(item.get("display_name")).to_upper())
 	_status_label.text = "\n".join(names)
 	_status_panel.visible = not names.is_empty()
 	_show_burst_form()

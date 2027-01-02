@@ -514,6 +514,9 @@ func _grow(k: float, hp: float, tint: Color) -> void:
 	radius *= k
 	(_shape.shape as CylinderShape3D).radius = radius
 	set_meta("reach", maxf(radius - 0.5, 0.0))
+	# Assembly robots keep the player's paint. Elite and chief marks must not add a colour.
+	if Rig._plant_enemy(id) or id == "plant-heap":
+		tint = Color(0, 0, 0, 0)
 	_base_tint = tint
 	_rig.tint = tint
 
@@ -779,7 +782,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 		wake(way)
 		if not struck and dist() < radius + 0.6 + Fx.bulk(player):
 			if o.get("grab", false):
-				if not player.invulnerable and not player.dead:
+				if not Fx.guarded(player):
 					return true
 			elif Fx.hurt(player, dmg, way):
 				struck = true
@@ -792,7 +795,7 @@ func rush(way: Vector3, length: float, spd: float, o: Dictionary = {}) -> bool:
 		if col != null:
 			var who = col.get_collider()
 			if who == player:
-				if o.get("grab", false) and not player.invulnerable:
+				if o.get("grab", false) and not Fx.guarded(player):
 					return true
 				if not struck:
 					struck = Fx.hurt(player, dmg, way)
@@ -1023,7 +1026,7 @@ func a_cloak(_o: Dictionary) -> void:
 	await wait(0.5)
 
 func a_steal(o: Dictionary) -> void:
-	if player.invulnerable or player.dead:
+	if Fx.guarded(player):
 		return
 	var n := mini(Run.scrap, o.get("take", 5))
 	if n <= 0 or not Run.spend_scrap(n):

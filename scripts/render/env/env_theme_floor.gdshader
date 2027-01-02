@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 // Floors of the later floors: a 4x4 tile atlas with a walkway drawn over it from door to door.
 // The walkway art is 1024x1024: the top quarter is one side of the walkway (centre at the top, edge at
 // the bottom, repeating along x), below it a medallion on the left and a plain fill on the right.
@@ -37,6 +37,7 @@ void vertex() {
 
 #include "res://scripts/render/env/env_hatch.gdshaderinc"
 #include "res://scripts/render/env/env_mood.gdshaderinc"
+#include "res://scripts/render/pbr_maps.gdshaderinc"
 
 float box_gap(vec2 p, vec2 h, float r) {
 	vec2 q = abs(p) - h + r;
@@ -133,6 +134,13 @@ void fragment() {
 	ALBEDO = c;
 	EMISSION = c * self_light * mood(at) + tone * glow * 2.2;
 	EMISSION = lamp_lit(EMISSION, ALBEDO, lamps((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0, 1.0, 0.0)));
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
+	vec3 pbr_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	vec3 pbr_mapped;
+	pbr_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, pbr_n, length(fwidth(pbr_n)), false, 0, true, ALBEDO, ROUGHNESS, METALLIC, SPECULAR, pbr_mapped);
+	if (dot(pbr_mapped, pbr_mapped) > 0.0) {
+		NORMAL = normalize(mat3(VIEW_MATRIX) * pbr_mapped);
+	}
+	if (pbr_look && glow > 0.2) {
+		EMISSION = ALBEDO * glow * 1.4;
+	}
 }

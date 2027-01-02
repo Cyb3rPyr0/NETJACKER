@@ -39,12 +39,20 @@ func fill(record: Dictionary) -> void:
 	_row("TIME", Stats.clock(Records.count(record, "time")))
 	for pair in [["kills", "KILLS"], ["bosses", "BOSSES"], ["rooms", "FIGHTS WON"], ["scrap", "SCRAP"]]:
 		_row(pair[1], Screen.figure(record, pair[0]))
-	var mods := Records.items(record, "chips").size() + Records.items(record, "cybernetics").size()
+	var chips := Records.items(record, "cybernetics").size()
+	var mods := 0
+	for item in Records.items(record, "chips"):
+		if item is ChipData and (item as ChipData).is_body_mod():
+			mods += 1
+		else:
+			chips += 1
 	var gun := Art.section("BUILD", 16)
 	gun.custom_minimum_size.y = 32
 	add_child(gun)
 	_row("WEAPON", str(Records.weapon(record).get("display_name")).to_upper(), Art.GOLD)
-	_row("MODS", str(mods))
+	_row("CYBERNETICS", str(chips))
+	if mods > 0:
+		_row("BODY MODS", str(mods))
 	offset_top = 0
 	offset_bottom = 0
 

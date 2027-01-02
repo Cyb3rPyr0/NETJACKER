@@ -4,12 +4,16 @@ extends RefCounted
 const Kit := preload("res://scripts/render/cutscene/cutscene_kit.gd")
 const F := preload("res://scripts/render/cutscene/factory_kit.gd")
 const Pose := preload("res://scripts/render/cutscene/cutscene_rig.gd")
+const Parts := preload("res://scripts/render/robot/robot_parts.gd")
+const Toon := preload("res://scripts/render/test_toon.gd")
 const BAY := 4.0
 const WALLS: Array[String] = ["wall", "pods", "booth", "board", "pods", "wall", "shutter", "wall"]
 const GAPS: Array = [["head", "arms.L"], ["legs"], ["chest", "arms.R"], ["arms"], ["legs.L", "hands.R"], ["head"]]
 
 static var _made: Dictionary = {}
 static var _wreck_paint: ShaderMaterial
+static var _scar_paint: StandardMaterial3D
+static var _scrape_paint: StandardMaterial3D
 
 ## Tall factory bays, with the camera-side wall kept low.
 static func walls(parent: Node3D, outline: PackedVector2Array, doors: Array, seed_value: int) -> Array[Dictionary]:
@@ -342,12 +346,20 @@ static func _counter(width: float) -> ArrayMesh:
 	var k = F.new()
 	k.box(Vector3(0, 0.48, 0), Vector3(width, 0.9, 0.86), Kit.GREY, 0.03)
 	k.box(Vector3(0, 0.96, 0), Vector3(width + 0.08, 0.08, 0.92), Kit.STEEL, 0.02)
+	k.box(Vector3(0, 0.08, 0), Vector3(width + 0.04, 0.16, 0.9), Kit.DARK, 0.02)
 	k.box(Vector3(0, 0.55, 0.44), Vector3(width - 0.2, 0.08, 0.03), Kit.G_CYAN, 0.0)
 	k.stripes(Vector3(0, 0.18, 0.45), width - 0.3, 0.12)
-	for i in 4:
-		k.box(Vector3(-width * 0.32 + i * 0.22, 0.62, 0.44), Vector3(0.12, 0.08, 0.03), Kit.DARK, 0.0)
+	var bays := maxi(2, int(width / 0.7))
+	for i in bays:
+		var x := -width * 0.5 + (i + 0.5) * width / float(bays)
+		k.box(Vector3(x, 0.62, 0.44), Vector3(width / float(bays) - 0.08, 0.42, 0.03), Kit.DARK, 0.01)
+		k.box(Vector3(x, 0.62, 0.46), Vector3(width / float(bays) - 0.16, 0.32, 0.02), Kit.STEEL, 0.0)
+		k.box(Vector3(x, 0.7, 0.475), Vector3(0.1, 0.03, 0.02), Kit.G_CYAN, 0.0)
+	k.vents(Vector3(-width * 0.28, 0.42, 0.45), width * 0.28, 3)
 	k.box(Vector3(width * 0.28, 1.12, -0.1), Vector3(0.42, 0.28, 0.28), Kit.DARK, 0.02)
 	k.box(Vector3(width * 0.28, 1.14, 0.05), Vector3(0.32, 0.18, 0.02), Kit.SCREEN, 0.0)
+	k.bolts(Vector3(-width * 0.42, 0.9, 0.44), Vector2(0, 0.5), 2)
+	k.bolts(Vector3(width * 0.42, 0.9, 0.44), Vector2(0, 0.5), 2)
 	_made[key] = k.commit()
 	return _made[key]
 
@@ -357,10 +369,19 @@ static func _post() -> ArrayMesh:
 	var k = F.new()
 	k.cyl(Vector3(0, 0.08, 0), 0.42, 0.16, Kit.DARK, "y", 10)
 	k.box(Vector3(0, 1.15, 0), Vector3(0.42, 2.1, 0.42), Kit.GREY, 0.03)
-	k.box(Vector3(0, 1.2, 0.22), Vector3(0.18, 1.4, 0.04), Kit.G_CYAN, 0.0)
+	for side in [-1.0, 1.0]:
+		k.box(Vector3(side * 0.2, 1.15, 0), Vector3(0.05, 2.0, 0.44), Kit.DARK, 0.01)
+		k.box(Vector3(0, 1.15, side * 0.2), Vector3(0.44, 2.0, 0.05), Kit.DARK, 0.01)
+	k.box(Vector3(0, 1.2, 0.23), Vector3(0.22, 1.5, 0.03), Kit.DARK, 0.0)
+	k.box(Vector3(0, 1.2, 0.25), Vector3(0.14, 1.28, 0.02), Kit.G_CYAN, 0.0)
+	k.box(Vector3(0, 1.2, -0.23), Vector3(0.22, 1.5, 0.03), Kit.DARK, 0.0)
+	k.vents(Vector3(0, 0.7, -0.24), 0.22, 4)
+	k.box(Vector3(0.23, 1.55, 0), Vector3(0.03, 0.7, 0.16), Kit.STEEL, 0.0)
+	k.box(Vector3(-0.23, 1.55, 0), Vector3(0.03, 0.7, 0.16), Kit.STEEL, 0.0)
 	k.box(Vector3(0, 2.28, 0), Vector3(0.7, 0.16, 0.7), Kit.DARK, 0.02)
 	k.box(Vector3(0, 2.4, 0), Vector3(0.46, 0.08, 0.46), Kit.G_CYAN, 0.0)
 	k.stripes(Vector3(0, 0.28, 0.28), 0.5, 0.1)
+	k.bolts(Vector3(0, 2.28, 0.36), Vector2(0.42, 0), 3)
 	_made.post = k.commit()
 	return _made.post
 
@@ -387,9 +408,18 @@ static func _heap() -> ArrayMesh:
 	var k = F.new()
 	k.box(Vector3(0, 0.08, 0), Vector3(1.4, 0.16, 0.9), Kit.DARK, 0.02)
 	k.box(Vector3(-0.25, 0.4, 0.05), Vector3(0.7, 0.5, 0.55), Kit.BLUE, 0.03)
+	k.box(Vector3(-0.25, 0.4, 0.05), Vector3(0.74, 0.08, 0.59), Kit.DARK, 0.01)
+	k.box(Vector3(-0.25, 0.66, 0.05), Vector3(0.62, 0.04, 0.48), Kit.STEEL, 0.01)
+	k.box(Vector3(-0.25, 0.42, 0.34), Vector3(0.28, 0.18, 0.02), Kit.WHITE, 0.0)
 	k.box(Vector3(0.3, 0.35, -0.08), Vector3(0.55, 0.4, 0.45), Kit.WHITE, 0.03)
+	k.box(Vector3(0.3, 0.56, -0.08), Vector3(0.5, 0.04, 0.4), Kit.STEEL, 0.01)
+	k.box(Vector3(0.3, 0.36, 0.16), Vector3(0.22, 0.12, 0.02), Kit.DARK, 0.0)
 	k.box(Vector3(0.05, 0.78, 0.0), Vector3(0.5, 0.36, 0.4), Kit.YELLOW, 0.02)
+	k.box(Vector3(0.05, 0.78, 0.0), Vector3(0.54, 0.06, 0.44), Kit.DARK, 0.01)
+	k.box(Vector3(0.05, 0.97, 0.0), Vector3(0.42, 0.04, 0.34), Kit.STEEL, 0.01)
 	k.cyl(Vector3(0.4, 0.7, 0.15), 0.16, 0.28, Kit.STEEL, "y", 8)
+	k.cyl(Vector3(0.4, 0.86, 0.15), 0.18, 0.05, Kit.DARK, "y", 8)
+	k.box(Vector3(0.4, 0.7, 0.15), Vector3(0.34, 0.04, 0.34), Kit.YELLOW, 0.0)
 	_made.heap = k.commit()
 	return _made.heap
 
@@ -399,8 +429,18 @@ static func _low() -> ArrayMesh:
 	var k = F.new()
 	k.box(Vector3(0, 0.4, 0), Vector3(6.2, 0.8, 0.9), Kit.GREY, 0.03)
 	k.box(Vector3(0, 0.84, 0), Vector3(6.3, 0.08, 0.96), Kit.STEEL, 0.02)
-	k.stripes(Vector3(0, 0.42, 0.46), 5.6, 0.16)
-	k.box(Vector3(0, 0.55, 0.46), Vector3(4.0, 0.05, 0.03), Kit.G_CYAN, 0.0)
+	k.box(Vector3(0, 0.08, 0), Vector3(6.28, 0.16, 0.96), Kit.DARK, 0.02)
+	for x in [-2.9, 2.9]:
+		k.box(Vector3(x, 0.48, 0), Vector3(0.28, 0.96, 0.98), Kit.DARK, 0.02)
+		k.box(Vector3(x, 0.7, 0.5), Vector3(0.1, 0.1, 0.04), Kit.G_AMBER, 0.0)
+	for i in 5:
+		var x := -2.2 + i * 1.1
+		k.box(Vector3(x, 0.48, 0.46), Vector3(0.9, 0.46, 0.03), Kit.DARK, 0.01)
+		k.box(Vector3(x, 0.48, 0.48), Vector3(0.74, 0.32, 0.02), Kit.STEEL, 0.0)
+		k.bolts(Vector3(x, 0.48, 0.5), Vector2(0.6, 0), 2)
+	k.stripes(Vector3(0, 0.28, 0.47), 5.4, 0.12)
+	k.box(Vector3(0, 0.68, 0.47), Vector3(4.2, 0.04, 0.03), Kit.G_CYAN, 0.0)
+	k.vents(Vector3(0, 0.48, -0.47), 1.4, 4)
 	_made.low = k.commit()
 	return _made.low
 
@@ -426,7 +466,15 @@ static func _trigger() -> ArrayMesh:
 	k.cyl(Vector3(0, 0.08, 0), 0.55, 0.16, Kit.DARK, "y", 10)
 	k.stripes(Vector3(0, 0.1, 0.4), 0.8, 0.1)
 	k.box(Vector3(0, 0.7, 0), Vector3(0.7, 1.1, 0.55), Kit.GREY, 0.03)
-	k.box(Vector3(0, 1.15, 0.2), Vector3(0.5, 0.28, 0.08), Kit.SCREEN, 0.0)
+	k.box(Vector3(0, 1.22, 0), Vector3(0.76, 0.08, 0.6), Kit.DARK, 0.02)
+	k.box(Vector3(0, 1.15, 0.28), Vector3(0.5, 0.28, 0.04), Kit.DARK, 0.0)
+	k.box(Vector3(0, 1.15, 0.31), Vector3(0.42, 0.2, 0.02), Kit.SCREEN, 0.0)
+	k.box(Vector3(-0.16, 0.72, 0.29), Vector3(0.12, 0.12, 0.04), Kit.G_GREEN, 0.0)
+	k.box(Vector3(0.16, 0.72, 0.29), Vector3(0.12, 0.12, 0.04), Kit.G_RED, 0.0)
+	k.vents(Vector3(0, 0.42, 0.29), 0.36, 3)
+	k.box(Vector3(0.36, 0.7, 0), Vector3(0.04, 0.9, 0.4), Kit.STEEL, 0.01)
+	k.box(Vector3(-0.36, 0.7, 0), Vector3(0.04, 0.9, 0.4), Kit.STEEL, 0.01)
+	k.bolts(Vector3(0, 1.05, 0.29), Vector2(0.4, 0), 3)
 	var mesh: ArrayMesh = k.commit()
 	_made.trigger = mesh
 	return mesh
@@ -445,9 +493,17 @@ static func _lamp_post() -> ArrayMesh:
 		return _made.lamp
 	var k = F.new()
 	k.cyl(Vector3(0, 0.06, 0), 0.28, 0.12, Kit.DARK, "y", 8)
-	k.cyl(Vector3(0, 1.15, 0), 0.06, 2.1, Kit.STEEL, "y", 8)
-	k.box(Vector3(0, 2.25, 0), Vector3(0.7, 0.12, 0.28), Kit.DARK, 0.02)
+	k.cyl(Vector3(0, 0.16, 0), 0.2, 0.08, Kit.STEEL, "y", 8)
+	k.cyl(Vector3(0, 1.15, 0), 0.07, 2.1, Kit.STEEL, "y", 8)
+	k.cyl(Vector3(0, 0.55, 0), 0.1, 0.08, Kit.DARK, "y", 8)
+	k.cyl(Vector3(0, 1.45, 0), 0.1, 0.08, Kit.DARK, "y", 8)
+	k.box(Vector3(0.08, 1.1, 0), Vector3(0.03, 1.5, 0.03), Kit.DARK, 0.0)
+	k.box(Vector3(0, 2.18, 0), Vector3(0.22, 0.1, 0.22), Kit.STEEL, 0.02)
+	k.box(Vector3(0, 2.28, 0), Vector3(0.74, 0.08, 0.32), Kit.DARK, 0.02)
+	k.box(Vector3(0, 2.34, 0), Vector3(0.66, 0.04, 0.24), Kit.GREY, 0.01)
 	k.box(Vector3(0, 2.16, 0), Vector3(0.58, 0.05, 0.2), Kit.G_CYAN, 0.0)
+	k.box(Vector3(0.28, 2.28, 0), Vector3(0.06, 0.1, 0.18), Kit.STEEL, 0.01)
+	k.box(Vector3(-0.28, 2.28, 0), Vector3(0.06, 0.1, 0.18), Kit.STEEL, 0.01)
 	_made.lamp = k.commit()
 	return _made.lamp
 
@@ -459,16 +515,25 @@ static func _cell() -> ArrayMesh:
 	k.cyl(Vector3(0, 0.7, 0), 0.24, 1.1, Kit.WHITE, "y", 12)
 	k.cyl(Vector3(0, 0.45, 0), 0.26, 0.1, Kit.YELLOW, "y", 12)
 	k.cyl(Vector3(0, 0.95, 0), 0.26, 0.1, Kit.YELLOW, "y", 12)
-	k.box(Vector3(0, 1.28, 0), Vector3(0.16, 0.1, 0.16), Kit.G_RED, 0.0)
+	k.cyl(Vector3(0, 0.7, 0), 0.255, 0.05, Kit.STEEL, "y", 12)
+	for i in 4:
+		var a := float(i) * PI * 0.5
+		k.box(Vector3(cos(a) * 0.24, 0.7, sin(a) * 0.24), Vector3(0.04, 0.9, 0.04), Kit.STEEL, 0.0)
+	k.box(Vector3(0, 0.7, 0.25), Vector3(0.16, 0.22, 0.03), Kit.DARK, 0.0)
+	k.box(Vector3(0, 0.7, 0.27), Vector3(0.1, 0.08, 0.02), Kit.G_CYAN, 0.0)
+	k.cyl(Vector3(0, 1.22, 0), 0.12, 0.08, Kit.DARK, "y", 8)
+	k.box(Vector3(0, 1.32, 0), Vector3(0.16, 0.1, 0.16), Kit.G_RED, 0.0)
+	k.box(Vector3(0.1, 1.22, 0), Vector3(0.08, 0.06, 0.06), Kit.STEEL, 0.0)
 	_made.cell = k.commit()
 	return _made.cell
 
 static func wreck_paint() -> ShaderMaterial:
 	if _wreck_paint == null:
-		_wreck_paint = Pose.still_paint().duplicate()
-		_wreck_paint.set_shader_parameter("dusk", 1.0)
-		_wreck_paint.set_shader_parameter("gain", 1.0)
-		_wreck_paint.set_shader_parameter("lamp_on", 0.0)
+		# Read the player model's paints, then wear those same colours on plant robots.
+		var tones: Dictionary = Parts.tones("head", "frame")
+		var keys: Array[String] = []
+		keys.assign(Parts.TONES.keys())
+		_wreck_paint = Toon.many(keys, 1.0, 0.0, tones)
 	return _wreck_paint
 
 static func _tool() -> SurfaceTool:
@@ -514,6 +579,7 @@ static func _show_wreck(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float) 
 	drawn.layers = Kit.Toon.DRAW_LAYER
 	drawn.material_override = wreck_paint()
 	root.add_child(drawn)
+	_mark_damage(root, mesh, at, yaw)
 
 static func _wreck_on(root: Node3D, missing: Array, pose: String, seed_value: int, y: float) -> void:
 	_show_wreck(root, _wreck_mesh(missing, pose, seed_value), Vector3(0, y, 0), PI * 0.5 if pose == "lie" and y > 0.2 else 0.0)
@@ -568,3 +634,153 @@ static func _free(at: Vector2, outline: PackedVector2Array, doors: Array, blocke
 		if at.distance_to(fit.at) < maxf(fit.size.x, fit.size.y) * 0.45 + radius:
 			return false
 	return true
+
+## Dark cuts and lighter scrapes laid on the existing robot surface. The body mesh stays as it is.
+static func _mark_damage(root: Node3D, mesh: ArrayMesh, at: Vector3, yaw: float) -> void:
+	var marks := Node3D.new()
+	marks.position = at
+	marks.rotation.y = yaw
+	root.add_child(marks)
+	var scar := MeshInstance3D.new()
+	scar.mesh = _scar_mesh(mesh)
+	scar.layers = Kit.Toon.DRAW_LAYER
+	marks.add_child(scar)
+	var spark := WreckSpark.new()
+	spark.spots = _spark_spots(mesh)
+	marks.add_child(spark)
+
+static func _scar_mesh(src: ArrayMesh) -> ArrayMesh:
+	var key := "scar-%s" % _mesh_key(src)
+	if _made.has(key):
+		return _made[key]
+	var arrays := src.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var body := _tool()
+	var scrape := _tool()
+	if not verts.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(_mesh_key(src))
+		var cuts: int = clampi(verts.size() / 80, 4, 8)
+		for i in cuts:
+			var idx: int = rng.randi_range(0, verts.size() - 1)
+			var n := Vector3.UP
+			if norms.size() == verts.size() and norms[idx].length() > 0.2:
+				n = norms[idx].normalized()
+			var tangent := n.cross(Vector3.UP)
+			if tangent.length() < 0.2:
+				tangent = n.cross(Vector3.RIGHT)
+			tangent = tangent.normalized()
+			var bitangent := n.cross(tangent).normalized()
+			var tilt := rng.randf_range(-0.8, 0.8)
+			var along := (tangent * cos(tilt) + bitangent * sin(tilt)).normalized()
+			var across := n.cross(along).normalized()
+			var origin: Vector3 = verts[idx] + n * 0.014
+			var length := rng.randf_range(0.09, 0.20)
+			var width := rng.randf_range(0.010, 0.018)
+			_ribbon(body, origin, along, across, length, width)
+			_ribbon(scrape, origin + across * width * 1.6 + n * 0.003, along, across, length * 0.72, width * 0.35)
+	var mesh := body.commit()
+	mesh.surface_set_material(0, _wear_paint(false))
+	scrape.commit(mesh)
+	mesh.surface_set_material(1, _wear_paint(true))
+	_made[key] = mesh
+	return mesh
+
+static func _spark_spots(src: ArrayMesh) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	var arrays := src.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	if verts.is_empty():
+		return spots
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_mesh_key(src)) + 9
+	for i in 3:
+		var idx: int = rng.randi_range(0, verts.size() - 1)
+		var n := Vector3.UP
+		if norms.size() == verts.size() and norms[idx].length() > 0.2:
+			n = norms[idx].normalized()
+		spots.append(verts[idx] + n * 0.08)
+	return spots
+
+static func _mesh_key(mesh: ArrayMesh) -> String:
+	var box := mesh.get_aabb()
+	return "%d-%.3f-%.3f-%.3f" % [mesh.surface_get_array_len(0), box.size.x, box.size.y, box.size.z]
+
+static func _ribbon(st: SurfaceTool, origin: Vector3, along: Vector3, across: Vector3, length: float, width: float) -> void:
+	var a := origin - along * length * 0.5 - across * width
+	var b := origin + along * length * 0.5 - across * width
+	var c := origin + along * length * 0.5 + across * width
+	var d := origin - along * length * 0.5 + across * width
+	var n := along.cross(across).normalized()
+	for p: Vector3 in [a, b, c, a, c, d]:
+		st.set_normal(n)
+		st.add_vertex(p)
+
+static func _wear_paint(bright: bool) -> StandardMaterial3D:
+	if bright:
+		if _scrape_paint == null:
+			_scrape_paint = _flat_paint(Color(0.62, 0.64, 0.70))
+		return _scrape_paint
+	if _scar_paint == null:
+		_scar_paint = _flat_paint(Color(0.05, 0.055, 0.07))
+	return _scar_paint
+
+static func _flat_paint(colour: Color) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = colour
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
+
+## A short cyan spark, then a quiet gap, on one damaged robot.
+class WreckSpark extends Node3D:
+	static var _paint: StandardMaterial3D
+	var spots: Array[Vector3] = []
+	var flashing := false
+	var _cool := 0.0
+	var _left := 0.0
+	var _bits: Array[MeshInstance3D] = []
+
+	func _ready() -> void:
+		_cool = randf_range(0.25, 1.4)
+		if _paint == null:
+			_paint = StandardMaterial3D.new()
+			_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_paint.albedo_color = Color(0.55, 0.95, 1.0)
+			_paint.emission_enabled = true
+			_paint.emission = Color(0.45, 0.9, 1.0)
+			_paint.emission_energy_multiplier = 2.4
+		for i in 3:
+			var bit := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.07, 0.07, 0.07)
+			bit.mesh = box
+			bit.layers = 2
+			bit.visible = false
+			bit.material_override = _paint
+			add_child(bit)
+			_bits.append(bit)
+
+	func _process(delta: float) -> void:
+		if spots.is_empty():
+			return
+		if _left > 0.0:
+			_left -= delta
+			if _left <= 0.0:
+				flashing = false
+				for bit in _bits:
+					bit.visible = false
+			return
+		_cool -= delta
+		if _cool > 0.0:
+			return
+		_cool = randf_range(1.8, 4.6)
+		_left = 0.28
+		flashing = true
+		var at: Vector3 = spots[randi() % spots.size()]
+		for i in _bits.size():
+			var bit := _bits[i]
+			bit.position = at + Vector3(randf_range(-0.05, 0.05), randf_range(0.0, 0.08), randf_range(-0.05, 0.05))
+			bit.visible = true
