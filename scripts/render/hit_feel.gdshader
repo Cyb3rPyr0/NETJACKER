@@ -6,7 +6,7 @@ uniform float kill = 0.0;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 
 const vec3 PINK = vec3(0.9372549, 0.0, 0.5686275);
-const float TRACES = 24.0;
+const float TRACES = 14.0;
 const float LANES = 4.0;
 const float LINE_R = 0.00175;
 const float LINE_AA = 0.0006;
