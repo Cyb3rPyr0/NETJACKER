@@ -89,6 +89,24 @@ static func hoop() -> TorusMesh:
 	_meshes[key] = mesh
 	return mesh
 
+## Thick cutting shard. Pointed tip, uneven body, real thickness on X and Z. Never a flat slab.
+static func plate() -> ArrayMesh:
+	var key := "platev6_%d" % int(cheap())
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_chunk(st, Vector3(0.0, -0.04, 0.0), Vector3(0.16, 0.28, 0.18), 0.4)
+	_chunk(st, Vector3(0.05, 0.18, 0.03), Vector3(0.11, 0.18, 0.13), 1.3)
+	_chunk(st, Vector3(-0.06, -0.26, 0.04), Vector3(0.11, 0.14, 0.12), 2.2)
+	_tongue(st, Vector3(0.0, 0.22, 0.0), Vector3(0.03, 0.78, 0.04), 0.12)
+	_tongue(st, Vector3(-0.04, 0.10, -0.02), Vector3(-0.16, 0.42, 0.08), 0.07)
+	if not cheap():
+		_chunk(st, Vector3(0.10, 0.02, -0.08), Vector3(0.08, 0.12, 0.08), 3.1)
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
 ## Faceted shard along Y, length 1, width about 0.34.
 static func shard() -> ArrayMesh:
 	var key := "shard%d" % int(cheap())
@@ -112,45 +130,78 @@ static func shard() -> ArrayMesh:
 	_meshes[key] = mesh
 	return mesh
 
-## One irregular fire volume: a warped hard hull with flame tongues grown out of it.
-static func blast() -> ArrayMesh:
-	var key := "blastv4_%d" % int(cheap())
+## Chunky uneven block. Length along Y, with real thickness on X and Z, so a shard keeps a top and a side.
+static func chunk() -> ArrayMesh:
+	var key := "chunkv2_%d" % int(cheap())
 	if _meshes.has(key):
 		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_fire_hull(st, Vector3(0.0, 0.08, 0.0), 0.36)
-	# Tongues start inside the hull so the blast stays one mass, not loose shards.
-	_tongue(st, Vector3(0.12, 0.1, 0.08), Vector3(0.58, 0.28, 0.22), 0.11)
-	_tongue(st, Vector3(-0.1, 0.12, 0.06), Vector3(-0.5, 0.34, 0.18), 0.1)
-	_tongue(st, Vector3(0.04, 0.16, -0.1), Vector3(0.1, 0.42, -0.52), 0.1)
-	_tongue(st, Vector3(-0.06, 0.06, -0.08), Vector3(-0.28, 0.1, -0.55), 0.09)
-	_tongue(st, Vector3(0.08, 0.04, 0.1), Vector3(0.34, 0.02, 0.54), 0.09)
-	if not cheap():
-		_tongue(st, Vector3(0.02, 0.2, 0.02), Vector3(-0.06, 0.62, 0.08), 0.08)
-		_tongue(st, Vector3(-0.12, 0.08, 0.1), Vector3(-0.46, 0.16, 0.4), 0.08)
-		_tongue(st, Vector3(0.14, 0.06, -0.08), Vector3(0.5, 0.12, -0.34), 0.07)
+	_slab_shard(st, Vector3(0.0, 0.0, 0.0), Vector3(0.28, 0.34, 0.26), 0.5)
+	_slab_shard(st, Vector3(0.12, 0.18, 0.08), Vector3(0.16, 0.16, 0.15), 1.4)
+	_slab_shard(st, Vector3(-0.10, -0.20, -0.06), Vector3(0.15, 0.14, 0.14), 2.2)
 	var mesh := st.commit()
 	_meshes[key] = mesh
 	return mesh
 
-## Short muzzle flash: a small hard core and long sharp spikes, readable from above.
-static func flash() -> ArrayMesh:
-	var key := "flashv2_%d" % int(cheap())
+## Irregular fire volume: overlapping blunt masses rising from a dark base. No disc, star, or cube pile.
+static func blast() -> ArrayMesh:
+	var key := "blastv13_%d" % int(cheap())
 	if _meshes.has(key):
 		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_chunk(st, Vector3(0.0, 0.0, 0.0), Vector3(0.16, 0.12, 0.16), 0.4)
-	_tongue(st, Vector3(0.0, 0.0, 0.06), Vector3(0.0, 0.02, 0.92), 0.09)
-	_tongue(st, Vector3(0.04, 0.02, 0.02), Vector3(0.62, 0.1, 0.28), 0.07)
-	_tongue(st, Vector3(-0.04, 0.02, 0.02), Vector3(-0.58, 0.08, 0.26), 0.07)
-	_tongue(st, Vector3(0.0, 0.04, 0.0), Vector3(0.04, 0.7, 0.06), 0.06)
-	_tongue(st, Vector3(0.02, -0.02, 0.0), Vector3(0.22, -0.08, -0.48), 0.05)
-	_tongue(st, Vector3(-0.02, -0.02, 0.0), Vector3(-0.26, -0.06, -0.42), 0.05)
+	_lump(st, Vector3(0.02, -0.02, 0.0), Vector3(0.48, 0.26, 0.44), 0.4)
+	_lump(st, Vector3(0.22, 0.16, 0.08), Vector3(0.30, 0.26, 0.28), 1.3)
+	_lump(st, Vector3(-0.24, 0.18, 0.06), Vector3(0.28, 0.26, 0.26), 2.1)
+	_lump(st, Vector3(0.04, 0.14, -0.22), Vector3(0.28, 0.24, 0.26), 0.8)
+	_fire_hull(st, Vector3(-0.02, 0.42, 0.02), 0.34)
+	_lump(st, Vector3(0.14, 0.52, -0.04), Vector3(0.24, 0.26, 0.22), 3.2)
+	_lump(st, Vector3(-0.12, 0.62, 0.06), Vector3(0.22, 0.28, 0.20), 4.1)
+	_lump(st, Vector3(0.04, 0.86, -0.02), Vector3(0.18, 0.26, 0.17), 5.0)
+	_lump(st, Vector3(-0.06, 1.10, 0.04), Vector3(0.15, 0.22, 0.14), 5.7)
 	if not cheap():
-		_tongue(st, Vector3(0.03, 0.03, 0.0), Vector3(0.4, 0.38, -0.12), 0.045)
-		_tongue(st, Vector3(-0.03, 0.03, 0.0), Vector3(-0.36, 0.34, -0.1), 0.045)
+		_lump(st, Vector3(0.20, 0.34, 0.20), Vector3(0.16, 0.18, 0.15), 6.2)
+		_lump(st, Vector3(-0.22, 0.42, 0.16), Vector3(0.15, 0.18, 0.14), 6.8)
+		_lump(st, Vector3(0.10, 0.70, 0.12), Vector3(0.13, 0.16, 0.12), 7.3)
+		_lump(st, Vector3(-0.06, 0.94, -0.10), Vector3(0.12, 0.16, 0.11), 7.9)
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+## Compact hot core. A small blunt mass, never a star.
+static func ember() -> ArrayMesh:
+	var key := "emberv4_%d" % int(cheap())
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_lump(st, Vector3(0.0, 0.02, 0.0), Vector3(0.28, 0.24, 0.26), 0.6)
+	_lump(st, Vector3(0.12, 0.10, 0.06), Vector3(0.16, 0.14, 0.15), 1.5)
+	_lump(st, Vector3(-0.10, 0.08, -0.08), Vector3(0.14, 0.15, 0.14), 2.3)
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+## Short muzzle burst along +Z: overlapping fire lumps, a raised crown, and a short forward jet.
+static func flash() -> ArrayMesh:
+	var key := "flashv10_%d" % int(cheap())
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_lump(st, Vector3(0.0, -0.02, 0.02), Vector3(0.28, 0.20, 0.20), 0.5)
+	_lump(st, Vector3(0.08, 0.10, 0.22), Vector3(0.20, 0.18, 0.18), 1.2)
+	_lump(st, Vector3(-0.06, 0.08, 0.40), Vector3(0.16, 0.16, 0.16), 1.8)
+	_lump(st, Vector3(0.03, 0.05, 0.58), Vector3(0.12, 0.12, 0.13), 2.4)
+	_lump(st, Vector3(0.00, 0.32, 0.06), Vector3(0.17, 0.20, 0.14), 0.9)
+	_lump(st, Vector3(0.20, 0.12, 0.10), Vector3(0.14, 0.13, 0.13), 3.1)
+	_lump(st, Vector3(-0.18, 0.09, 0.08), Vector3(0.13, 0.13, 0.12), 3.6)
+	_lump(st, Vector3(0.04, -0.10, 0.16), Vector3(0.12, 0.09, 0.11), 4.0)
+	if not cheap():
+		_lump(st, Vector3(0.08, -0.08, 0.14), Vector3(0.10, 0.08, 0.10), 4.1)
+		_lump(st, Vector3(0.10, 0.16, 0.34), Vector3(0.09, 0.10, 0.10), 4.6)
+		_lump(st, Vector3(-0.10, 0.14, 0.30), Vector3(0.09, 0.10, 0.09), 5.0)
 	var mesh := st.commit()
 	_meshes[key] = mesh
 	return mesh
@@ -183,6 +234,32 @@ static func _fire_hull(st: SurfaceTool, centre: Vector3, radius: float) -> void:
 		var c: Vector3 = pts[face[2]]
 		var n := ((a + b + c) / 3.0 - centre).normalized()
 		_tri(st, a, n, b, n, c, n)
+
+## Denser irregular lump. Small faces, so a blast reads as fire instead of a crystal.
+static func _lump(st: SurfaceTool, centre: Vector3, radii: Vector3, seed: float) -> void:
+	var pts: Array[Vector3] = []
+	pts.append(centre + Vector3(0.0, radii.y, 0.0))
+	pts.append(centre + Vector3(0.0, -radii.y * 0.72, 0.0))
+	for ring in 2:
+		var y := radii.y * (0.36 if ring == 0 else -0.18)
+		var reach := 0.74 if ring == 0 else 0.96
+		for i in 6:
+			var a := float(i) * TAU / 6.0 + seed + float(ring) * 0.42
+			var wobble := 0.80 + 0.24 * absf(sin(seed * 1.9 + float(i) * 2.3 + float(ring)))
+			pts.append(centre + Vector3(cos(a) * radii.x * reach * wobble, y, sin(a) * radii.z * reach * wobble))
+	for i in 6:
+		var upper := 2 + i
+		var upper_next := 2 + (i + 1) % 6
+		var lower := 8 + i
+		var lower_next := 8 + (i + 1) % 6
+		_face(st, centre, pts[0], pts[upper], pts[upper_next])
+		_face(st, centre, pts[upper], pts[lower], pts[lower_next])
+		_face(st, centre, pts[upper], pts[lower_next], pts[upper_next])
+		_face(st, centre, pts[1], pts[lower_next], pts[lower])
+
+static func _face(st: SurfaceTool, centre: Vector3, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := ((a + b + c) / 3.0 - centre).normalized()
+	_tri(st, a, n, b, n, c, n)
 
 ## Uneven hard chunk. Faceted, never a sphere.
 static func _chunk(st: SurfaceTool, centre: Vector3, radii: Vector3, seed: float) -> void:
@@ -229,24 +306,29 @@ static func _tongue(st: SurfaceTool, root: Vector3, tip: Vector3, width: float) 
 		var bn := (a + b + base - root * 3.0).normalized()
 		_tri(st, base, bn, b, bn, a, bn)
 
-## Curved blade in XZ. Thick spine, open crescent, thin bright edge.
+## Curved blade in XZ. Open hollow, tall spine, thin cutting edge. Thickness shows from the gameplay camera.
 static func blade(span: float) -> ArrayMesh:
+	return _blade_mesh(span, 0.62, 1.0, "bladev9")
+
+## Only the cutting rim, so the bright edge sits on the blade instead of covering it.
+static func blade_edge(span: float) -> ArrayMesh:
+	return _blade_mesh(span, 0.88, 1.02, "bladeedgev3")
+
+static func _blade_mesh(span: float, inner: float, outer: float, tag: String) -> ArrayMesh:
 	var sweep := clampf(span, 0.4, TAU)
-	var key := "bladev6_%d_%d" % [int(cheap()), int(round(sweep * 100.0))]
+	var key := "%s_%d_%d" % [tag, int(cheap()), int(round(sweep * 100.0))]
 	if _meshes.has(key):
 		return _meshes[key]
 	var steps := 10 if cheap() else 18
-	var inner := 0.70
-	var outer := 0.98
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in steps:
 		var a0 := -sweep * 0.5 + sweep * float(i) / float(steps)
 		var a1 := -sweep * 0.5 + sweep * float(i + 1) / float(steps)
-		var rise0 := 1.0 - absf(float(i) / float(steps) - 0.5) * 0.22
-		var rise1 := 1.0 - absf(float(i + 1) / float(steps) - 0.5) * 0.22
-		var p0 := _blade_ring(a0, inner, outer, 0.16 * rise0, 0.045)
-		var p1 := _blade_ring(a1, inner, outer, 0.16 * rise1, 0.045)
+		var rise0 := 1.0 - absf(float(i) / float(steps) - 0.5) * 0.28
+		var rise1 := 1.0 - absf(float(i + 1) / float(steps) - 0.5) * 0.28
+		var p0 := _blade_ring(a0, inner, outer, 0.78 * rise0, 0.07)
+		var p1 := _blade_ring(a1, inner, outer, 0.78 * rise1, 0.07)
 		_tri(st, p0[0], Vector3.UP, p1[0], Vector3.UP, p1[4], Vector3.UP)
 		_tri(st, p0[0], Vector3.UP, p1[4], Vector3.UP, p0[4], Vector3.UP)
 		_tri(st, p0[4], Vector3.UP, p1[4], Vector3.UP, p1[1], Vector3.UP)
@@ -261,9 +343,8 @@ static func blade(span: float) -> ArrayMesh:
 		var in_n := -out_n
 		_tri(st, p0[2], in_n, p1[2], in_n, p1[0], in_n)
 		_tri(st, p0[2], in_n, p1[0], in_n, p0[0], in_n)
-	# Cap the two ends so the blade reads solid.
 	for end in [-sweep * 0.5, sweep * 0.5]:
-		var cap := _blade_ring(end, inner, outer, 0.14, 0.045)
+		var cap := _blade_ring(end, inner, outer, 0.78, 0.08)
 		var cap_n := Vector3(cos(end), 0.0, -sin(end)) * (-1.0 if end < 0.0 else 1.0)
 		_tri(st, cap[0], cap_n, cap[1], cap_n, cap[3], cap_n)
 		_tri(st, cap[0], cap_n, cap[3], cap_n, cap[2], cap_n)
@@ -273,62 +354,130 @@ static func blade(span: float) -> ArrayMesh:
 
 static func _blade_ring(a: float, inner: float, outer: float, tall: float, edge: float) -> Array[Vector3]:
 	var radial := Vector3(sin(a), 0.0, cos(a))
-	var mid := lerpf(inner, outer, 0.5)
+	var mid := lerpf(inner, outer, 0.46)
 	return [
 		radial * inner + Vector3.UP * tall,
 		radial * outer + Vector3.UP * edge,
-		radial * inner - Vector3.UP * tall,
+		radial * inner - Vector3.UP * tall * 0.72,
 		radial * outer - Vector3.UP * edge,
-		radial * mid + Vector3.UP * tall * 0.7,
-		radial * mid - Vector3.UP * tall * 0.7,
+		radial * mid + Vector3.UP * tall * 0.42,
+		radial * mid - Vector3.UP * tall * 0.28,
 	]
 
-## Shaped bolt along Y, length 2, with a needle nose, diamond body and swept fins.
+## Faceted slug along Y. Blunt nose, raised keel, thick sides. Never a star or a cube stack.
 static func bolt() -> ArrayMesh:
-	var key := "boltv4_%d" % int(cheap())
+	var key := "boltv18_%d" % int(cheap())
 	if _meshes.has(key):
 		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nose := Vector3(0.0, 1.0, 0.0)
-	var pts_s: Array[Vector3] = []
-	var pts_w: Array[Vector3] = []
-	var pts_t: Array[Vector3] = []
-	for i in 4:
-		var a := float(i) * PI * 0.5 + PI * 0.25
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		pts_s.append(dir * 0.28 + Vector3(0.0, 0.38, 0.0))
-		pts_w.append(dir * 0.36 + Vector3(0.0, -0.05, 0.0))
-		pts_t.append(dir * 0.16 + Vector3(0.0, -0.7, 0.0))
-	var butt := Vector3(0.0, -1.0, 0.0)
-	for i in 4:
-		var j := (i + 1) % 4
-		var n := (pts_s[i] + pts_s[j]).normalized()
-		_tri(st, nose, n, pts_s[i], n, pts_s[j], n)
-		_tri(st, pts_s[i], n, pts_w[i], n, pts_w[j], n)
-		_tri(st, pts_s[i], n, pts_w[j], n, pts_s[j], n)
-		_tri(st, pts_w[i], n, pts_t[i], n, pts_t[j], n)
-		_tri(st, pts_w[i], n, pts_t[j], n, pts_w[j], n)
-		_tri(st, butt, -n, pts_t[j], -n, pts_t[i], -n)
-	# Side fins and a top keel so the silhouette reads from the gameplay camera.
-	_fin(st, Vector3(0.18, 0.12, 0.0), Vector3(1.05, -0.18, 0.0), Vector3(0.16, -0.82, 0.0), Vector3(0.0, 0.0, 1.0))
-	_fin(st, Vector3(-0.18, 0.12, 0.0), Vector3(-1.05, -0.18, 0.0), Vector3(-0.16, -0.82, 0.0), Vector3(0.0, 0.0, 1.0))
-	_fin(st, Vector3(0.0, 0.16, 0.14), Vector3(0.0, -0.1, 0.78), Vector3(0.0, -0.78, 0.12), Vector3(1.0, 0.0, 0.0))
-	_fin(st, Vector3(0.0, 0.1, -0.12), Vector3(0.0, -0.28, -0.7), Vector3(0.0, -0.74, -0.1), Vector3(1.0, 0.0, 0.0))
+	_slug(st, -0.62, -0.06, 0.22, 0.20, 0.34, 0.30, 0.3)
+	_slug(st, -0.06, 0.40, 0.34, 0.30, 0.24, 0.22, 1.1)
+	_slug(st, 0.40, 0.74, 0.24, 0.22, 0.07, 0.06, 1.7)
+	_lump(st, Vector3(0.0, 0.06, 0.30), Vector3(0.12, 0.26, 0.12), 2.4)
+	_lump(st, Vector3(0.28, 0.02, 0.02), Vector3(0.12, 0.18, 0.12), 3.1)
+	_lump(st, Vector3(-0.26, 0.06, -0.02), Vector3(0.12, 0.16, 0.12), 3.8)
+	if not cheap():
+		_lump(st, Vector3(0.06, 0.46, 0.10), Vector3(0.08, 0.08, 0.08), 4.4)
+		_lump(st, Vector3(-0.04, -0.52, 0.04), Vector3(0.10, 0.08, 0.09), 5.0)
 	var mesh := st.commit()
 	_meshes[key] = mesh
 	return mesh
 
-static func _fin(st: SurfaceTool, root: Vector3, tip: Vector3, back: Vector3, n: Vector3) -> void:
-	var ridge := (root + tip + back) / 3.0 + n * 0.08
+## Uneven prism along Y. Used for bolts so the shot keeps a long axis from the gameplay camera.
+## Mildly uneven beam block. Long on Z, thick on X and Y, so the segment keeps a side face.
+static func _beam_block(st: SurfaceTool, centre: Vector3, half: Vector3, seed: float) -> void:
+	var tilt := 0.03 * sin(seed)
+	var pts: Array[Vector3] = [
+		centre + Vector3(-half.x, -half.y, -half.z),
+		centre + Vector3(half.x * 0.94, -half.y * 0.96, -half.z),
+		centre + Vector3(half.x, half.y * 0.9, -half.z * 0.92 + tilt),
+		centre + Vector3(-half.x * 0.9, half.y, -half.z),
+		centre + Vector3(-half.x * 0.96, -half.y, half.z),
+		centre + Vector3(half.x, -half.y * 0.92, half.z * 0.94),
+		centre + Vector3(half.x * 0.88, half.y, half.z * 0.9),
+		centre + Vector3(-half.x, half.y * 0.94, half.z + tilt),
+	]
+	var faces := [
+		[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0],
+	]
+	for face in faces:
+		var a: Vector3 = pts[face[0]]
+		var b: Vector3 = pts[face[1]]
+		var c: Vector3 = pts[face[2]]
+		var d: Vector3 = pts[face[3]]
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot((a + b + c + d) * 0.25 - centre) < 0.0:
+			n = -n
+		_tri(st, a, n, b, n, c, n)
+		_tri(st, a, n, c, n, d, n)
+
+## Hard plate with thickness on X and length on Y. The broad face is on Z.
+static func _slab_shard(st: SurfaceTool, centre: Vector3, half: Vector3, seed: float) -> void:
+	var tilt := 0.08 * sin(seed)
+	var pts: Array[Vector3] = [
+		centre + Vector3(-half.x, -half.y, -half.z),
+		centre + Vector3(half.x, -half.y * 0.92, -half.z * 0.86),
+		centre + Vector3(half.x * 0.9, half.y, -half.z * 0.7 + tilt),
+		centre + Vector3(-half.x * 0.86, half.y * 0.94, -half.z),
+		centre + Vector3(-half.x * 0.92, -half.y * 0.88, half.z),
+		centre + Vector3(half.x * 0.94, -half.y, half.z * 0.9),
+		centre + Vector3(half.x * 0.8, half.y * 0.96, half.z * 0.74),
+		centre + Vector3(-half.x, half.y * 0.9, half.z * 0.82 + tilt),
+	]
+	var faces := [
+		[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0],
+	]
+	for face in faces:
+		var a: Vector3 = pts[face[0]]
+		var b: Vector3 = pts[face[1]]
+		var c: Vector3 = pts[face[2]]
+		var d: Vector3 = pts[face[3]]
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot((a + b + c + d) * 0.25 - centre) < 0.0:
+			n = -n
+		_tri(st, a, n, b, n, c, n)
+		_tri(st, a, n, c, n, d, n)
+
+static func _slug(st: SurfaceTool, y0: float, y1: float, rx0: float, rz0: float, rx1: float, rz1: float, seed: float) -> void:
+	var sides := 6
+	for i in sides:
+		var a0 := float(i) / float(sides) * TAU + seed * 0.15
+		var a1 := float(i + 1) / float(sides) * TAU + seed * 0.15
+		var w0 := 0.88 + 0.16 * absf(sin(seed + float(i) * 1.7))
+		var w1 := 0.88 + 0.16 * absf(sin(seed + float(i + 1) * 1.7))
+		var p00 := Vector3(cos(a0) * rx0 * w0, y0, sin(a0) * rz0 * w0)
+		var p10 := Vector3(cos(a1) * rx0 * w1, y0, sin(a1) * rz0 * w1)
+		var p01 := Vector3(cos(a0) * rx1 * w0, y1, sin(a0) * rz1 * w0)
+		var p11 := Vector3(cos(a1) * rx1 * w1, y1, sin(a1) * rz1 * w1)
+		var n0 := Vector3(cos(a0), 0.0, sin(a0))
+		var n1 := Vector3(cos(a1), 0.0, sin(a1))
+		_tri(st, p00, n0, p10, n1, p11, n1)
+		_tri(st, p00, n0, p11, n1, p01, n0)
+	var back := Vector3(0.0, -1.0, 0.0)
+	var front := Vector3(0.0, 1.0, 0.0)
+	var c0 := Vector3(0.0, y0, 0.0)
+	var c1 := Vector3(0.0, y1, 0.0)
+	for i in sides:
+		var a0 := float(i) / float(sides) * TAU + seed * 0.15
+		var a1 := float(i + 1) / float(sides) * TAU + seed * 0.15
+		var b0 := Vector3(cos(a0) * rx0, y0, sin(a0) * rz0)
+		var b1 := Vector3(cos(a1) * rx0, y0, sin(a1) * rz0)
+		var f0 := Vector3(cos(a0) * rx1, y1, sin(a0) * rz1)
+		var f1 := Vector3(cos(a1) * rx1, y1, sin(a1) * rz1)
+		_tri(st, c0, back, b1, back, b0, back)
+		_tri(st, c1, front, f0, front, f1, front)
+
+static func _fin(st: SurfaceTool, root: Vector3, tip: Vector3, back: Vector3, n: Vector3, thick: float = 0.08) -> void:
+	var ridge := (root + tip + back) / 3.0 + n * thick
 	_tri(st, root, n, tip, n, ridge, n)
 	_tri(st, root, n, ridge, n, back, n)
 	_tri(st, root, -n, ridge, -n, tip, -n)
 	_tri(st, root, -n, back, -n, ridge, -n)
 
-## Tapered energy beam along Z, length 1. Wide at the source, narrow at the tip, with a broken edge.
+## Tapered energy beam along Z, length 1. Faceted body, bitten edge, and attached shards.
 static func taper() -> ArrayMesh:
-	var key := "taperv6_%d" % int(cheap())
+	var key := "taperv25_%d" % int(cheap())
 	if _meshes.has(key):
 		return _meshes[key]
 	var sides := 8
@@ -340,8 +489,10 @@ static func taper() -> ArrayMesh:
 		var u1 := float(s + 1) / float(steps)
 		var z0 := -0.5 + u0
 		var z1 := -0.5 + u1
-		var rad0 := lerpf(0.52, 0.1, pow(u0, 0.85))
-		var rad1 := lerpf(0.52, 0.1, pow(u1, 0.85))
+		var step0 := 1.12 if s % 2 == 0 else 0.78
+		var step1 := 1.12 if (s + 1) % 2 == 0 else 0.78
+		var rad0 := lerpf(0.72, 0.16, pow(u0, 0.82)) * step0
+		var rad1 := lerpf(0.72, 0.16, pow(u1, 0.82)) * step1
 		for i in sides:
 			var a0 := float(i) / float(sides) * TAU
 			var a1 := float(i + 1) / float(sides) * TAU
@@ -357,57 +508,185 @@ static func taper() -> ArrayMesh:
 			var p11 := n1 * rad1 * nick3 + Vector3(0.0, 0.0, z1)
 			_tri_uv(st, p00, n0, Vector2(float(i) / float(sides), u0), p10, n1, Vector2(float(i + 1) / float(sides), u0), p11, n1, Vector2(float(i + 1) / float(sides), u1))
 			_tri_uv(st, p00, n0, Vector2(float(i) / float(sides), u0), p11, n1, Vector2(float(i + 1) / float(sides), u1), p01, n0, Vector2(float(i) / float(sides), u1))
+	_beam_cap(st, -0.5, lerpf(0.70, 0.16, 0.0), true)
+	_beam_cap(st, 0.5, lerpf(0.70, 0.16, 1.0), false)
+	_chunk(st, Vector3(0.62, 0.18, -0.16), Vector3(0.18, 0.14, 0.16), 1.2)
+	_chunk(st, Vector3(-0.58, 0.14, 0.04), Vector3(0.17, 0.16, 0.14), 2.4)
+	_chunk(st, Vector3(0.42, 0.28, 0.20), Vector3(0.15, 0.13, 0.14), 3.1)
+	_tongue(st, Vector3(0.34, 0.10, -0.02), Vector3(0.78, 0.22, 0.06), 0.10)
+	_tongue(st, Vector3(-0.30, 0.08, 0.12), Vector3(-0.72, 0.18, 0.18), 0.09)
+	if not cheap():
+		_chunk(st, Vector3(-0.36, -0.30, -0.04), Vector3(0.14, 0.12, 0.13), 4.0)
+		_chunk(st, Vector3(0.26, 0.22, 0.34), Vector3(0.13, 0.12, 0.12), 4.8)
+		_tongue(st, Vector3(0.18, -0.12, 0.28), Vector3(0.36, -0.34, 0.40), 0.08)
 	var mesh := st.commit()
 	_meshes[key] = mesh
 	return mesh
 
 static func _beam_nick(side: int, step: int) -> float:
-	# Bites on the silhouette edges the gameplay camera can see.
+	# Deep bites on the silhouette the gameplay camera can see, so the beam is not a solid stick.
 	var edge := side % 8
 	if edge == 2 and step % 2 == 0:
-		return 0.34
+		return 0.28
 	if edge == 6 and step % 2 == 1:
-		return 0.4
+		return 0.32
 	if edge == 0 and step % 3 == 1:
-		return 0.62
+		return 0.52
 	if edge == 4 and step % 3 == 2:
-		return 0.68
+		return 0.54
+	if edge == 1 and step % 2 == 1:
+		return 0.70
+	if edge == 5 and step % 3 == 0:
+		return 0.74
 	return 1.0
 
-## Thick faceted energy ring. Outer radius 1, tall walls, hard box section. Not a flat hoop.
-static func band() -> ArrayMesh:
-	var key := "bandv4_%d" % int(cheap())
+static func _beam_cap(st: SurfaceTool, z: float, rad: float, back: bool) -> void:
+	var centre := Vector3(0.0, 0.0, z)
+	var n := Vector3(0.0, 0.0, -1.0 if back else 1.0)
+	for i in 8:
+		var a0 := float(i) / 8.0 * TAU
+		var a1 := float(i + 1) / 8.0 * TAU
+		var p0 := Vector3(cos(a0), sin(a0), 0.0) * rad * _beam_nick(i, 0 if back else 10) + centre
+		var p1 := Vector3(cos(a1), sin(a1), 0.0) * rad * _beam_nick(i + 1, 0 if back else 10) + centre
+		if back:
+			_tri(st, centre, n, p1, n, p0, n)
+		else:
+			_tri(st, centre, n, p0, n, p1, n)
+
+## Smooth tapered wake along Z, length 1. Used behind a bolt, not as a beam.
+static func wake() -> ArrayMesh:
+	var key := "wakev1_%d" % int(cheap())
 	if _meshes.has(key):
 		return _meshes[key]
-	var around := 16 if cheap() else 28
-	var outer := 1.0
-	var inner := 0.62
-	var tall := 0.34
+	var sides := 6
+	var steps := 4 if cheap() else 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in steps:
+		var u0 := float(s) / float(steps)
+		var u1 := float(s + 1) / float(steps)
+		var z0 := -0.5 + u0
+		var z1 := -0.5 + u1
+		var rad0 := lerpf(0.46, 0.06, u0)
+		var rad1 := lerpf(0.46, 0.06, u1)
+		for i in sides:
+			var a0 := float(i) / float(sides) * TAU
+			var a1 := float(i + 1) / float(sides) * TAU
+			var n0 := Vector3(cos(a0), sin(a0), 0.0)
+			var n1 := Vector3(cos(a1), sin(a1), 0.0)
+			var p00 := n0 * rad0 + Vector3(0.0, 0.0, z0)
+			var p10 := n1 * rad0 + Vector3(0.0, 0.0, z0)
+			var p01 := n0 * rad1 + Vector3(0.0, 0.0, z1)
+			var p11 := n1 * rad1 + Vector3(0.0, 0.0, z1)
+			_tri(st, p00, n0, p10, n1, p11, n1)
+			_tri(st, p00, n0, p11, n1, p01, n0)
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+static func _beam_rad(u: float) -> float:
+	var taper := lerpf(0.62, 0.12, pow(u, 0.82))
+	# Deep bites in the radius, so the beam edge is uneven from the gameplay camera.
+	var breaks: Array[float] = [1.16, 0.42, 1.22, 0.38, 1.08, 0.46, 1.14, 0.40, 0.96, 0.36, 0.78]
+	var slot := clampi(int(floor(u * float(breaks.size()))), 0, breaks.size() - 1)
+	return taper * breaks[slot]
+
+## Thin shock tube. Outer radius 1. A narrow wave, not the body of a blast.
+static func shock() -> ArrayMesh:
+	return _tube_mesh("shockv1", 0.90, 0.08, 14 if cheap() else 22, 5 if cheap() else 6)
+
+## Thick faceted energy tube. Outer radius about 1. The hole stays open, and the wall has height.
+static func band() -> ArrayMesh:
+	return _tube_mesh("bandv10", 0.72, 0.28, 10 if cheap() else 16, 6 if cheap() else 8)
+
+static func _tube_mesh(tag: String, major: float, thick: float, around: int, tube: int) -> ArrayMesh:
+	var key := "%s_%d" % [tag, int(cheap())]
+	if _meshes.has(key):
+		return _meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in around:
 		var a0 := float(i) / float(around) * TAU
 		var a1 := float(i + 1) / float(around) * TAU
-		var lip0 := 1.0 + 0.045 * sin(float(i) * 1.7)
-		var lip1 := 1.0 + 0.045 * sin(float(i + 1) * 1.7)
+		var wob0 := 1.0 + 0.08 * sin(float(i) * 1.7)
+		var wob1 := 1.0 + 0.08 * sin(float(i + 1) * 1.7)
+		for j in tube:
+			var b0 := TAU * float(j) / float(tube)
+			var b1 := TAU * float(j + 1) / float(tube)
+			var p00 := _tube_point(a0, b0, major * wob0, thick)
+			var p10 := _tube_point(a1, b0, major * wob1, thick)
+			var p01 := _tube_point(a0, b1, major * wob0, thick)
+			var p11 := _tube_point(a1, b1, major * wob1, thick)
+			var n00 := _tube_normal(a0, b0)
+			var n10 := _tube_normal(a1, b0)
+			var n01 := _tube_normal(a0, b1)
+			var n11 := _tube_normal(a1, b1)
+			_tri(st, p00, n00, p10, n10, p11, n11)
+			_tri(st, p00, n00, p11, n11, p01, n01)
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+static func _tube_point(a: float, b: float, major: float, thick: float) -> Vector3:
+	var radial := Vector3(sin(a), 0.0, cos(a))
+	return radial * major + (radial * cos(b) + Vector3.UP * sin(b)) * thick
+
+static func _tube_normal(a: float, b: float) -> Vector3:
+	var radial := Vector3(sin(a), 0.0, cos(a))
+	return (radial * cos(b) + Vector3.UP * sin(b)).normalized()
+
+## Upright curved pulse wall. Outer radius 1, thick rim, tall faceted crown. Not a flat hoop.
+static func pulse_wall(span: float) -> ArrayMesh:
+	var sweep := clampf(span, 0.35, 1.6)
+	var key := "pulsewallv9_%d_%d" % [int(cheap()), int(round(sweep * 100.0))]
+	if _meshes.has(key):
+		return _meshes[key]
+	var steps := 5 if cheap() else 7
+	var outer := 1.0
+	var inner := 0.52
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in steps:
+		var u0 := float(i) / float(steps)
+		var u1 := float(i + 1) / float(steps)
+		var a0 := -sweep * 0.5 + sweep * u0
+		var a1 := -sweep * 0.5 + sweep * u1
+		var tooth0 := 0.22 if i % 2 == 0 else -0.08
+		var tooth1 := 0.22 if (i + 1) % 2 == 0 else -0.08
+		var h0 := 1.38 + 0.28 * sin(u0 * PI) + tooth0
+		var h1 := 1.38 + 0.28 * sin(u1 * PI) + tooth1
+		var flare0 := 1.0 + 0.06 * sin(float(i) * 1.9)
+		var flare1 := 1.0 + 0.06 * sin(float(i + 1) * 1.9)
 		var r0 := Vector3(sin(a0), 0.0, cos(a0))
 		var r1 := Vector3(sin(a1), 0.0, cos(a1))
-		var ot0 := r0 * outer * lip0 + Vector3.UP * tall
-		var ot1 := r1 * outer * lip1 + Vector3.UP * tall
-		var ob0 := r0 * outer * lip0 - Vector3.UP * tall * 0.72
-		var ob1 := r1 * outer * lip1 - Vector3.UP * tall * 0.72
-		var it0 := r0 * inner + Vector3.UP * tall * 0.82
-		var it1 := r1 * inner + Vector3.UP * tall * 0.82
-		var ib0 := r0 * inner - Vector3.UP * tall * 0.55
-		var ib1 := r1 * inner - Vector3.UP * tall * 0.55
-		_tri(st, it0, Vector3.UP, it1, Vector3.UP, ot1, Vector3.UP)
-		_tri(st, it0, Vector3.UP, ot1, Vector3.UP, ot0, Vector3.UP)
-		_tri(st, ib0, Vector3.DOWN, ob0, Vector3.DOWN, ob1, Vector3.DOWN)
-		_tri(st, ib0, Vector3.DOWN, ob1, Vector3.DOWN, ib1, Vector3.DOWN)
+		var ob0 := r0 * outer * flare0
+		var ob1 := r1 * outer * flare1
+		var ib0 := r0 * inner
+		var ib1 := r1 * inner
+		var ot0 := ob0 + Vector3.UP * h0
+		var ot1 := ob1 + Vector3.UP * h1
+		var it0 := ib0 + Vector3.UP * h0 * 0.78
+		var it1 := ib1 + Vector3.UP * h1 * 0.78
 		_tri(st, ob0, r0, ob1, r1, ot1, r1)
 		_tri(st, ob0, r0, ot1, r1, ot0, r0)
 		_tri(st, ib1, -r1, ib0, -r0, it0, -r0)
 		_tri(st, ib1, -r1, it0, -r0, it1, -r1)
+		_tri(st, it0, Vector3.UP, it1, Vector3.UP, ot1, Vector3.UP)
+		_tri(st, it0, Vector3.UP, ot1, Vector3.UP, ot0, Vector3.UP)
+		_tri(st, ib1, Vector3.DOWN, ib0, Vector3.DOWN, ob0, Vector3.DOWN)
+		_tri(st, ib1, Vector3.DOWN, ob0, Vector3.DOWN, ob1, Vector3.DOWN)
+	for end_u in [0.0, 1.0]:
+		var a: float = -sweep * 0.5 + sweep * float(end_u)
+		var tooth := 0.22 if int(round(float(end_u) * float(steps))) % 2 == 0 else -0.08
+		var h := 1.38 + 0.28 * sin(float(end_u) * PI) + tooth
+		var radial := Vector3(sin(a), 0.0, cos(a))
+		var cap_n := Vector3(cos(a), 0.0, -sin(a)) * (-1.0 if float(end_u) < 0.5 else 1.0)
+		var ob := radial * outer
+		var ib := radial * inner
+		var ot := ob + Vector3.UP * h
+		var it := ib + Vector3.UP * h * 0.78
+		_tri(st, ob, cap_n, ib, cap_n, it, cap_n)
+		_tri(st, ob, cap_n, it, cap_n, ot, cap_n)
 	var mesh := st.commit()
 	_meshes[key] = mesh
 	return mesh
@@ -597,6 +876,13 @@ static func solid(body: Color, core: Color = Color(0.95, 1.0, 1.0), gaps := 0.0)
 	paint.set_shader_parameter("core_color", core)
 	paint.set_shader_parameter("cut", gaps)
 	paint.set_shader_parameter("cut_axis", 1.0)
+	paint.set_shader_parameter("heat", 0.0)
+	return paint
+
+## Hard fire paint. Height shifts the lump from dark ember to a hot crown.
+static func flame(body: Color, core: Color) -> ShaderMaterial:
+	var paint := solid(body, core)
+	paint.set_shader_parameter("heat", 1.0)
 	return paint
 
 ## Broken outer shell. Gaps show the core underneath.

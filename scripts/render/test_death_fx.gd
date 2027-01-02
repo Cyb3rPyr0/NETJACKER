@@ -99,8 +99,8 @@ func _start(enemy: Node3D) -> void:
 	if _body != null:
 		_body_scale = _body.scale
 		_body_at = _body.position
-	_hot = [_glow.lerp(Color.WHITE, 0.75), _glow.lerp(Color(1.0, 0.9, 0.6), 0.3), _glow]
-	_warm = [_glow, _glow.darkened(0.4), _glow.darkened(0.75)]
+	_hot = [Color(1.0, 0.72, 0.28), Color(0.96, 0.42, 0.08), Color(0.62, 0.14, 0.04)]
+	_warm = [Color(0.88, 0.32, 0.06), Color(0.48, 0.12, 0.04), Color(0.18, 0.05, 0.03)]
 	if _boss:
 		for i in 5:
 			_later(i * 0.1, _pop.bind(i))
@@ -137,28 +137,27 @@ func _explode() -> void:
 		parts = _make_scrap()
 	Sfx.cue(get_parent(), "boss-die" if _boss else "foe-die", -1.0 if _boss else -5.0, 1.0 if _boss else 1.15 - (_power - 1.0) * 0.4, 0.08, 0.08)
 	_jolt(0.3 if _boss else 0.07 * p)
-	_flash(_centre, 2.5 * p, 9.0, 0.14, _glow)
+	_flash(_centre, 1.15 * p, 9.0, 0.10, _glow)
 	_light = OmniLight3D.new()
 	_light.light_color = _glow
 	_light.omni_range = 5.5 * p
 	_light.position = _centre + Vector3.UP * 0.5
 	add_child(_light)
 	preload("res://scripts/render/env/env_lamp_map.gd").live(_light)
-	_ring(1.55 * p)
-	var ring: Dictionary = _flashes[-1]
-	ring["born"] = _age
-	var shock := (ring["node"] as MeshInstance3D).material_override as ShaderMaterial
-	shock.set_shader_parameter("core_color", _hot[0])
-	shock.set_shader_parameter("body_color", _glow)
-	_fire_puff(_centre, 1.75 * p, Vector3.UP * 0.55, 0.62)
-	for i in (5 if full else 3):
-		var out := Vector3.FORWARD.rotated(Vector3.UP, float(i) * TAU / 5.0 + 0.2)
-		var bit := Combat.drawn(Combat.shard(), Combat.solid(_glow, _hot[0]))
-		bit.position = _centre + out * 0.2
-		bit.rotation = Vector3(0.5, float(i) * 1.2, 0.2)
-		bit.scale = Vector3(0.22, 0.62, 0.22) * p
+	_fire_puff(_centre + Vector3(0.0, 0.02, 0.0), 1.45 * p, Vector3.UP * 0.6, 0.62)
+	_fire_puff(_centre + Vector3(0.36, 0.38, -0.12), 1.05 * p, Vector3(0.32, 0.95, -0.08), 0.52)
+	_fire_puff(_centre + Vector3(-0.32, 0.48, 0.16), 0.98 * p, Vector3(-0.28, 0.88, 0.12), 0.48)
+	_fire_puff(_centre + Vector3(0.04, 0.92, 0.02), 0.82 * p, Vector3.UP * 1.15, 0.42)
+	_fire_puff(_centre + Vector3(-0.08, 0.16, -0.26), 0.86 * p, Vector3(-0.08, 0.58, -0.24), 0.4)
+	_fire_puff(_centre + Vector3(0.14, 1.22, -0.04), 0.64 * p, Vector3(0.05, 1.28, -0.02), 0.34)
+	_fire_puff(_centre + Vector3(-0.16, 1.05, 0.08), 0.58 * p, Vector3(-0.06, 1.15, 0.04), 0.3)
+	for i in (4 if full else 2):
+		var out := Vector3.FORWARD.rotated(Vector3.UP, float(i) * TAU / 4.0 + 0.5)
+		var bit := Combat.drawn(Combat.ember(), Combat.flame(_hot[1], _hot[0]))
+		bit.position = _centre + out * 0.28 + Vector3(0.0, 0.35, 0.0)
+		bit.scale = Vector3(0.28, 0.34, 0.26) * p
 		add_child(bit)
-		_flashes.append({"node": bit, "born": _age, "life": 0.26})
+		_flashes.append({"node": bit, "born": _age, "life": 0.22})
 	if _boss:
 		for i in 4:
 			_later(0.12 + i * 0.13, _pop.bind(i))

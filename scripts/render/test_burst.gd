@@ -44,6 +44,9 @@ func _process(delta: float) -> void:
 		if _beam != null:
 			var fade: float = 1.0 - clampf(_age / duration, 0.0, 1.0)
 			_beam_fade(_beam, fade)
+			for child in get_children():
+				if str(child.name).begins_with("BeamShard") or str(child.name).begins_with("BeamPlate") or str(child.name).begins_with("BeamSeg"):
+					_beam_fade(child, fade)
 	elif _beam != null:
 		var t: float = clampf(_age / 0.28, 0.0, 1.0)
 		var grow: float = lerpf(0.28, 1.0, 1.0 - pow(1.0 - t, 3.0))
@@ -56,12 +59,24 @@ func _process(delta: float) -> void:
 		queue_free()
 
 func _make_beam() -> void:
-	# Drawn a little thinner than the last pass, still wide enough to read. The hit stays at 0.45.
-	_beam = Fx.beam(self, Fx.LASER, Color(1.0, 0.32, 0.22), 0.48, reach, Vector3(0, 0.95, 0))
-	# Keep the drawn beam on the same flat aim the hit test uses.
+	# Keep the tapered pink beam. Thickness and a bitten edge keep it from reading as a solid stick.
+	_beam = Fx.beam(self, Fx.LASER, Color(1.0, 0.32, 0.22), 0.62, reach, Vector3(0, 0.95, 0))
 	var tip := global_position + Vector3(aim.x * reach, 0.95, aim.y * reach)
-	Fx.lay(_beam, global_position + Vector3(0, 0.95, 0), tip, 0.48)
-	Fx.glow(self, Fx.FLARE, Color(1.0, 0.45, 0.2), 1.15, Vector3(0, 0.95, 0))
+	Fx.lay(_beam, global_position + Vector3(0, 0.95, 0), tip, 0.62)
+	_beam.scale = Vector3(_beam.scale.x * 1.28, _beam.scale.y * 1.48, _beam.scale.z)
+	var core := _beam.get_node_or_null("BeamCore") as MeshInstance3D
+	if core != null:
+		# A full spine fills the bites and turns the beam back into a stick.
+		core.visible = false
+	var side := Vector3(-aim.y, 0.0, aim.x)
+	for i in 6:
+		var shard := Combat.drawn(Combat.plate(), Combat.solid(Color(0.62, 0.16, 0.14), Color(1.0, 0.72, 0.58)))
+		shard.name = "BeamShard%d" % i
+		var along := 0.95 + float(i) * (reach * 0.13)
+		shard.position = Vector3(aim.x, 0.0, aim.y) * along + side * (0.78 if i % 2 == 0 else -0.70) + Vector3(0.0, 1.22 if i % 2 == 0 else 0.68, 0.0)
+		shard.rotation = Vector3(0.42, atan2(aim.x, aim.y) + 0.2 * float(i % 3), 0.48 if i % 2 == 0 else -0.40)
+		shard.scale = Vector3(0.62, 0.82, 0.56)
+		add_child(shard)
 	Fx.sparks(get_parent(), tip + Vector3(0, -0.25, 0), Color(1.0, 0.55, 0.2), Vector3(aim.x, 0.0, aim.y))
 
 func _ring(colour: Color) -> void:

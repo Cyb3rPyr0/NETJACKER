@@ -6,6 +6,7 @@ const Sfx := preload("res://scripts/render/test_sfx.gd")
 const Graphics := preload("res://scripts/autoload/graphics.gd")
 const Combat := preload("res://scripts/render/combat_mesh.gd")
 const DRAW_LAYER: int = 2
+const WALLS: int = 5
 
 var radius: float = 2.2
 var damage: float = 2.0
@@ -24,32 +25,35 @@ func execute(params: Dictionary) -> void:
 	chain = bool(params.get("chain", false))
 	duration = maxf(float(params.get("duration", DURATION)), 0.08)
 	var colour: Color = params.get("colour", Color(0.25, 0.95, 1.0))
-	_ring = Combat.drawn(Combat.band(), Combat.solid(colour, colour.lerp(Color.WHITE, 0.7)), DRAW_LAYER)
-	_ring.position = Vector3(0, 0.42, 0)
-	_ring.scale = Vector3(radius * 0.22, 1.35, radius * 0.22)
+	# Thick faceted walls with gaps. A closed hoop still reads as a flat cyan ring.
+	_ring = Combat.drawn(Combat.pulse_wall(0.78), Combat.solid(colour.darkened(0.18), colour.lerp(Color.WHITE, 0.42)), DRAW_LAYER)
+	_ring.name = "PulseSeg0"
+	_ring.position = Vector3(0, 0.04, 0)
+	_ring.scale = Vector3(radius * 0.34, 1.15, radius * 0.34)
 	add_child(_ring)
-	var core := Combat.drawn(Combat.band(), Combat.solid(colour.lerp(Color.WHITE, 0.5), Color.WHITE), DRAW_LAYER)
-	core.name = "PulseCore"
-	core.scale = Vector3(0.78, 0.55, 0.78)
-	_ring.add_child(core)
+	for i in range(1, WALLS):
+		var seg := Combat.drawn(Combat.pulse_wall(0.70), Combat.solid(colour.darkened(0.12 + 0.04 * float(i % 2)), colour.lerp(Color.WHITE, 0.46)), DRAW_LAYER)
+		seg.name = "PulseSeg%d" % i
+		seg.rotation.y = float(i) * TAU / float(WALLS)
+		seg.position = Vector3(0, 0.02 + 0.10 * float(i % 2), 0)
+		seg.scale = Vector3(radius * 0.34, 1.02 + 0.16 * float(i % 3), radius * 0.34)
+		add_child(seg)
 	if Graphics.full_effects:
-		var inner := Combat.drawn(Combat.band(), Combat.solid(colour.lerp(Color.WHITE, 0.35), Color.WHITE), DRAW_LAYER)
-		inner.name = "InnerRing"
-		inner.position = Vector3(0, 0.3, 0)
-		inner.scale = Vector3(radius * 0.12, 0.9, radius * 0.12)
-		add_child(inner)
-		var spark := Combat.drawn(Combat.arc(0.85), Combat.solid(Color.WHITE, Color.WHITE), DRAW_LAYER)
-		spark.name = "PulseSpark"
-		spark.position = Vector3(0, 0.46, 0)
-		spark.scale = Vector3(radius * 0.2, 1.05, radius * 0.2)
-		add_child(spark)
+		for i in WALLS:
+			var plate := Combat.drawn(Combat.plate(), Combat.solid(colour.darkened(0.08), colour.lerp(Color.WHITE, 0.55)), DRAW_LAYER)
+			plate.name = "PulsePlate%d" % i
+			var yaw := float(i) * TAU / float(WALLS) + 0.18
+			plate.position = Vector3(sin(yaw), 0.0, cos(yaw)) * radius * 0.30 + Vector3(0.0, 0.86 + 0.14 * float(i % 2), 0.0)
+			plate.rotation = Vector3(0.22, yaw, 0.18)
+			plate.scale = Vector3(0.78, 0.92, 0.74)
+			add_child(plate)
 	_flash = _peak(colour)
 	_hit()
 
 func _peak(colour: Color) -> MeshInstance3D:
-	var q := Combat.drawn(Combat.blast(), Combat.solid(colour, Color.WHITE), DRAW_LAYER)
+	var q := Combat.drawn(Combat.ember(), Combat.solid(colour.darkened(0.08), colour.lerp(Color.WHITE, 0.42)), DRAW_LAYER)
 	q.position = Vector3(0, 0.62, 0)
-	q.scale = Vector3.ONE * 0.7
+	q.scale = Vector3(0.52, 0.46, 0.50)
 	add_child(q)
 	return q
 
@@ -57,22 +61,27 @@ func _process(delta: float) -> void:
 	_age += delta
 	var t: float = clampf(_age / duration, 0.0, 1.0)
 	if _ring != null:
-		var grow: float = lerpf(0.22, 0.88, 1.0 - pow(1.0 - t, 3.0))
-		var lift: float = 1.15 + 0.35 * sin(t * PI)
-		_ring.scale = Vector3(radius * grow * 0.92, lift, radius * grow * 0.92)
-		_ring.rotation.y += delta * 7.0
-		_ring.position.y = 0.34 + 0.16 * sin(t * TAU)
-		_fade(_ring, t)
-		var inner := get_node_or_null("InnerRing") as MeshInstance3D
-		if inner != null:
-			inner.scale = Vector3(radius * grow * 0.62, 0.85 + 0.2 * cos(t * TAU), radius * grow * 0.62)
-			inner.rotation.y -= delta * 9.0
-			_fade(inner, t)
-		var spark := get_node_or_null("PulseSpark") as MeshInstance3D
-		if spark != null:
-			spark.scale = Vector3(radius * grow * 0.9, 1.05, radius * grow * 0.9)
-			spark.rotation.y += delta * 11.0
-			_fade(spark, t)
+		var grow: float = lerpf(0.34, 1.0, 1.0 - pow(1.0 - t, 3.0))
+		# Keep the wall tall while it fades, so the pulse does not collapse into a flat ring.
+		var lift: float = lerpf(1.28, 0.92, t)
+		var fade: float = 1.0 - smoothstep(0.18, 0.98, t)
+		for i in WALLS:
+			var seg := get_node_or_null("PulseSeg%d" % i) as MeshInstance3D
+			if seg == null:
+				continue
+			seg.rotation.y = float(i) * TAU / float(WALLS) + _age * 1.4
+			seg.scale = Vector3(radius * grow, lift * (0.90 + 0.12 * float(i % 3)), radius * grow)
+			seg.position.y = 0.04 + 0.08 * sin(t * PI + float(i))
+			_fade(seg, 1.0 - fade)
+		for i in WALLS:
+			var plate := get_node_or_null("PulsePlate%d" % i) as MeshInstance3D
+			if plate == null:
+				continue
+			var yaw := float(i) * TAU / float(WALLS) + 0.28 + _age * 2.2
+			plate.position = Vector3(sin(yaw) * radius * grow * 0.96, 0.78 + 0.42 * (1.0 - t), cos(yaw) * radius * grow * 0.96)
+			plate.rotation = Vector3(0.22, yaw, 0.28)
+			plate.scale = Vector3(0.74, 0.88 + 0.18 * (1.0 - t), 0.70)
+			_fade(plate, 1.0 - fade)
 	if _flash != null:
 		_fade(_flash, minf(t * 4.5, 1.0))
 		_flash.visible = t < 0.18

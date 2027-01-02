@@ -32,9 +32,10 @@ static func beam(parent: Node, kind: int, c: Color, width: float, length := 1.0,
 	var n := Fx.drawn(parent, "orb", Fx.paint(ROD, kind, c, false, 1.0), Vector3(width, width, length))
 	n.mesh = Combat.taper()
 	n.material_override = Combat.solid(c, c.lerp(Color.WHITE, 0.55))
-	var core := Combat.drawn(Combat.taper(), Combat.solid(c.lerp(Color.WHITE, 0.8), Color.WHITE))
+	var core := Combat.drawn(Combat.rod(), Combat.solid(c.lerp(Color.WHITE, 0.8), Color.WHITE))
 	core.name = "BeamCore"
-	core.scale = Vector3(0.36, 1.18, 0.94)
+	core.scale = Vector3(0.08, 0.10, 0.94)
+	core.visible = false
 	n.add_child(core)
 	return n
 

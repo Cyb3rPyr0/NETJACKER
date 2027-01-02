@@ -85,19 +85,45 @@ static func muzzle(host: Node, at: Vector3, direction: Vector3, id := "pistol") 
 	var burst: Node3D = _spawn(host, at + d * 0.05, "MuzzleFlash", FLASH_LIFE, FLASH_SIZE * size, 4.0, colours, JET)
 	if burst == null:
 		return
-	var l := 1.05 * size
+	# A forward fire volume seated on the barrel. Large blast lumps float off the gun and hide the flash.
 	burst._star.mesh = Combat.flash()
-	burst._star.scale = Vector3.ONE * FLASH_SIZE * size
 	var up := Vector3.UP if absf(d.dot(Vector3.UP)) < 0.96 else Vector3.RIGHT
-	var face := Basis.looking_at(-d, up)
-	var jet := Combat.drawn(Combat.taper(), Combat.solid(colours[1], colours[0]))
+	burst._star.basis = Basis.looking_at(d, up, true)
+	burst._star.scale = Vector3(2.05, 2.15, 2.10) * size
+	burst._star.position = Vector3.ZERO
+	var flank := d.cross(up).normalized()
+	(burst._star.material_override as ShaderMaterial).set_shader_parameter("body_color", colours[1].darkened(0.28))
+	(burst._star.material_override as ShaderMaterial).set_shader_parameter("core_color", colours[1].lerp(Color.WHITE, 0.55))
+	(burst._star.material_override as ShaderMaterial).set_shader_parameter("heat", 1.0)
+	var lump: float = FLASH_SIZE * size
+	var lobe := Combat.drawn(Combat.flash(), Combat.flame(colours[1].darkened(0.34), colours[1].lerp(Color.WHITE, 0.22)))
+	lobe.name = "MuzzleLobe"
+	lobe.basis = Basis.looking_at(d, up, true)
+	lobe.position = d * 0.18 * size + Vector3.UP * 0.10 * size + flank * 0.10 * size
+	lobe.scale = Vector3(1.28, 1.38, 1.18) * size
+	burst.add_child(lobe)
+	var crown := Combat.drawn(Combat.ember(), Combat.flame(colours[1].darkened(0.04), colours[1].lerp(Color.WHITE, 0.62)))
+	crown.name = "MuzzleCore"
+	crown.position = d * 0.04 * size + Vector3.UP * 0.24 * size
+	crown.scale = Vector3(0.70, 0.78, 0.66) * lump / FLASH_SIZE
+	burst.add_child(crown)
+	var belly := Combat.drawn(Combat.ember(), Combat.flame(colours[1].darkened(0.42), colours[1]))
+	belly.name = "MuzzleBelly"
+	belly.position = d * 0.08 * size + Vector3.DOWN * 0.04 * size - flank * 0.10 * size
+	belly.scale = Vector3(0.50, 0.40, 0.46) * size
+	burst.add_child(belly)
+	var jet := Combat.drawn(Combat.flash(), Combat.flame(colours[1].darkened(0.12), colours[1].lerp(Color.WHITE, 0.48)))
 	jet.name = "MuzzleJet"
-	jet.transform = Transform3D(face * Basis.from_scale(Vector3(0.28 * size, 0.34 * size, l * 0.95)), d * l * 0.42)
+	jet.basis = Basis.looking_at(d, up, true)
+	jet.position = d * 0.32 * size + Vector3.UP * 0.06 * size
+	jet.scale = Vector3(1.12, 1.22, 1.28) * size
 	burst.add_child(jet)
-	var core := Combat.drawn(Combat.taper(), Combat.solid(colours[0], Color.WHITE))
-	core.name = "MuzzleCore"
-	core.transform = Transform3D(face * Basis.from_scale(Vector3(0.12 * size, 0.16 * size, l * 0.7)), d * l * 0.32)
-	burst.add_child(core)
+	var chip := Combat.drawn(Combat.plate(), Combat.solid(colours[1].darkened(0.28), colours[1].lerp(Color.WHITE, 0.45)))
+	chip.name = "MuzzleShard"
+	chip.position = d * 0.18 * size + Vector3.UP * 0.26 * size - flank * 0.12 * size
+	chip.rotation = Vector3(0.28, atan2(d.x, d.z), 0.22)
+	chip.scale = Vector3(0.55, 0.62, 0.50) * size
+	burst.add_child(chip)
 	var flash_glow := burst._star.get_node_or_null("FlashGlow") as MeshInstance3D
 	if flash_glow != null:
 		flash_glow.visible = false

@@ -306,10 +306,11 @@ static func beam(parent: Node, kind: int, c: Color, width: float, length: float,
 	var n := drawn(parent, "orb", paint(BEAM, kind, c, shared, power), Vector3(width, width, length), at + Vector3(0, 0, length * 0.5))
 	n.mesh = Combat.taper()
 	n.material_override = Combat.solid(c, c.lerp(Color.WHITE, 0.55))
-	var core := Combat.drawn(Combat.taper(), Combat.solid(c.lerp(Color.WHITE, 0.8), Color.WHITE))
+	var core := Combat.drawn(Combat.rod(), Combat.solid(c.lerp(Color.WHITE, 0.8), Color.WHITE))
 	core.name = "BeamCore"
-	# Taller than the body so the hot spine reads from the gameplay camera.
-	core.scale = Vector3(0.42, 1.28, 0.96)
+	# Hidden: a full spine fills the bites and turns the beam back into a stick.
+	core.scale = Vector3(0.08, 0.10, 0.96)
+	core.visible = false
 	n.add_child(core)
 	return n
 
@@ -322,11 +323,11 @@ static func pillar(parent: Node, kind: int, c: Color, width: float, height: floa
 static func wave(parent: Node, kind: int, c: Color, radius: float, at := Vector3(0, 0.1, 0), shared := false, power := 1.0, mesh_kind := "plane") -> MeshInstance3D:
 	# Shock and whirl rings are tubes. Floor marks and pools stay flat cards.
 	if (kind == SHOCK or kind == WHIRL) and mesh_kind == "plane":
-		var ring := Combat.drawn(Combat.band(), Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
-		ring.scale = Vector3(radius * 0.88, 1.25 if kind == SHOCK else 1.05, radius * 0.88)
+		var ring := Combat.drawn(Combat.shock() if kind == SHOCK else Combat.band(), Combat.solid(c, c.lerp(Color.WHITE, 0.7)))
+		ring.scale = Vector3(radius * 0.88, 1.25 if kind == SHOCK else 1.45, radius * 0.88)
 		ring.position = at
 		parent.add_child(ring)
-		var heart := Combat.drawn(Combat.band(), Combat.solid(c.lerp(Color.WHITE, 0.45), Color.WHITE))
+		var heart := Combat.drawn(Combat.shock() if kind == SHOCK else Combat.band(), Combat.solid(c.lerp(Color.WHITE, 0.45), Color.WHITE))
 		heart.name = "WaveCore"
 		heart.scale = Vector3(0.76, 0.5, 0.76)
 		ring.add_child(heart)
