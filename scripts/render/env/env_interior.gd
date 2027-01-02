@@ -105,7 +105,6 @@ static func _shop(root: Node3D, free: Array[Vector2i], solid: Array[Dictionary],
 	for i in SHOP_SLOTS:
 		_lay(root, _pad(), shop_slot(i), 0.0)
 	_lay(root, _pad(), MARKET_SPOT, 0.0)
-	_sign(root, "SHOP", Vector3(0.0, 2.84, -7.5))
 
 static func _merchant(root: Node3D, at: Vector3, solid: Array[Dictionary]) -> void:
 	var model: Node3D = Merchant.build()

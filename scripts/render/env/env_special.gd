@@ -10,7 +10,6 @@ const Props := preload("res://scripts/render/test_prop_models.gd")
 const Vault := preload("res://scripts/render/env/env_vault.gd")
 const Challenge := preload("res://scripts/render/env/env_challenge.gd")
 const STEM: Dictionary = {"forge": "forge", "undercity": "sewer", "clinic": "clinic", "vault": "vault"}
-const SIGNS: Dictionary = {"forge": ["SMITHY", Color("ffd45a")], "undercity": ["BLACK MARKET", Color("e8b860")], "clinic": ["PHARMACY", Color("7cf0a0")], "vault": ["EXCHANGE", Color("ffb030")]}
 ## Light thrown by each room's own fittings.
 const LIGHTS: Dictionary = {
 	"forge": {"shop": Color(1.0, 0.8, 0.48), "item": Color(0.4, 0.82, 1.0), "boss": Color(1.0, 0.4, 0.24)},
@@ -209,8 +208,6 @@ static func _shop(free: Array[Vector2i]) -> void:
 				_put("shop-shelf-wide", Vector2(side.x * 9.55, 0.0), -side.x * 90.0)
 		_put("shop-heap", Vector2(-6.1, 5.7), 45.0)
 	_dress()
-	var title: Array = SIGNS.get(_biome, _own.get("sign", []))
-	EnvInterior._sign(_root, title[0], Vector3(0.0, 2.95, -7.5), title[1])
 
 static func _item(free: Array[Vector2i]) -> void:
 	_inlay("item-floor", Vector2.ZERO)
@@ -323,10 +320,6 @@ static func _challenge() -> void:
 					_light(at - at.normalized() * 1.6, 2.0, GLOW)
 				if _biome == "vault":
 					_pad(at, Vector2i(2, 2), 13)
-	var top := Challenge.wall(outline, Vector2.ZERO, Vector2.UP)
-	if not top.is_empty():
-		EnvInterior._sign(_root, room.name, Vector3(0.0, 3.1, top.at.y - 0.5), room.colour)
-
 static func _challenge_size(kind: String) -> Vector2:
 	var size: Vector3
 	if _biome == "forge" and FORGE_PIECES.has(kind):

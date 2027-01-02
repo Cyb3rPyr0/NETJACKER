@@ -52,8 +52,9 @@ func _ready() -> void:
 	await _capture_env("%s/clinic-fight-guides.png" % MEDIA, "clinic", "fight", 91)
 	await _capture_factory_wrecks("%s/factory-wrecks.png" % MEDIA)
 	await _capture_factory_portal("%s/factory-tutorial-portal.png" % MEDIA)
-	await _capture_door_close("%s/door-close-market-shop.png" % MEDIA, "market", "shop", 95)
-	await _capture_door_close("%s/door-close-forge-fight.png" % MEDIA, "forge", "fight", 71)
+	await _capture_door_close("%s/door-outline-market-shop.png" % MEDIA, "market", "shop", 95)
+	await _capture_door_close("%s/door-outline-forge-fight.png" % MEDIA, "forge", "fight", 71)
+	await _capture_env("%s/market-shop-no-room-sign.png" % MEDIA, "market", "shop", 95)
 	get_tree().quit()
 
 ## Matches gameplay: Forge and plant keep theme fight; every other floor uses its biome id.
