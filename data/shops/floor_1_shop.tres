@@ -65,425 +65,425 @@
 script = ExtResource("2_item")
 kind = 0
 display_name = "Heart"
-price = 11
+price = 10
 heal_amount = 2
 
 [sub_resource type="Resource" id="Resource_half"]
 script = ExtResource("2_item")
 kind = 0
 display_name = "Half Heart"
-price = 6
+price = 5
 heal_amount = 1
 
 [sub_resource type="Resource" id="Resource_surge"]
 script = ExtResource("2_item")
 kind = 2
 display_name = "Surge Coil"
-price = 26
+price = 25
 cybernetic = ExtResource("6_surge")
 
 [sub_resource type="Resource" id="Resource_module"]
 script = ExtResource("2_item")
 kind = 3
 display_name = "Health Module"
-price = 28
+price = 30
 chance = 0.15
 
 [sub_resource type="Resource" id="Resource_revolver"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Revolver"
-price = 19
+price = 20
 weapon = ExtResource("w_revolver")
 
 [sub_resource type="Resource" id="Resource_shotgun"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Shotgun"
-price = 22
+price = 23
 weapon = ExtResource("w_shotgun")
 
 [sub_resource type="Resource" id="Resource_dual_pistols"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Dual Pistols"
-price = 22
+price = 23
 weapon = ExtResource("w_dual_pistols")
 
 [sub_resource type="Resource" id="Resource_desert_eagle"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Desert Eagle"
-price = 24
+price = 25
 weapon = ExtResource("w_desert_eagle")
 
 [sub_resource type="Resource" id="Resource_rifle"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Rifle"
-price = 24
+price = 25
 weapon = ExtResource("w_rifle")
 
 [sub_resource type="Resource" id="Resource_katana"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Katana"
-price = 24
+price = 25
 weapon = ExtResource("w_katana")
 
 [sub_resource type="Resource" id="Resource_mac10"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Mac-10"
-price = 24
+price = 25
 weapon = ExtResource("w_mac10")
 
 [sub_resource type="Resource" id="Resource_beam_saber"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Energy Blade"
-price = 34
+price = 35
 weapon = ExtResource("w_beam_saber")
 
 [sub_resource type="Resource" id="Resource_mp5"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "MP5"
-price = 29
+price = 30
 weapon = ExtResource("w_mp5")
 
 [sub_resource type="Resource" id="Resource_ak47"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "AK-47"
-price = 34
+price = 35
 weapon = ExtResource("w_ak47")
 
 [sub_resource type="Resource" id="Resource_dual_mac10s"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Dual Mac-10s"
-price = 34
+price = 35
 weapon = ExtResource("w_dual_mac10s")
 
 [sub_resource type="Resource" id="Resource_railgun"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Railgun"
-price = 34
+price = 35
 weapon = ExtResource("w_railgun")
 
 [sub_resource type="Resource" id="Resource_minigun"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Minigun"
-price = 34
+price = 35
 weapon = ExtResource("w_minigun")
 
 [sub_resource type="Resource" id="Resource_double_barrel"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Double-Barrel Shotgun"
-price = 29
+price = 30
 weapon = ExtResource("w_double_barrel")
 
 [sub_resource type="Resource" id="Resource_burst_rifle"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Burst Rifle"
-price = 26
+price = 28
 weapon = ExtResource("w_burst_rifle")
 
 [sub_resource type="Resource" id="Resource_grenade_launcher"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Grenade Launcher"
-price = 29
+price = 30
 weapon = ExtResource("w_grenade_launcher")
 
 [sub_resource type="Resource" id="Resource_rocket_launcher"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Rocket Launcher"
-price = 34
+price = 35
 weapon = ExtResource("w_rocket_launcher")
 
 [sub_resource type="Resource" id="Resource_flamethrower"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Flamethrower"
-price = 29
+price = 30
 weapon = ExtResource("w_flamethrower")
 
 [sub_resource type="Resource" id="Resource_arc_caster"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Arc Caster"
-price = 31
+price = 33
 weapon = ExtResource("w_arc_caster")
 
 [sub_resource type="Resource" id="Resource_disc_launcher"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Disc Launcher"
-price = 29
+price = 30
 weapon = ExtResource("w_disc_launcher")
 
 [sub_resource type="Resource" id="Resource_cryo_sprayer"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Cryo Sprayer"
-price = 26
+price = 28
 weapon = ExtResource("w_cryo_sprayer")
 
 [sub_resource type="Resource" id="Resource_smart_smg"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Smart SMG"
-price = 29
+price = 30
 weapon = ExtResource("w_smart_smg")
 
 [sub_resource type="Resource" id="Resource_crossbow"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Crossbow"
-price = 26
+price = 28
 weapon = ExtResource("w_crossbow")
 
 [sub_resource type="Resource" id="Resource_plasma_cannon"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Plasma Cannon"
-price = 34
+price = 35
 weapon = ExtResource("w_plasma_cannon")
 
 [sub_resource type="Resource" id="Resource_harpoon_gun"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Harpoon Gun"
-price = 24
+price = 25
 weapon = ExtResource("w_harpoon_gun")
 
 [sub_resource type="Resource" id="Resource_toaster"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Toaster"
-price = 22
+price = 23
 weapon = ExtResource("w_toaster")
 
 [sub_resource type="Resource" id="Resource_confetti_cannon"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Confetti Cannon"
-price = 24
+price = 25
 weapon = ExtResource("w_confetti_cannon")
 
 [sub_resource type="Resource" id="Resource_twin_daggers"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Twin Daggers"
-price = 26
+price = 28
 weapon = ExtResource("w_twin_daggers")
 
 [sub_resource type="Resource" id="Resource_shock_baton"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Shock Baton"
-price = 24
+price = 25
 weapon = ExtResource("w_shock_baton")
 
 [sub_resource type="Resource" id="Resource_rocket_hammer"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Rocket Hammer"
-price = 34
+price = 35
 weapon = ExtResource("w_rocket_hammer")
 
 [sub_resource type="Resource" id="Resource_chainsaw"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Chainsaw"
-price = 31
+price = 33
 weapon = ExtResource("w_chainsaw")
 
 [sub_resource type="Resource" id="Resource_spear"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Spear"
-price = 26
+price = 28
 weapon = ExtResource("w_spear")
 
 [sub_resource type="Resource" id="Resource_nunchaku"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Nunchaku"
-price = 24
+price = 25
 weapon = ExtResource("w_nunchaku")
 
 [sub_resource type="Resource" id="Resource_monowire_whip"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Monowire Whip"
-price = 31
+price = 33
 weapon = ExtResource("w_monowire_whip")
 
 [sub_resource type="Resource" id="Resource_power_fists"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Power Fists"
-price = 29
+price = 30
 weapon = ExtResource("w_power_fists")
 
 [sub_resource type="Resource" id="Resource_chakram"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Chakram"
-price = 29
+price = 30
 weapon = ExtResource("w_chakram")
 
 [sub_resource type="Resource" id="Resource_riot_shield"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Riot Shield"
-price = 26
+price = 28
 weapon = ExtResource("w_riot_shield")
 
 [sub_resource type="Resource" id="Resource_rubber_chicken"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Rubber Chicken"
-price = 19
+price = 20
 weapon = ExtResource("w_rubber_chicken")
 
 [sub_resource type="Resource" id="Resource_banana"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Banana"
-price = 24
+price = 25
 weapon = ExtResource("w_banana")
 
 [sub_resource type="Resource" id="Resource_marksman_rifle"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Marksman Rifle"
-price = 34
+price = 35
 weapon = ExtResource("w_marksman_rifle")
 
 [sub_resource type="Resource" id="Resource_bolt_rifle"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Bolt-Action Rifle"
-price = 38
+price = 40
 weapon = ExtResource("w_bolt_rifle")
 
 [sub_resource type="Resource" id="Resource_nail_gun"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Nail Gun"
-price = 26
+price = 28
 weapon = ExtResource("w_nail_gun")
 
 [sub_resource type="Resource" id="Resource_tesla_rifle"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Tesla Rifle"
-price = 36
+price = 38
 weapon = ExtResource("w_tesla_rifle")
 
 [sub_resource type="Resource" id="Resource_mine_layer"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Mine Layer"
-price = 31
+price = 33
 weapon = ExtResource("w_mine_layer")
 
 [sub_resource type="Resource" id="Resource_frying_pan"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Frying Pan"
-price = 22
+price = 23
 weapon = ExtResource("w_frying_pan")
 
 [sub_resource type="Resource" id="Resource_rubber_mallet"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Rubber Mallet"
-price = 24
+price = 25
 weapon = ExtResource("w_rubber_mallet")
 
 [sub_resource type="Resource" id="Resource_carbine"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Carbine"
-price = 29
+price = 30
 weapon = ExtResource("w_carbine")
 
 [sub_resource type="Resource" id="Resource_sawed_off"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Sawed-off"
-price = 26
+price = 28
 weapon = ExtResource("w_sawed_off")
 
 [sub_resource type="Resource" id="Resource_gauss_pistol"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Gauss Pistol"
-price = 36
+price = 38
 weapon = ExtResource("w_gauss_pistol")
 
 [sub_resource type="Resource" id="Resource_ion_cannon"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Ion Cannon"
-price = 38
+price = 40
 weapon = ExtResource("w_ion_cannon")
 
 [sub_resource type="Resource" id="Resource_emp_launcher"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "EMP Launcher"
-price = 36
+price = 38
 weapon = ExtResource("w_emp_launcher")
 
 [sub_resource type="Resource" id="Resource_glue_sprayer"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Glue Sprayer"
-price = 29
+price = 30
 weapon = ExtResource("w_glue_sprayer")
 
 [sub_resource type="Resource" id="Resource_taser"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Taser"
-price = 26
+price = 28
 weapon = ExtResource("w_taser")
 
 [sub_resource type="Resource" id="Resource_halberd"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Halberd"
-price = 31
+price = 33
 weapon = ExtResource("w_halberd")
 
 [sub_resource type="Resource" id="Resource_kunai"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Kunai"
-price = 24
+price = 25
 weapon = ExtResource("w_kunai")
 
 [sub_resource type="Resource" id="Resource_machete"]
 script = ExtResource("2_item")
 kind = 1
 display_name = "Machete"
-price = 22
+price = 23
 weapon = ExtResource("w_machete")
 
 [resource]
 script = ExtResource("1_stock")
-part_price = 26
-reroll_price = 8
+part_price = 25
+reroll_price = 10
 items = Array[ExtResource("2_item")]([SubResource("Resource_heart"), SubResource("Resource_half"), SubResource("Resource_surge"), SubResource("Resource_module")])
 weapons = Array[ExtResource("2_item")]([SubResource("Resource_revolver"), SubResource("Resource_shotgun"), SubResource("Resource_dual_pistols"), SubResource("Resource_desert_eagle"), SubResource("Resource_rifle"), SubResource("Resource_katana"), SubResource("Resource_mac10"), SubResource("Resource_beam_saber"), SubResource("Resource_mp5"), SubResource("Resource_ak47"), SubResource("Resource_dual_mac10s"), SubResource("Resource_railgun"), SubResource("Resource_minigun"), SubResource("Resource_double_barrel"), SubResource("Resource_burst_rifle"), SubResource("Resource_grenade_launcher"), SubResource("Resource_rocket_launcher"), SubResource("Resource_flamethrower"), SubResource("Resource_arc_caster"), SubResource("Resource_disc_launcher"), SubResource("Resource_cryo_sprayer"), SubResource("Resource_smart_smg"), SubResource("Resource_crossbow"), SubResource("Resource_plasma_cannon"), SubResource("Resource_harpoon_gun"), SubResource("Resource_toaster"), SubResource("Resource_confetti_cannon"), SubResource("Resource_twin_daggers"), SubResource("Resource_shock_baton"), SubResource("Resource_rocket_hammer"), SubResource("Resource_chainsaw"), SubResource("Resource_spear"), SubResource("Resource_nunchaku"), SubResource("Resource_monowire_whip"), SubResource("Resource_power_fists"), SubResource("Resource_chakram"), SubResource("Resource_riot_shield"), SubResource("Resource_rubber_chicken"), SubResource("Resource_banana"), SubResource("Resource_marksman_rifle"), SubResource("Resource_bolt_rifle"), SubResource("Resource_nail_gun"), SubResource("Resource_tesla_rifle"), SubResource("Resource_mine_layer"), SubResource("Resource_frying_pan"), SubResource("Resource_rubber_mallet"), SubResource("Resource_carbine"), SubResource("Resource_sawed_off"), SubResource("Resource_gauss_pistol"), SubResource("Resource_ion_cannon"), SubResource("Resource_emp_launcher"), SubResource("Resource_glue_sprayer"), SubResource("Resource_taser"), SubResource("Resource_halberd"), SubResource("Resource_kunai"), SubResource("Resource_machete")])
