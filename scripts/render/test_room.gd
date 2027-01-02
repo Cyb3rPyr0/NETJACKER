@@ -2519,30 +2519,43 @@ func _home_note() -> String:
 		note += "\nKEEP %d NETCOIN" % coin
 	return note
 
-## The open floor nearest the far side of the arena that fits the portals.
+## The open floor nearest the top of the arena that fits the portals.
+## The camera looks from the south, so the top is the north side. Entry side does not move them.
 func _portal_spot(pair: bool) -> Vector3:
 	var outline := _outline_for(_cell)
 	var bounds: Rect2 = _outline_bounds(outline)
-	var back := Vector2(-_entry_dir.x, -_entry_dir.y)
-	if back == Vector2.ZERO:
-		back = Vector2.UP
+	var back := Vector2(0.0, -1.0)
 	var half := bounds.size * 0.5
 	var wide := (PORTAL_GAP if pair else 0.0) + PortalScript.SPAN * PORTAL_SIZE * 0.5 + 0.6
 	var goal := bounds.get_center() + back * Vector2(maxf(half.x - wide - 3.0, 0.0), maxf(half.y - 5.5, 0.0))
-	var best := bounds.get_center()
+	var best := _best_portal_spot(outline, bounds, goal, wide, true)
+	if best.x == INF:
+		best = _best_portal_spot(outline, bounds, goal, wide, false)
+	if best.x == INF:
+		best = bounds.get_center()
+	return Vector3(best.x, 0.0, best.y)
+
+
+## Nearest fitting spot to the top goal. The first pass stays in the north half so the pair never sits on the bottom.
+func _best_portal_spot(outline: PackedVector2Array, bounds: Rect2, goal: Vector2, wide: float, north_only: bool) -> Vector2:
+	var best := Vector2(INF, INF)
 	var best_cost := INF
+	var north_limit := bounds.get_center().y
 	var x := ceilf(bounds.position.x + wide)
 	while x <= bounds.end.x - wide:
 		var y := ceilf(bounds.position.y + 2.0)
 		while y <= bounds.end.y - 2.0:
 			var spot := Vector2(x, y)
+			if north_only and spot.y > north_limit:
+				y += 1.0
+				continue
 			var cost := spot.distance_to(goal)
 			if cost < best_cost and _portal_fits(outline, spot, wide):
 				best = spot
 				best_cost = cost
 			y += 1.0
 		x += 1.0
-	return Vector3(best.x, 0.0, best.y)
+	return best
 
 func _portal_fits(outline: PackedVector2Array, spot: Vector2, wide: float) -> bool:
 	var dx := -wide
