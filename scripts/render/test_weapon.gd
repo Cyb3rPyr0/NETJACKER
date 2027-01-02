@@ -79,9 +79,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	for action in KeyBinds.actions():
 		if key.is_action(action):
 			return
-	if key.physical_keycode == KEY_BRACKETLEFT:
-		var all: Array = Arsenal.LOOKS.keys()
-		set_weapon(load("res://data/weapons/%s.tres" % all[posmod(all.find(_weapon_id()) - 1, all.size())]))
 	if DEBUG_KEYS.has(key.physical_keycode):
 		set_weapon(load("res://data/weapons/%s.tres" % DEBUG_KEYS[key.physical_keycode]))
 
